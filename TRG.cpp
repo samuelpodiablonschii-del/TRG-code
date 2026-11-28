@@ -9071,6 +9071,7 @@ LRESULT CALLBACK inputWindowProc(HWND window, UINT message, WPARAM wParam, LPARA
             scale(16), scale(58), scale(400), scale(28),
             window, reinterpret_cast<HMENU>(inputEditId),
             GetModuleHandleW(nullptr), nullptr);
+        if (!inputControl) return -1;
         CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
             scale(330), scale(100), scale(86), scale(30),
             window, reinterpret_cast<HMENU>(inputButtonId),
@@ -9079,6 +9080,12 @@ LRESULT CALLBACK inputWindowProc(HWND window, UINT message, WPARAM wParam, LPARA
         return 0;
     }
     if (message == WM_COMMAND && LOWORD(wParam) == inputButtonId) {
+        if (!inputControl) {
+            inputAccepted = false;
+            inputFinished = true;
+            DestroyWindow(window);
+            return 0;
+        }
         const int length = GetWindowTextLengthW(inputControl);
         std::wstring answer(static_cast<std::size_t>(length) + 1, L'\0');
         GetWindowTextW(inputControl, &answer[0], length + 1);
@@ -9141,8 +9148,8 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         GetWindowRect(mainWindow, &ownerRect);
         const int dialogWidth = scaleForDpi(mainWindow, 450);
         const int dialogHeight = scaleForDpi(mainWindow, 180);
-        const int dialogX = ownerRect.left + std::max(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
-        const int dialogY = ownerRect.top + std::max(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
+        const LONG dialogX = ownerRect.left + std::max<LONG>(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
+        const LONG dialogY = ownerRect.top + std::max<LONG>(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
         HWND inputDialog = CreateWindowExW(
             WS_EX_DLGMODALFRAME, inputClassName, L"TRG Input",
             WS_POPUP | WS_CAPTION | WS_SYSMENU,
