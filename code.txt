@@ -248,6 +248,18 @@ struct TrgCallFrame {
     std::size_t definitionLine = 0;
 };
 std::vector<TrgCallFrame> trgCallStack;
+constexpr std::size_t MaximumFunctionCallDepth = 128;
+
+struct TrgCallStackGuard {
+    explicit TrgCallStackGuard(TrgCallFrame frame) {
+        trgCallStack.push_back(std::move(frame));
+    }
+    ~TrgCallStackGuard() {
+        if (!trgCallStack.empty()) trgCallStack.pop_back();
+    }
+    TrgCallStackGuard(const TrgCallStackGuard&) = delete;
+    TrgCallStackGuard& operator=(const TrgCallStackGuard&) = delete;
+};
 
 struct EveryTask {
     std::vector<std::string> body;
@@ -1942,6 +1954,103 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
     return parseSum(result) && position == tokens.size();
 }
 
+
+bool isConditionWordCharacter(unsigned char value) noexcept {
+    return std::isalnum(value) != 0 || value == '_';
+}
+
+std::string stripOuterConditionParentheses(std::string expression) {
+    expression = trim(expression);
+    while (expression.size() >= 2 && expression.front() == '(' && expression.back() == ')') {
+        int depth = 0;
+        char quote = '\0';
+        bool wrapsWholeExpression = true;
+        for (std::size_t i = 0; i < expression.size(); ++i) {
+            const char c = expression[i];
+            if (quote != '\0') {
+                if (c == '\\' && i + 1 < expression.size()) ++i;
+                else if (c == quote) quote = '\0';
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                quote = c;
+                continue;
+            }
+            if (c == '(') {
+                ++depth;
+            } else if (c == ')') {
+                if (depth == 0) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+                --depth;
+                if (depth == 0 && i + 1 != expression.size()) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+            }
+        }
+        if (!wrapsWholeExpression || depth != 0 || quote != '\0') break;
+        expression = trim(expression.substr(1, expression.size() - 2));
+    }
+    return expression;
+}
+
+bool findTopLevelConditionOperator(const std::string& expression,
+                                   const std::vector<std::string>& operators,
+                                   bool searchFromRight,
+                                   std::size_t& foundPosition,
+                                   std::string& foundOperator) {
+    int depth = 0;
+    char quote = '\0';
+    bool found = false;
+    for (std::size_t i = 0; i < expression.size(); ++i) {
+        const char c = expression[i];
+        if (quote != '\0') {
+            if (c == '\\' && i + 1 < expression.size()) {
+                ++i;
+            } else if (c == quote) {
+                quote = '\0';
+            }
+            continue;
+        }
+        if (c == '"' || c == '\'') {
+            quote = c;
+            continue;
+        }
+        if (c == '(') {
+            ++depth;
+            continue;
+        }
+        if (c == ')') {
+            if (depth > 0) --depth;
+            continue;
+        }
+        if (depth != 0) continue;
+
+        for (const std::string& candidate : operators) {
+            if (candidate.empty() || i + candidate.size() > expression.size()) continue;
+            if (lower(expression.substr(i, candidate.size())) != candidate) continue;
+
+            const bool wordOperator = std::isalpha(static_cast<unsigned char>(candidate.front())) != 0;
+            if (wordOperator) {
+                if (i > 0 && isConditionWordCharacter(static_cast<unsigned char>(expression[i - 1]))) continue;
+                const std::size_t after = i + candidate.size();
+                if (after < expression.size() &&
+                    isConditionWordCharacter(static_cast<unsigned char>(expression[after]))) continue;
+            }
+
+            foundPosition = i;
+            foundOperator = candidate;
+            found = true;
+            if (!searchFromRight) return true;
+            i += candidate.size() - 1;
+            break;
+        }
+    }
+    return found;
+}
+
 bool conditionIsTrue(const std::string& cond, Vars& variables) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (controlsEnabled) {
@@ -2004,49 +2113,94 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
         }
     }
 #endif
-    std::string t = trim(cond);
-    const auto variable = variables.find(t);
-    if (variable != variables.end()) t = static_cast<std::string>(variable->second);
-    if (lower(t) == "true") return true;
-    if (lower(t) == "false") return false;
 
-    const std::vector<std::string> operators = {"==", "!=", "<=", ">=", "=", "<", ">"};
-    for (const std::string& op : operators) {
-        const std::size_t pos = t.find(op);
-        if (pos == std::string::npos) continue;
-        const std::string leftText = trim(t.substr(0, pos));
-        const std::string rightText = trim(t.substr(pos + op.size()));
-        double left = 0, right = 0;
-        if (evaluateExpression(leftText, variables, left) && evaluateExpression(rightText, variables, right)) {
-            if (op == "==") return left == right;
-            if (op == "!=") return left != right;
-            if (op == "<=") return left <= right;
-            if (op == ">=") return left >= right;
-            if (op == "=") return left == right;
-            if (op == "<") return left < right;
-            return left > right;
+    std::function<bool(const std::string&)> evaluateCondition;
+    evaluateCondition = [&](const std::string& rawExpression) -> bool {
+        std::string expression = stripOuterConditionParentheses(rawExpression);
+        if (expression.empty()) return false;
+
+        std::size_t operatorPosition = 0;
+        std::string operation;
+
+        // OR has the lowest precedence. Splitting from the right preserves
+        // left-associative evaluation while allowing nested parentheses.
+        if (findTopLevelConditionOperator(expression, {"||", "or"}, true,
+                                          operatorPosition, operation)) {
+            const std::string left = expression.substr(0, operatorPosition);
+            const std::string right = expression.substr(operatorPosition + operation.size());
+            return evaluateCondition(left) || evaluateCondition(right);
         }
-        // Decode quoted string literals before comparing them with variables.
-        // tokenize() removes their surrounding quotes and preserves spaces.
-        const auto resolveConditionValue = [&](const std::string& expression) {
-            const std::string raw = trim(expression);
-            const std::vector<std::string> parts = tokenize(raw);
-            if (parts.size() == 1) {
+
+        if (findTopLevelConditionOperator(expression, {"&&", "and"}, true,
+                                          operatorPosition, operation)) {
+            const std::string left = expression.substr(0, operatorPosition);
+            const std::string right = expression.substr(operatorPosition + operation.size());
+            return evaluateCondition(left) && evaluateCondition(right);
+        }
+
+        const std::string lowered = lower(expression);
+        if (lowered.size() > 4 && lowered.compare(0, 3, "not") == 0 &&
+            !isConditionWordCharacter(static_cast<unsigned char>(expression[3]))) {
+            return !evaluateCondition(expression.substr(4));
+        }
+        if (expression.front() == '!' &&
+            (expression.size() == 1 || expression[1] != '=')) {
+            return expression.size() > 1 && !evaluateCondition(expression.substr(1));
+        }
+
+        if (findTopLevelConditionOperator(expression,
+                {"==", "!=", ">=", "<=", "=", ">", "<"}, false,
+                operatorPosition, operation)) {
+            const std::string leftText = trim(expression.substr(0, operatorPosition));
+            const std::string rightText = trim(expression.substr(operatorPosition + operation.size()));
+            if (leftText.empty() || rightText.empty()) return false;
+
+            double leftNumber = 0;
+            double rightNumber = 0;
+            if (evaluateExpression(leftText, variables, leftNumber) &&
+                evaluateExpression(rightText, variables, rightNumber)) {
+                if (operation == "==" || operation == "=") return leftNumber == rightNumber;
+                if (operation == "!=") return leftNumber != rightNumber;
+                if (operation == "<=") return leftNumber <= rightNumber;
+                if (operation == ">=") return leftNumber >= rightNumber;
+                if (operation == "<") return leftNumber < rightNumber;
+                return leftNumber > rightNumber;
+            }
+
+            // Only equality comparisons are defined for text. Quoted strings
+            // are decoded as literals, so operators inside them stay ordinary text.
+            if (operation != "==" && operation != "=" && operation != "!=") return false;
+            const auto resolveConditionValue = [&](const std::string& valueText) {
+                const std::string raw = trim(valueText);
                 const bool quotedLiteral = raw.size() >= 2 &&
                     ((raw.front() == '"' && raw.back() == '"') ||
                      (raw.front() == '\'' && raw.back() == '\''));
-                return quotedLiteral ? parts.front() : valueFor(parts.front(), variables);
-            }
-            return raw;
-        };
-        const std::string leftValue = resolveConditionValue(leftText);
-        const std::string rightValue = resolveConditionValue(rightText);
-        return (op == "==" || op == "=") ? leftValue == rightValue :
-            op == "!=" ? leftValue != rightValue : false;
-    }
-    double numeric = 0;
-    if (parseNumber(t, numeric)) return numeric != 0;
-    return false;
+                const std::vector<std::string> parts = tokenize(raw);
+                if (quotedLiteral) return parts.empty() ? std::string() : parts.front();
+                if (parts.size() == 1) return valueFor(parts.front(), variables);
+                return raw;
+            };
+            const std::string leftValue = resolveConditionValue(leftText);
+            const std::string rightValue = resolveConditionValue(rightText);
+            return operation == "!=" ? leftValue != rightValue : leftValue == rightValue;
+        }
+
+        const auto variable = variables.find(expression);
+        if (variable != variables.end()) {
+            if (const auto* flag = std::get_if<bool>(&variable->second.value)) return *flag;
+            if (const auto* number = std::get_if<double>(&variable->second.value))
+                return std::isfinite(*number) && *number != 0.0;
+            expression = static_cast<std::string>(variable->second);
+        }
+
+        const std::string value = lower(trim(expression));
+        if (value == "true") return true;
+        if (value == "false") return false;
+        double numeric = 0;
+        return parseNumber(expression, numeric) && std::isfinite(numeric) && numeric != 0.0;
+    };
+
+    return evaluateCondition(cond);
 }
 
 bool askForInput(const std::string& prompt, std::string& answer);
@@ -3626,6 +3780,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         auto ufIt = userFunctions.find(cmd);
         if (ufIt != userFunctions.end()) {
             const auto& uf = ufIt->second;
+            if (trgCallStack.size() >= MaximumFunctionCallDepth) {
+                reportError(i + 1, "maximum function call depth exceeded (limit 128)", uf.name);
+                continue;
+            }
             std::size_t resultArrow = tokens.size();
             for (std::size_t tokenIndex = 1; tokenIndex < tokens.size(); ++tokenIndex) {
                 if (tokens[tokenIndex] == "->") { resultArrow = tokenIndex; break; }
@@ -3648,11 +3806,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::unordered_set<std::string> declaredLocals;
             for (const std::string& bodyLine : uf.body) {
                 const auto declaration = tokenize(trim(bodyLine));
+                const std::string declarationKeyword =
+                    declaration.empty() ? std::string() : lower(declaration[0]);
                 if (declaration.size() >= 2 &&
-                    (declaration[0] == "let" || declaration[0] == "var" || declaration[0] == "word" ||
-                     declaration[0] == "num" || declaration[0] == "toggle" ||
-                     declaration[0] == "color" || declaration[0] == "list" ||
-                     declaration[0] == "dictionary")) {
+                    (declarationKeyword == "let" || declarationKeyword == "var" ||
+                     declarationKeyword == "word" || declarationKeyword == "num" ||
+                     declarationKeyword == "toggle" || declarationKeyword == "color" ||
+                     declarationKeyword == "list" || declarationKeyword == "dictionary")) {
                     declaredLocals.insert(declaration[1]);
                 }
             }
@@ -3686,10 +3846,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             Flow inner;
             const std::size_t callSiteLine = i + 1 +
                 (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
-            trgCallStack.push_back({uf.name, callSiteLine, uf.sourceLine});
-            executeBlock(uf.body, 0, uf.body.size(), localVariables, localTypes, localDefaults,
-                         inner, manualMode, uiMode, uf.blockIndex.get());
-            trgCallStack.pop_back();
+            {
+                TrgCallStackGuard callFrame({uf.name, callSiteLine, uf.sourceLine});
+                executeBlock(uf.body, 0, uf.body.size(), localVariables, localTypes, localDefaults,
+                             inner, manualMode, uiMode, uf.blockIndex.get());
+            }
 
             for (const auto& existing : callerVariables) {
                 if (declaredLocals.count(existing.first) ||

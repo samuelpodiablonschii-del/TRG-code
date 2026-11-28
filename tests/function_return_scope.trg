@@ -43,3 +43,22 @@ if dictionary_score = 10 (
 else (
     say "ERROR function lost typed dictionary argument"
 )
+
+
+// Declaration keywords are case-insensitive inside function scopes too.
+DEFINE mixed_case_scope (
+    NUM private_value = 41
+    RETURN private_value
+)
+mixed_case_scope -> mixed_result
+if mixed_result = 41 (
+    if private_value = 41 (
+        say "ERROR mixed-case function-local declaration leaked"
+    )
+    else (
+        say "TRG_CASE_INSENSITIVE_SCOPE_PASSED"
+    )
+)
+else (
+    say "ERROR mixed-case function declaration returned the wrong value"
+)

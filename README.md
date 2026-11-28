@@ -221,7 +221,7 @@ group round (
 
 ### Conditions and expressions
 
-Commands are case-insensitive, so `say`, `Say`, and `SAY` work the same. Numeric expressions support parentheses, exponentiation with `^`, and square roots with `sqrt(VALUE)`:
+Commands and function names are case-insensitive, while variable names are case-sensitive. Numeric expressions support parentheses, exponentiation with `^`, and square roots with `sqrt(VALUE)`. Conditions support `=`, `==`, `!=`, `<`, `<=`, `>`, and `>=`, plus logical `and`, `or`, and `not` (or `&&`, `||`, and `!`). Parentheses group conditions, `and` binds more tightly than `or`, and quoted text is compared literally:
 
 ```text
 num area = 3 * 3 ^ 2
@@ -242,7 +242,7 @@ add_bonus 10 -> total
 say "Total:" total
 ```
 
-A function can also be called without capturing its result. Assignments to variables that already exist in the caller remain visible, while newly declared function variables stay local. Runtime errors inside functions include the function call chain and call-site line numbers.
+A function can also be called without capturing its result. Assignments to variables that already exist in the caller remain visible, while newly declared function variables stay local. Runtime errors inside functions include the function call chain and call-site line numbers. Function calls are limited to 128 nested calls so runaway recursion cannot exhaust the native stack.
 
 ### Typed lists
 
