@@ -61,6 +61,8 @@ import java.io.InputStreamReader;
 import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -96,7 +98,7 @@ public final class MainActivity extends Activity {
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
             "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "group",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
-            "record", "class", "struct", "new", "image", "sprite", "json", "create", "run",
+            "record", "class", "struct", "new", "image", "sprite", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "text", "button", "block", "animate",
             "ui", "3d", "studio", "set_text", "set_color",
             "register", "registry", "move", "subtract", "multiply", "divide", "list", "push", "get", "remove",
@@ -1571,7 +1573,9 @@ sourceText = exampleSource;
         private final RectF buttonRect = new RectF();
         private final List<JSONObject> orderedBlocks = new ArrayList<>();
         private final List<JSONObject> textItems = new ArrayList<>();
-        private final List<JSONObject> sprites = new ArrayList<>();
+        private final List<JSONObject> sprites = new ArrayList<>();        private final List<JSONObject> pixelBuffers = new ArrayList<>();
+        private final HashMap<String, Bitmap> pixelBufferBitmaps = new HashMap<>();
+        private final HashMap<String, String> pixelBufferEncoded = new HashMap<>();
         private final List<JSONObject> models = new ArrayList<>();
         private final HashMap<String, Bitmap> spriteBitmaps = new HashMap<>();
         private final HashMap<String, JSONObject> animationByName = new HashMap<>();
@@ -1619,6 +1623,58 @@ sourceText = exampleSource;
             setFocusable(true);
         }
 
+
+        private void refreshPixelBufferState() {
+            pixelBuffers.clear();
+            HashSet<String> activeNames = new HashSet<>();
+            JSONArray array = state.optJSONArray("pixel_buffers");
+            if (array != null) {
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject item = array.optJSONObject(i);
+                    if (item == null) continue;
+                    String name = item.optString("name");
+                    if (name.isEmpty()) continue;
+                    activeNames.add(name);
+                    if (item.has("pixels")) {
+                        String encoded = item.optString("pixels");
+                        if (!encoded.equals(pixelBufferEncoded.get(name))) {
+                            Bitmap decoded = decodePixelBuffer(item, encoded);
+                            if (decoded != null) {
+                                Bitmap previous = pixelBufferBitmaps.put(name, decoded);
+                                pixelBufferEncoded.put(name, encoded);
+                                if (previous != null && !previous.isRecycled()) previous.recycle();
+                            }
+                        }
+                    }
+                    if (pixelBufferBitmaps.containsKey(name)) pixelBuffers.add(item);
+                }
+            }
+            for (String name : new ArrayList<>(pixelBufferBitmaps.keySet())) {
+                if (!activeNames.contains(name)) {
+                    Bitmap removed = pixelBufferBitmaps.remove(name);
+                    pixelBufferEncoded.remove(name);
+                    if (removed != null && !removed.isRecycled()) removed.recycle();
+                }
+            }
+        }
+
+        private Bitmap decodePixelBuffer(JSONObject item, String encoded) {
+            int width = item.optInt("width"), height = item.optInt("height");
+            if (width <= 0 || height <= 0 || (long) width * height > 262144L) return null;
+            try {
+                byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+                int pixelCount = width * height;
+                if (bytes.length != pixelCount * 4) return null;
+                int[] pixels = new int[pixelCount];
+                ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asIntBuffer().get(pixels);
+                Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+                return bitmap;
+            } catch (IllegalArgumentException | IllegalStateException exception) {
+                return null;
+            }
+        }
+
         void setState(JSONObject next) {
             state = next;
             updatedAt = SystemClock.uptimeMillis();
@@ -1664,6 +1720,8 @@ sourceText = exampleSource;
                     if (text != null) textItems.add(text);
                 }
             }
+            refreshPixelBufferState();
+
             if (editor2D || editor3D) {
                 String selectionLabel = editor3D ? "model_label" : "object_label";
                 JSONArray labels = state.optJSONArray("texts");
@@ -2076,6 +2134,20 @@ sourceText = exampleSource;
                     canvas.drawBitmap(bitmap, null, buttonRect, paint);
                 }
             }
+
+            for (JSONObject pixelBuffer : pixelBuffers) {
+                if (!pixelBuffer.optBoolean("visible", true)) continue;
+                Bitmap bitmap = pixelBufferBitmaps.get(pixelBuffer.optString("name"));
+                if (bitmap == null || bitmap.isRecycled()) continue;
+                float left = (float) (pixelBuffer.optDouble("x") * width / 100f);
+                float top = (float) (pixelBuffer.optDouble("y") * height / 100f);
+                float right = left + (float) (pixelBuffer.optDouble("w") * width / 100f);
+                float bottom = top + (float) (pixelBuffer.optDouble("h") * height / 100f);
+                buttonRect.set(left, top, right, bottom);
+                paint.setAlpha(255);
+                paint.setFilterBitmap(false);
+                canvas.drawBitmap(bitmap, null, buttonRect, paint);
+            }
             for (JSONObject text : textItems) {
                 int textColor = parseColor(text.optString("color"));
                 paint.setColor(Color.argb(Math.round(Color.alpha(textColor) * Math.max(0f,
@@ -2153,7 +2225,7 @@ sourceText = exampleSource;
             }
             if (editor3D) draw3DEngineLogo(canvas, width, height);
             if (animating) postInvalidateDelayed(16);
-            if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && models.isEmpty()
+            if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
                     && (buttons == null || buttons.length() == 0)) {
                 paint.setColor(Color.LTGRAY);
                 paint.setTextAlign(Paint.Align.CENTER);
@@ -2473,6 +2545,8 @@ sourceText = exampleSource;
                     JSONObject item = textArray.optJSONObject(i);
                     if (item != null) textItems.add(item);
                 }
+                refreshPixelBufferState();
+
                 invalidate();
             } catch (JSONException exception) {
                 status.setText("Editor update failed: " + exception.getMessage());

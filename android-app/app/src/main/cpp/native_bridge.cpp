@@ -85,7 +85,25 @@ std::string serializeState() {
                << ",\"opacity\":" << sprite.opacity
                << ",\"visible\":" << (sprite.visible && uiGroupIsVisible(sprite.group) ? "true" : "false") << '}';
     }
+    result << "],\"pixel_buffers\":[";
+    for (std::size_t index = 0; index < uiPixelBuffers.size(); ++index) {
+        UiPixelBuffer& buffer = uiPixelBuffers[index];
+        if (index) result << ',';
+        result << "{\"name\":" << jsonString(buffer.name)
+               << ",\"width\":" << buffer.width << ",\"height\":" << buffer.height
+               << ",\"x\":" << buffer.x << ",\"y\":" << buffer.y
+               << ",\"w\":" << buffer.displayWidth << ",\"h\":" << buffer.displayHeight
+               << ",\"visible\":" << (buffer.visible && uiGroupIsVisible(buffer.group) ? "true" : "false");
+        if (buffer.dirty) {
+            const std::string bytes(reinterpret_cast<const char*>(buffer.pixels.data()),
+                buffer.pixels.size() * sizeof(std::uint32_t));
+            result << ",\"pixels\":" << jsonString(base64Encode(bytes));
+            buffer.dirty = false;
+        }
+        result << '}';
+    }
     result << "],\"models\":[";
+
     for (std::size_t index = 0; index < ui3DObjects.size(); ++index) {
         const Ui3DObject& model = ui3DObjects[index];
         if (index) result << ',';
@@ -278,7 +296,7 @@ Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint ind
     Flow flow;
     try {
         executeBlock(button.body, 0, button.body.size(), uiVariables, uiTypes,
-                     uiDefaults, flow, false, true);
+                     uiDefaults, flow, button.manualMode, true);
     } catch (const std::exception& error) {
         appendOutput(std::string("ERROR: ") + error.what() + "\n");
     }

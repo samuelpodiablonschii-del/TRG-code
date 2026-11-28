@@ -774,6 +774,39 @@ ui delete panel
 
 Supported operations are `ui create block`, `ui duplicate` (or `ui copy`), `ui rename`, `ui move`, `ui resize`, `ui color`, `ui shape`, and `ui delete`. A new object name can be `auto`; the generated name is returned in `last_ui_object`. The current shape choices are square, circle, triangle, pentagon, hexagon, and star.
 
+
+### Manual ARGB32 pixel buffers
+
+Pixel buffers are a low-level drawing feature. They are unlocked only when a program enables **both** `add (ui)` and `add (manual)`. Each buffer stores contiguous 32-bit pixels as `uint32_t` values in **ARGB32** order (`0xAARRGGBB`), similar to the memory returned by `QImage::bits()` for `QImage::Format_ARGB32`.
+
+```trg
+add (ui)
+add (manual)
+
+pixel_buffer create frame 320 180 #FF101018
+
+// A linear index is exactly y * width + x.
+num x = 12
+num y = 8
+num offset = y * 320 + x
+pixel_buffer write frame offset 0xFFFF40A0
+
+// Coordinate access is a readable shortcut for the same address math.
+pixel_buffer set frame 13 8 #FF40C0FF
+pixel_buffer get frame 13 8 pixel_value
+
+// Direct rectangle fill and integer line drawing.
+pixel_buffer fill frame 20 20 40 24 #FF7043BE
+pixel_buffer line frame 0 0 319 179 #FFFFFFFF
+
+// Display the whole buffer in this UI rectangle (coordinates are percentages).
+pixel_buffer present frame 0 0 100 100
+```
+
+Available operations are `create`, `clear`, `write`, `read`, `set`, `get`, `address`, `row`, `fill`, `line`, `present`, `show`, `hide`, and `remove`. `write` and `read` use a linear pixel index just like `pixels[index]`; calculate an address with `y * width + x`, or use `address`/`row` to obtain it. `get` and `set` use x/y coordinates. Read results are numeric ARGB32 values. `#RRGGBB` is treated as opaque, `#AARRGGBB` preserves alpha, and `0xAARRGGBB` or a decimal integer is used as the raw 32-bit value.
+
+A scene can allocate up to 262,144 pixels across all its buffers (1 MiB of raw pixel storage). Each dimension is limited to 2,048. Pixel buffers render in the desktop UI and Android preview. This is a safe indexed interface to contiguous `uint32_t` storage, not an unrestricted native pointer or arbitrary memory access.
+
 ### 3D primitives
 
 The general-purpose `add (3d)` library creates reusable scene objects in world coordinates. Rotation values are degrees; move and rotate values are increments, while scale is a positive multiplier.

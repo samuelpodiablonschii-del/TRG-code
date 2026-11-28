@@ -370,6 +370,21 @@ struct UiSprite {
     bool visible = true;
 };
 
+// Contiguous ARGB32 memory, equivalent to a uint32_t* surface such as QImage::bits().
+struct UiPixelBuffer {
+    std::string name;
+    std::string group;
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint32_t> pixels;
+    double x = 0, y = 0, displayWidth = 100, displayHeight = 100;
+    bool visible = false;
+    bool dirty = true;
+};
+constexpr std::size_t MaximumPixelBufferPixels = 262144;
+constexpr int MaximumPixelBufferDimension = 2048;
+
+
 struct StructField { std::string type; std::string initial; };
 using StructDefinition = std::unordered_map<std::string, StructField>;
 
@@ -402,6 +417,7 @@ struct UiButton {
     double textSize = 0.34;
     bool textBold = true;
     bool visible = true;
+    bool manualMode = false;
     std::vector<std::string> body;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
 };
@@ -453,6 +469,7 @@ std::vector<Ui3DObject> ui3DObjects;
 int uiAutoNameCounter = 1;
 int threeDAutoNameCounter = 1;
 std::vector<UiSprite> uiSprites;
+std::vector<UiPixelBuffer> uiPixelBuffers;
 std::vector<UiAnimation> uiAnimations;
 std::vector<EveryTask> everyTasks;
 std::vector<CollisionWatch> collisionWatches;
@@ -1954,6 +1971,50 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
     return parseSum(result) && position == tokens.size();
 }
 
+bool parsePixelBufferColor(const std::string& rawValue, Vars& variables, std::uint32_t& color) {
+    std::string value = trim(rawValue);
+    const auto variable = variables.find(value);
+    if (variable != variables.end()) value = static_cast<std::string>(variable->second);
+    if (value.empty()) return false;
+    std::string hex;
+    if (value.front() == '#') {
+        hex = value.substr(1);
+        if (hex.size() != 6 && hex.size() != 8) return false;
+        if (!std::all_of(hex.begin(), hex.end(), [](unsigned char c) { return std::isxdigit(c) != 0; })) return false;
+        try {
+            const std::uint64_t parsed = std::stoull(hex, nullptr, 16);
+            color = static_cast<std::uint32_t>(hex.size() == 6 ? (0xFF000000ull | parsed) : parsed);
+            return true;
+        } catch (const std::exception&) { return false; }
+    }
+    if (value.size() > 2 && value[0] == '0' && (value[1] == 'x' || value[1] == 'X')) {
+        hex = value.substr(2);
+        if (hex.empty() || hex.size() > 8 ||
+            !std::all_of(hex.begin(), hex.end(), [](unsigned char c) { return std::isxdigit(c) != 0; })) return false;
+        try {
+            const std::uint64_t parsed = std::stoull(hex, nullptr, 16);
+            if (parsed > 0xFFFFFFFFull) return false;
+            color = static_cast<std::uint32_t>(parsed);
+            return true;
+        } catch (const std::exception&) { return false; }
+    }
+    double numeric = 0;
+    if (!evaluateExpression(value, variables, numeric) || !std::isfinite(numeric) ||
+        numeric < 0 || numeric > 4294967295.0 || std::floor(numeric) != numeric) return false;
+    color = static_cast<std::uint32_t>(numeric);
+    return true;
+}
+
+bool parsePixelBufferInteger(const std::string& expression, Vars& variables,
+                             int minimum, int maximum, int& result) {
+    double number = 0;
+    if (!evaluateExpression(expression, variables, number) || !std::isfinite(number) ||
+        number < minimum || number > maximum || std::floor(number) != number) return false;
+    result = static_cast<int>(number);
+    return true;
+}
+
+
 
 bool isConditionWordCharacter(unsigned char value) noexcept {
     return std::isalnum(value) != 0 || value == '_';
@@ -3096,7 +3157,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
     static const std::unordered_set<std::string> uiDisplayCommands = {
         "text", "button", "block", "rectangle", "circle", "image", "sprite",
         "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
-        "plane", "3d", "set_text", "set_color"
+        "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
     bool sawUiDisplayCommand = false;
     for (const auto& raw : program) {
@@ -3769,6 +3830,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool found = false;
             for (UiBlock& item : uiBlocks) if (item.name == tokens[1]) { item.visible = visible; found = true; }
             for (UiSprite& item : uiSprites) if (item.name == tokens[1]) { item.visible = visible; found = true; }
+            for (UiPixelBuffer& item : uiPixelBuffers) if (item.name == tokens[1]) { item.visible = visible; found = true; }
             for (UiButton& item : uiButtons) if (item.name == tokens[1]) { item.visible = visible; found = true; }
             for (UiText& item : uiTexts) if (item.name == tokens[1]) { item.visible = visible; found = true; }
             for (Ui3DObject& item : ui3DObjects) if (item.name == tokens[1]) { item.visible = visible; found = true; }
@@ -6551,7 +6613,282 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             uiTexts.push_back(std::move(text));
             continue;
         }
-        if (cmd == "button") {
+        if (cmd == "button") {        if (cmd == "pixel_buffer") {
+            if (!uiMode || !manualMode) {
+                reportError(i + 1, "pixel_buffer requires both add (ui) and add (manual)");
+                continue;
+            }
+            if (tokens.size() < 3) {
+                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|address|row|present|show|hide|remove");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+            auto findPixelBuffer = [&](const std::string& name) {
+                return std::find_if(uiPixelBuffers.begin(), uiPixelBuffers.end(),
+                    [&](const UiPixelBuffer& item) { return item.name == name; });
+            };
+            auto readInteger = [&](std::size_t at, int low, int high, int& out) {
+                return at < tokens.size() && parsePixelBufferInteger(tokens[at], variables, low, high, out);
+            };
+            auto readColor = [&](std::size_t at, std::uint32_t& out) {
+                return at < tokens.size() && parsePixelBufferColor(tokens[at], variables, out);
+            };
+
+            if (action == "create") {
+                if ((tokens.size() != 5 && tokens.size() != 6) || !validName(tokens[2])) {
+                    reportError(i + 1, "use pixel_buffer create NAME WIDTH HEIGHT [ARGB32]");
+                    continue;
+                }
+                if (findPixelBuffer(tokens[2]) != uiPixelBuffers.end()) {
+                    reportError(i + 1, "pixel buffer name already exists", tokens[2]);
+                    continue;
+                }
+                int width = 0, height = 0;
+                if (!readInteger(3, 1, MaximumPixelBufferDimension, width) ||
+                    !readInteger(4, 1, MaximumPixelBufferDimension, height)) {
+                    reportError(i + 1, "pixel buffer dimensions must be whole numbers from 1 to 2048");
+                    continue;
+                }
+                const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+                std::size_t used = 0;
+                for (const UiPixelBuffer& item : uiPixelBuffers) used += item.pixels.size();
+                if (count > MaximumPixelBufferPixels || used > MaximumPixelBufferPixels - count) {
+                    reportError(i + 1, "pixel buffers are limited to 262144 total pixels per scene");
+                    continue;
+                }
+                std::uint32_t initial = 0;
+                if (tokens.size() == 6 && !readColor(5, initial)) {
+                    reportError(i + 1, "invalid ARGB32 initial pixel colour", tokens[5]);
+                    continue;
+                }
+                try {
+                    UiPixelBuffer item;
+                    item.name = tokens[2];
+                    item.group = currentUiGroup;
+                    item.width = width;
+                    item.height = height;
+                    item.pixels.assign(count, initial);
+                    item.dirty = true;
+                    uiPixelBuffers.push_back(std::move(item));
+                } catch (const std::exception&) {
+                    reportError(i + 1, "could not allocate the requested pixel buffer", tokens[2]);
+                }
+                continue;
+            }
+
+            auto buffer = findPixelBuffer(tokens[2]);
+            if (action == "remove") {
+                if (tokens.size() != 3 || buffer == uiPixelBuffers.end()) {
+                    reportError(i + 1, "use pixel_buffer remove NAME for an existing buffer");
+                    continue;
+                }
+                uiPixelBuffers.erase(buffer);
+                continue;
+            }
+            if (buffer == uiPixelBuffers.end()) {
+                reportError(i + 1, "unknown pixel buffer", tokens[2]);
+                continue;
+            }
+
+            if (action == "clear") {
+                std::uint32_t color = 0;
+                if (tokens.size() != 4 || !readColor(3, color)) {
+                    reportError(i + 1, "use pixel_buffer clear NAME ARGB32");
+                    continue;
+                }
+                std::fill(buffer->pixels.begin(), buffer->pixels.end(), color);
+                buffer->dirty = true;
+                continue;
+            }
+
+            if (action == "write" || action == "read") {
+                const bool writing = action == "write";
+                if (tokens.size() != 5) {
+                    reportError(i + 1, writing ? "use pixel_buffer write NAME INDEX ARGB32" :
+                        "use pixel_buffer read NAME INDEX RESULT");
+                    continue;
+                }
+                int index = 0;
+                if (!readInteger(3, 0, static_cast<int>(buffer->pixels.size() - 1), index)) {
+                    reportError(i + 1, "pixel index is outside the buffer", tokens[3]);
+                    continue;
+                }
+                std::uint32_t* pixels = buffer->pixels.data(); // pixels[index], like a uint32_t*.
+                if (writing) {
+                    std::uint32_t color = 0;
+                    if (!readColor(4, color)) {
+                        reportError(i + 1, "pixel_buffer write needs a valid ARGB32 value", tokens[4]);
+                        continue;
+                    }
+                    pixels[index] = color;
+                    buffer->dirty = true;
+                } else {
+                    if (!validName(tokens[4])) {
+                        reportError(i + 1, "pixel_buffer read needs a valid result variable", tokens[4]);
+                        continue;
+                    }
+                    variables[tokens[4]] = static_cast<double>(pixels[index]);
+                    types[tokens[4]] = "num";
+                }
+                continue;
+            }
+
+            if (action == "set" || action == "get") {
+                const bool writing = action == "set";
+                if (tokens.size() != 6) {
+                    reportError(i + 1, writing ? "use pixel_buffer set NAME X Y ARGB32" :
+                        "use pixel_buffer get NAME X Y RESULT");
+                    continue;
+                }
+                int x = 0, y = 0;
+                if (!readInteger(3, 0, buffer->width - 1, x) ||
+                    !readInteger(4, 0, buffer->height - 1, y)) {
+                    reportError(i + 1, "pixel coordinates are outside the buffer");
+                    continue;
+                }
+                const std::size_t offset = static_cast<std::size_t>(y) *
+                    static_cast<std::size_t>(buffer->width) + static_cast<std::size_t>(x);
+                std::uint32_t* pixels = buffer->pixels.data();
+                if (writing) {
+                    std::uint32_t color = 0;
+                    if (!readColor(5, color)) {
+                        reportError(i + 1, "pixel_buffer set needs a valid ARGB32 value", tokens[5]);
+                        continue;
+                    }
+                    pixels[offset] = color;
+                    buffer->dirty = true;
+                } else {
+                    if (!validName(tokens[5])) {
+                        reportError(i + 1, "pixel_buffer get needs a valid result variable", tokens[5]);
+                        continue;
+                    }
+                    variables[tokens[5]] = static_cast<double>(pixels[offset]);
+                    types[tokens[5]] = "num";
+                }
+                continue;
+            }
+
+            if (action == "address" || action == "row") {
+                const bool address = action == "address";
+                if (tokens.size() != (address ? 6u : 5u) || !validName(tokens.back())) {
+                    reportError(i + 1, address ? "use pixel_buffer address NAME X Y RESULT" :
+                        "use pixel_buffer row NAME Y RESULT");
+                    continue;
+                }
+                int x = 0, y = 0;
+                if (address) {
+                    if (!readInteger(3, 0, buffer->width - 1, x) ||
+                        !readInteger(4, 0, buffer->height - 1, y)) {
+                        reportError(i + 1, "pixel coordinates are outside the buffer");
+                        continue;
+                    }
+                    variables[tokens[5]] = static_cast<double>(
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(buffer->width) +
+                        static_cast<std::size_t>(x));
+                } else {
+                    if (!readInteger(3, 0, buffer->height - 1, y)) {
+                        reportError(i + 1, "pixel row is outside the buffer", tokens[3]);
+                        continue;
+                    }
+                    variables[tokens[4]] = static_cast<double>(
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(buffer->width));
+                }
+                types[tokens.back()] = "num";
+                continue;
+            }
+
+            if (action == "fill") {
+                if (tokens.size() != 8) {
+                    reportError(i + 1, "use pixel_buffer fill NAME X Y WIDTH HEIGHT ARGB32");
+                    continue;
+                }
+                int x = 0, y = 0, fillWidth = 0, fillHeight = 0;
+                std::uint32_t color = 0;
+                if (!readInteger(3, 0, buffer->width - 1, x) ||
+                    !readInteger(4, 0, buffer->height - 1, y) ||
+                    !readInteger(5, 1, MaximumPixelBufferDimension, fillWidth) ||
+                    !readInteger(6, 1, MaximumPixelBufferDimension, fillHeight) ||
+                    !readColor(7, color)) {
+                    reportError(i + 1, "pixel_buffer fill needs an in-range origin, positive size and valid ARGB32");
+                    continue;
+                }
+                const int right = std::min(buffer->width, x + fillWidth);
+                const int bottom = std::min(buffer->height, y + fillHeight);
+                for (int row = y; row < bottom; ++row) {
+                    std::uint32_t* pixels = buffer->pixels.data() +
+                        static_cast<std::size_t>(row) * static_cast<std::size_t>(buffer->width);
+                    std::fill(pixels + x, pixels + right, color);
+                }
+                buffer->dirty = true;
+                continue;
+            }
+
+            if (action == "line") {
+                if (tokens.size() != 8) {
+                    reportError(i + 1, "use pixel_buffer line NAME X1 Y1 X2 Y2 ARGB32");
+                    continue;
+                }
+                int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+                std::uint32_t color = 0;
+                if (!readInteger(3, 0, buffer->width - 1, x1) ||
+                    !readInteger(4, 0, buffer->height - 1, y1) ||
+                    !readInteger(5, 0, buffer->width - 1, x2) ||
+                    !readInteger(6, 0, buffer->height - 1, y2) ||
+                    !readColor(7, color)) {
+                    reportError(i + 1, "pixel_buffer line needs in-range endpoints and valid ARGB32");
+                    continue;
+                }
+                int dx = std::abs(x2 - x1), sx = x1 < x2 ? 1 : -1;
+                int dy = -std::abs(y2 - y1), sy = y1 < y2 ? 1 : -1;
+                int error = dx + dy;
+                std::uint32_t* pixels = buffer->pixels.data();
+                while (true) {
+                    pixels[static_cast<std::size_t>(y1) * static_cast<std::size_t>(buffer->width) +
+                           static_cast<std::size_t>(x1)] = color;
+                    if (x1 == x2 && y1 == y2) break;
+                    const int twiceError = 2 * error;
+                    if (twiceError >= dy) { error += dy; x1 += sx; }
+                    if (twiceError <= dx) { error += dx; y1 += sy; }
+                }
+                buffer->dirty = true;
+                continue;
+            }
+
+            if (action == "present") {
+                if (tokens.size() != 7) {
+                    reportError(i + 1, "use pixel_buffer present NAME X Y WIDTH HEIGHT");
+                    continue;
+                }
+                double x = 0, y = 0, width = 0, height = 0;
+                if (!evaluateExpression(tokens[3], variables, x) ||
+                    !evaluateExpression(tokens[4], variables, y) ||
+                    !evaluateExpression(tokens[5], variables, width) ||
+                    !evaluateExpression(tokens[6], variables, height) ||
+                    !std::isfinite(x) || !std::isfinite(y) ||
+                    !std::isfinite(width) || !std::isfinite(height) ||
+                    width <= 0 || height <= 0 || std::abs(x) > 10000 ||
+                    std::abs(y) > 10000 || width > 10000 || height > 10000) {
+                    reportError(i + 1, "pixel_buffer present needs finite coordinates and positive display dimensions");
+                    continue;
+                }
+                buffer->x = x;
+                buffer->y = y;
+                buffer->displayWidth = width;
+                buffer->displayHeight = height;
+                buffer->visible = true;
+                continue;
+            }
+
+            if (action == "show" || action == "hide") {
+                buffer->visible = action == "show";
+                continue;
+            }
+
+            reportError(i + 1, "unknown pixel_buffer action", action);
+            continue;
+        }
+
+
             if (!uiMode || tokens.size() < 3) {
                 reportError(i + 1, "use button NAME LABEL x X y Y w WIDTH h HEIGHT ( ... ) inside add (ui)");
                 continue;
@@ -6565,6 +6902,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             button.name = tokens[1];
             button.label = valueFor(tokens[2], variables);
             button.group = currentUiGroup;
+            button.manualMode = manualMode;
             bool validButton = validName(button.name);
             for (std::size_t a = 3; validButton && a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
@@ -8512,7 +8850,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 conditionIsTrue("false", uiVariables);
                 Flow flow;
                 executeBlock(button->body, 0, button->body.size(), uiVariables, uiTypes,
-                             uiDefaults, flow, false, true, button->blockIndex.get());
+                             uiDefaults, flow, button->manualMode, true, button->blockIndex.get());
                 if (desktop3DEngineActive) {
                     if (button->name == "reset_view") {
                         desktop3DCameraX = 0.0;
@@ -8851,6 +9189,29 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             }
         }
         const int sceneClipSave = SaveDC(dc);
+        if (gdiplusToken != 0) {
+            Gdiplus::Graphics graphics(dc);
+            graphics.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+            for (UiPixelBuffer& pixelBuffer : uiPixelBuffers) {
+                if (!pixelBuffer.visible || !uiGroupIsVisible(pixelBuffer.group) ||
+                    pixelBuffer.width <= 0 || pixelBuffer.height <= 0 ||
+                    pixelBuffer.pixels.size() != static_cast<std::size_t>(pixelBuffer.width) *
+                                                   static_cast<std::size_t>(pixelBuffer.height)) continue;
+                Gdiplus::Bitmap bitmap(pixelBuffer.width, pixelBuffer.height,
+                    pixelBuffer.width * static_cast<INT>(sizeof(std::uint32_t)),
+                    Gdiplus::PixelFormat32bppARGB,
+                    reinterpret_cast<BYTE*>(pixelBuffer.pixels.data()));
+                if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
+                const Gdiplus::RectF destination(
+                    static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + pixelBuffer.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
+                    static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
+                graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
+                    pixelBuffer.height, Gdiplus::UnitPixel);
+            }
+        }
+
         const LONG viewportLeft = desktop3DEngineActive && previewMode
             ? desktop3DViewportRect.left : static_cast<LONG>(canvasWidth * 0.19);
         const LONG viewportRight = desktop3DEngineActive && previewMode
@@ -9496,6 +9857,7 @@ void executeProgram(const std::vector<std::string>& program) {
     errorCount = 0;
     trgCallStack.clear();
     uiBlocks.clear();
+    uiPixelBuffers.clear();
     ui3DObjects.clear();
     uiAutoNameCounter = 1;
     threeDAutoNameCounter = 1;

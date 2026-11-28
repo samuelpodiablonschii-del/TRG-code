@@ -12,6 +12,8 @@ TESTS = [
     ("beginner_syntax.trg", "TRG_BEGINNER_TESTS_PASSED"),
     ("else_if.trg", "TRG_ELSE_IF_TEST_PASSED"),
     ("block_index.trg", "TRG_BLOCK_INDEX_PASSED"),
+    ("pixel_buffer.trg", "TRG_PIXEL_BUFFER_PASSED"),
+    ("pixel_buffer_gate.trg", ["pixel_buffer requires both add (ui) and add (manual)"], True),
     ("async_http.trg", "TRG_ASYNC_HTTP_PASSED"),
     ("function_return_scope.trg", "TRG_FUNCTION_RETURN_SCOPE_PASSED"),
     ("function_nested_return.trg", "TRG_NESTED_RETURN_PASSED"),
