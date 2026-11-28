@@ -9095,6 +9095,14 @@ LRESULT CALLBACK inputWindowProc(HWND window, UINT message, WPARAM wParam, LPARA
         DestroyWindow(window);
         return 0;
     }
+    if (message == WM_DESTROY) {
+        if (!inputFinished) {
+            inputAccepted = false;
+            inputFinished = true;
+        }
+        inputControl = nullptr;
+        return 0;
+    }
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
@@ -9103,8 +9111,82 @@ bool askForInput(const std::string& prompt, std::string& answer) {
     appendOutput(prompt + " ");
     return static_cast<bool>(std::getline(std::cin, answer));
 #else
-    if (!mainWindow || !terminalInputControl || !terminalSendButton) {
-        appendOutput(prompt + "\r\n[Input unavailable: desktop terminal is not active.]\r\n");
+    if (!mainWindow || !IsWindow(mainWindow)) {
+        appendOutput(prompt + "\r\n[Input unavailable: TRG window is not active.]\r\n");
+        return false;
+    }
+
+    // Full-screen TRG apps hide the shared terminal controls. Use the existing
+    // dedicated input dialog in that mode instead of waiting for hidden controls.
+    if (standaloneAppMode) {
+        static const wchar_t* inputClassName = L"TRGInputDialog";
+        WNDCLASSW inputClass = {};
+        inputClass.lpfnWndProc = inputWindowProc;
+        inputClass.hInstance = GetModuleHandleW(nullptr);
+        inputClass.lpszClassName = inputClassName;
+        inputClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+        inputClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+        if (!RegisterClassW(&inputClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+            appendOutput("[Input unavailable: could not register the input dialog.]\r\n");
+            return false;
+        }
+
+        inputFinished = false;
+        inputAccepted = false;
+        inputResult.clear();
+        inputPrompt = wideFromUtf8(prompt);
+        inputControl = nullptr;
+
+        RECT ownerRect = {};
+        GetWindowRect(mainWindow, &ownerRect);
+        const int dialogWidth = scaleForDpi(mainWindow, 450);
+        const int dialogHeight = scaleForDpi(mainWindow, 180);
+        const int dialogX = ownerRect.left + std::max(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
+        const int dialogY = ownerRect.top + std::max(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
+        HWND inputDialog = CreateWindowExW(
+            WS_EX_DLGMODALFRAME, inputClassName, L"TRG Input",
+            WS_POPUP | WS_CAPTION | WS_SYSMENU,
+            dialogX, dialogY, dialogWidth, dialogHeight,
+            mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!inputDialog) {
+            appendOutput("[Input unavailable: could not create the input dialog.]\r\n");
+            return false;
+        }
+
+        EnableWindow(mainWindow, FALSE);
+        ShowWindow(inputDialog, SW_SHOWNORMAL);
+        SetForegroundWindow(inputDialog);
+        UpdateWindow(inputDialog);
+        if (inputControl) SetFocus(inputControl);
+
+        MSG dialogMessage = {};
+        while (!inputFinished) {
+            const BOOL received = GetMessageW(&dialogMessage, nullptr, 0, 0);
+            if (received <= 0) {
+                inputAccepted = false;
+                inputFinished = true;
+                if (received == 0) PostQuitMessage(static_cast<int>(dialogMessage.wParam));
+                break;
+            }
+            if (!IsDialogMessageW(inputDialog, &dialogMessage)) {
+                TranslateMessage(&dialogMessage);
+                DispatchMessageW(&dialogMessage);
+            }
+        }
+
+        if (IsWindow(inputDialog)) DestroyWindow(inputDialog);
+        inputControl = nullptr;
+        if (mainWindow && IsWindow(mainWindow)) {
+            EnableWindow(mainWindow, TRUE);
+            SetForegroundWindow(mainWindow);
+            SetFocus(mainWindow);
+        }
+        if (inputAccepted) answer = inputResult;
+        return inputAccepted;
+    }
+
+    if (!terminalInputControl || !terminalSendButton) {
+        appendOutput(prompt + "\r\n[Input unavailable: terminal input controls were not created.]\r\n");
         return false;
     }
     inputFinished = false;
