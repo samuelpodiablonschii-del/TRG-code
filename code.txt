@@ -2944,11 +2944,12 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color"
     };
+    bool sawUiDisplayCommand = false;
     for (const auto& raw : program) {
         const std::vector<std::string> tokens = tokenize(trim(raw));
         if (tokens.empty()) continue;
         const std::string command = lower(tokens[0]);
-        if (uiDisplayCommands.count(command)) libraries.standaloneUi = true;
+        if (uiDisplayCommands.count(command)) sawUiDisplayCommand = true;
         if (tokens.size() < 2 || command != "add") continue;
         const std::string second = lower(tokens[1]);
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
@@ -2993,6 +2994,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "units") libraries.units = true;
         else if (name == "style") libraries.style = true;
     }
+    if (libraries.ui && sawUiDisplayCommand) libraries.standaloneUi = true;
 }
 
 void collectTrgFiles(const std::filesystem::path& root, std::vector<std::filesystem::path>& files) {
