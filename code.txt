@@ -6613,7 +6613,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             uiTexts.push_back(std::move(text));
             continue;
         }
-        if (cmd == "button") {        if (cmd == "pixel_buffer") {
+        if (cmd == "pixel_buffer") {
             if (!uiMode || !manualMode) {
                 reportError(i + 1, "pixel_buffer requires both add (ui) and add (manual)");
                 continue;
@@ -6887,8 +6887,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             reportError(i + 1, "unknown pixel_buffer action", action);
             continue;
         }
-
-
+        if (cmd == "button") {
             if (!uiMode || tokens.size() < 3) {
                 reportError(i + 1, "use button NAME LABEL x X y Y w WIDTH h HEIGHT ( ... ) inside add (ui)");
                 continue;
@@ -9199,7 +9198,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                                    static_cast<std::size_t>(pixelBuffer.height)) continue;
                 Gdiplus::Bitmap bitmap(pixelBuffer.width, pixelBuffer.height,
                     pixelBuffer.width * static_cast<INT>(sizeof(std::uint32_t)),
-                    Gdiplus::PixelFormat32bppARGB,
+                    PixelFormat32bppARGB,
                     reinterpret_cast<BYTE*>(pixelBuffer.pixels.data()));
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
