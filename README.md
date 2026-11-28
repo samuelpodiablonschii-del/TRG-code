@@ -30,6 +30,8 @@ This creates `hello.exe`, which contains the TRG app and source program. It runs
 
 Open `TRG-Example.trg` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
 
+`TRG-ComputationalEngine.trg` is a non-interactive, loop-heavy example that performs prime and perfect-number searches, generates Fibonacci numbers, approximates pi, applies Newton's square-root method, and calculates a harmonic sum.
+
 ## Interpreter performance and asynchronous networking
 
 TRG precomputes matching block boundaries for each source body before execution. Nested control-flow blocks reuse that index, and reusable function, repeating-task, and UI-button bodies retain their own compiled block maps. This avoids repeatedly scanning large source vectors when entering the same blocks.
