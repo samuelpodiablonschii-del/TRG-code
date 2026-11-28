@@ -65,7 +65,7 @@ std::string withoutComment(const std::string& line) {
     return line;
 }
 
-bool isUiLibraryDirective(std::string line) {
+std::string addedLibraryName(std::string line) {
     line = withoutComment(line);
     trimLine(line);
     if (line.size() >= 3 &&
@@ -78,42 +78,33 @@ bool isUiLibraryDirective(std::string line) {
 
     std::size_t position = 0;
     while (position < line.size() &&
-           std::isspace(static_cast<unsigned char>(line[position]))) {
-        ++position;
-    }
-
+           std::isspace(static_cast<unsigned char>(line[position]))) ++position;
     const std::size_t commandStart = position;
     while (position < line.size()) {
         const unsigned char c = static_cast<unsigned char>(line[position]);
         if (!std::isalpha(c) && c != '_') break;
         ++position;
     }
-
-    if (lowerAscii(line.substr(commandStart, position - commandStart)) != "add") {
-        return false;
-    }
+    if (lowerAscii(line.substr(commandStart, position - commandStart)) != "add")
+        return {};
 
     while (position < line.size() &&
-           std::isspace(static_cast<unsigned char>(line[position]))) {
-        ++position;
-    }
-
-    if (position >= line.size() || line[position] != '(') {
-        return false;
-    }
+           std::isspace(static_cast<unsigned char>(line[position]))) ++position;
+    if (position >= line.size() || line[position] != '(') return {};
 
     const std::size_t close = line.find(')', position + 1);
-    if (close == std::string::npos) {
-        return false;
-    }
-
+    if (close == std::string::npos) return {};
     std::string library = line.substr(position + 1, close - position - 1);
     trimLine(library);
-    library = lowerAscii(library);
+    return lowerAscii(library);
+}
 
-    // "all" enables the UI library, but does not by itself mean the
-    // program is a graphical app. Actual UI commands are checked separately.
+bool isUiLibraryDirective(const std::string& line) {
+    const std::string library = addedLibraryName(line);
     return library == "ui" || library == "animation";
+}
+bool isAllLibraryDirective(const std::string& line) {
+    return addedLibraryName(line) == "all";
 }
 
 bool isUiDisplayCommand(std::string line) {
@@ -149,11 +140,15 @@ bool sourceUsesUi(const std::filesystem::path& sourcePath) {
     std::ifstream source(sourcePath, std::ios::binary);
     if (!source) return false;
 
+    bool allLibrariesEnabled = false;
+    bool hasUiDisplayCommands = false;
     std::string line;
     while (std::getline(source, line)) {
-        if (isUiLibraryDirective(line) || isUiDisplayCommand(line)) return true;
+        if (isUiLibraryDirective(line)) return true;
+        if (isAllLibraryDirective(line)) allLibrariesEnabled = true;
+        if (isUiDisplayCommand(line)) hasUiDisplayCommands = true;
     }
-    return false;
+    return allLibrariesEnabled && hasUiDisplayCommands;
 }
 
 void showError(const std::wstring& message) {
