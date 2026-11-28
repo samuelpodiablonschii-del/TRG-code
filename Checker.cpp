@@ -111,8 +111,38 @@ bool isUiLibraryDirective(std::string line) {
     trimLine(library);
     library = lowerAscii(library);
 
-    // Match the interpreter's scanLibraries() standalone-UI declarations.
-    return library == "ui" || library == "animation" || library == "all";
+    // "all" enables the UI library, but does not by itself mean the
+    // program is a graphical app. Actual UI commands are checked separately.
+    return library == "ui" || library == "animation";
+}
+
+bool isUiDisplayCommand(std::string line) {
+    line = withoutComment(line);
+    trimLine(line);
+    if (line.size() >= 3 &&
+        static_cast<unsigned char>(line[0]) == 0xEF &&
+        static_cast<unsigned char>(line[1]) == 0xBB &&
+        static_cast<unsigned char>(line[2]) == 0xBF) {
+        line.erase(0, 3);
+        trimLine(line);
+    }
+
+    std::size_t position = 0;
+    while (position < line.size() &&
+           std::isspace(static_cast<unsigned char>(line[position]))) ++position;
+    const std::size_t commandStart = position;
+    while (position < line.size()) {
+        const unsigned char c = static_cast<unsigned char>(line[position]);
+        if (!std::isalpha(c) && c != '_') break;
+        ++position;
+    }
+    const std::string command = lowerAscii(line.substr(commandStart, position - commandStart));
+    static const std::vector<std::string> uiCommands = {
+        "text", "button", "block", "rectangle", "circle", "image", "sprite",
+        "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
+        "plane", "3d", "set_text", "set_color"
+    };
+    return std::find(uiCommands.begin(), uiCommands.end(), command) != uiCommands.end();
 }
 
 bool sourceUsesUi(const std::filesystem::path& sourcePath) {
@@ -121,7 +151,7 @@ bool sourceUsesUi(const std::filesystem::path& sourcePath) {
 
     std::string line;
     while (std::getline(source, line)) {
-        if (isUiLibraryDirective(line)) return true;
+        if (isUiLibraryDirective(line) || isUiDisplayCommand(line)) return true;
     }
     return false;
 }
