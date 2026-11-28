@@ -2837,6 +2837,7 @@ struct LibraryState {
     bool collision = false;
     bool manual = false;
     bool ui = false;
+    bool standaloneUi = false;
     bool controls = false;
     bool network = false;
     bool ai = false;
@@ -2938,9 +2939,17 @@ void stripProjectDirectives(const std::vector<std::string>& program,
 }
 
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
+    static const std::unordered_set<std::string> uiDisplayCommands = {
+        "text", "button", "block", "rectangle", "circle", "image", "sprite",
+        "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
+        "plane", "3d", "set_text", "set_color"
+    };
     for (const auto& raw : program) {
         const std::vector<std::string> tokens = tokenize(trim(raw));
-        if (tokens.size() < 2 || lower(tokens[0]) != "add") continue;
+        if (tokens.empty()) continue;
+        const std::string command = lower(tokens[0]);
+        if (uiDisplayCommands.count(command)) libraries.standaloneUi = true;
+        if (tokens.size() < 2 || command != "add") continue;
         const std::string second = lower(tokens[1]);
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
@@ -2964,7 +2973,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "3d") libraries.threeD = true;
         else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
-        else if (name == "ui" || name == "animation") libraries.ui = true;
+        else if (name == "ui" || name == "animation") {
+            libraries.ui = true;
+            libraries.standaloneUi = true;
+        }
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
         else if (name == "ai") libraries.ai = true;
@@ -9874,8 +9886,8 @@ int runApplication(int argc, char** argv) {
     standaloneAppMode = false;
     standaloneTerminalMode = true;
 #else
-    standaloneAppMode = launchLibraries.ui;
-    standaloneTerminalMode = !launchLibraries.ui;
+    standaloneAppMode = launchLibraries.standaloneUi;
+    standaloneTerminalMode = !launchLibraries.standaloneUi;
 #endif
     previewMode = true;
     if (mainWindow) {
