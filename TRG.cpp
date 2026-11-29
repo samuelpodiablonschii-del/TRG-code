@@ -407,7 +407,89 @@ struct PhysicsBody {
 };
 
 struct AiSample { std::vector<double> inputs; double expected = 0; };
-struct AiModel { std::vector<double> weights; double bias = 0; std::vector<AiSample> samples; };
+struct AiDenseLayer {
+    std::size_t inputCount = 0;
+    std::size_t outputCount = 0;
+    // Row-major matrix: weights[output * inputCount + input].
+    std::vector<double> weights;
+    std::vector<double> biases;
+};
+struct AiModel {
+    std::vector<double> weights;
+    double bias = 0;
+    std::vector<AiSample> samples;
+    std::vector<AiDenseLayer> layers;
+};
+
+std::vector<std::vector<double>> aiForwardPass(
+    const AiModel& model, const std::vector<double>& inputs) {
+    std::vector<std::vector<double>> activations;
+    activations.push_back(inputs);
+    for (const AiDenseLayer& layer : model.layers) {
+        const std::vector<double>& previous = activations.back();
+        if (previous.size() != layer.inputCount) return {};
+        std::vector<double> current(layer.outputCount, 0.0);
+        for (std::size_t output = 0; output < layer.outputCount; ++output) {
+            double total = layer.biases[output];
+            const std::size_t row = output * layer.inputCount;
+            for (std::size_t input = 0; input < layer.inputCount; ++input)
+                total += layer.weights[row + input] * previous[input];
+            total = std::clamp(total, -30.0, 30.0);
+            current[output] = 1.0 / (1.0 + std::exp(-total));
+        }
+        activations.push_back(std::move(current));
+    }
+    return activations;
+}
+
+double aiNetworkPrediction(const AiModel& model, const std::vector<double>& inputs) {
+    const auto activations = aiForwardPass(model, inputs);
+    return activations.empty() || activations.back().empty() ? 0.0 : activations.back().front();
+}
+
+void aiTrainNetwork(AiModel& model, int epochs, double learningRate) {
+    const std::size_t layerCount = model.layers.size();
+    if (!layerCount) return;
+    for (int epoch = 0; epoch < epochs; ++epoch) {
+        for (const AiSample& sample : model.samples) {
+            const auto activations = aiForwardPass(model, sample.inputs);
+            if (activations.size() != layerCount + 1 || activations.back().size() != 1) continue;
+
+            std::vector<std::vector<double>> deltas(layerCount);
+            const double output = activations.back().front();
+            deltas.back().resize(1);
+            deltas.back()[0] = (output - sample.expected) * output * (1.0 - output);
+
+            for (std::size_t reverse = 1; reverse < layerCount; ++reverse) {
+                const std::size_t layerIndex = layerCount - 1 - reverse;
+                const AiDenseLayer& nextLayer = model.layers[layerIndex + 1];
+                const std::vector<double>& layerActivation = activations[layerIndex + 1];
+                deltas[layerIndex].resize(model.layers[layerIndex].outputCount);
+                for (std::size_t neuron = 0; neuron < model.layers[layerIndex].outputCount; ++neuron) {
+                    double propagated = 0.0;
+                    for (std::size_t next = 0; next < nextLayer.outputCount; ++next)
+                        propagated += nextLayer.weights[next * nextLayer.inputCount + neuron] * deltas[layerIndex + 1][next];
+                    const double activation = layerActivation[neuron];
+                    deltas[layerIndex][neuron] = propagated * activation * (1.0 - activation);
+                }
+            }
+
+            // Apply all gradients only after deltas are calculated from the
+            // pre-update weights, avoiding a layer-order-dependent backprop step.
+            for (std::size_t layerIndex = 0; layerIndex < layerCount; ++layerIndex) {
+                AiDenseLayer& layer = model.layers[layerIndex];
+                const std::vector<double>& previous = activations[layerIndex];
+                for (std::size_t outputIndex = 0; outputIndex < layer.outputCount; ++outputIndex) {
+                    const double delta = deltas[layerIndex][outputIndex];
+                    const std::size_t row = outputIndex * layer.inputCount;
+                    for (std::size_t inputIndex = 0; inputIndex < layer.inputCount; ++inputIndex)
+                        layer.weights[row + inputIndex] -= learningRate * delta * previous[inputIndex];
+                    layer.biases[outputIndex] -= learningRate * delta;
+                }
+            }
+        }
+    }
+}
 
 struct UserFunction {
     std::string name;
@@ -5002,7 +5084,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "ai") {
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
-            if (tokens.size() < 2) { reportError(i + 1, "use ai create, teach, train, predict, or classify"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, or classify"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "create") {
                 if (tokens.size() != 4 || !validName(tokens[2])) {
@@ -5020,7 +5102,59 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::uniform_real_distribution<double> initialWeight(-0.05, 0.05);
                 for (double& weight : model.weights) weight = initialWeight(trgRandomEngine);
                 aiModels[tokens[2]] = std::move(model);
-                appendOutput("Created AI model " + tokens[2] + " with " + tokens[3] + " inputs.\r\n");
+                appendOutput("Created AI perceptron " + tokens[2] + " with " + tokens[3] + " inputs.\r\n");
+                continue;
+            }
+            if (action == "network") {
+                if (tokens.size() != 4 || !validName(tokens[2])) {
+                    reportError(i + 1, "use ai network MODEL INPUTS;HIDDEN...;1");
+                    continue;
+                }
+                std::vector<std::size_t> topology;
+                std::stringstream topologyStream(tokens[3]);
+                std::string sizePart;
+                bool validTopology = true;
+                std::size_t totalWeights = 0;
+                while (std::getline(topologyStream, sizePart, ';')) {
+                    double value = 0;
+                    if (!parseNumber(trim(sizePart), value) || value < 1 || value > 64 ||
+                        std::floor(value) != value) {
+                        validTopology = false;
+                        break;
+                    }
+                    topology.push_back(static_cast<std::size_t>(value));
+                    if (topology.size() > 6) { validTopology = false; break; }
+                }
+                if (!validTopology || topology.size() < 2 || topology.back() != 1) {
+                    reportError(i + 1, "network topology needs 2-6 layer sizes, each 1-64, and exactly one output");
+                    continue;
+                }
+                for (std::size_t layer = 1; layer < topology.size(); ++layer) {
+                    const std::size_t connections = topology[layer - 1] * topology[layer];
+                    if (connections > 100000 - std::min<std::size_t>(totalWeights, 100000)) {
+                        validTopology = false;
+                        break;
+                    }
+                    totalWeights += connections;
+                }
+                if (!validTopology) {
+                    reportError(i + 1, "network topology exceeds the 100000-weight safety limit");
+                    continue;
+                }
+                AiModel model;
+                for (std::size_t layerIndex = 1; layerIndex < topology.size(); ++layerIndex) {
+                    AiDenseLayer layer;
+                    layer.inputCount = topology[layerIndex - 1];
+                    layer.outputCount = topology[layerIndex];
+                    layer.weights.resize(layer.inputCount * layer.outputCount);
+                    layer.biases.assign(layer.outputCount, 0.0);
+                    const double limit = std::sqrt(6.0 / static_cast<double>(layer.inputCount + layer.outputCount));
+                    std::uniform_real_distribution<double> initialWeight(-limit, limit);
+                    for (double& weight : layer.weights) weight = initialWeight(trgRandomEngine);
+                    model.layers.push_back(std::move(layer));
+                }
+                aiModels[tokens[2]] = std::move(model);
+                appendOutput("Created neural network " + tokens[2] + " with topology " + tokens[3] + ".\r\n");
                 continue;
             }
             if (action == "teach") {
@@ -5039,7 +5173,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double expected = 0;
                 AiModel& model = aiModels[tokens[2]];
-                if (!validInputs || inputValues.size() != model.weights.size() ||
+                const std::size_t requiredInputs = model.layers.empty()
+                    ? model.weights.size() : model.layers.front().inputCount;
+                if (!validInputs || inputValues.size() != requiredInputs ||
                     !parseNumber(tokens[4], expected) || (expected != 0.0 && expected != 1.0)) {
                     reportError(i + 1, "AI examples need the correct number of semicolon-separated inputs and an output of 0 or 1");
                     continue;
@@ -5062,17 +5198,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "training needs examples, 1-100000 epochs, and a learning rate above 0 and at most 1");
                     continue;
                 }
-                for (int epoch = 0; epoch < static_cast<int>(epochsValue); ++epoch) {
-                    for (const AiSample& sample : model.samples) {
-                        double total = model.bias;
-                        for (std::size_t index = 0; index < model.weights.size(); ++index)
-                            total += model.weights[index] * sample.inputs[index];
-                        total = std::clamp(total, -30.0, 30.0);
-                        const double prediction = 1.0 / (1.0 + std::exp(-total));
-                        const double error = prediction - sample.expected;
-                        for (std::size_t index = 0; index < model.weights.size(); ++index)
-                            model.weights[index] -= learningRate * error * sample.inputs[index];
-                        model.bias -= learningRate * error;
+                if (!model.layers.empty()) {
+                    aiTrainNetwork(model, static_cast<int>(epochsValue), learningRate);
+                } else {
+                    for (int epoch = 0; epoch < static_cast<int>(epochsValue); ++epoch) {
+                        for (const AiSample& sample : model.samples) {
+                            double total = model.bias;
+                            for (std::size_t index = 0; index < model.weights.size(); ++index)
+                                total += model.weights[index] * sample.inputs[index];
+                            total = std::clamp(total, -30.0, 30.0);
+                            const double prediction = 1.0 / (1.0 + std::exp(-total));
+                            const double error = prediction - sample.expected;
+                            for (std::size_t index = 0; index < model.weights.size(); ++index)
+                                model.weights[index] -= learningRate * error * sample.inputs[index];
+                            model.bias -= learningRate * error;
+                        }
                     }
                 }
                 appendOutput("Trained " + tokens[2] + " using " + std::to_string(model.samples.size()) +
@@ -5094,15 +5234,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!parseNumber(trim(inputPart), value) || !std::isfinite(value)) { validInputs = false; break; }
                     inputValues.push_back(value);
                 }
-                if (!validInputs || inputValues.size() != model.weights.size()) {
+                const std::size_t requiredInputs = model.layers.empty()
+                    ? model.weights.size() : model.layers.front().inputCount;
+                if (!validInputs || inputValues.size() != requiredInputs) {
                     reportError(i + 1, "AI input count does not match the model");
                     continue;
                 }
-                double total = model.bias;
-                for (std::size_t index = 0; index < model.weights.size(); ++index)
-                    total += model.weights[index] * inputValues[index];
-                total = std::clamp(total, -30.0, 30.0);
-                const double prediction = 1.0 / (1.0 + std::exp(-total));
+                double prediction = 0.0;
+                if (!model.layers.empty()) {
+                    prediction = aiNetworkPrediction(model, inputValues);
+                } else {
+                    double total = model.bias;
+                    for (std::size_t index = 0; index < model.weights.size(); ++index)
+                        total += model.weights[index] * inputValues[index];
+                    total = std::clamp(total, -30.0, 30.0);
+                    prediction = 1.0 / (1.0 + std::exp(-total));
+                }
                 if (action == "predict") {
                     variables[tokens[4]] = prediction;
                     types[tokens[4]] = "num";
@@ -5112,7 +5259,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 continue;
             }
-            reportError(i + 1, "unknown AI action; use create, teach, train, predict, or classify", action);
+            reportError(i + 1, "unknown AI action; use create, network, teach, train, predict, or classify", action);
             continue;
         }
 
