@@ -4908,7 +4908,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             styleEnabled = styleEnabled || moduleLibraries.style;
             physicsEnabled = physicsEnabled || moduleLibraries.physics;
             threeDEnabled = threeDEnabled || moduleLibraries.threeD;
-            bouncyBallsEnabled = bouncyBallsEnabled || moduleLibraries.bouncyballs;
 
             bool moduleThrew = false;
             std::string moduleException;
