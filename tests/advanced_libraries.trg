@@ -1,4 +1,5 @@
-// Regression tests for TRG's binary, regex, and compression libraries.
+// Regression tests for TRG's binary, regex, compression, and AI libraries.
+add (ai)
 add (binary)
 add (regex)
 add (compression)
@@ -37,3 +38,17 @@ say "regex_position=" regex_position
 say "replaced=" replaced_text
 say "restored=" restored
 say "TRG_ADVANCED_LIBRARIES_PASSED"
+
+ai network logic_net 2;4;1
+ai teach logic_net 0;0 0
+ai teach logic_net 0;1 1
+ai teach logic_net 1;0 1
+ai teach logic_net 1;1 1
+ai train logic_net 6000 0.4
+ai classify logic_net 0;1 or_result
+ai classify logic_net 0;0 zero_result
+if or_result = true (
+    if zero_result = false (
+        say "TRG_AI_NETWORK_PASSED"
+    )
+)
