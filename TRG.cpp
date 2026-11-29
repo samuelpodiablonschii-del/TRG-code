@@ -499,6 +499,7 @@ struct UserFunction {
     std::shared_ptr<ProgramBlockIndex> blockIndex;
     std::unordered_set<std::string> declaredLocals;
     std::shared_ptr<TrgFunctionClosure> closure;
+    std::string modulePrefix;
 };
 
 struct UiBlock {
@@ -642,6 +643,14 @@ struct UiStyle {
 struct UiGroup { std::string name; bool visible = false; std::string parent = "default"; };
 
 using Defaults = std::unordered_map<std::string, std::string>;
+
+struct TrgModuleExportState {
+    std::unordered_set<std::string> values;
+    std::unordered_set<std::string> functions;
+};
+thread_local TrgModuleExportState* activeModuleExportState = nullptr;
+thread_local std::unordered_set<std::string> activeModulePaths;
+std::unordered_map<std::string, std::unordered_set<std::string>> trgModuleFunctionExports;
 
 std::unordered_map<std::string, UserFunction> userFunctions;
 std::vector<UiBlock> uiBlocks;
@@ -4151,8 +4160,29 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         auto ufIt = userFunctions.find(cmd);
+        if (ufIt == userFunctions.end() && !trgCallStack.empty()) {
+            const std::string& callingFunction = trgCallStack.back().functionName;
+            const std::size_t namespaceSeparator = callingFunction.find('.');
+            if (namespaceSeparator != std::string::npos) {
+                const std::string namespaceName = callingFunction.substr(0, namespaceSeparator);
+                ufIt = userFunctions.find(namespaceName + "." + cmd);
+            }
+        }
         if (ufIt != userFunctions.end()) {
             const UserFunction uf = ufIt->second;
+            if (!uf.modulePrefix.empty() && cmd.find('.') != std::string::npos) {
+                const std::string callerNamespace = trgCallStack.empty()
+                    ? std::string()
+                    : trgCallStack.back().functionName.substr(0, trgCallStack.back().functionName.find('.'));
+                const auto exports = trgModuleFunctionExports.find(uf.modulePrefix);
+                const std::string memberName = cmd.substr(cmd.find('.') + 1);
+                const bool isExported = exports != trgModuleFunctionExports.end() &&
+                    exports->second.count(memberName) != 0;
+                if (!isExported && callerNamespace != uf.modulePrefix) {
+                    reportError(i + 1, "module member is private", cmd);
+                    continue;
+                }
+            }
             if (trgCallStack.size() >= MaximumFunctionCallDepth) {
                 reportError(i + 1, "maximum function call depth exceeded (limit 128)", uf.name);
                 continue;
@@ -4813,6 +4843,143 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
+        if (cmd == "import") {
+            if (tokens.size() != 4 || lower(tokens[2]) != "as" || !validName(tokens[3])) {
+                reportError(i + 1, "use import \"file.trg\" as MODULE_ALIAS");
+                continue;
+            }
+            const std::string alias = lower(tokens[3]);
+            if (variables.count(tokens[3]) || trgModuleFunctionExports.count(alias)) {
+                reportError(i + 1, "module alias is already in use", alias);
+                continue;
+            }
+            bool pathValid = false;
+            const std::filesystem::path modulePath = projectExistingFile(valueFor(tokens[1], variables), pathValid);
+            if (!pathValid) {
+                reportError(i + 1, "module path must exist inside the TRG project folder", tokens[1]);
+                continue;
+            }
+            const std::string moduleKey = lower(canonicalProjectPath(modulePath).u8string());
+            if (activeModulePaths.count(moduleKey)) {
+                reportError(i + 1, "cyclic module import detected", modulePath.u8string());
+                continue;
+            }
+            std::ifstream moduleFile(modulePath, std::ios::binary);
+            if (!moduleFile) {
+                reportError(i + 1, "could not open module", modulePath.u8string());
+                continue;
+            }
+            const std::vector<std::string> rawModuleProgram = readProgram(moduleFile);
+            std::vector<std::string> moduleProgram, ignoredGlobals, ignoredConnects;
+            stripProjectDirectives(rawModuleProgram, moduleProgram, ignoredGlobals, ignoredConnects, false);
+
+            auto savedFunctions = std::move(userFunctions);
+            userFunctions.clear();
+            TrgModuleExportState moduleExports;
+            TrgModuleExportState* previousExportState = activeModuleExportState;
+            activeModuleExportState = &moduleExports;
+            activeModulePaths.insert(moduleKey);
+            Vars moduleVariables;
+            Types moduleTypes;
+            Defaults moduleDefaults;
+            Flow moduleFlow;
+            const std::size_t errorsBeforeModule = errorCount;
+            LibraryState moduleLibraries;
+            scanLibraries(moduleProgram, moduleLibraries);
+
+            filesEnabled = filesEnabled || moduleLibraries.files;
+            jsonEnabled = jsonEnabled || moduleLibraries.json;
+            databaseEnabled = databaseEnabled || moduleLibraries.database;
+            webEnabled = webEnabled || moduleLibraries.web;
+            collisionEnabled = collisionEnabled || moduleLibraries.collision;
+            networkEnabled = networkEnabled || moduleLibraries.network;
+            aiEnabled = aiEnabled || moduleLibraries.ai;
+            mathEnabled = mathEnabled || moduleLibraries.math;
+            binaryEnabled = binaryEnabled || moduleLibraries.binary;
+            regexEnabled = regexEnabled || moduleLibraries.regex;
+            compressionEnabled = compressionEnabled || moduleLibraries.compression;
+            powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+            raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
+            accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
+            timeEnabled = timeEnabled || moduleLibraries.time;
+            convertEnabled = convertEnabled || moduleLibraries.convert;
+            statsEnabled = statsEnabled || moduleLibraries.stats;
+            unitsEnabled = unitsEnabled || moduleLibraries.units;
+            styleEnabled = styleEnabled || moduleLibraries.style;
+            physicsEnabled = physicsEnabled || moduleLibraries.physics;
+            threeDEnabled = threeDEnabled || moduleLibraries.threeD;
+            bouncyBallsEnabled = bouncyBallsEnabled || moduleLibraries.bouncyballs;
+
+            bool moduleThrew = false;
+            std::string moduleException;
+            try {
+                registerFunctions(moduleProgram, false);
+                executeBlock(moduleProgram, 0, moduleProgram.size(), moduleVariables, moduleTypes,
+                             moduleDefaults, moduleFlow, moduleLibraries.manual, moduleLibraries.ui);
+            } catch (const std::exception& error) {
+                moduleThrew = true;
+                moduleException = error.what();
+            }
+
+            auto moduleFunctions = std::move(userFunctions);
+            userFunctions = std::move(savedFunctions);
+            activeModuleExportState = previousExportState;
+            activeModulePaths.erase(moduleKey);
+
+            if (moduleThrew) {
+                reportError(i + 1, "module initialization failed: " + moduleException, alias);
+                continue;
+            }
+            if (errorCount != errorsBeforeModule) {
+                reportError(i + 1, "module initialization reported errors", alias);
+                continue;
+            }
+
+            auto moduleClosure = std::make_shared<TrgFunctionClosure>();
+            moduleClosure->values = moduleVariables;
+            moduleClosure->types = moduleTypes;
+            auto exportedDictionary = std::make_shared<DictionaryData>();
+            for (const std::string& valueName : moduleExports.values) {
+                const auto value = moduleVariables.find(valueName);
+                if (value == moduleVariables.end()) {
+                    reportError(i + 1, "exported module variable was not defined", valueName);
+                    continue;
+                }
+                exportedDictionary->values[valueName] = value->second;
+            }
+
+            std::unordered_set<std::string> exportedFunctions;
+            for (const std::string& functionName : moduleExports.functions) {
+                const auto found = moduleFunctions.find(functionName);
+                if (found == moduleFunctions.end()) {
+                    reportError(i + 1, "exported module function was not defined", functionName);
+                    continue;
+                }
+                exportedFunctions.insert(functionName);
+            }
+
+            for (auto& entry : moduleFunctions) {
+                if (entry.first.find('.') != std::string::npos) continue;
+                UserFunction function = entry.second;
+                function.modulePrefix = alias;
+                function.name = alias + "." + entry.first;
+                if (!function.closure) function.closure = moduleClosure;
+                else {
+                    for (const auto& value : moduleVariables) function.closure->values[value.first] = value.second;
+                    for (const auto& type : moduleTypes) function.closure->types[type.first] = type.second;
+                }
+                userFunctions[alias + "." + entry.first] = std::move(function);
+            }
+
+            trgModuleFunctionExports[alias] = std::move(exportedFunctions);
+            variables[tokens[3]] = exportedDictionary;
+            types[tokens[3]] = "dictionary";
+            appendOutput("Imported module " + alias + " from " + modulePath.filename().u8string() +
+                         " with " + std::to_string(moduleExports.values.size() +
+                         moduleExports.functions.size()) + " exported member(s).\r\n");
+            continue;
+        }
+
         if (cmd == "run") {
             std::string target = parenContent(line);
             if (target.empty() && tokens.size() >= 2) {
@@ -6833,6 +7000,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else {
                 reportError(i + 1, "unknown test action", action);
             }
+            continue;
+        }
+
+        if (cmd == "export") {
+            if (!activeModuleExportState || tokens.size() != 2 || !validName(tokens[1])) {
+                reportError(i + 1, "export NAME is only valid inside an imported module");
+                continue;
+            }
+            const std::string name = lower(tokens[1]);
+            if (userFunctions.count(name)) activeModuleExportState->functions.insert(name);
+            else if (variables.count(tokens[1])) activeModuleExportState->values.insert(tokens[1]);
+            else reportError(i + 1, "cannot export an undefined module member", tokens[1]);
             continue;
         }
 
@@ -10775,6 +10954,9 @@ void executeProgram(const std::vector<std::string>& program) {
     errorCount = 0;
     trgTestRunner = {};
     trgTryDepth = 0;
+    trgModuleFunctionExports.clear();
+    activeModulePaths.clear();
+    activeModuleExportState = nullptr;
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
@@ -10905,7 +11087,7 @@ void applyEditorSyntaxHighlighting() {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
-        L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",
+        L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
         L"stack",L"queue",L"stack_push",L"stack_pop",L"stack_peek",
         L"queue_enqueue",L"queue_dequeue",L"queue_peek",
