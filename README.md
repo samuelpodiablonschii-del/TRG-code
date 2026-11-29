@@ -910,3 +910,32 @@ python3 tests/run-tests.py
 ```
 
 The runner builds a separate console-mode test executable from `TRG.cpp`, runs each marked regression script, checks for its expected pass marker, and fails the process if a script reports an interpreter error. It is also run automatically by the **TRG language regression tests** GitHub Actions workflow on changes to the interpreter or tests. The test executable is kept in `.test-build/` and is not the desktop application.
+
+
+## Android library
+
+Use `add (android)` in Android TRG Studio to enable the JNI-backed Android library.
+
+```trg
+add (android)
+android_apps
+android_installed "com.example.app" installed
+if installed (
+    android_open "com.example.app"
+)
+android_notification "TRG" "Program started"
+android_popup "TRG" "Hello from Android"
+android_text "Message from TRG"
+android_device device
+android_battery battery
+say device
+say "Battery:" battery
+```
+
+Commands: `android_apps`, `android_installed PACKAGE RESULT`, `android_open PACKAGE`, `android_uninstall PACKAGE`, `android_install`, `android_settings PACKAGE`, `android_manage PACKAGE`, `android_notification TITLE MESSAGE`, `android_popup TITLE MESSAGE`, `android_text MESSAGE`, `android_monitor`, `android_foreground RESULT`, `android_events RESULT`, `android_device RESULT`, `android_battery RESULT`, and `android_close` / `android_terminate` (closes TRG Studio itself).
+
+App installation and removal always use Android's system picker, installer, or uninstaller and require user confirmation. `android_monitor` opens Usage Access settings; foreground history and recent events are available only after the user grants that special access. Ordinary Android apps cannot silently force-stop other apps or inject touches into unrelated apps. App discovery is limited to launcher-visible packages.
+
+### Mobile run preview
+
+The Studio toolbar is now inside the editor screen and disappears when a program runs. The run screen renders only the program's actual TRG UI (if it creates UI elements) and its text output; it does not draw the editor toolbar or a duplicate IDE surface.
