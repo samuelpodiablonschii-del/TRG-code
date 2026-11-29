@@ -34,7 +34,9 @@ Open `TRG-Example.trg` from your Desktop for a clickable tour. Each button expla
 
 ## Interpreter performance and asynchronous networking
 
-TRG precomputes matching block boundaries for each source body before execution. Nested control-flow blocks reuse that index, and reusable function, repeating-task, and UI-button bodies retain their own compiled block maps. This avoids repeatedly scanning large source vectors when entering the same blocks.
+TRG precomputes matching block boundaries for each source body before execution. The same index now caches trimmed source lines and tokenized instructions, so normal execution reuses parsed tokens instead of tokenizing a line again every time a loop reaches it. Dynamic code variables are still expanded and tokenized at runtime. Function-local names, parameters, and for-each iterator names are also collected when a function is registered rather than rescanned on each call. These are interpreter optimizations, not native compilation; the next performance stage is a bytecode instruction stream and compiled expression evaluator.
+
+The larger runtime work is tracked in [TRG-ENGINE-ROADMAP.md](TRG-ENGINE-ROADMAP.md). It covers modules and namespaces, opt-in static type checking, contiguous numeric arrays, portable asynchronous networking, SQLite, platform abstraction, and a consistent Studio design system.
 
 For network operations, the existing `http_get` and `http_post` commands remain synchronous for compatibility. Use `http_get_async` or `http_post_async` to queue a request on TRG's small worker pool without blocking the interpreter's UI/update thread:
 
