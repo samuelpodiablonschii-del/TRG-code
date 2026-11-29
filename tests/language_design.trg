@@ -104,4 +104,32 @@ else (
     say "ERROR struct declaration failed"
 )
 
+// Recoverable runtime errors should not abort the containing program or count as unhandled.
+num recovery_result = 0
+try (
+    unknown_recovery_probe_command
+    recovery_result = 99
+)
+catch caught_error (
+    recovery_result = 7
+    if caught_error = "" (
+        say "ERROR try/catch did not expose the error message"
+    )
+)
+if recovery_result = 7 (
+    say "TRG_TRY_CATCH_RECOVERY_PASSED"
+)
+else (
+    say "ERROR try/catch did not recover"
+)
+
+try (
+    throw "intentional test exception"
+)
+catch thrown_message (
+    if thrown_message = "intentional test exception" (
+        say "TRG_THROW_CATCH_PASSED"
+    )
+)
+
 say "TRG_LANGUAGE_DESIGN_PASSED"
