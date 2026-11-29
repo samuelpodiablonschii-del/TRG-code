@@ -39,4 +39,71 @@ if player_label = "player=Ada" (
         say "TRG_STRING_INTERPOLATION_PASSED"
     )
 )
+list numbers = 5, 2, 5, 1, 2
+sort numbers asc
+unique numbers
+join numbers "," unique_numbers
+if unique_numbers = "1,2,5" (
+    say "TRG_SORT_UNIQUE_PASSED"
+)
+reverse numbers
+get numbers 0 highest
+if highest = 5 (
+    say "TRG_REVERSE_PASSED"
+)
+
+stack history
+stack_push history "first"
+stack_push history "second"
+stack_peek history latest
+stack_pop history removed
+if latest = "second" (
+    if removed = "second" (
+        say "TRG_STACK_PASSED"
+    )
+)
+
+queue tasks
+queue_enqueue tasks "one"
+queue_enqueue tasks "two"
+queue_peek tasks next_task
+queue_dequeue tasks completed_task
+if next_task = "one" (
+    if completed_task = "one" (
+        say "TRG_QUEUE_PASSED"
+    )
+)
+
+set_create names
+set_add names "Ada"
+set_add names "Grace"
+set_add names "Ada"
+set_has names "Grace" has_grace
+set_count names names_count
+if has_grace = true (
+    if names_count = 2 (
+        say "TRG_SET_PASSED"
+    )
+)
+
+define double_value item (
+    return item * 2
+)
+map numbers double_value doubled
+join doubled "," doubled_text
+if doubled_text = "2,4,10" (
+    say "TRG_MAP_PASSED"
+)
+define is_large item (
+    if item > 3 (
+        return true
+    )
+    return false
+)
+filter numbers is_large large_values
+length large_values large_count
+if large_count = 1 (
+    say "TRG_FILTER_PASSED"
+)
+
 say "TRG_FEATURE_TESTS_PASSED"
