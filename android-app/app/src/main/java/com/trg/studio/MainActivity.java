@@ -10,6 +10,7 @@ import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 import android.os.BatteryManager;
@@ -1423,6 +1424,175 @@ sourceText = exampleSource;
         }
     }
 
+
+    private static String decodeAndroidArgument(String value) {
+        return Uri.decode(value == null ? "" : value);
+    }
+
+    private boolean hasUsageAccess() {
+        try {
+            AppOpsManager appOps = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            return appOps != null && appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        } catch (Exception ignored) { return false; }
+    }
+
+    public String queryTrgAndroid(String query) {
+        if (query == null) return "";
+        String[] parts = query.split("\\\\|", -1);
+        String operation = parts.length == 0 ? "" : parts[0];
+        String argument = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
+        try {
+            if ("apps".equals(operation)) {
+                Intent launcher = new Intent(Intent.ACTION_MAIN);
+                launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> apps = getPackageManager().queryIntentActivities(launcher, 0);
+                java.util.Collections.sort(apps, (a, b) ->
+                        String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(
+                                String.valueOf(b.loadLabel(getPackageManager()))));
+                StringBuilder result = new StringBuilder();
+                HashSet<String> seen = new HashSet<>();
+                for (ResolveInfo app : apps) {
+                    String packageName = app.activityInfo == null ? "" : app.activityInfo.packageName;
+                    if (packageName.isEmpty() || !seen.add(packageName)) continue;
+                    if (result.length() > 0) result.append("\\n");
+                    result.append(app.loadLabel(getPackageManager())).append("  [").append(packageName).append("]");
+                }
+                return result.toString();
+            }
+            if ("installed".equals(operation))
+                return getPackageManager().getLaunchIntentForPackage(argument) != null ? "true" : "false";
+            if ("device".equals(operation))
+                return Build.MANUFACTURER + " " + Build.MODEL + " | Android " + Build.VERSION.RELEASE +
+                        " | API " + Build.VERSION.SDK_INT;
+            if ("battery".equals(operation)) {
+                BatteryManager battery = (BatteryManager) getSystemService(BATTERY_SERVICE);
+                return battery == null ? "-1" : String.valueOf(
+                        battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+            }
+            if ("foreground".equals(operation) || "events".equals(operation)) {
+                if (!hasUsageAccess()) return "Usage Access not granted. Run android_monitor first.";
+                UsageStatsManager usage = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+                if (usage == null) return "";
+                long now = System.currentTimeMillis();
+                UsageEvents events = usage.queryEvents(now - 5 * 60 * 1000L, now);
+                UsageEvents.Event event = new UsageEvents.Event();
+                String foreground = "";
+                StringBuilder result = new StringBuilder();
+                while (events != null && events.hasNextEvent()) {
+                    events.getNextEvent(event);
+                    int type = event.getEventType();
+                    boolean opened = type == UsageEvents.Event.MOVE_TO_FOREGROUND;
+                    boolean closed = type == UsageEvents.Event.MOVE_TO_BACKGROUND;
+                    if (opened) foreground = event.getPackageName();
+                    if ("events".equals(operation) && (opened || closed)) {
+                        if (result.length() > 0) result.append("\\n");
+                        result.append(event.getPackageName()).append(opened ? " opened" : " closed");
+                    }
+                }
+                return "foreground".equals(operation) ? foreground : result.toString();
+            }
+        } catch (Exception exception) { return "ERROR: " + exception.getMessage(); }
+        return "";
+    }
+
+    private void postAndroidNotification(String title, String message) {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        String channelId = "trg_script_notifications";
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(channelId, "TRG notifications",
+                    NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, channelId) : new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title)
+                .setContentText(message).setAutoCancel(true);
+        manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+    }
+
+    private void handleAndroidAction(String payload) {
+        String[] parts = payload.split("\\\\|", -1);
+        String operation = parts.length > 0 ? parts[0] : "";
+        String first = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
+        String second = parts.length > 2 ? decodeAndroidArgument(parts[2]) : "";
+        try {
+            switch (operation) {
+                case "open": {
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(first);
+                    if (launch == null) Toast.makeText(this, "App not found or not launchable: " + first,
+                            Toast.LENGTH_LONG).show();
+                    else { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); }
+                    break;
+                }
+                case "notification":
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != PackageManager.PERMISSION_GRANTED) {
+                        pendingAndroidNotificationTitle = first;
+                        pendingAndroidNotificationMessage = second;
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQUEST_POST_NOTIFICATIONS);
+                        Toast.makeText(this, "Allow notifications, then run the command again.",
+                                Toast.LENGTH_LONG).show();
+                    } else postAndroidNotification(first, second);
+                    break;
+                case "popup":
+                    new AlertDialog.Builder(this).setTitle(first).setMessage(second)
+                            .setPositiveButton("OK", null).show();
+                    break;
+                case "text":
+                    Toast.makeText(this, first, Toast.LENGTH_LONG).show();
+                    break;
+                case "install": {
+                    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    picker.setType("application/vnd.android.package-archive");
+                    startActivityForResult(picker, REQUEST_INSTALL_APK);
+                    break;
+                }
+                case "uninstall":
+                    if (!first.isEmpty()) startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + first)));
+                    break;
+                case "settings":
+                case "manage":
+                    if (!first.isEmpty()) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + first)));
+                    break;
+                case "usage_access":
+                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                    break;
+                case "close":
+                    if (programPreviewDialog != null) programPreviewDialog.dismiss();
+                    finish();
+                    break;
+                default:
+                    Toast.makeText(this, "Unknown Android operation: " + operation, Toast.LENGTH_SHORT).show();
+                    break;
+            }
+        } catch (Exception exception) {
+            Toast.makeText(this, "Android operation failed: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean hasRenderableOutput(JSONObject state) {
+        return (state.optJSONArray("blocks") != null && state.optJSONArray("blocks").length() > 0) ||
+                (state.optJSONArray("sprites") != null && state.optJSONArray("sprites").length() > 0) ||
+                (state.optJSONArray("buttons") != null && state.optJSONArray("buttons").length() > 0) ||
+                (state.optJSONArray("texts") != null && state.optJSONArray("texts").length() > 0) ||
+                (state.optJSONArray("models") != null && state.optJSONArray("models").length() > 0) ||
+                (state.optJSONArray("pixel_buffers") != null && state.optJSONArray("pixel_buffers").length() > 0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_POST_NOTIFICATIONS && grantResults.length > 0 &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            postAndroidNotification(pendingAndroidNotificationTitle, pendingAndroidNotificationMessage);
+            pendingAndroidNotificationTitle = "";
+            pendingAndroidNotificationMessage = "";
+        }
+    }
+
     public String requestTrgInput(String prompt) {
         CountDownLatch completed = new CountDownLatch(1);
         String[] answer = new String[1];
@@ -1483,6 +1653,16 @@ sourceText = exampleSource;
         if (requestCode == REQUEST_IMPORT) importDocument(uri);
         else if (requestCode == REQUEST_EXPORT) saveSource(uri);
         else if (requestCode == REQUEST_PACKAGE) savePackage(uri);
+        else if (requestCode == REQUEST_INSTALL_APK) {
+            Intent installer = new Intent(Intent.ACTION_VIEW);
+            installer.setDataAndType(uri, "application/vnd.android.package-archive");
+            installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try { startActivity(installer); }
+            catch (Exception exception) {
+                Toast.makeText(this, "Could not open Android's package installer: " + exception.getMessage(),
+                        Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void importDocument(Uri uri) {
