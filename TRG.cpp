@@ -307,6 +307,11 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
+struct TrgFunctionClosure {
+    Vars values;
+    Types types;
+};
+
 struct Flow {
     bool broke = false;
     bool continued = false;
@@ -411,6 +416,7 @@ struct UserFunction {
     std::size_t sourceLine = 0;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
     std::unordered_set<std::string> declaredLocals;
+    std::shared_ptr<TrgFunctionClosure> closure;
 };
 
 struct UiBlock {
@@ -1769,6 +1775,8 @@ public:
                 header=="else" || header.rfind("else ",0)==0 ||
                 header=="try" || header.rfind("try ",0)==0 ||
                 header=="catch" || header.rfind("catch ",0)==0 ||
+                   header.rfind("lambda ",0)==0 ||
+                header.rfind("lambda ",0)==0 ||
                 header=="loop" || header.rfind("loop ",0)==0 ||
                 header=="every" || header.rfind("every ",0)==0 ||
                 header=="group" || header.rfind("group ",0)==0 ||
@@ -1824,6 +1832,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                    header=="else" || header.rfind("else ",0)==0 ||
                    header=="try" || header.rfind("try ",0)==0 ||
                    header=="catch" || header.rfind("catch ",0)==0 ||
+                   header.rfind("lambda ",0)==0 ||
                    header=="loop" || header.rfind("loop ",0)==0 ||
                    header=="every" || header.rfind("every ",0)==0 ||
                    header=="group" || header.rfind("group ",0)==0 ||
@@ -4054,7 +4063,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         
         auto ufIt = userFunctions.find(cmd);
         if (ufIt != userFunctions.end()) {
-            const auto& uf = ufIt->second;
+            const UserFunction uf = ufIt->second;
             if (trgCallStack.size() >= MaximumFunctionCallDepth) {
                 reportError(i + 1, "maximum function call depth exceeded (limit 128)", uf.name);
                 continue;
@@ -4089,6 +4098,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (outerType != scope->outerTypes.end()) lexicalTypes[localName] = outerType->second;
                     else lexicalTypes.erase(localName);
                 }
+            }
+            if (uf.closure) {
+                for (const auto& item : uf.closure->values) lexicalVariables[item.first] = item.second;
+                for (const auto& item : uf.closure->types) lexicalTypes[item.first] = item.second;
             }
 
             TrgFunctionScopeFrame functionScope;
@@ -4144,6 +4157,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto propagateOuterValue = [&](const std::string& name,
                                                const VariableValue& value,
                                                const std::string* valueType) {
+                    if (uf.closure && uf.closure->values.count(name)) {
+                        uf.closure->values[name] = value;
+                        if (valueType) uf.closure->types[name] = *valueType;
+                        else uf.closure->types.erase(name);
+                        return;
+                    }
                     for (std::size_t scopeIndex = trgFunctionScopes.size(); scopeIndex > 1; --scopeIndex) {
                         TrgFunctionScopeFrame& parentScope = trgFunctionScopes[scopeIndex - 2];
                         if (!parentScope.localNames.count(name)) continue;
@@ -4190,6 +4209,77 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             continue;
         }
+        if (cmd == "function") {
+            if (tokens.size() != 4 || !validName(tokens[1]) || tokens[2] != "=") {
+                reportError(i + 1, "use function ALIAS = FUNCTION_NAME");
+                continue;
+            }
+            const std::string originalName = lower(valueFor(tokens[3], variables));
+            const auto original = userFunctions.find(originalName);
+            if (original == userFunctions.end()) {
+                reportError(i + 1, "function source was not found", originalName);
+                continue;
+            }
+            UserFunction alias = original->second;
+            alias.name = tokens[1];
+            if (!alias.closure) {
+                alias.closure = std::make_shared<TrgFunctionClosure>();
+                alias.closure->values = variables;
+                alias.closure->types = types;
+            }
+            const std::string aliasName = lower(tokens[1]);
+            userFunctions[aliasName] = std::move(alias);
+            variables[tokens[1]] = aliasName;
+            types[tokens[1]] = "function";
+            continue;
+        }
+
+        if (cmd == "lambda") {
+            if (tokens.size() < 3 || !validName(tokens[1])) {
+                reportError(i + 1, "use lambda NAME PARAMETER... (");
+                continue;
+            }
+            const std::string functionName = lower(tokens[1]);
+            if (userFunctions.count(functionName)) {
+                reportError(i + 1, "function name already exists", tokens[1]);
+                continue;
+            }
+            std::size_t open = 0, close = 0;
+            if (!findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "lambda needs a code block");
+                continue;
+            }
+            const std::size_t headerSpace = line.find_first_of(" \t");
+            if (headerSpace == std::string::npos) {
+                reportError(i + 1, "lambda needs a name and parameter list");
+                i = close;
+                continue;
+            }
+            std::vector<std::string> lambdaProgram;
+            lambdaProgram.reserve(close - open + 1);
+            lambdaProgram.push_back("define" + line.substr(headerSpace));
+            for (std::size_t bodyLine = open + 1; bodyLine < close; ++bodyLine)
+                lambdaProgram.push_back(program[bodyLine]);
+            lambdaProgram.push_back(")");
+            registerFunctions(lambdaProgram, false);
+            const auto created = userFunctions.find(functionName);
+            if (created == userFunctions.end()) {
+                reportError(i + 1, "could not register lambda", tokens[1]);
+                i = close;
+                continue;
+            }
+            UserFunction callable = created->second;
+            callable.name = tokens[1];
+            callable.closure = std::make_shared<TrgFunctionClosure>();
+            callable.closure->values = variables;
+            callable.closure->types = types;
+            userFunctions[functionName] = std::move(callable);
+            variables[tokens[1]] = functionName;
+            types[tokens[1]] = "function";
+            i = close;
+            continue;
+        }
+
         if (cmd == "define") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) {
@@ -10539,7 +10629,7 @@ void applyEditorSyntaxHighlighting() {
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
-        L"function",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
+        L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"say",L"print",L"ask",L"random",L"add",L"create",L"run",L"json",L"database",L"table",
         L"query",L"sql",L"read_file",L"write_file",L"append_file",L"file_exists",L"delete_file",
         L"push",L"insert",L"get",L"set",L"remove",L"pop",L"join",L"split",L"upper",L"lower",
