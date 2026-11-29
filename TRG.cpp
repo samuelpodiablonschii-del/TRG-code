@@ -42,6 +42,7 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+#include <oleacc.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
 #endif
@@ -6561,6 +6562,68 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                 }
             } catch (const std::exception& error) { reportError(i + 1, error.what(), tokens[1]); }
+            continue;
+        }
+
+        if (cmd == "accessibility") {
+            if (!accessibilityEnabled) { reportError(i + 1, "enable accessibility with add (accessibility)"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use accessibility focused RESULT | value RESULT | set_text VALUE | activate"); continue; }
+            const std::string operation = lower(tokens[1]);
+#ifdef _WIN32
+            if (operation == "focused" || operation == "value" || operation == "set_text" || operation == "activate") {
+                if ((operation == "focused" || operation == "value") && (tokens.size()!=3 || !validName(tokens[2]))) { reportError(i+1,"use accessibility focused|value RESULT"); continue; }
+                if ((operation == "set_text" && tokens.size()!=3) || (operation == "activate" && tokens.size()!=2)) { reportError(i+1,"use accessibility set_text VALUE or accessibility activate"); continue; }
+                HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+                const bool uninitialize = SUCCEEDED(initialized);
+                if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) { reportError(i+1,"could not initialize Windows accessibility APIs"); continue; }
+                GUITHREADINFO gui{}; gui.cbSize = sizeof(gui);
+                HWND foreground = GetForegroundWindow();
+                DWORD threadId = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+                HWND focused = GetGUIThreadInfo(threadId, &gui) ? gui.hwndFocus : nullptr;
+                if (!focused) focused = foreground;
+                IAccessible* accessible = nullptr;
+                HRESULT result = focused ? AccessibleObjectFromWindow(focused, OBJID_CLIENT, IID_IAccessible, reinterpret_cast<void**>(&accessible)) : E_FAIL;
+                if (FAILED(result) && focused) result = AccessibleObjectFromWindow(GetAncestor(focused, GA_ROOT), OBJID_CLIENT, IID_IAccessible, reinterpret_cast<void**>(&accessible));
+                if (FAILED(result) || !accessible) {
+                    if (uninitialize) CoUninitialize();
+                    reportError(i+1,"Windows did not expose an accessible focused control"); continue;
+                }
+                VARIANT child; VariantInit(&child); child.vt=VT_I4; child.lVal=CHILDID_SELF;
+                if (operation == "focused" || operation == "value") {
+                    BSTR textValue = nullptr;
+                    result = operation == "focused" ? accessible->get_accName(child,&textValue) : accessible->get_accValue(child,&textValue);
+                    if (SUCCEEDED(result) && textValue) {
+                        const int count=WideCharToMultiByte(CP_UTF8,0,textValue,-1,nullptr,0,nullptr,nullptr);
+                        std::string converted(count>1?static_cast<std::size_t>(count-1):0,'\\0');
+                        if(count>1) WideCharToMultiByte(CP_UTF8,0,textValue,-1,converted.data(),count,nullptr,nullptr);
+                        variables[tokens[2]]=converted; types[tokens[2]]="word";
+                        SysFreeString(textValue);
+                    } else reportError(i+1,"focused control has no accessible name or value");
+                } else if (operation == "set_text") {
+                    const std::wstring newValue=std::filesystem::u8path(valueFor(tokens[2],variables)).wstring();
+                    BSTR textValue=SysAllocStringLen(newValue.data(),static_cast<UINT>(newValue.size()));
+                    result=accessible->put_accValue(child,textValue);
+                    SysFreeString(textValue);
+                    if(FAILED(result)) reportError(i+1,"focused accessible control does not support setting its value");
+                } else {
+                    result=accessible->accDoDefaultAction(child);
+                    if(FAILED(result)) reportError(i+1,"focused accessible control has no default action");
+                }
+                accessible->Release();
+                if (uninitialize) CoUninitialize();
+            } else reportError(i+1,"unknown accessibility action",operation);
+#elif defined(__ANDROID__)
+            if (operation == "settings" && tokens.size()==2) trgStudioActionAndroid("android:accessibility_settings||");
+            else if ((operation=="click" || operation=="set_text") && tokens.size()==3) {
+                const std::string value=valueFor(tokens[2],variables);
+                const std::string encoded=encodeURIComponent(value);
+                trgStudioActionAndroid("android:accessibility_"+operation+"|"+encoded+"|");
+            } else if ((operation=="back" || operation=="home" || operation=="notifications" || operation=="quick_settings") && tokens.size()==2)
+                trgStudioActionAndroid("android:global_action|"+operation+"|");
+            else reportError(i+1,"use accessibility settings|click TEXT|set_text VALUE|back|home");
+#else
+            reportError(i+1,"accessibility APIs are not available on this platform");
+#endif
             continue;
         }
 
