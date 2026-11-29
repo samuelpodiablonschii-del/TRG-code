@@ -121,4 +121,18 @@ if second_count = 5 (
     say "TRG_CLOSURE_STATE_PASSED"
 )
 
+type_of names set_type
+exists missing_variable missing_exists
+if set_type = "set" (
+    if missing_exists = false (
+        say "TRG_INTROSPECTION_PASSED"
+    )
+)
+assert names_count = 2
+assert_equal second_count 5
+test begin "TRG collection tools"
+test assert names_count = 2
+test equal second_count 5
+test summary
+
 say "TRG_FEATURE_TESTS_PASSED"
