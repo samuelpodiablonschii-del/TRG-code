@@ -798,6 +798,7 @@ double viewportX = 0;
 double viewportY = 0;
 bool networkEnabled = false;
 bool powershellEnabled = false;
+bool windowsEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
 bool androidEnabled = false;
@@ -3328,6 +3329,7 @@ struct LibraryState {
     bool regex = false;
     bool compression = false;
     bool powershell = false;
+    bool windows = false;
     bool raspberry = false;
     bool accessibility = false;
     bool time = false;
@@ -3450,7 +3452,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.binary = libraries.regex = libraries.compression = true;
-            libraries.powershell = libraries.raspberry = libraries.accessibility = true;
+            libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
             libraries.stats = libraries.units = true;
             libraries.physics = true;
             libraries.style = true;
@@ -3478,6 +3480,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "regex") libraries.regex = true;
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
+        else if (name == "windows") libraries.windows = true;
         else if (name == "raspberry") libraries.raspberry = true;
         else if (name == "accessibility") libraries.accessibility = true;
         else if (name == "time") libraries.time = true;
@@ -6482,6 +6485,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (cmd == "delete_file") {
                     if (!std::filesystem::remove(filePath)) reportError(i + 1, "file does not exist", tokens[1]);
                 } else {
+                    if (!filePath.parent_path().empty()) std::filesystem::create_directories(filePath.parent_path());
                     std::ofstream output(filePath, std::ios::binary | (cmd == "append_file" ? std::ios::app : std::ios::trunc));
                     if (!output) { reportError(i + 1, "could not write file", tokens[1]); continue; }
                     for (std::size_t n = 2; n < tokens.size(); ++n) { if (n > 2) output << ' '; output << valueFor(tokens[n], variables); }
@@ -6489,6 +6493,127 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!output) reportError(i + 1, "failed while writing file", tokens[1]);
                 }
             } catch (const std::filesystem::filesystem_error& error) { reportError(i + 1, error.what(), tokens[1]); }
+            continue;
+        }
+
+        if (cmd == "create_directory" || cmd == "make_directory" || cmd == "copy_file" ||
+            cmd == "move_file" || cmd == "rename_file" || cmd == "list_files" || cmd == "file_size") {
+            if (!filesEnabled) { reportError(i + 1, "enable file commands with add (files)"); continue; }
+            const std::size_t required = (cmd == "copy_file" || cmd == "move_file" ||
+                cmd == "rename_file" || cmd == "list_files" || cmd == "file_size") ? 3 : 2;
+            if (tokens.size() < required) { reportError(i + 1, "missing file command arguments", cmd); continue; }
+            bool firstValid = false;
+            const std::filesystem::path firstPath = projectFilePath(valueFor(tokens[1], variables), firstValid);
+            if (!firstValid) { reportError(i + 1, "file path must stay inside the TRG project folder", tokens[1]); continue; }
+            try {
+                if (cmd == "create_directory" || cmd == "make_directory") {
+                    std::filesystem::create_directories(firstPath);
+                } else if (cmd == "list_files") {
+                    if (!validName(tokens[2])) { reportError(i + 1, "list_files needs a destination variable", tokens[2]); continue; }
+                    if (!std::filesystem::is_directory(firstPath)) { reportError(i + 1, "folder does not exist", tokens[1]); continue; }
+                    std::vector<std::string> names;
+                    for (const auto& entry : std::filesystem::directory_iterator(firstPath))
+                        names.push_back(entry.path().filename().u8string());
+                    std::sort(names.begin(), names.end());
+                    std::string listing;
+                    for (const auto& name : names) { if (!listing.empty()) listing += '\n'; listing += name; }
+                    variables[tokens[2]] = listing;
+                    types[tokens[2]] = "word";
+                } else if (cmd == "file_size") {
+                    if (!validName(tokens[2])) { reportError(i + 1, "file_size needs a destination variable", tokens[2]); continue; }
+                    if (!std::filesystem::is_regular_file(firstPath)) { reportError(i + 1, "file does not exist", tokens[1]); continue; }
+                    variables[tokens[2]] = static_cast<double>(std::filesystem::file_size(firstPath));
+                    types[tokens[2]] = "num";
+                } else {
+                    bool secondValid = false;
+                    std::filesystem::path secondPath;
+                    if (cmd == "rename_file") {
+                        const std::string newName = valueFor(tokens[2], variables);
+                        if (newName.empty() || newName == "." || newName == ".." ||
+                            newName.find('/') != std::string::npos || newName.find('\\') != std::string::npos) {
+                            reportError(i + 1, "rename_file needs a simple new file name", tokens[2]); continue;
+                        }
+                        secondPath = firstPath.parent_path() / std::filesystem::u8path(newName);
+                        secondValid = true;
+                    } else {
+                        secondPath = projectFilePath(valueFor(tokens[2], variables), secondValid);
+                    }
+                    if (!secondValid) { reportError(i + 1, "destination must stay inside the TRG project folder", tokens[2]); continue; }
+                    if (!secondPath.parent_path().empty()) std::filesystem::create_directories(secondPath.parent_path());
+                    if (cmd == "copy_file") {
+                        std::filesystem::copy_file(firstPath, secondPath, std::filesystem::copy_options::overwrite_existing);
+                    } else {
+                        std::error_code moveError;
+                        std::filesystem::rename(firstPath, secondPath, moveError);
+                        if (moveError && cmd == "move_file") {
+                            moveError.clear();
+                            std::filesystem::copy_file(firstPath, secondPath, std::filesystem::copy_options::overwrite_existing, moveError);
+                            if (!moveError) std::filesystem::remove(firstPath, moveError);
+                        }
+                        if (moveError) throw std::filesystem::filesystem_error("move/rename failed", firstPath, secondPath, moveError);
+                    }
+                }
+            } catch (const std::exception& error) { reportError(i + 1, error.what(), tokens[1]); }
+            continue;
+        }
+
+        if (cmd == "windows") {
+            if (!windowsEnabled) { reportError(i + 1, "enable Windows commands with add (windows)"); continue; }
+            if (tokens.size() < 3) { reportError(i + 1, "use windows open|run|open_file|open_folder|open_url|info ..."); continue; }
+            const std::string action = lower(tokens[1]);
+#ifdef _WIN32
+            if (action == "info") {
+                if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use windows info computer_name|user_name|windows_dir|temp_dir RESULT"); continue; }
+                const std::string key = lower(tokens[2]);
+                const char* envName = key == "computer_name" ? "COMPUTERNAME" :
+                    key == "user_name" ? "USERNAME" : key == "windows_dir" ? "WINDIR" :
+                    key == "temp_dir" ? "TEMP" : nullptr;
+                if (!envName) { reportError(i + 1, "unknown Windows information field", tokens[2]); continue; }
+                const char* value = std::getenv(envName);
+                variables[tokens[3]] = value ? value : "";
+                types[tokens[3]] = "word";
+            } else if (action == "open_url") {
+                const std::string url = valueFor(tokens[2], variables);
+                if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) {
+                    reportError(i + 1, "windows open_url only accepts http:// or https:// addresses", tokens[2]); continue;
+                }
+                const std::wstring target = std::filesystem::u8path(url).wstring();
+                const HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not open URL", tokens[2]);
+            } else if (action == "open_file" || action == "open_folder") {
+                bool pathValid = false;
+                const std::filesystem::path targetPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
+                if (!pathValid) { reportError(i + 1, "path must stay inside the TRG project folder", tokens[2]); continue; }
+                if (action == "open_folder" && !std::filesystem::is_directory(targetPath)) {
+                    reportError(i + 1, "folder does not exist", tokens[2]); continue;
+                }
+                if (action == "open_file" && !std::filesystem::is_regular_file(targetPath)) {
+                    reportError(i + 1, "file does not exist", tokens[2]); continue;
+                }
+                const std::wstring target = targetPath.wstring();
+                const HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr,
+                    projectRoot.wstring().c_str(), SW_SHOWNORMAL);
+                if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not open item", tokens[2]);
+            } else if (action == "open" || action == "run") {
+                const std::string appText = valueFor(tokens[2], variables);
+                const std::wstring app = std::filesystem::u8path(appText).wstring();
+                std::string parameterText;
+                for (std::size_t n = 3; n < tokens.size(); ++n) {
+                    if (!parameterText.empty()) parameterText += ' ';
+                    parameterText += valueFor(tokens[n], variables);
+                }
+                const std::wstring parameters = parameterText.empty() ? std::wstring() :
+                    std::filesystem::u8path(parameterText).wstring();
+                const HINSTANCE result = ShellExecuteW(nullptr, L"open", app.c_str(),
+                    parameters.empty() ? nullptr : parameters.c_str(),
+                    projectRoot.wstring().c_str(), SW_SHOWNORMAL);
+                if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not launch application or program", tokens[2]);
+            } else {
+                reportError(i + 1, "unknown Windows action", tokens[1]);
+            }
+#else
+            reportError(i + 1, "the Windows library is only available in the Windows runtime");
+#endif
             continue;
         }
 
@@ -11098,6 +11223,7 @@ void executeProgram(const std::vector<std::string>& program) {
     regexEnabled = libraries.regex;
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
+    windowsEnabled = libraries.windows;
     raspberryEnabled = libraries.raspberry;
     accessibilityEnabled = libraries.accessibility;
     timeEnabled = libraries.time;
