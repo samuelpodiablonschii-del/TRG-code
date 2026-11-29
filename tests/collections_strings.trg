@@ -138,8 +138,6 @@ test summary
 import "module_math.trg" as math
 dict_get math "answer" module_answer
 math.multiply 3 -> module_result
-debug module_answer
-debug module_result
 assert_equal module_answer 42
 assert_equal module_result 18
 if module_answer = 42 (
