@@ -585,6 +585,17 @@ bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
 std::size_t errorCount = 0;
+thread_local unsigned trgTryDepth = 0;
+class TrgScriptException : public std::runtime_error {
+public:
+    explicit TrgScriptException(const std::string& message) : std::runtime_error(message) {}
+};
+struct TrgTryDepthGuard {
+    TrgTryDepthGuard() { ++trgTryDepth; }
+    ~TrgTryDepthGuard() { if (trgTryDepth) --trgTryDepth; }
+    TrgTryDepthGuard(const TrgTryDepthGuard&) = delete;
+    TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
+};
 std::chrono::steady_clock::time_point uiStart;
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
@@ -1622,6 +1633,7 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         msg += "\n  at " + frame->functionName + " (called from line " +
                std::to_string(frame->callLine) + ")";
     }
+    if (trgTryDepth > 0) throw TrgScriptException(msg);
     ++errorCount;
     appendOutput("ERROR " + msg + "\r\n");
 }
@@ -1683,6 +1695,8 @@ public:
             const bool isHeader=
                 header=="if" || header.rfind("if ",0)==0 ||
                 header=="else" || header.rfind("else ",0)==0 ||
+                header=="try" || header.rfind("try ",0)==0 ||
+                header=="catch" || header.rfind("catch ",0)==0 ||
                 header=="loop" || header.rfind("loop ",0)==0 ||
                 header=="every" || header.rfind("every ",0)==0 ||
                 header=="group" || header.rfind("group ",0)==0 ||
@@ -1736,6 +1750,8 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                 const std::string header=lower(trim(line));
                 if(header=="if" || header.rfind("if ",0)==0 ||
                    header=="else" || header.rfind("else ",0)==0 ||
+                   header=="try" || header.rfind("try ",0)==0 ||
+                   header=="catch" || header.rfind("catch ",0)==0 ||
                    header=="loop" || header.rfind("loop ",0)==0 ||
                    header=="every" || header.rfind("every ",0)==0 ||
                    header=="group" || header.rfind("group ",0)==0 ||
@@ -5868,9 +5884,73 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "every" || cmd == "for") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "every" || cmd == "for") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
+            if (cmd == "try") {
+                std::size_t catchLine = close + 1;
+                while (catchLine < end && trim(program[catchLine]).empty()) ++catchLine;
+                std::vector<std::string> catchTokens;
+                std::size_t catchOpen = 0, catchClose = 0;
+                bool hasCatch = false;
+                if (catchLine < end) {
+                    catchTokens = tokenize(trim(program[catchLine]));
+                    hasCatch = !catchTokens.empty() && lower(catchTokens[0]) == "catch";
+                }
+                if (hasCatch && !findBlock(program, catchLine, end, catchOpen, catchClose, blockIndex)) {
+                    reportError(catchLine + 1, "catch needs a code block");
+                    i = close;
+                    continue;
+                }
+
+                Flow tryFlow;
+                bool threw = false;
+                std::string errorMessage;
+                try {
+                    TrgTryDepthGuard tryGuard;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 tryFlow, manualMode, uiMode, blockIndex);
+                } catch (const std::exception& error) {
+                    threw = true;
+                    errorMessage = error.what();
+                }
+
+                if (threw) {
+                    if (!hasCatch) throw TrgScriptException(errorMessage);
+                    const std::string errorName = catchTokens.size() >= 2 && validName(catchTokens[1])
+                        ? catchTokens[1] : "error";
+                    const auto previousValue = variables.find(errorName);
+                    const bool hadPreviousValue = previousValue != variables.end();
+                    VariableValue savedValue;
+                    if (hadPreviousValue) savedValue = previousValue->second;
+                    const auto previousType = types.find(errorName);
+                    const bool hadPreviousType = previousType != types.end();
+                    const std::string savedType = hadPreviousType ? previousType->second : "";
+                    variables[errorName] = errorMessage;
+                    types[errorName] = "word";
+
+                    Flow catchFlow;
+                    executeBlock(program, catchOpen + 1, catchClose, variables, types, defaults,
+                                 catchFlow, manualMode, uiMode, blockIndex);
+                    if (hadPreviousValue) variables[errorName] = savedValue;
+                    else variables.erase(errorName);
+                    if (hadPreviousType) types[errorName] = savedType;
+                    else types.erase(errorName);
+
+                    if (catchFlow.stopped) { flow.stopped = true; return; }
+                    if (catchFlow.returned) { flow.returned = true; flow.returnValue = catchFlow.returnValue; return; }
+                    if (catchFlow.broke) { flow.broke = true; return; }
+                    if (catchFlow.continued) { flow.continued = true; return; }
+                    i = catchClose;
+                } else {
+                    if (tryFlow.stopped) { flow.stopped = true; return; }
+                    if (tryFlow.returned) { flow.returned = true; flow.returnValue = tryFlow.returnValue; return; }
+                    if (tryFlow.broke) { flow.broke = true; return; }
+                    if (tryFlow.continued) { flow.continued = true; return; }
+                    i = hasCatch ? catchClose : close;
+                }
+                continue;
+            }
             if (cmd == "group") {
                 const bool namedGroup = tokens.size() >= 2 && validName(tokens[1]);
                 const std::string groupName = namedGroup ? tokens[1] : "";
@@ -6033,6 +6113,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             }
             i = close;
+            continue;
+        }
+
+        if (cmd == "throw") {
+            const std::size_t messageStart = line.find_first_of(" \t");
+            std::string message = messageStart == std::string::npos
+                ? "TRG exception" : trim(line.substr(messageStart + 1));
+            if (message.empty()) message = "TRG exception";
+            if (trgTryDepth > 0) throw TrgScriptException(message);
+            reportError(i + 1, message, "throw");
             continue;
         }
 
@@ -9973,6 +10063,7 @@ void executeProgram(const std::vector<std::string>& program) {
     webPageHtml.clear();
     Flow flow;
     errorCount = 0;
+    trgTryDepth = 0;
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
@@ -10042,8 +10133,13 @@ void executeProgram(const std::vector<std::string>& program) {
     aiModels.clear();
     if (libraries.controls) initializeControls(uiVariables, uiTypes);
     registerFunctions(uiProgram);
-    executeBlock(uiProgram, 0, uiProgram.size(), uiVariables, uiTypes, uiDefaults, flow,
-                 libraries.manual, libraries.ui);
+    try {
+        executeBlock(uiProgram, 0, uiProgram.size(), uiVariables, uiTypes, uiDefaults, flow,
+                     libraries.manual, libraries.ui);
+    } catch (const std::exception& error) {
+        ++errorCount;
+        appendOutput("ERROR " + std::string(error.what()) + "\r\n");
+    }
     if (flow.stopped) everyTasks.clear();
     if (!everyTasks.empty()) appendOutput("Program started with repeating tasks.\r\n");
     else if (errorCount == 0) appendOutput("Program finished.\r\n");
@@ -10096,7 +10192,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"say",L"print",L"ask",L"random",L"add",L"create",L"run",L"json",L"database",L"table",
         L"query",L"sql",L"read_file",L"write_file",L"append_file",L"file_exists",L"delete_file",
