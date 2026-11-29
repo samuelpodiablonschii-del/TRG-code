@@ -3754,30 +3754,34 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         const std::string& line = *lineSource;
-        const std::vector<std::string>& tokens = *tokenSource;
-        if (tokens.empty()) continue;
+        if (tokenSource->empty()) continue;
 
-        std::string cmd = lower(tokens[0]);
+        // Preserve cached tokens for ordinary lines. Only rewrite the small
+        // number of compatibility aliases that need an inserted command token.
+        std::vector<std::string> rewrittenTokens;
+        const std::vector<std::string>* activeTokenSource = tokenSource;
+        std::string cmd = lower(activeTokenSource->front());
         if (cmd == "print" || cmd == "show") cmd = "say";
         if (cmd == "ttrim") cmd = "trim";
         if (cmd == "use") {
-            if (tokens.size() != 2) {
+            if (activeTokenSource->size() != 2) {
                 reportError(i + 1, "use one library name, for example: use math");
                 continue;
             }
-            std::string library = lower(tokens[1]);
+            std::string library = lower((*activeTokenSource)[1]);
             if (library.size() < 3 || library.front() != '(' || library.back() != ')')
                 library = "(" + library + ")";
-            tokens = {"add", library};
+            rewrittenTokens = {"add", library};
+            activeTokenSource = &rewrittenTokens;
             cmd = "add";
         } else if (cmd == "global" || cmd == "connect") {
-            tokens.insert(tokens.begin(), "add");
+            rewrittenTokens = *activeTokenSource;
+            rewrittenTokens.insert(rewrittenTokens.begin(), "add");
+            activeTokenSource = &rewrittenTokens;
             cmd = "add";
         }
+        const std::vector<std::string>& tokens = *activeTokenSource;
 
-
-        
-        
         if (cmd == "set") {
             if (tokens.size() < 3 || !validVariablePath(tokens[1])) {
                 reportError(i + 1, "use set VARIABLE VALUE", "set");
