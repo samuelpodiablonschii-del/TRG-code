@@ -6594,8 +6594,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     result = operation == "focused" ? accessible->get_accName(child,&textValue) : accessible->get_accValue(child,&textValue);
                     if (SUCCEEDED(result) && textValue) {
                         const int count=WideCharToMultiByte(CP_UTF8,0,textValue,-1,nullptr,0,nullptr,nullptr);
-                        std::string converted(count>1?static_cast<std::size_t>(count-1):0,'\\0');
-                        if(count>1) WideCharToMultiByte(CP_UTF8,0,textValue,-1,converted.data(),count,nullptr,nullptr);
+                        std::string converted(count>0?static_cast<std::size_t>(count):0,'\\0');
+                        if(count>0) { WideCharToMultiByte(CP_UTF8,0,textValue,-1,converted.data(),count,nullptr,nullptr); if(!converted.empty() && converted.back()=='\\0') converted.pop_back(); }
                         variables[tokens[2]]=converted; types[tokens[2]]="word";
                         SysFreeString(textValue);
                     } else reportError(i+1,"focused control has no accessible name or value");
@@ -6616,7 +6616,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (operation == "settings" && tokens.size()==2) trgStudioActionAndroid("android:accessibility_settings||");
             else if ((operation=="click" || operation=="set_text") && tokens.size()==3) {
                 const std::string value=valueFor(tokens[2],variables);
-                const std::string encoded=encodeURIComponent(value);
+                static const char hex[]="0123456789ABCDEF";
+                std::string encoded;
+                for(unsigned char ch:value) {
+                    if((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='-'||ch=='_'||ch=='.'||ch=='~') encoded.push_back(static_cast<char>(ch));
+                    else { encoded.push_back('%'); encoded.push_back(hex[ch>>4]); encoded.push_back(hex[ch&15]); }
+                }
                 trgStudioActionAndroid("android:accessibility_"+operation+"|"+encoded+"|");
             } else if ((operation=="back" || operation=="home" || operation=="notifications" || operation=="quick_settings") && tokens.size()==2)
                 trgStudioActionAndroid("android:global_action|"+operation+"|");
