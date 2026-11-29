@@ -1559,6 +1559,13 @@ sourceText = exampleSource;
                     if (!first.isEmpty()) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + first)));
                     break;
+                case "terminate":
+                    if (!first.isEmpty()) {
+                        Toast.makeText(this, "Android does not let ordinary apps force-stop other apps. Use Force stop on the App info screen.", Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + first)));
+                    }
+                    break;
                 case "usage_access":
                     startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
                     break;
