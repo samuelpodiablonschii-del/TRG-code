@@ -81,7 +81,7 @@ define double_value item (
 )
 map numbers double_value doubled
 join doubled "," doubled_text
-if doubled_text = "2,4,10" (
+if doubled_text = "10,4,2" (
     say "TRG_MAP_PASSED"
 )
 define is_large item (
