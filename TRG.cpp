@@ -4649,7 +4649,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else androidAction("open", valueFor(tokens[1], variables));
             } else if (cmd == "android_apps") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_apps");
-                else { const std::string result = androidQuery("apps"); appendOutput(result.empty() ? "No launchable apps were returned.\\r\\n" : result + "\\r\\n"); }
+                else { const std::string result = androidQuery("apps"); appendOutput(result.empty() ? "No launchable apps were returned.\r\n" : result + "\r\n"); }
             } else if (cmd == "android_installed") {
                 if (tokens.size() != 3 || !validName(tokens[2])) reportError(i + 1, "use android_installed PACKAGE RESULT");
                 else { const bool installed = androidQuery("installed|" + encodeAndroid(valueFor(tokens[1], variables))) == "true"; variables[tokens[2]] = installed; types[tokens[2]] = "toggle"; }
@@ -4677,7 +4677,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     const std::string result = androidQuery(query);
                     if (cmd == "android_battery") { double battery = 0; variables[tokens[1]] = parseNumber(result, battery) ? battery : -1.0; types[tokens[1]] = "num"; }
                     else { variables[tokens[1]] = result; types[tokens[1]] = "word"; }
-                    if (cmd == "android_events") appendOutput(result + "\\r\\n");
+                    if (cmd == "android_events") appendOutput(result + "\r\n");
                 }
             } else if (cmd == "android_tap") {
                 if (tokens.size() != 3) reportError(i + 1, "use android_tap X Y (requires the user-enabled TRG Accessibility Service)");
@@ -6594,8 +6594,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     result = operation == "focused" ? accessible->get_accName(child,&textValue) : accessible->get_accValue(child,&textValue);
                     if (SUCCEEDED(result) && textValue) {
                         const int count=WideCharToMultiByte(CP_UTF8,0,textValue,-1,nullptr,0,nullptr,nullptr);
-                        std::string converted(count>0?static_cast<std::size_t>(count):0,'\\0');
-                        if(count>0) { WideCharToMultiByte(CP_UTF8,0,textValue,-1,converted.data(),count,nullptr,nullptr); if(!converted.empty() && converted.back()=='\\0') converted.pop_back(); }
+                        std::string converted(count>0?static_cast<std::size_t>(count):0,'\0');
+                        if(count>0) { WideCharToMultiByte(CP_UTF8,0,textValue,-1,converted.data(),count,nullptr,nullptr); if(!converted.empty() && converted.back()=='\0') converted.pop_back(); }
                         variables[tokens[2]]=converted; types[tokens[2]]="word";
                         SysFreeString(textValue);
                     } else reportError(i+1,"focused control has no accessible name or value");
