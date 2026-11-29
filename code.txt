@@ -338,6 +338,7 @@ struct UserFunction {
     std::vector<std::string> body;
     std::size_t sourceLine = 0;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
+    std::unordered_set<std::string> declaredLocals;
 };
 
 struct UiBlock {
@@ -1625,6 +1626,8 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     appendOutput("ERROR " + msg + "\r\n");
 }
 
+std::vector<std::string> tokenize(const std::string& text);
+
 class ProgramBlockIndex {
 public:
     struct Pair { std::size_t openLine=0, openColumn=0, closeLine=0; };
@@ -1632,6 +1635,14 @@ public:
     explicit ProgramBlockIndex(const std::vector<std::string>& program) { build(program); }
     void build(const std::vector<std::string>& program) {
         pairs.clear();
+        trimmedLines.clear();
+        tokenizedLines.clear();
+        trimmedLines.reserve(program.size());
+        tokenizedLines.reserve(program.size());
+        for (const std::string& sourceLine : program) {
+            trimmedLines.push_back(trim(sourceLine));
+            tokenizedLines.push_back(tokenize(trimmedLines.back()));
+        }
         struct Opening { char closer; std::size_t line; std::size_t column; };
         std::vector<Opening> stack;
         for(std::size_t lineNumber=0;lineNumber<program.size();++lineNumber) {
@@ -1668,7 +1679,7 @@ public:
         std::size_t queryLine=start,queryColumn=0;
         if(last>0 && (line[last-1]=='(' || line[last-1]=='{')) queryColumn=last-1;
         else {
-            const std::string header=lower(trim(line));
+            const std::string header=lower(trimmedLines[start]);
             const bool isHeader=
                 header=="if" || header.rfind("if ",0)==0 ||
                 header=="else" || header.rfind("else ",0)==0 ||
@@ -1690,8 +1701,18 @@ public:
         if(found==pairs.end() || found->closeLine>=end) return false;
         open=found->openLine; close=found->closeLine; return true;
     }
+    const std::string& trimmedLine(std::size_t lineNumber) const noexcept {
+        static const std::string empty;
+        return lineNumber < trimmedLines.size() ? trimmedLines[lineNumber] : empty;
+    }
+    const std::vector<std::string>& tokens(std::size_t lineNumber) const noexcept {
+        static const std::vector<std::string> empty;
+        return lineNumber < tokenizedLines.size() ? tokenizedLines[lineNumber] : empty;
+    }
 private:
     std::vector<Pair> pairs;
+    std::vector<std::string> trimmedLines;
+    std::vector<std::vector<std::string>> tokenizedLines;
 };
 
 bool findBlock(const std::vector<std::string>& program,std::size_t start,
@@ -3461,6 +3482,21 @@ void registerFunctions(const std::vector<std::string>& program, bool clearFirst 
                                  program.begin() + static_cast<std::ptrdiff_t>(close));
             function.sourceLine = i + 1;
             function.blockIndex = std::make_shared<ProgramBlockIndex>(function.body);
+            for (std::size_t bodyLine = 0; bodyLine < function.body.size(); ++bodyLine) {
+                const auto& declaration = function.blockIndex->tokens(bodyLine);
+                if (declaration.size() >= 2 &&
+                    (lower(declaration[0]) == "let" || lower(declaration[0]) == "var" ||
+                     lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
+                     lower(declaration[0]) == "toggle" || lower(declaration[0]) == "color" ||
+                     lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
+                    function.declaredLocals.insert(declaration[1]);
+                } else if (declaration.size() >= 5 && lower(declaration[0]) == "for" &&
+                           lower(declaration[1]) == "each" && validName(declaration[2])) {
+                    function.declaredLocals.insert(declaration[2]);
+                }
+            }
+            for (const std::string& parameter : function.params)
+                function.declaredLocals.insert(parameter);
             userFunctions[lower(name)] = std::move(function);
         }
     }
@@ -3565,31 +3601,43 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
         
-        std::string line = trim(program[i]);
-        if (line.empty() || line == "(" || line == ")") continue;
-        if (line == "{" || line == "}") {
+        const std::string& sourceLine = blockIndex->trimmedLine(i);
+        if (sourceLine.empty() || sourceLine == "(" || sourceLine == ")") continue;
+        if (sourceLine == "{" || sourceLine == "}") {
             reportError(i + 1, "TRG blocks use ( and ); braces are not supported");
             continue;
         }
-        
-        std::vector<std::string> tokens = tokenize(line);
-        if (tokens.empty()) continue;
+
+        const std::vector<std::string>& cachedTokens = blockIndex->tokens(i);
+        if (cachedTokens.empty()) continue;
+
+        // Ordinary source lines reuse their pre-tokenized instruction. Only a
+        // dynamic code variable needs a fresh line and token vector.
+        std::string expandedLine;
+        const std::string* lineSource = &sourceLine;
+        std::vector<std::string> expandedTokens;
+        const std::vector<std::string>* tokenSource = &cachedTokens;
 
         // A code variable stores a TRG command. Calling it expands that command
         // and appends any arguments supplied after the variable name.
-        const auto codeVariable = variables.find(tokens[0]);
-        if (codeVariable != variables.end() && types.count(tokens[0]) && types[tokens[0]] == "code") {
+        const auto codeVariable = variables.find(cachedTokens[0]);
+        if (codeVariable != variables.end() && types.count(cachedTokens[0]) && types[cachedTokens[0]] == "code") {
             const std::string codeSource = static_cast<std::string>(codeVariable->second);
-            const std::size_t argumentStart = positionAfterArgument(line, tokens[0]);
-            const std::string arguments = argumentStart == std::string::npos ? "" : trim(line.substr(argumentStart));
-            line = codeSource;
+            const std::size_t argumentStart = positionAfterArgument(sourceLine, cachedTokens[0]);
+            const std::string arguments = argumentStart == std::string::npos ? "" : trim(sourceLine.substr(argumentStart));
+            expandedLine = codeSource;
             if (!arguments.empty()) {
-                if (!line.empty() && line.back() != '\n' && line.back() != '\r') line += ' ';
-                line += arguments;
+                if (!expandedLine.empty() && expandedLine.back() != '\n' && expandedLine.back() != '\r') expandedLine += ' ';
+                expandedLine += arguments;
             }
-            tokens = tokenize(line);
-            if (tokens.empty()) continue;
+            expandedTokens = tokenize(expandedLine);
+            lineSource = &expandedLine;
+            tokenSource = &expandedTokens;
         }
+
+        const std::string& line = *lineSource;
+        const std::vector<std::string>& tokens = *tokenSource;
+        if (tokens.empty()) continue;
 
         std::string cmd = lower(tokens[0]);
         if (cmd == "print" || cmd == "show") cmd = "say";
@@ -3906,23 +3954,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             Vars callerVariables = variables;
             Types callerTypes = types;
             Defaults localDefaults = defaults;
-            std::unordered_set<std::string> declaredLocals;
-            for (const std::string& bodyLine : uf.body) {
-                const auto declaration = tokenize(trim(bodyLine));
-                const std::string declarationKeyword =
-                    declaration.empty() ? std::string() : lower(declaration[0]);
-                if (declaration.size() >= 2 &&
-                    (declarationKeyword == "let" || declarationKeyword == "var" ||
-                     declarationKeyword == "word" || declarationKeyword == "num" ||
-                     declarationKeyword == "toggle" || declarationKeyword == "color" ||
-                     declarationKeyword == "list" || declarationKeyword == "dictionary")) {
-                    declaredLocals.insert(declaration[1]);
-                } else if (declaration.size() >= 5 && declarationKeyword == "for" &&
-                           lower(declaration[1]) == "each" && validName(declaration[2])) {
-                    declaredLocals.insert(declaration[2]);
-                }
-            }
-            for (const std::string& parameter : uf.params) declaredLocals.insert(parameter);
+            const std::unordered_set<std::string>& declaredLocals = uf.declaredLocals;
 
             Vars lexicalVariables = callerVariables;
             Types lexicalTypes = callerTypes;
