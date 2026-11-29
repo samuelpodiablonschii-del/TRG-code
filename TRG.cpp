@@ -6612,21 +6612,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else if (action == "window_list") {
                 if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use windows window_list RESULT"); continue; }
                 std::ostringstream listing;
-                EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
-                    if (!IsWindowVisible(window)) return TRUE;
+                for (HWND window = GetTopWindow(nullptr); window; window = GetWindow(window, GW_HWNDNEXT)) {
+                    if (!IsWindowVisible(window)) continue;
                     wchar_t title[512] = {};
                     const int length = GetWindowTextW(window, title, 512);
-                    if (length <= 0) return TRUE;
+                    if (length <= 0) continue;
                     DWORD pid = 0; GetWindowThreadProcessId(window, &pid);
-                    auto* output = reinterpret_cast<std::ostringstream*>(parameter);
-                    output->imbue(std::locale::classic());
-                    output->write(std::to_string(reinterpret_cast<std::uintptr_t>(window)).c_str(),
-                                  static_cast<std::streamsize>(std::to_string(reinterpret_cast<std::uintptr_t>(window)).size()));
-                    output->write(" | PID ", 7); *output << pid << " | ";
+                    const std::string handle = std::to_string(reinterpret_cast<std::uintptr_t>(window));
+                    listing << handle << " | PID " << pid << " | ";
                     std::wstring name(title, static_cast<std::size_t>(length));
-                    output->write(std::string(name.begin(), name.end()).c_str(), static_cast<std::streamsize>(name.size()));
-                    output->put('\n'); return TRUE;
-                }, reinterpret_cast<LPARAM>(&listing));
+                    listing << std::string(name.begin(), name.end()) << '\n';
+                }
                 variables[tokens[2]] = listing.str(); types[tokens[2]] = "word"; appendOutput(listing.str());
             } else if (action == "window") {
                 if (tokens.size() != 4) { reportError(i + 1, "use windows window close|minimize|maximize|restore|activate HWND"); continue; }
