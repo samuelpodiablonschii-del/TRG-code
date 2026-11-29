@@ -3,7 +3,18 @@ package com.trg.studio;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.provider.Settings;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Process;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.database.Cursor;
@@ -83,6 +94,8 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_IMPORT = 1;
     private static final int REQUEST_EXPORT = 2;
     private static final int REQUEST_PACKAGE = 3;
+    private static final int REQUEST_INSTALL_APK = 4;
+    private static final int REQUEST_POST_NOTIFICATIONS = 5;
     private static final int MENU_RUN = 1;
     private static final int MENU_CODE = 2;
     private static final int MENU_EXAMPLE = 3;
@@ -105,7 +118,10 @@ public final class MainActivity extends Activity {
             "register", "registry", "move", "subtract", "multiply", "divide", "list", "push", "get", "remove",
             "upper", "lower", "length", "contains", "replace", "read_file", "write_file", "append_file", "delete_file", "file_exists",
             "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading", "web_text",
-            "web_color", "web_button", "web_image", "web_show"));
+            "web_color", "web_button", "web_image", "web_show",
+            "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
+            "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
+            "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate"));
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
     private static final String[] MOBILE_SWIPES = {
@@ -159,6 +175,10 @@ public final class MainActivity extends Activity {
     private Dialog studioMenuDialog;
     private PreviewView studioMenuPreview;
     private boolean studioMenuOpening;
+    private String pendingAndroidNotificationTitle = "";
+    private String pendingAndroidNotificationMessage = "";
+    private PreviewView runtimeOutputPreview;
+    private ScrollView runtimeOutputScroll;
     private boolean menuReturnShowingOutput;
     private final Handler everyHandler = new Handler(Looper.getMainLooper());
     private final Handler workspaceSaveHandler = new Handler(Looper.getMainLooper());
@@ -292,11 +312,12 @@ sourceText = exampleSource;
         root.setBackgroundColor(Color.rgb(15, 11, 26));
 
         preview = new PreviewView(true);
-        root.addView(preview, new LinearLayout.LayoutParams(-1, dp(72)));
+
 
         editorScreen = new LinearLayout(this);
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.rgb(15, 11, 26));
+        editorScreen.addView(preview, new LinearLayout.LayoutParams(-1, dp(72)));
 
         // OneCompiler-style compact project/action toolbar.
         LinearLayout editorToolbar = new LinearLayout(this);
@@ -363,6 +384,8 @@ sourceText = exampleSource;
         outputScreen = new LinearLayout(this);
         outputScreen.setOrientation(LinearLayout.VERTICAL);
         outputScreen.setBackgroundColor(Color.rgb(13, 9, 23));
+        runtimeOutputPreview = new PreviewView(false);
+        outputScreen.addView(runtimeOutputPreview, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView outputHeader = new TextView(this);
         outputHeader.setText("  >   PROGRAM OUTPUT");
         outputHeader.setTypeface(fixedUiFontBold);
@@ -372,17 +395,17 @@ sourceText = exampleSource;
         outputHeader.setBackgroundColor(Color.rgb(25, 18, 39));
         outputScreen.addView(outputHeader, new LinearLayout.LayoutParams(-1, dp(36)));
 
-        ScrollView outputScroll = new ScrollView(this);
-        outputScroll.setFillViewport(true);
-        outputScroll.setBackgroundColor(Color.rgb(13, 9, 23));
+        runtimeOutputScroll = new ScrollView(this);
+        runtimeOutputScroll.setFillViewport(true);
+        runtimeOutputScroll.setBackgroundColor(Color.rgb(13, 9, 23));
         output = new TextView(this);
         output.setTextColor(Color.rgb(230, 220, 246));
         output.setTextSize(14);
         output.setTypeface(fixedUiFont);
         output.setPadding(dp(14), dp(12), dp(12), dp(12));
         output.setText("Run a TRG program to see its output here.\n");
-        outputScroll.addView(output);
-        outputScreen.addView(outputScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        runtimeOutputScroll.addView(output);
+        outputScreen.addView(runtimeOutputScroll, new LinearLayout.LayoutParams(-1, dp(84)));
         root.addView(outputScreen, new LinearLayout.LayoutParams(-1, 0, 1));
         outputScreen.setVisibility(View.GONE);
 
@@ -449,6 +472,10 @@ sourceText = exampleSource;
     }
 
     public void onTrgStudioAction(String action) {
+        if (action != null && action.regionMatches(true, 0, "android:", 0, 8)) {
+            runOnUiThread(() -> handleAndroidAction(action.substring(8)));
+            return;
+        }
         runOnUiThread(() -> {
             String normalized = action == null ? "" : action.toLowerCase(Locale.ROOT);
             if (studioMenuDialog != null && !normalized.equals("menu")) {
@@ -1366,6 +1393,12 @@ sourceText = exampleSource;
             lastRunState = state;
             updateEverySchedules(state);
             if (activeProgramPreview != null) activeProgramPreview.setState(state);
+            if (runtimeOutputPreview != null) {
+                runtimeOutputPreview.setState(state);
+                boolean visual = hasRenderableOutput(state);
+                runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
+                if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
+            }
             output.setText(state.optString("output"));
             lastRunError = "";
             if (state.optInt("errors") > 0) {
