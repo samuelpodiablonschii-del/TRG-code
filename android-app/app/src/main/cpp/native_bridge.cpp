@@ -170,6 +170,26 @@ std::string serializeState() {
 }
 }
 
+
+std::string trgAndroidQuery(const std::string& query) {
+    if (!trgJavaVm || !trgActivity) return {};
+    JNIEnv* env = nullptr;
+    if (trgJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return {};
+    jclass activityClass = env->GetObjectClass(trgActivity);
+    if (!activityClass) return {};
+    jmethodID method = env->GetMethodID(activityClass, "queryTrgAndroid", "(Ljava/lang/String;)Ljava/lang/String;");
+    if (!method) { env->DeleteLocalRef(activityClass); if (env->ExceptionCheck()) env->ExceptionClear(); return {}; }
+    jstring javaQuery = toJavaString(env, query);
+    auto result = static_cast<jstring>(env->CallObjectMethod(trgActivity, method, javaQuery));
+    env->DeleteLocalRef(javaQuery);
+    env->DeleteLocalRef(activityClass);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return {}; }
+    if (!result) return {};
+    std::string text = fromJavaString(env, result);
+    env->DeleteLocalRef(result);
+    return text;
+}
+
 void trgStudioActionAndroid(const std::string& action) {
     if (!trgJavaVm || !trgActivity) return;
     JNIEnv* env = nullptr;
