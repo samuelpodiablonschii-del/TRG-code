@@ -135,4 +135,21 @@ test assert names_count = 2
 test equal second_count 5
 test summary
 
+import "module_math.trg" as math
+dict_get math "answer" module_answer
+math.multiply 3 -> module_result
+if module_answer = 42 (
+    if module_result = 18 (
+        say "TRG_MODULE_IMPORT_PASSED"
+    )
+)
+try (
+    math.secret 3 -> private_result
+)
+catch module_error (
+    if module_error != "" (
+        say "TRG_MODULE_PRIVATE_PASSED"
+    )
+)
+
 say "TRG_FEATURE_TESTS_PASSED"
