@@ -5545,6 +5545,93 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "stack" || cmd == "queue") {
+            if (tokens.size() != 2 || !validName(tokens[1])) {
+                reportError(i + 1, "use stack NAME or queue NAME");
+                continue;
+            }
+            variables[tokens[1]] = VariableList{};
+            types[tokens[1]] = cmd;
+            continue;
+        }
+        if (cmd == "set_create") {
+            if (tokens.size() != 2 || !validName(tokens[1])) {
+                reportError(i + 1, "use set_create NAME");
+                continue;
+            }
+            variables[tokens[1]] = std::make_shared<DictionaryData>();
+            types[tokens[1]] = "set";
+            continue;
+        }
+        if (cmd == "set_add" || cmd == "set_has" || cmd == "set_remove" || cmd == "set_count") {
+            const std::size_t expected = cmd == "set_has" ? 4 : 3;
+            if (tokens.size() != expected || !variables.count(tokens[1]) ||
+                !types.count(tokens[1]) || types[tokens[1]] != "set") {
+                reportError(i + 1, "use set_create NAME, then set_add/set_has/set_remove/set_count");
+                continue;
+            }
+            auto* pointer = std::get_if<std::shared_ptr<DictionaryData>>(&variables[tokens[1]].value);
+            if (!pointer || !*pointer) { reportError(i + 1, "set storage is invalid", tokens[1]); continue; }
+            VariableValue item;
+            const auto existing = variables.find(tokens[2]);
+            if (existing != variables.end()) item = existing->second;
+            else {
+                const std::string raw = valueFor(tokens[2], variables);
+                double number = 0;
+                if (lower(raw) == "true" || lower(raw) == "false") item = lower(raw) == "true";
+                else if (parseNumber(raw, number)) item = number;
+                else item = raw;
+            }
+            const std::string key = runtimeTypeName(item) + "\x1f" + static_cast<std::string>(item);
+            if (cmd == "set_add") (*pointer)->values[key] = item;
+            else if (cmd == "set_remove") (*pointer)->values.erase(key);
+            else if (cmd == "set_has") {
+                if (!validName(tokens[3])) { reportError(i + 1, "set_has needs a result variable"); continue; }
+                variables[tokens[3]] = (*pointer)->values.count(key) != 0;
+                types[tokens[3]] = "toggle";
+            } else {
+                if (!validName(tokens[2])) { reportError(i + 1, "set_count needs a result variable"); continue; }
+                variables[tokens[2]] = static_cast<double>((*pointer)->values.size());
+                types[tokens[2]] = "num";
+            }
+            continue;
+        }
+        if (cmd == "stack_push" || cmd == "stack_pop" || cmd == "stack_peek" ||
+            cmd == "queue_enqueue" || cmd == "queue_dequeue" || cmd == "queue_peek") {
+            const bool adding = cmd == "stack_push" || cmd == "queue_enqueue";
+            const std::string requiredType = cmd.rfind("stack_", 0) == 0 ? "stack" : "queue";
+            if (tokens.size() != 3 || !variables.count(tokens[1]) ||
+                !types.count(tokens[1]) || types[tokens[1]] != requiredType) {
+                reportError(i + 1, "collection operation needs a matching stack or queue");
+                continue;
+            }
+            auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
+            if (!items) { reportError(i + 1, "collection storage is invalid", tokens[1]); continue; }
+            if (adding) {
+                VariableValue added;
+                const auto existing = variables.find(tokens[2]);
+                if (existing != variables.end()) added = existing->second;
+                else {
+                    const std::string raw = valueFor(tokens[2], variables);
+                    double numeric = 0;
+                    if (lower(raw) == "true" || lower(raw) == "false") added = lower(raw) == "true";
+                    else if (parseNumber(raw, numeric)) added = numeric;
+                    else added = raw;
+                }
+                items->push_back(std::make_shared<VariableValue>(std::move(added)));
+            } else {
+                if (items->empty()) { reportError(i + 1, "cannot read an empty collection", tokens[1]); continue; }
+                if (!validName(tokens[2])) { reportError(i + 1, "collection read needs a destination variable"); continue; }
+                const std::size_t index = requiredType == "queue" ? 0 : items->size() - 1;
+                if (!items->at(index)) { reportError(i + 1, "collection item is invalid"); continue; }
+                variables[tokens[2]] = *items->at(index);
+                types[tokens[2]] = runtimeTypeName(*items->at(index));
+                if (cmd == "stack_pop" || cmd == "queue_dequeue")
+                    items->erase(items->begin() + static_cast<std::ptrdiff_t>(index));
+            }
+            continue;
+        }
+
         if (cmd == "list") {
             if (tokens.size() < 2 || !validName(tokens[1])) { reportError(i + 1, "use list NAME [VALUE, VALUE]", "list"); continue; }
             VariableList items;
@@ -5566,6 +5653,131 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             variables[tokens[1]] = std::move(items);
             types[tokens[1]] = "list";
+            continue;
+        }
+
+        if (cmd == "sort" || cmd == "reverse" || cmd == "unique") {
+            const bool validArguments = cmd == "sort"
+                ? (tokens.size() == 2 || tokens.size() == 3)
+                : tokens.size() == 2;
+            if (!validArguments || !variables.count(tokens[1]) ||
+                !types.count(tokens[1]) || types[tokens[1]] != "list") {
+                reportError(i + 1, "use sort LIST [asc|desc], reverse LIST, or unique LIST");
+                continue;
+            }
+            auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
+            if (!items) { reportError(i + 1, "variable is not a list", tokens[1]); continue; }
+            if (cmd == "reverse") {
+                std::reverse(items->begin(), items->end());
+            } else if (cmd == "unique") {
+                std::unordered_set<std::string> seen;
+                VariableList result;
+                result.reserve(items->size());
+                for (const auto& item : *items) {
+                    if (!item) continue;
+                    const std::string key = runtimeTypeName(*item) + "\x1f" + static_cast<std::string>(*item);
+                    if (seen.insert(key).second) result.push_back(item);
+                }
+                *items = std::move(result);
+            } else {
+                const bool descending = tokens.size() == 3 && lower(tokens[2]) == "desc";
+                const bool numeric = std::all_of(items->begin(), items->end(), [](const auto& item) {
+                    return item && std::holds_alternative<double>(item->value);
+                });
+                std::stable_sort(items->begin(), items->end(), [&](const auto& left, const auto& right) {
+                    if (!left || !right) return static_cast<bool>(left);
+                    if (numeric) {
+                        const double first = std::get<double>(left->value);
+                        const double second = std::get<double>(right->value);
+                        return descending ? first > second : first < second;
+                    }
+                    const std::string first = lower(static_cast<std::string>(*left));
+                    const std::string second = lower(static_cast<std::string>(*right));
+                    return descending ? first > second : first < second;
+                });
+            }
+            continue;
+        }
+        if (cmd == "map" || cmd == "filter") {
+            if (tokens.size() != 4 || !validName(tokens[3]) ||
+                !variables.count(tokens[1]) || !types.count(tokens[1]) || types[tokens[1]] != "list") {
+                reportError(i + 1, "use map LIST FUNCTION RESULT or filter LIST FUNCTION RESULT");
+                continue;
+            }
+            auto* sourceItems = std::get_if<VariableList>(&variables[tokens[1]].value);
+            if (!sourceItems) { reportError(i + 1, "map/filter needs a list", tokens[1]); continue; }
+            const std::string callbackName = lower(valueFor(tokens[2], variables));
+            if (!userFunctions.count(callbackName)) {
+                reportError(i + 1, "map/filter callback function was not found", callbackName);
+                continue;
+            }
+            const VariableList inputItems = *sourceItems;
+            VariableList outputItems;
+            outputItems.reserve(inputItems.size());
+            const std::string itemName = "__trg_map_item";
+            const std::string resultName = "__trg_map_result";
+            const auto itemSaved = variables.find(itemName);
+            const bool hadItem = itemSaved != variables.end();
+            VariableValue oldItem;
+            if (hadItem) oldItem = itemSaved->second;
+            const auto itemTypeSaved = types.find(itemName);
+            const bool hadItemType = itemTypeSaved != types.end();
+            const std::string oldItemType = hadItemType ? itemTypeSaved->second : "";
+            const auto resultSaved = variables.find(resultName);
+            const bool hadResult = resultSaved != variables.end();
+            VariableValue oldResult;
+            if (hadResult) oldResult = resultSaved->second;
+            const auto resultTypeSaved = types.find(resultName);
+            const bool hadResultType = resultTypeSaved != types.end();
+            const std::string oldResultType = hadResultType ? resultTypeSaved->second : "";
+            auto restoreTemporaries = [&]() {
+                if (hadItem) variables[itemName] = oldItem; else variables.erase(itemName);
+                if (hadItemType) types[itemName] = oldItemType; else types.erase(itemName);
+                if (hadResult) variables[resultName] = oldResult; else variables.erase(resultName);
+                if (hadResultType) types[resultName] = oldResultType; else types.erase(resultName);
+            };
+            bool callbackFailed = false;
+            try {
+                for (const auto& item : inputItems) {
+                    if (!item) continue;
+                    variables[itemName] = *item;
+                    types[itemName] = runtimeTypeName(*item);
+                    variables.erase(resultName);
+                    types.erase(resultName);
+                    const std::vector<std::string> callbackProgram = {
+                        callbackName + " " + itemName + " -> " + resultName
+                    };
+                    Flow callbackFlow;
+                    executeBlock(callbackProgram, 0, callbackProgram.size(), variables, types, defaults,
+                                 callbackFlow, manualMode, uiMode);
+                    if (callbackFlow.stopped) { flow.stopped = true; callbackFailed = true; break; }
+                    if (!variables.count(resultName)) {
+                        reportError(i + 1, "map/filter callback did not return a value", callbackName);
+                        callbackFailed = true;
+                        break;
+                    }
+                    const VariableValue mapped = variables[resultName];
+                    if (cmd == "map") outputItems.push_back(std::make_shared<VariableValue>(mapped));
+                    else {
+                        const auto* accepted = std::get_if<bool>(&mapped.value);
+                        if (!accepted) {
+                            reportError(i + 1, "filter callback must return true or false", callbackName);
+                            callbackFailed = true;
+                            break;
+                        }
+                        if (*accepted) outputItems.push_back(std::make_shared<VariableValue>(*item));
+                    }
+                }
+            } catch (...) {
+                restoreTemporaries();
+                throw;
+            }
+            restoreTemporaries();
+            if (!callbackFailed) {
+                variables[tokens[3]] = std::move(outputItems);
+                types[tokens[3]] = "list";
+            }
+            if (flow.stopped) return;
             continue;
         }
 
@@ -6117,7 +6329,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else if (cmd == "for") {
                 if (tokens.size() != 6 || lower(tokens[1]) != "each" ||
                     !validName(tokens[2]) || lower(tokens[3]) != "in" ||
-                    !variables.count(tokens[4]) || types[tokens[4]] != "list") {
+                    !variables.count(tokens[4]) || !types.count(tokens[4]) ||
+                    (types[tokens[4]] != "list" && types[tokens[4]] != "stack" && types[tokens[4]] != "queue")) {
                     reportError(i + 1, "use for each ITEM in LIST ( ... )");
                     i = close;
                     continue;
