@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TRG Studio</string>
+    <string name="trg_accessibility_description">Allows TRG scripts to perform user-requested taps, swipes and basic accessibility actions after the user explicitly enables the service.</string>
+</resources>
