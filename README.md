@@ -184,7 +184,7 @@ Colors accept `#RRGGBB`, `0xRRGGBB`, or `0xAARRGGBB`.
 
 ### Blocks use parentheses
 
-Every block now uses `(` and `)`. Curly braces are not part of TRG and produce an error. Libraries do not take a block at all: `add (json)` applies to the whole file.
+Every block uses `(` and `)`. Curly braces are not part of TRG and produce an error. Libraries apply to the whole file and do not take a block: prefer `use json` (the older `add (json)` spelling remains supported).
 
 ```text
 if score > 0 (
@@ -203,6 +203,18 @@ every 1s (
 )
 ```
 
+
+### Command namespaces and assignment direction
+
+Prefer these separate command families in new programs:
+
+- `use LIBRARY` enables a standard library, for example `use math`, `use ui`, or `use database`.
+- `global ( ... )` declares project-wide setup; `connect FILE.trg` joins a project file.
+- `register_add NAME VALUE` performs manual register arithmetic.
+- `row add|get|update|delete ...` works with database rows. `struct NAME ( ... )` declares a typed field container.
+- `set NAME = EXPRESSION` assigns to the named variable. The shorthand `NAME = EXPRESSION` has the same left-to-right direction. TRG does not infer a target from the right side of an assignment.
+
+Legacy spellings (`add (library)`, `add global`, `add connect`, `add REGISTER VALUE`, `record NAME ( ... )`, and database `record` CRUD actions) remain accepted for older projects.
 ### Groups and defaults
 
 A group's `default TYPE VALUE` setting applies only inside that group. Variables declared inside a group stay available afterward, and they are remembered as members of that group so `json` can serialize them. Variables in nested groups also belong to the outer group.
@@ -221,7 +233,7 @@ group round (
 
 ### Conditions and expressions
 
-Commands and function names are case-insensitive, while variable names are case-sensitive. Numeric expressions support parentheses, exponentiation with `^`, and square roots with `sqrt(VALUE)`. Conditions support `=`, `==`, `!=`, `<`, `<=`, `>`, and `>=`, plus logical `and`, `or`, and `not` (or `&&`, `||`, and `!`). Parentheses group conditions, `and` binds more tightly than `or`, and quoted text is compared literally:
+Commands and function names are case-insensitive, while variable names are case-sensitive. Numeric expressions support parentheses, right-associative exponentiation with `^` (so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`), unary signs, and square roots with `sqrt(VALUE)`. Conditions support `=`, `==`, `!=`, `<`, `<=`, `>`, and `>=`, plus logical `and`, `or`, and `not` (or `&&`, `||`, and `!`). Parentheses group conditions, `and` binds more tightly than `or`, and quoted text is compared literally:
 
 ```text
 num area = 3 * 3 ^ 2
@@ -242,7 +254,7 @@ add_bonus 10 -> total
 say "Total:" total
 ```
 
-A function can also be called without capturing its result. Assignments to variables that already exist in the caller remain visible, while newly declared function variables stay local. Runtime errors inside functions include the function call chain and call-site line numbers. Function calls are limited to 128 nested calls so runaway recursion cannot exhaust the native stack.
+A function can also be called without capturing its result. Functions see program-level variables and their explicit parameters, not private locals belonging to the caller. A local declaration shadows a same-named global inside that function; a globally defined function called from inside it can still access the original global. Assignments to visible globals remain visible after the call. Runtime errors include the function call chain and call-site line numbers. Function calls are limited to 128 nested calls so runaway recursion cannot exhaust the native stack.
 
 ### Typed lists
 
@@ -289,25 +301,25 @@ Use `wait 10s` or `wait 100ms` to pause. Durations are seconds by default; add `
 TRG includes a portable embedded database engine. It needs no external server or database package and stores data in a compact project-local `.trgdb` file. Tables have named columns and records; values are stored as text so a program can choose its own types. Changes are saved automatically, with an explicit save command available too.
 
 ```text
-add (database)
+use database
 database open "game.trgdb"
 table create players name score level
-record add players name "Alex" score 120 level 3
-record add players name "Jordan" score 95 level 2
-record get players 0 name player_name
+row add players name "Alex" score 120 level 3
+row add players name "Jordan" score 95 level 2
+row get players 0 name player_name
 say "First player:" player_name
 query players score >= 100 winners
 say "Matching rows:" query_count
-record update players 0 score 150
-record delete players 1
+row update players 0 score 150
+row delete players 1
 database save
 ```
 
 Commands:
 - `database open FILE`, `database save`, `database close`, `database tables`
 - `table create NAME COLUMN...`, `table delete NAME`, `table count NAME RESULT`
-- `record add TABLE FIELD VALUE...`, `record get TABLE INDEX FIELD RESULT`
-- `record update TABLE INDEX FIELD VALUE`, `record delete TABLE INDEX`
+- `row add TABLE FIELD VALUE...`, `row get TABLE INDEX FIELD RESULT`
+- `row update TABLE INDEX FIELD VALUE`, `row delete TABLE INDEX` (legacy `record` CRUD spelling is also accepted)
 - `query TABLE FIELD OP VALUE RESULT` where OP is `=`, `!=`, `>`, `<`, `>=`, or `<=`
 - SQL-like query: `sql select from TABLE where FIELD OP VALUE into RESULT`
 
@@ -315,10 +327,10 @@ Query results are a list of matching row indexes; `query_count` contains the num
 
 ### Records
 
-`record` declares a beginner-friendly field container. `struct` and `class` are kept as aliases for older programs, and `new` creates a named instance. Fields can be read or updated with dot notation:
+`struct` declares a beginner-friendly field container. `record` and `class` remain accepted as compatibility aliases when followed by a declaration block; `new` creates a named instance. Database rows use the separate `row` command. Fields can be read or updated with dot notation:
 
 ```text
-record Player (
+struct Player (
     word name = "Alex"
     num score = 0
 )
@@ -616,7 +628,7 @@ Example `MyGroup_json`:
 
 ### Project-wide globals
 
-`add global ( ... )` runs its block once before the project's programs and makes its variables and libraries available to every `.trg` file in the project folder and in subfolders.
+`global ( ... )` runs its block once before the project's programs and makes its variables and libraries available to every `.trg` file in the project folder and in subfolders. The old `global ( ... )` form remains supported.
 
 ```text
 add global (
@@ -626,20 +638,20 @@ add global (
 )
 ```
 
-Project-wide discovery is performed for saved files inside a project folder. An untitled editor tab is treated as a standalone program, so save it into the project folder to load globals declared by other files. The current tab's own `add global` block still works before it is saved.
+Project-wide discovery is performed for saved files inside a project folder. An untitled editor tab is treated as a standalone program, so save it into the project folder to load globals declared by other files. The current tab's own `global` block still works before it is saved.
 
 ### Connected files and run
 
-`add connect (file.trg)` treats another project file as part of the same program. Connected files run once, share variables and data, and follow their own connections, so connections are transitive and undirected: if one file connects A and B, then A and B are connected too. A file can also run another file explicitly with `run (file.trg)`; if that file already ran as part of the connected program, `run` skips it instead of running it twice.
+`connect file.trg` treats another project file as part of the same program. The old `add connect (file.trg)` spelling remains supported. Connected files run once, share variables and data, and follow their own connections, so connections are transitive and undirected: if one file connects A and B, then A and B are connected too. A file can also run another file explicitly with `run (file.trg)`; if that file already ran as part of the connected program, `run` skips it instead of running it twice.
 
 ```text
-add connect (player.trg)
-add connect (levels/level1.trg)
+connect player.trg
+connect levels/level1.trg
 
 run (tools/helpers.trg)
 ```
 
-Both `add connect` and `run` only accept files inside the project folder. Absolute paths, `..` paths, and paths that resolve outside the project (including through symlinks) are rejected.
+Both `connect` and `run` only accept files inside the project folder. Absolute paths, `..` paths, and paths that resolve outside the project (including through symlinks) are rejected.
 
 ## Web, media, and low-level libraries
 
@@ -657,14 +669,14 @@ run_wasm "module.wasm"
 
 `play_audio FILE`, `show_image FILE`, and `play_video FILE` open supported media from the project folder.
 
-`add (manual)` is the language's basic low-level/register mode; it is built into the TRG runtime, not a separate library. It supports named registers plus `move`, `add`, `subtract`, `multiply`, and `divide`. It is not a full assembler: it does not currently provide arbitrary CPU instructions, machine-code output, or an "ultra assembly" mode.
+`add (manual)` is the language's basic low-level/register mode; it is built into the TRG runtime, not a separate library. It supports named registers plus `move`, `register_add`, `subtract`, `multiply`, and `divide`. The old `add REGISTER VALUE` form remains accepted, but `register_add` avoids colliding with library selection. It is not a full assembler: it does not currently provide arbitrary CPU instructions, machine-code output, or an "ultra assembly" mode.
 
 ```text
 add (manual)
 
 register counter num
 move counter 5
-add counter 2
+register_add counter 2
 subtract counter 1
 say counter
 ```
@@ -780,8 +792,8 @@ Supported operations are `ui create block`, `ui duplicate` (or `ui copy`), `ui r
 Pixel buffers are a low-level drawing feature. They are unlocked only when a program enables **both** `add (ui)` and `add (manual)`. Each buffer stores contiguous 32-bit pixels as `uint32_t` values in **ARGB32** order (`0xAARRGGBB`), similar to the memory returned by `QImage::bits()` for `QImage::Format_ARGB32`.
 
 ```trg
-add (ui)
-add (manual)
+use ui
+use manual
 
 pixel_buffer create frame 320 180 #FF101018
 

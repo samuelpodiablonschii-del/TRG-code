@@ -38,8 +38,17 @@ num global_counter = 1
 define increment_global (
     global_counter = global_counter + 1
 )
+define inspect_private (
+    if private_secret = "inside" (
+        say "ERROR nested function accessed a caller-local variable"
+    )
+    else (
+        say "TRG_CALLER_LOCAL_ISOLATION_PASSED"
+    )
+)
 define inspect_outer (
     word private_secret = "inside"
+    inspect_private
     increment_global
     if private_secret = "inside" (
         say "TRG_CALLER_LOCAL_REMAINS_LOCAL_PASSED"
