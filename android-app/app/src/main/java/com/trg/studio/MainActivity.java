@@ -1462,6 +1462,8 @@ sourceText = exampleSource;
             }
             if ("installed".equals(operation))
                 return getPackageManager().getLaunchIntentForPackage(argument) != null ? "true" : "false";
+            if ("accessibility_status".equals(operation))
+                return TrgAccessibilityService.isConnected() ? "enabled" : "disabled";
             if ("device".equals(operation))
                 return Build.MANUFACTURER + " " + Build.MODEL + " | Android " + Build.VERSION.RELEASE +
                         " | API " + Build.VERSION.SDK_INT;
@@ -1559,6 +1561,35 @@ sourceText = exampleSource;
                     break;
                 case "usage_access":
                     startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                    break;
+                case "accessibility_settings":
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    break;
+                case "tap": {
+                    String[] xy = first.split(",", -1);
+                    if (xy.length != 2 || !TrgAccessibilityService.tap(Float.parseFloat(xy[0]), Float.parseFloat(xy[1])))
+                        Toast.makeText(this, "Enable TRG Accessibility in Android Settings to use touch commands.", Toast.LENGTH_LONG).show();
+                    break;
+                }
+                case "swipe": {
+                    String[] xy = first.split(",", -1);
+                    long duration = Long.parseLong(second);
+                    if (xy.length != 4 || !TrgAccessibilityService.swipe(Float.parseFloat(xy[0]), Float.parseFloat(xy[1]),
+                            Float.parseFloat(xy[2]), Float.parseFloat(xy[3]), duration))
+                        Toast.makeText(this, "Enable TRG Accessibility in Android Settings to use swipe commands.", Toast.LENGTH_LONG).show();
+                    break;
+                }
+                case "global_action":
+                    if (!TrgAccessibilityService.globalAction(first))
+                        Toast.makeText(this, "Enable TRG Accessibility to use global actions.", Toast.LENGTH_LONG).show();
+                    break;
+                case "accessibility_click":
+                    if (!TrgAccessibilityService.clickText(first))
+                        Toast.makeText(this, "No matching clickable item found, or TRG Accessibility is disabled.", Toast.LENGTH_LONG).show();
+                    break;
+                case "accessibility_set_text":
+                    if (!TrgAccessibilityService.setFocusedText(first))
+                        Toast.makeText(this, "No editable field is focused, or TRG Accessibility is disabled.", Toast.LENGTH_LONG).show();
                     break;
                 case "close":
                     if (programPreviewDialog != null) programPreviewDialog.dismiss();
