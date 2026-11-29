@@ -800,6 +800,7 @@ bool networkEnabled = false;
 bool powershellEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
+bool androidEnabled = false;
 
 struct HttpRequest {
     std::string method;
@@ -849,6 +850,7 @@ extern std::atomic<bool> androidStopRequested;
 extern std::mutex androidInputMutex;
 std::string trgAskAndroid(const std::string& prompt, bool& accepted);
 void trgStudioActionAndroid(const std::string& action);
+std::string trgAndroidQuery(const std::string& query);
 #endif
 
 #ifdef _WIN32
@@ -3336,6 +3338,7 @@ struct LibraryState {
     bool physics = false;
     bool threeD = false;
     bool bouncyballs = false;
+    bool android = false;
 };
 
 std::string parenContent(const std::string& line) {
@@ -3453,6 +3456,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.style = true;
             libraries.threeD = true;
             libraries.bouncyballs = true;
+            libraries.android = true;
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
@@ -3481,6 +3485,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "stats") libraries.stats = true;
         else if (name == "units") libraries.units = true;
         else if (name == "style") libraries.style = true;
+        else if (name == "android") libraries.android = true;
     }
     if (libraries.ui && sawUiDisplayCommand) libraries.standaloneUi = true;
 }
@@ -4613,6 +4618,78 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             particles.push_back(p);
             continue;
         }
+        if (cmd.rfind("android_", 0) == 0) {
+#ifndef __ANDROID__
+            reportError(i + 1, "Android commands require the Android runtime");
+#else
+            if (!androidEnabled) { reportError(i + 1, "enable Android commands with add (android)"); continue; }
+            auto encodeAndroid = [](const std::string& value) {
+                static const char hex[] = "0123456789ABCDEF";
+                std::string encoded;
+                for (unsigned char ch : value) {
+                    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                        (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.' || ch == '~')
+                        encoded.push_back(static_cast<char>(ch));
+                    else { encoded.push_back('%'); encoded.push_back(hex[ch >> 4]); encoded.push_back(hex[ch & 15]); }
+                }
+                return encoded;
+            };
+            auto androidAction = [&](const std::string& operation, const std::string& first = std::string(),
+                                     const std::string& secondArg = std::string()) {
+                trgStudioActionAndroid("android:" + operation + "|" + encodeAndroid(first) + "|" + encodeAndroid(secondArg));
+            };
+            auto androidQuery = [&](const std::string& query) { return trgAndroidQuery(query); };
+            if (cmd == "android_open") {
+                if (tokens.size() != 2) reportError(i + 1, "use android_open PACKAGE_NAME");
+                else androidAction("open", valueFor(tokens[1], variables));
+            } else if (cmd == "android_apps") {
+                if (tokens.size() != 1) reportError(i + 1, "use android_apps");
+                else { const std::string result = androidQuery("apps"); appendOutput(result.empty() ? "No launchable apps were returned.\r\n" : result + "\r\n"); }
+            } else if (cmd == "android_installed") {
+                if (tokens.size() != 3 || !validName(tokens[2])) reportError(i + 1, "use android_installed PACKAGE RESULT");
+                else {
+                    const bool installed = androidQuery("installed|" + encodeAndroid(valueFor(tokens[1], variables))) == "true";
+                    variables[tokens[2]] = installed; types[tokens[2]] = "toggle";
+                }
+            } else if (cmd == "android_notification" || cmd == "android_popup") {
+                if (tokens.size() != 3) reportError(i + 1, "use android_notification TITLE MESSAGE (or android_popup TITLE MESSAGE)");
+                else androidAction(cmd == "android_notification" ? "notification" : "popup",
+                                   valueFor(tokens[1], variables), valueFor(tokens[2], variables));
+            } else if (cmd == "android_text") {
+                if (tokens.size() != 2) reportError(i + 1, "use android_text MESSAGE");
+                else androidAction("text", valueFor(tokens[1], variables));
+            } else if (cmd == "android_install") {
+                if (tokens.size() != 1) reportError(i + 1, "use android_install");
+                else androidAction("install");
+            } else if (cmd == "android_uninstall" || cmd == "android_settings" || cmd == "android_manage") {
+                if (tokens.size() != 2) reportError(i + 1, "use " + cmd + " PACKAGE_NAME");
+                else androidAction(cmd == "android_uninstall" ? "uninstall" :
+                                   cmd == "android_settings" ? "settings" : "manage", valueFor(tokens[1], variables));
+            } else if (cmd == "android_monitor") {
+                if (tokens.size() != 1) reportError(i + 1, "use android_monitor");
+                else androidAction("usage_access");
+            } else if (cmd == "android_foreground" || cmd == "android_events" ||
+                       cmd == "android_device" || cmd == "android_battery") {
+                if (tokens.size() != 2 || !validName(tokens[1])) reportError(i + 1, cmd + " RESULT_VARIABLE");
+                else {
+                    const std::string query = cmd == "android_foreground" ? "foreground" :
+                        cmd == "android_events" ? "events" : cmd == "android_device" ? "device" : "battery";
+                    const std::string result = androidQuery(query);
+                    if (cmd == "android_battery") {
+                        double battery = 0;
+                        if (parseNumber(result, battery)) variables[tokens[1]] = battery;
+                        else variables[tokens[1]] = -1.0;
+                        types[tokens[1]] = "num";
+                    } else { variables[tokens[1]] = result; types[tokens[1]] = "word"; }
+                    if (cmd == "android_events") appendOutput(result + "\r\n");
+                }
+            } else if (cmd == "android_close" || cmd == "android_terminate") {
+                if (tokens.size() != 1) reportError(i + 1, "use android_close");
+                else androidAction("close");
+            } else reportError(i + 1, "unknown Android command", cmd);
+#endif
+            continue;
+        }
         if (cmd == "studio") {
 #ifdef __ANDROID__
             if (tokens.size() != 2) {
@@ -4815,12 +4892,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
+#ifdef __ANDROID__
+                if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\\r\\n"); continue; }
+#else
+                if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
+#endif
                 if (library == "(all)") {
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     styleEnabled = true;
+#ifdef __ANDROID__
+                    androidEnabled = true;
+#endif
                     initializeControls(variables, types);
                     manualMode = true;
                     uiMode = true;
