@@ -4896,7 +4896,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
-                if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\\r\\n"); continue; }
+                if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
@@ -9802,12 +9802,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const int tab = static_cast<int>((point.x - tabStart) / tabStep);
             desktop3DActiveTab = std::clamp(tab, 0, 4);
             if (desktop3DActiveTab == 2)
-                appendOutput("Terrain tools selected. Use Plane in the ribbon or Toolbox to create terrain.\\r\\n");
+                appendOutput("Terrain tools selected. Use Plane in the ribbon or Toolbox to create terrain.\r\n");
             else if (desktop3DActiveTab == 3) {
                 desktop3DGridVisible = !desktop3DGridVisible;
-                appendOutput(desktop3DGridVisible ? "Viewport grid enabled.\\r\\n" : "Viewport grid hidden.\\r\\n");
+                appendOutput(desktop3DGridVisible ? "Viewport grid enabled.\r\n" : "Viewport grid hidden.\r\n");
             } else if (desktop3DActiveTab == 4)
-                appendOutput("No desktop plugins are installed yet.\\r\\n");
+                appendOutput("No desktop plugins are installed yet.\r\n");
             InvalidateRect(window, nullptr, FALSE);
             return 0;
         }
@@ -9902,7 +9902,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         desktop3DCameraPitch = 0.12;
                     }
                     desktop3DPlayMode = true;
-                    appendOutput("Play test started at the scene spawn. WASD moves, Space rises, Shift descends.\\r\\n");
+                    appendOutput("Play test started at the scene spawn. WASD moves, Space rises, Shift descends.\r\n");
                 }
             } else if (index == 10) {
                 desktop3DPlayMode = false;
@@ -9914,7 +9914,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     desktop3DCameraPitch = desktop3DEditCameraPitch;
                     desktop3DPlayCameraSaved = false;
                 }
-                appendOutput("Play test stopped. Editor camera restored.\\r\\n");
+                appendOutput("Play test stopped. Editor camera restored.\r\n");
             } else if (index == 11) runDesktop3DCommand("3d save \"scene.trgscene\"");
             else if (index == 12) runDesktop3DCommand("3d load \"scene.trgscene\"");
             InvalidateRect(window, nullptr, FALSE);
@@ -9967,7 +9967,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             auto askNumber = [&](const char* prompt, double& target) {
                 if (!askForInput(prompt, value)) return;
                 if (parseNumber(value, number)) target = number;
-                else appendOutput("ERROR Enter a valid number.\\r\\n");
+                else appendOutput("ERROR Enter a valid number.\r\n");
             };
             auto askVector = [&](const char* title, double& x, double& y, double& z) {
                 std::string prompt = std::string(title) + " X:";
@@ -9982,7 +9982,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     const bool used = std::any_of(ui3DObjects.begin(), ui3DObjects.end(),
                         [&](const Ui3DObject& model) { return model.name == value && model.name != selected->name; });
                     if (!used) { selected->name = value; desktop3DSelectedName = value; }
-                    else appendOutput("ERROR That object name is already in use.\\r\\n");
+                    else appendOutput("ERROR That object name is already in use.\r\n");
                 }
             } else if (row == 1) askVector("Position", selected->x, selected->y, selected->z);
             else if (row == 2) askVector("Rotation", selected->rotateX, selected->rotateY, selected->rotateZ);
@@ -9991,19 +9991,19 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 askVector("Size", width, height, depth);
                 if (width > 0 && height > 0 && depth > 0) {
                     selected->width = width; selected->height = height; selected->depth = depth;
-                } else appendOutput("ERROR Object dimensions must be positive.\\r\\n");
+                } else appendOutput("ERROR Object dimensions must be positive.\r\n");
             } else if (row == 4) {
                 if (askForInput("Material color (#RRGGBB):", value)) {
                     unsigned red = 0, green = 0, blue = 0;
                     if (parseColor(value, red, green, blue)) selected->color = value;
-                    else appendOutput("ERROR Use a valid #RRGGBB color.\\r\\n");
+                    else appendOutput("ERROR Use a valid #RRGGBB color.\r\n");
                 }
             } else if (row == 5) {
                 if (askForInput("Texture (smooth, grid, metal, wood, stone):", value)) {
                     value = lower(value);
                     if (value == "smooth" || value == "grid" || value == "metal" ||
                         value == "wood" || value == "stone") selected->texture = value;
-                    else appendOutput("ERROR Unsupported texture.\\r\\n");
+                    else appendOutput("ERROR Unsupported texture.\r\n");
                 }
             } else if (row == 6) selected->visible = !selected->visible;
             syncDesktop3DEditorState();
