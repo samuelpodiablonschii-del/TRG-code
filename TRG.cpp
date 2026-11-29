@@ -4664,7 +4664,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else androidAction("install");
             } else if (cmd == "android_uninstall" || cmd == "android_settings" || cmd == "android_manage" || cmd == "android_terminate") {
                 if (tokens.size() != 2) reportError(i + 1, "use " + cmd + " PACKAGE_NAME");
-                else androidAction(cmd == "android_uninstall" ? "uninstall" : cmd == "android_settings" || cmd == "android_terminate" ? "settings" : "manage", valueFor(tokens[1], variables));
+                else androidAction(cmd == "android_uninstall" ? "uninstall" : cmd == "android_terminate" ? "terminate" : cmd == "android_settings" ? "settings" : "manage", valueFor(tokens[1], variables));
             } else if (cmd == "android_monitor") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_monitor");
                 else androidAction("usage_access");
