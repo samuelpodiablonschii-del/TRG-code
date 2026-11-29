@@ -29,4 +29,14 @@ if player_label = "player=Ada" (
         say "TRG_STRING_INTERPOLATION_PASSED"
     )
 )
+word person = "Ada"
+num score = 98.7654
+say "hello ${person}, score=${score}"
+format "player=${person}" player_label
+format_number score 2 formatted_score
+if player_label = "player=Ada" (
+    if formatted_score = "98.77" (
+        say "TRG_STRING_INTERPOLATION_PASSED"
+    )
+)
 say "TRG_FEATURE_TESTS_PASSED"
