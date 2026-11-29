@@ -8,7 +8,9 @@ define helper value (
 )
 
 define multiply value (
-    return helper value
+    num multiplied = 0
+    helper value -> multiplied
+    return multiplied
 )
 export multiply
 
