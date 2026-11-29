@@ -41,6 +41,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <tlhelp32.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
 #endif
@@ -6559,7 +6560,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "windows") {
             if (!windowsEnabled) { reportError(i + 1, "enable Windows commands with add (windows)"); continue; }
-            if (tokens.size() < 3) { reportError(i + 1, "use windows open|run|open_file|open_folder|open_url|info ..."); continue; }
+            if (tokens.size() < 3) { reportError(i + 1, "use windows info|open|run|process_list|process_exists|process_terminate|window_list|window|input|registry_read ..."); continue; }
             const std::string action = lower(tokens[1]);
 #ifdef _WIN32
             if (action == "info") {
@@ -6567,16 +6568,120 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[2]);
                 const char* envName = key == "computer_name" ? "COMPUTERNAME" :
                     key == "user_name" ? "USERNAME" : key == "windows_dir" ? "WINDIR" :
-                    key == "temp_dir" ? "TEMP" : nullptr;
+                    key == "temp_dir" ? "TEMP" : key == "program_files" ? "ProgramFiles" : nullptr;
                 if (!envName) { reportError(i + 1, "unknown Windows information field", tokens[2]); continue; }
                 const char* value = std::getenv(envName);
                 variables[tokens[3]] = value ? value : "";
                 types[tokens[3]] = "word";
+            } else if (action == "process_list" || action == "process_exists") {
+                if ((action == "process_list" && (tokens.size() != 3 || !validName(tokens[2]))) ||
+                    (action == "process_exists" && (tokens.size() != 4 || !validName(tokens[3])))) {
+                    reportError(i + 1, action == "process_list" ? "use windows process_list RESULT" : "use windows process_exists IMAGE_NAME RESULT"); continue;
+                }
+                HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+                if (snapshot == INVALID_HANDLE_VALUE) { reportError(i + 1, "could not enumerate Windows processes"); continue; }
+                PROCESSENTRY32W entry{}; entry.dwSize = sizeof(entry);
+                bool found = false; std::ostringstream listing;
+                if (Process32FirstW(snapshot, &entry)) do {
+                    std::wstring wideName(entry.szExeFile);
+                    std::string name(wideName.begin(), wideName.end());
+                    if (action == "process_list") listing << entry.th32ProcessID << " " << name << "\n";
+                    else if (_wcsicmp(entry.szExeFile, std::filesystem::u8path(valueFor(tokens[2], variables)).wstring().c_str()) == 0) found = true;
+                } while (Process32NextW(snapshot, &entry));
+                CloseHandle(snapshot);
+                if (action == "process_list") { variables[tokens[2]] = listing.str(); types[tokens[2]] = "word"; appendOutput(listing.str()); }
+                else { variables[tokens[3]] = found; types[tokens[3]] = "toggle"; }
+            } else if (action == "process_terminate") {
+                if (tokens.size() != 3) { reportError(i + 1, "use windows process_terminate PID"); continue; }
+                double parsedPid = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), parsedPid) || parsedPid <= 0 || parsedPid > 4294967295.0) { reportError(i + 1, "PID must be a positive process ID"); continue; }
+                const DWORD pid = static_cast<DWORD>(parsedPid);
+                const std::wstring prompt = L"Terminate process " + std::to_wstring(pid) + L"? Unsaved work in that process may be lost.";
+                if (MessageBoxW(mainWindow, prompt.c_str(), L"Confirm process termination", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) continue;
+                HANDLE process = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+                if (!process) { reportError(i + 1, "could not open process; permission may be required", std::to_string(pid)); continue; }
+                const BOOL terminated = TerminateProcess(process, 1);
+                CloseHandle(process);
+                if (!terminated) reportError(i + 1, "Windows refused to terminate process", std::to_string(pid));
+            } else if (action == "window_list") {
+                if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use windows window_list RESULT"); continue; }
+                std::ostringstream listing;
+                EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
+                    if (!IsWindowVisible(window)) return TRUE;
+                    wchar_t title[512] = {};
+                    const int length = GetWindowTextW(window, title, 512);
+                    if (length <= 0) return TRUE;
+                    DWORD pid = 0; GetWindowThreadProcessId(window, &pid);
+                    auto* output = reinterpret_cast<std::ostringstream*>(parameter);
+                    output->imbue(std::locale::classic());
+                    output->write(std::to_string(reinterpret_cast<std::uintptr_t>(window)).c_str(),
+                                  static_cast<std::streamsize>(std::to_string(reinterpret_cast<std::uintptr_t>(window)).size()));
+                    output->write(" | PID ", 7); *output << pid << " | ";
+                    std::wstring name(title, static_cast<std::size_t>(length));
+                    output->write(std::string(name.begin(), name.end()).c_str(), static_cast<std::streamsize>(name.size()));
+                    output->put('\n'); return TRUE;
+                }, reinterpret_cast<LPARAM>(&listing));
+                variables[tokens[2]] = listing.str(); types[tokens[2]] = "word"; appendOutput(listing.str());
+            } else if (action == "window") {
+                if (tokens.size() != 4) { reportError(i + 1, "use windows window close|minimize|maximize|restore|activate HWND"); continue; }
+                double raw = 0;
+                if (!parseNumber(valueFor(tokens[3], variables), raw) || raw <= 0) { reportError(i + 1, "HWND must be a numeric handle"); continue; }
+                HWND window = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(raw));
+                if (!IsWindow(window)) { reportError(i + 1, "window handle is no longer valid"); continue; }
+                const std::string operation = lower(tokens[2]);
+                if (operation == "close") PostMessageW(window, WM_CLOSE, 0, 0);
+                else if (operation == "minimize") ShowWindow(window, SW_MINIMIZE);
+                else if (operation == "maximize") ShowWindow(window, SW_MAXIMIZE);
+                else if (operation == "restore") ShowWindow(window, SW_RESTORE);
+                else if (operation == "activate") { ShowWindow(window, SW_RESTORE); SetForegroundWindow(window); }
+                else reportError(i + 1, "unknown window operation", operation);
+            } else if (action == "input") {
+                const std::string operation = lower(tokens[2]);
+                if (operation == "mouse_move" && tokens.size() == 5) {
+                    double x=0,y=0;
+                    if (!parseNumber(valueFor(tokens[3],variables),x) || !parseNumber(valueFor(tokens[4],variables),y)) { reportError(i+1,"mouse_move needs numeric X Y"); continue; }
+                    if (!SetCursorPos(static_cast<int>(x),static_cast<int>(y))) reportError(i+1,"could not move the mouse pointer");
+                } else if (operation == "mouse_click" && tokens.size() == 4) {
+                    const std::string button = lower(tokens[3]);
+                    INPUT events[2]{}; events[0].type=INPUT_MOUSE; events[1].type=INPUT_MOUSE;
+                    if (button=="left") { events[0].mi.dwFlags=MOUSEEVENTF_LEFTDOWN; events[1].mi.dwFlags=MOUSEEVENTF_LEFTUP; }
+                    else if (button=="right") { events[0].mi.dwFlags=MOUSEEVENTF_RIGHTDOWN; events[1].mi.dwFlags=MOUSEEVENTF_RIGHTUP; }
+                    else if (button=="middle") { events[0].mi.dwFlags=MOUSEEVENTF_MIDDLEDOWN; events[1].mi.dwFlags=MOUSEEVENTF_MIDDLEUP; }
+                    else { reportError(i+1,"mouse_click button must be left, right or middle"); continue; }
+                    if (SendInput(2,events,sizeof(INPUT))!=2) reportError(i+1,"Windows blocked mouse input");
+                } else if (operation == "key_press" && tokens.size() == 4) {
+                    double key=0;
+                    if (!parseNumber(valueFor(tokens[3],variables),key) || key<1 || key>255) { reportError(i+1,"key_press needs a virtual-key code from 1 to 255"); continue; }
+                    INPUT events[2]{}; events[0].type=INPUT_KEYBOARD; events[1].type=INPUT_KEYBOARD;
+                    events[0].ki.wVk=static_cast<WORD>(key); events[1].ki.wVk=static_cast<WORD>(key); events[1].ki.dwFlags=KEYEVENTF_KEYUP;
+                    if (SendInput(2,events,sizeof(INPUT))!=2) reportError(i+1,"Windows blocked keyboard input");
+                } else reportError(i+1,"use windows input mouse_move X Y | mouse_click left|right|middle | key_press VK");
+            } else if (action == "registry_read") {
+                if (tokens.size()!=5 || !validName(tokens[4])) { reportError(i+1,"use windows registry_read HKCU\\Path VALUE_NAME RESULT"); continue; }
+                std::string path=valueFor(tokens[2],variables);
+                const std::size_t slash=path.find('\\');
+                if(slash==std::string::npos){reportError(i+1,"registry path must include a root and subkey");continue;}
+                const std::string root=lower(path.substr(0,slash));
+                HKEY hive=root=="hkcu"?HKEY_CURRENT_USER:root=="hklm"?HKEY_LOCAL_MACHINE:root=="hkcr"?HKEY_CLASSES_ROOT:root=="hku"?HKEY_USERS:nullptr;
+                if(!hive){reportError(i+1,"registry root must be HKCU, HKLM, HKCR or HKU");continue;}
+                HKEY key=nullptr; const std::wstring subkey=std::filesystem::u8path(path.substr(slash+1)).wstring();
+                LONG status=RegOpenKeyExW(hive,subkey.c_str(),0,KEY_QUERY_VALUE,&key);
+                if(status!=ERROR_SUCCESS){reportError(i+1,"could not open registry key",std::to_string(status));continue;}
+                DWORD type=0,size=0; const std::wstring valueName=std::filesystem::u8path(valueFor(tokens[3],variables)).wstring();
+                status=RegQueryValueExW(key,valueName.c_str(),nullptr,&type,nullptr,&size);
+                if(status==ERROR_SUCCESS && (type==REG_SZ || type==REG_EXPAND_SZ)){
+                    std::vector<wchar_t> buffer(size/sizeof(wchar_t)+2,L'\0');
+                    status=RegQueryValueExW(key,valueName.c_str(),nullptr,&type,reinterpret_cast<LPBYTE>(buffer.data()),&size);
+                    if(status==ERROR_SUCCESS){std::wstring value(buffer.data()); variables[tokens[4]]=std::string(value.begin(),value.end()); types[tokens[4]]="word";}
+                } else if(status==ERROR_SUCCESS && type==REG_DWORD && size==sizeof(DWORD)){
+                    DWORD value=0; status=RegQueryValueExW(key,valueName.c_str(),nullptr,&type,reinterpret_cast<LPBYTE>(&value),&size);
+                    if(status==ERROR_SUCCESS){variables[tokens[4]]=static_cast<double>(value);types[tokens[4]]="num";}
+                }
+                RegCloseKey(key);
+                if(status!=ERROR_SUCCESS) reportError(i+1,"registry value missing, unsupported type or access denied",std::to_string(status));
             } else if (action == "open_url") {
                 const std::string url = valueFor(tokens[2], variables);
-                if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) {
-                    reportError(i + 1, "windows open_url only accepts http:// or https:// addresses", tokens[2]); continue;
-                }
+                if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) { reportError(i + 1, "windows open_url only accepts http:// or https:// addresses", tokens[2]); continue; }
                 const std::wstring target = std::filesystem::u8path(url).wstring();
                 const HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                 if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not open URL", tokens[2]);
@@ -6584,33 +6689,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool pathValid = false;
                 const std::filesystem::path targetPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
                 if (!pathValid) { reportError(i + 1, "path must stay inside the TRG project folder", tokens[2]); continue; }
-                if (action == "open_folder" && !std::filesystem::is_directory(targetPath)) {
-                    reportError(i + 1, "folder does not exist", tokens[2]); continue;
-                }
-                if (action == "open_file" && !std::filesystem::is_regular_file(targetPath)) {
-                    reportError(i + 1, "file does not exist", tokens[2]); continue;
-                }
+                if (action == "open_folder" && !std::filesystem::is_directory(targetPath)) { reportError(i + 1, "folder does not exist", tokens[2]); continue; }
+                if (action == "open_file" && !std::filesystem::is_regular_file(targetPath)) { reportError(i + 1, "file does not exist", tokens[2]); continue; }
                 const std::wstring target = targetPath.wstring();
-                const HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr,
-                    projectRoot.wstring().c_str(), SW_SHOWNORMAL);
+                const HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, projectRoot.wstring().c_str(), SW_SHOWNORMAL);
                 if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not open item", tokens[2]);
             } else if (action == "open" || action == "run") {
                 const std::string appText = valueFor(tokens[2], variables);
                 const std::wstring app = std::filesystem::u8path(appText).wstring();
                 std::string parameterText;
-                for (std::size_t n = 3; n < tokens.size(); ++n) {
-                    if (!parameterText.empty()) parameterText += ' ';
-                    parameterText += valueFor(tokens[n], variables);
-                }
-                const std::wstring parameters = parameterText.empty() ? std::wstring() :
-                    std::filesystem::u8path(parameterText).wstring();
-                const HINSTANCE result = ShellExecuteW(nullptr, L"open", app.c_str(),
-                    parameters.empty() ? nullptr : parameters.c_str(),
-                    projectRoot.wstring().c_str(), SW_SHOWNORMAL);
+                for (std::size_t n = 3; n < tokens.size(); ++n) { if (!parameterText.empty()) parameterText += ' '; parameterText += valueFor(tokens[n], variables); }
+                const std::wstring parameters = parameterText.empty() ? std::wstring() : std::filesystem::u8path(parameterText).wstring();
+                const HINSTANCE result = ShellExecuteW(nullptr, L"open", app.c_str(), parameters.empty() ? nullptr : parameters.c_str(), projectRoot.wstring().c_str(), SW_SHOWNORMAL);
                 if (reinterpret_cast<INT_PTR>(result) <= 32) reportError(i + 1, "could not launch application or program", tokens[2]);
-            } else {
-                reportError(i + 1, "unknown Windows action", tokens[1]);
-            }
+            } else reportError(i + 1, "unknown Windows action", tokens[1]);
 #else
             reportError(i + 1, "the Windows library is only available in the Windows runtime");
 #endif
