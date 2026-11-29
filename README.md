@@ -374,6 +374,48 @@ add (json)
 add (all)
 ```
 
+### Files library
+
+The files library works in the desktop runtime and in the Android app. On desktop, paths are relative to the TRG project folder. On Android, the native runtime sets the project folder to TRG Studio's private app storage, so scripts can read and write their own project files without requesting broad storage access. Use Studio's Import/Export document actions to bring files into or out of that app folder. Paths are kept inside the project folder.
+
+\`\`\`text
+add (files)
+create_directory "data"
+write_file "data/notes.txt" "Hello from TRG"
+append_file "data/notes.txt" "Another line"
+read_file "data/notes.txt" contents
+file_exists "data/notes.txt" exists
+file_size "data/notes.txt" bytes
+list_files "data" names
+copy_file "data/notes.txt" "data/backup.txt"
+rename_file "data/backup.txt" "saved.txt"
+move_file "data/saved.txt" "saved.txt"
+delete_file "saved.txt"
+\`\`\`
+
+Available additions are \`create_directory\` (also \`make_directory\`), \`copy_file\`, \`move_file\`, \`rename_file\`, \`list_files\`, and \`file_size\`. \`list_files\` returns newline-separated entry names in a text variable. File writes create missing parent folders automatically.
+
+### Windows library
+
+The Windows library is available only in the Windows desktop runtime. It launches apps through the Windows Shell; it does not run shell command strings or silently elevate privileges. URLs are restricted to HTTP and HTTPS, and file/folder paths are restricted to the current TRG project folder.
+
+\`\`\`text
+add (windows)
+windows open "notepad"
+windows run "notepad.exe" "notes.txt"
+windows open_file "data/notes.txt"
+windows open_folder "data"
+windows open_url "https://example.com"
+windows info computer_name machine
+windows info user_name account
+windows info windows_dir windows_folder
+windows info temp_dir temporary_folder
+say machine account
+\`\`\`
+
+The \`windows open\` and \`windows run\` actions launch a named application or executable with optional arguments. \`open_file\` opens a project file in its registered application; \`open_folder\` opens a project folder in Explorer; \`open_url\` opens a web address; and \`info\` reads one of the listed environment values. The library reports an unsupported-platform error on Android and other non-Windows runtimes.
+
+
 `add (all)` enables every built-in library, including `json`, `math`, `ai`, `binary`, `regex`, `compression`, `time`, `convert`, `stats`, `units`, `style`, and `3d`. Everyday text and number commands such as `find`, `replace_text`, `add_numbers`, and `square_root` work without adding a library.
 
 The PowerShell, Raspberry, and accessibility libraries are also registered:
@@ -400,7 +442,7 @@ Command style:
 - Raspberry commands do not repeat `raspberry` on every line. Use direct commands such as `pin_mode`, `digital_write`, and `analog_read`.
 - Accessibility commands do not repeat `accessibility`. Use direct commands such as `popup`, `tap`, `swipe`, `open_app`, and `autoclick`.
 
-**Implementation status:** the three library names are recognised by the library scanner and `add (all)`. Their hardware and operating-system command backends are not implemented yet; the examples above describe the intended syntax, not commands that are ready to run. The existing PowerShell helper is currently a whitelist-checking placeholder and does not launch PowerShell.
+**Implementation status:** the PowerShell, Raspberry, and accessibility libraries remain registered extension points; only commands with an implemented platform backend should be treated as available. The Windows library and expanded files library are implemented in the native runtime.
 
 
 ### Time and conversion
