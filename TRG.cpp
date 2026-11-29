@@ -4648,46 +4648,52 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else androidAction("open", valueFor(tokens[1], variables));
             } else if (cmd == "android_apps") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_apps");
-                else { const std::string result = androidQuery("apps"); appendOutput(result.empty() ? "No launchable apps were returned.\r\n" : result + "\r\n"); }
+                else { const std::string result = androidQuery("apps"); appendOutput(result.empty() ? "No launchable apps were returned.\\r\\n" : result + "\\r\\n"); }
             } else if (cmd == "android_installed") {
                 if (tokens.size() != 3 || !validName(tokens[2])) reportError(i + 1, "use android_installed PACKAGE RESULT");
-                else {
-                    const bool installed = androidQuery("installed|" + encodeAndroid(valueFor(tokens[1], variables))) == "true";
-                    variables[tokens[2]] = installed; types[tokens[2]] = "toggle";
-                }
+                else { const bool installed = androidQuery("installed|" + encodeAndroid(valueFor(tokens[1], variables))) == "true"; variables[tokens[2]] = installed; types[tokens[2]] = "toggle"; }
             } else if (cmd == "android_notification" || cmd == "android_popup") {
                 if (tokens.size() != 3) reportError(i + 1, "use android_notification TITLE MESSAGE (or android_popup TITLE MESSAGE)");
-                else androidAction(cmd == "android_notification" ? "notification" : "popup",
-                                   valueFor(tokens[1], variables), valueFor(tokens[2], variables));
+                else androidAction(cmd == "android_notification" ? "notification" : "popup", valueFor(tokens[1], variables), valueFor(tokens[2], variables));
             } else if (cmd == "android_text") {
                 if (tokens.size() != 2) reportError(i + 1, "use android_text MESSAGE");
                 else androidAction("text", valueFor(tokens[1], variables));
             } else if (cmd == "android_install") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_install");
                 else androidAction("install");
-            } else if (cmd == "android_uninstall" || cmd == "android_settings" || cmd == "android_manage") {
+            } else if (cmd == "android_uninstall" || cmd == "android_settings" || cmd == "android_manage" || cmd == "android_terminate") {
                 if (tokens.size() != 2) reportError(i + 1, "use " + cmd + " PACKAGE_NAME");
-                else androidAction(cmd == "android_uninstall" ? "uninstall" :
-                                   cmd == "android_settings" ? "settings" : "manage", valueFor(tokens[1], variables));
+                else androidAction(cmd == "android_uninstall" ? "uninstall" : cmd == "android_settings" || cmd == "android_terminate" ? "settings" : "manage", valueFor(tokens[1], variables));
             } else if (cmd == "android_monitor") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_monitor");
                 else androidAction("usage_access");
-            } else if (cmd == "android_foreground" || cmd == "android_events" ||
-                       cmd == "android_device" || cmd == "android_battery") {
+            } else if (cmd == "android_foreground" || cmd == "android_events" || cmd == "android_device" || cmd == "android_battery" || cmd == "android_accessibility_status") {
                 if (tokens.size() != 2 || !validName(tokens[1])) reportError(i + 1, cmd + " RESULT_VARIABLE");
                 else {
                     const std::string query = cmd == "android_foreground" ? "foreground" :
-                        cmd == "android_events" ? "events" : cmd == "android_device" ? "device" : "battery";
+                        cmd == "android_events" ? "events" : cmd == "android_device" ? "device" :
+                        cmd == "android_battery" ? "battery" : "accessibility_status";
                     const std::string result = androidQuery(query);
-                    if (cmd == "android_battery") {
-                        double battery = 0;
-                        if (parseNumber(result, battery)) variables[tokens[1]] = battery;
-                        else variables[tokens[1]] = -1.0;
-                        types[tokens[1]] = "num";
-                    } else { variables[tokens[1]] = result; types[tokens[1]] = "word"; }
-                    if (cmd == "android_events") appendOutput(result + "\r\n");
+                    if (cmd == "android_battery") { double battery = 0; variables[tokens[1]] = parseNumber(result, battery) ? battery : -1.0; types[tokens[1]] = "num"; }
+                    else { variables[tokens[1]] = result; types[tokens[1]] = "word"; }
+                    if (cmd == "android_events") appendOutput(result + "\\r\\n");
                 }
-            } else if (cmd == "android_close" || cmd == "android_terminate") {
+            } else if (cmd == "android_tap") {
+                if (tokens.size() != 3) reportError(i + 1, "use android_tap X Y (requires the user-enabled TRG Accessibility Service)");
+                else androidAction("tap", valueFor(tokens[1], variables) + "," + valueFor(tokens[2], variables));
+            } else if (cmd == "android_swipe") {
+                if (tokens.size() != 6) reportError(i + 1, "use android_swipe X1 Y1 X2 Y2 DURATION_MS");
+                else androidAction("swipe", valueFor(tokens[1], variables) + "," + valueFor(tokens[2], variables) + "," + valueFor(tokens[3], variables) + "," + valueFor(tokens[4], variables), valueFor(tokens[5], variables));
+            } else if (cmd == "android_accessibility") {
+                if (tokens.size() < 2) reportError(i + 1, "use android_accessibility settings|back|home|notifications|quick_settings|click TEXT|set_text TEXT");
+                else {
+                    const std::string operation = lower(tokens[1]);
+                    if (operation == "settings") androidAction("accessibility_settings");
+                    else if (operation == "back" || operation == "home" || operation == "notifications" || operation == "quick_settings") androidAction("global_action", operation);
+                    else if ((operation == "click" || operation == "set_text") && tokens.size() == 3) androidAction("accessibility_" + operation, valueFor(tokens[2], variables));
+                    else reportError(i + 1, "invalid android_accessibility operation or arguments");
+                }
+            } else if (cmd == "android_close") {
                 if (tokens.size() != 1) reportError(i + 1, "use android_close");
                 else androidAction("close");
             } else reportError(i + 1, "unknown Android command", cmd);
