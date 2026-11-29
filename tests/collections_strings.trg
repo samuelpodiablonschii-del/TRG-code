@@ -29,16 +29,6 @@ if player_label = "player=Ada" (
         say "TRG_STRING_INTERPOLATION_PASSED"
     )
 )
-word person = "Ada"
-num score = 98.7654
-say "hello ${person}, score=${score}"
-format "player=${person}" player_label
-format_number score 2 formatted_score
-if player_label = "player=Ada" (
-    if formatted_score = "98.77" (
-        say "TRG_STRING_INTERPOLATION_PASSED"
-    )
-)
 list numbers = 5, 2, 5, 1, 2
 sort numbers asc
 unique numbers
@@ -104,6 +94,31 @@ filter numbers is_large large_values
 length large_values large_count
 if large_count = 1 (
     say "TRG_FILTER_PASSED"
+)
+
+num closure_offset = 7
+lambda add_offset value (
+    return value + closure_offset
+)
+add_offset 5 -> closure_result
+if closure_result = 12 (
+    say "TRG_LAMBDA_CAPTURE_PASSED"
+)
+function add_offset_alias = add_offset
+add_offset_alias 3 -> alias_result
+if alias_result = 10 (
+    say "TRG_FUNCTION_ALIAS_PASSED"
+)
+
+num closure_counter = 0
+lambda increment_counter amount (
+    closure_counter = closure_counter + amount
+    return closure_counter
+)
+increment_counter 2 -> first_count
+increment_counter 3 -> second_count
+if second_count = 5 (
+    say "TRG_CLOSURE_STATE_PASSED"
 )
 
 say "TRG_FEATURE_TESTS_PASSED"
