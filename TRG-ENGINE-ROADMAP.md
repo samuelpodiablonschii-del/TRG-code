@@ -84,9 +84,39 @@ ai train classifier 4000 0.4
 ai classify classifier 0;1 result
 ```
 
+### Isolated module syntax
+
+A module file exports only the names it explicitly lists:
+
+```trg
+// modules/math.trg
+num private_factor = 6
+num answer = 42
+export answer
+
+define helper value (
+    return value * private_factor
+)
+
+define multiply value (
+    return helper value
+)
+export multiply
+```
+
+The importing file uses its namespace:
+
+```trg
+import "modules/math.trg" as math
+dict_get math "answer" answer
+math.multiply 3 -> result
+```
+
+Unexported names such as `math.helper` are rejected by callers outside the module. Calls made from another function in the same module can still use private helpers by their local names.
+
 ### Remaining work from the review
 
-- **Modules:** still a planned milestone. Existing `add global`, `add connect`, and `run` retain their backward-compatible shared-program behavior. They must not be described as private modules or isolated imports. A true `import path as alias` system still needs module-owned variable/function environments, explicit exports, deterministic resolution, and cycle detection.
+- **Modules:** v1 is now implemented through `import "file.trg" as alias` and `export NAME`. A module executes with its own variable/type map and temporary function registry; only exported variables are placed in the alias dictionary, and only exported functions can be called as `alias.function`. Private module helper functions remain callable from functions in the same module. Cyclic imports are detected. Existing `add global`, `add connect`, and `run` retain their backward-compatible shared-program behavior. Follow-up work: module reload/versioning, richer package resolution, and per-module library/UI resource isolation.
 - **Debugger:** assertions and `debug VARIABLE` are available, but source breakpoints, stepping, variable watches, and stack-frame inspection UI are not.
 - **AI:** dense networks are now supported, but model persistence, multiple output targets, optimisers beyond basic gradient descent, batching, GPU acceleration, and larger-model tooling are not.
 - **3D and media:** the existing 3D scene/editor and scene-file round-trip remain available. A full hierarchical scene graph, skeletal animation, and native cross-platform audio mixer/video pipeline are still separate projects; shell playback is not an in-engine media engine.
