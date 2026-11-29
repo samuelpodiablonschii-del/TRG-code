@@ -261,6 +261,25 @@ struct TrgCallStackGuard {
     TrgCallStackGuard& operator=(const TrgCallStackGuard&) = delete;
 };
 
+struct TrgFunctionScopeFrame {
+    std::unordered_set<std::string> localNames;
+    Vars outerValues;
+    Types outerTypes;
+};
+std::vector<TrgFunctionScopeFrame> trgFunctionScopes;
+
+struct TrgFunctionScopeGuard {
+    explicit TrgFunctionScopeGuard(TrgFunctionScopeFrame frame) {
+        trgFunctionScopes.push_back(std::move(frame));
+    }
+    ~TrgFunctionScopeGuard() {
+        if (!trgFunctionScopes.empty()) trgFunctionScopes.pop_back();
+    }
+    TrgFunctionScopeGuard(const TrgFunctionScopeGuard&) = delete;
+    TrgFunctionScopeGuard& operator=(const TrgFunctionScopeGuard&) = delete;
+};
+
+
 struct EveryTask {
     std::vector<std::string> body;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
@@ -3099,7 +3118,11 @@ std::string parenContent(const std::string& line) {
 }
 
 bool addDirectiveKind(const std::vector<std::string>& tokens, std::string& kind) {
-    if (tokens.size() < 2 || lower(tokens[0]) != "add") return false;
+    if (tokens.empty()) return false;
+    const std::string command = lower(tokens[0]);
+    if (command == "global") { kind = "global"; return true; }
+    if (command == "connect") { kind = "connect"; return true; }
+    if (command != "add" || tokens.size() < 2) return false;
     const std::string second = lower(tokens[1]);
     if (second == "global" || second == "(global)") { kind = "global"; return true; }
     if (second == "connect" || second == "(connect)") { kind = "connect"; return true; }
@@ -3140,7 +3163,9 @@ void stripProjectDirectives(const std::vector<std::string>& program,
             continue;
         }
         std::string target;
-        if (lower(tokens[1]) == "(connect)") {
+        if (lower(tokens[0]) == "connect") {
+            if (tokens.size() >= 2) target = tokens[1];
+        } else if (lower(tokens[1]) == "(connect)") {
             if (tokens.size() >= 3) target = tokens[2];
         } else {
             target = parenContent(line);
@@ -3165,8 +3190,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (tokens.empty()) continue;
         const std::string command = lower(tokens[0]);
         if (uiDisplayCommands.count(command)) sawUiDisplayCommand = true;
-        if (tokens.size() < 2 || command != "add") continue;
-        const std::string second = lower(tokens[1]);
+        if (tokens.size() < 2 || (command != "add" && command != "use")) continue;
+        std::string second = lower(tokens[1]);
+        if (command == "use" && (second.empty() || second.front() != '(' || second.back() != ')'))
+            second = "(" + second + ")";
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
@@ -3567,6 +3594,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         std::string cmd = lower(tokens[0]);
         if (cmd == "print" || cmd == "show") cmd = "say";
         if (cmd == "ttrim") cmd = "trim";
+        if (cmd == "use") {
+            if (tokens.size() != 2) {
+                reportError(i + 1, "use one library name, for example: use math");
+                continue;
+            }
+            std::string library = lower(tokens[1]);
+            if (library.size() < 3 || library.front() != '(' || library.back() != ')')
+                library = "(" + library + ")";
+            tokens = {"add", library};
+            cmd = "add";
+        } else if (cmd == "global" || cmd == "connect") {
+            tokens.insert(tokens.begin(), "add");
+            cmd = "add";
+        }
 
 
         
@@ -3628,7 +3669,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         
-        if (cmd == "record" || cmd == "struct" || cmd == "class") {
+        const bool recordDefinition = cmd == "struct" || cmd == "class" ||
+            (cmd == "record" && (tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(")));
+        if (recordDefinition) {
             std::size_t open = 0, close = 0;
             const bool headerShape = tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(");
             if (!headerShape || !validName(tokens[1]) || !findBlock(program, i, end, open, close, blockIndex)) {
@@ -3857,14 +3900,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
 
-            // Function frames inherit the caller's values, but declarations made
-            // inside the function stay local. Assignments to pre-existing globals
-            // remain visible, while parameters always shadow caller variables.
+            // Functions see program-level values and explicit arguments. Locals
+            // from a caller are hidden, while shadowed program-level values can
+            // still be reached by globally-defined functions.
             Vars callerVariables = variables;
             Types callerTypes = types;
             Defaults localDefaults = defaults;
-            Vars localVariables = variables;
-            Types localTypes = types;
             std::unordered_set<std::string> declaredLocals;
             for (const std::string& bodyLine : uf.body) {
                 const auto declaration = tokenize(trim(bodyLine));
@@ -3876,8 +3917,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                      declarationKeyword == "toggle" || declarationKeyword == "color" ||
                      declarationKeyword == "list" || declarationKeyword == "dictionary")) {
                     declaredLocals.insert(declaration[1]);
+                } else if (declaration.size() >= 5 && declarationKeyword == "for" &&
+                           lower(declaration[1]) == "each" && validName(declaration[2])) {
+                    declaredLocals.insert(declaration[2]);
                 }
             }
+            for (const std::string& parameter : uf.params) declaredLocals.insert(parameter);
+
+            Vars lexicalVariables = callerVariables;
+            Types lexicalTypes = callerTypes;
+            for (auto scope = trgFunctionScopes.rbegin(); scope != trgFunctionScopes.rend(); ++scope) {
+                for (const std::string& localName : scope->localNames) {
+                    const auto outerValue = scope->outerValues.find(localName);
+                    if (outerValue != scope->outerValues.end()) lexicalVariables[localName] = outerValue->second;
+                    else lexicalVariables.erase(localName);
+                    const auto outerType = scope->outerTypes.find(localName);
+                    if (outerType != scope->outerTypes.end()) lexicalTypes[localName] = outerType->second;
+                    else lexicalTypes.erase(localName);
+                }
+            }
+
+            TrgFunctionScopeFrame functionScope;
+            functionScope.localNames = declaredLocals;
+            for (const std::string& localName : declaredLocals) {
+                const auto outerValue = lexicalVariables.find(localName);
+                if (outerValue != lexicalVariables.end()) functionScope.outerValues[localName] = outerValue->second;
+                const auto outerType = lexicalTypes.find(localName);
+                if (outerType != lexicalTypes.end()) functionScope.outerTypes[localName] = outerType->second;
+                lexicalVariables.erase(localName);
+                lexicalTypes.erase(localName);
+            }
+
+            Vars localVariables = std::move(lexicalVariables);
+            Types localTypes = std::move(lexicalTypes);
             for (std::size_t p = 0; p < uf.params.size() && p + 1 < resultArrow; ++p) {
                 const std::string& argument = tokens[p + 1];
                 const std::string& parameter = uf.params[p];
@@ -3905,30 +3977,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                 }
             }
+
             Flow inner;
             const std::size_t callSiteLine = i + 1 +
                 (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
             {
+                TrgFunctionScopeGuard scopeGuard(std::move(functionScope));
                 TrgCallStackGuard callFrame({uf.name, callSiteLine, uf.sourceLine});
                 executeBlock(uf.body, 0, uf.body.size(), localVariables, localTypes, localDefaults,
                              inner, manualMode, uiMode, uf.blockIndex.get());
-            }
 
-            for (const auto& existing : callerVariables) {
-                if (declaredLocals.count(existing.first) ||
-                    std::find(uf.params.begin(), uf.params.end(), existing.first) != uf.params.end()) continue;
-                const auto updated = localVariables.find(existing.first);
-                if (updated != localVariables.end()) variables[existing.first] = updated->second;
-            }
-            for (const auto& existing : callerTypes) {
-                if (declaredLocals.count(existing.first) ||
-                    std::find(uf.params.begin(), uf.params.end(), existing.first) != uf.params.end()) continue;
-                const auto updated = localTypes.find(existing.first);
-                if (updated != localTypes.end()) types[existing.first] = updated->second;
+                auto propagateOuterValue = [&](const std::string& name,
+                                               const VariableValue& value,
+                                               const std::string* valueType) {
+                    for (std::size_t scopeIndex = trgFunctionScopes.size(); scopeIndex > 1; --scopeIndex) {
+                        TrgFunctionScopeFrame& parentScope = trgFunctionScopes[scopeIndex - 2];
+                        if (!parentScope.localNames.count(name)) continue;
+                        const auto hiddenValue = parentScope.outerValues.find(name);
+                        if (hiddenValue != parentScope.outerValues.end()) {
+                            hiddenValue->second = value;
+                            if (valueType) parentScope.outerTypes[name] = *valueType;
+                            else parentScope.outerTypes.erase(name);
+                        }
+                        return;
+                    }
+                    variables[name] = value;
+                    if (valueType) types[name] = *valueType;
+                    else types.erase(name);
+                };
+
+                const TrgFunctionScopeFrame& activeScope = trgFunctionScopes.back();
+                for (const auto& item : localVariables) {
+                    if (activeScope.localNames.count(item.first)) continue;
+                    const auto valueType = localTypes.find(item.first);
+                    propagateOuterValue(item.first, item.second,
+                        valueType == localTypes.end() ? nullptr : &valueType->second);
+                }
+                for (const auto& item : activeScope.outerValues) {
+                    const auto valueType = activeScope.outerTypes.find(item.first);
+                    propagateOuterValue(item.first, item.second,
+                        valueType == activeScope.outerTypes.end() ? nullptr : &valueType->second);
+                }
             }
 
             if (inner.stopped) { flow.stopped = true; return; }
             if (inner.returned && !resultName.empty()) {
+                if (!variables.count(resultName) && !trgFunctionScopes.empty() &&
+                    !trgFunctionScopes.back().outerValues.count(resultName)) {
+                    trgFunctionScopes.back().localNames.insert(resultName);
+                }
                 variables[resultName] = inner.returnValue;
                 if (std::holds_alternative<double>(inner.returnValue.value)) types[resultName] = "num";
                 else if (std::holds_alternative<bool>(inner.returnValue.value)) types[resultName] = "toggle";
@@ -4409,7 +4506,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" || cmd == "query" || cmd == "sql") {
+        if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" ||
+            cmd == "row" || cmd == "query" || cmd == "sql") {
             if (!databaseEnabled) { reportError(i + 1, "database commands need add (database)"); continue; }
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
             std::string dbError;
@@ -4464,7 +4562,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else reportError(i + 1, "use table create NAME COLUMN... | table delete NAME | table count NAME RESULT");
                 continue;
             }
-            if (cmd == "record") {
+            if (cmd == "record" || cmd == "row") {
                 if (action == "add" && tokens.size() >= 5 && (tokens.size() - 3) % 2 == 0) {
                     const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables));
                     if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
@@ -5936,8 +6034,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "stop" || cmd == "exit") { flow.stopped = true; return; }
 
         
-        if (cmd == "register" || cmd == "registry" || cmd == "move" || cmd == "add" ||
-            cmd == "subtract" || cmd == "multiply" || cmd == "divide") {
+        if (cmd == "register" || cmd == "registry" || cmd == "move" ||
+            cmd == "register_add" || cmd == "add" || cmd == "subtract" ||
+            cmd == "multiply" || cmd == "divide") {
             if (!manualMode) { reportError(i + 1, "low-level commands need add (manual)", cmd); continue; }
             if (cmd == "register" || cmd == "registry") {
                 const std::string name = tokens.size() > 1 ? unbraced(tokens[1]) : "";
@@ -5982,7 +6081,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "arithmetic instructions need numeric registers and values");
                 continue;
             }
-            if (cmd == "add") left += right;
+            if (cmd == "add" || cmd == "register_add") left += right;
             else if (cmd == "subtract") left -= right;
             else if (cmd == "multiply") left *= right;
             else if (right == 0) { reportError(i + 1, "division by zero"); continue; }
@@ -7139,18 +7238,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (eqPos != std::string::npos) {
             std::string name = trim(line.substr(0, eqPos));
             std::string rawValue = trim(line.substr(eqPos + 1));
-
-            // Support both assignment styles:
-            //   variable = expression
-            //   expression = variable
-            // If the right side is an existing variable and the left side is
-            // not an existing variable path, treat the right side as the target.
-            if ((!validVariablePath(name) || !variables.count(name)) &&
-                validVariablePath(rawValue) && variables.count(rawValue)) {
-                const std::string expression = name;
-                name = rawValue;
-                rawValue = expression;
-            }
 
             if (validVariablePath(name) && variables.count(name)) {
                 const std::string type = types.count(name) ? types[name] : "word";
@@ -9855,6 +9942,7 @@ void executeProgram(const std::vector<std::string>& program) {
     Flow flow;
     errorCount = 0;
     trgCallStack.clear();
+    trgFunctionScopes.clear();
     uiBlocks.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
