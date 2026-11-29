@@ -663,6 +663,13 @@ bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
 std::size_t errorCount = 0;
+struct TrgTestRunnerState {
+    std::size_t passed = 0;
+    std::size_t failed = 0;
+    std::string suite;
+    bool active = false;
+};
+TrgTestRunnerState trgTestRunner;
 thread_local unsigned trgTryDepth = 0;
 class TrgScriptException : public std::runtime_error {
 public:
@@ -6562,6 +6569,126 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "type_of" || cmd == "exists" || cmd == "debug") {
+            if (cmd == "debug") {
+                if (tokens.size() != 2) {
+                    reportError(i + 1, "use debug VARIABLE");
+                    continue;
+                }
+                const auto found = variables.find(tokens[1]);
+                if (found == variables.end()) {
+                    appendOutput("DEBUG " + tokens[1] + " = <undefined>\r\n");
+                } else {
+                    const std::string type = types.count(tokens[1])
+                        ? types[tokens[1]] : runtimeTypeName(found->second);
+                    appendOutput("DEBUG " + tokens[1] + " [" + type + "] = " +
+                                 static_cast<std::string>(found->second) + "\r\n");
+                }
+                continue;
+            }
+            if (tokens.size() != 3 || !validName(tokens[2])) {
+                reportError(i + 1, cmd == "type_of"
+                    ? "use type_of VARIABLE RESULT" : "use exists VARIABLE RESULT");
+                continue;
+            }
+            const auto found = variables.find(tokens[1]);
+            if (cmd == "exists") {
+                variables[tokens[2]] = found != variables.end();
+                types[tokens[2]] = "toggle";
+            } else {
+                if (found == variables.end()) {
+                    reportError(i + 1, "cannot inspect undefined variable", tokens[1]);
+                    continue;
+                }
+                variables[tokens[2]] = types.count(tokens[1])
+                    ? types[tokens[1]] : runtimeTypeName(found->second);
+                types[tokens[2]] = "word";
+            }
+            continue;
+        }
+
+        if (cmd == "assert" || cmd == "assert_equal") {
+            if (cmd == "assert") {
+                const std::size_t start = line.find_first_of(" \t");
+                const std::string condition = start == std::string::npos
+                    ? "" : trim(line.substr(start + 1));
+                if (condition.empty() || !conditionIsTrue(condition, variables))
+                    reportError(i + 1, "assertion failed", condition);
+            } else {
+                if (tokens.size() != 3) {
+                    reportError(i + 1, "use assert_equal ACTUAL EXPECTED");
+                    continue;
+                }
+                const std::string actual = valueFor(tokens[1], variables);
+                const std::string expected = valueFor(tokens[2], variables);
+                double actualNumber = 0, expectedNumber = 0;
+                const bool equal = parseNumber(actual, actualNumber) &&
+                    parseNumber(expected, expectedNumber)
+                    ? std::fabs(actualNumber - expectedNumber) <= 1e-12
+                    : actual == expected;
+                if (!equal)
+                    reportError(i + 1, "assert_equal failed: " + actual + " != " + expected);
+            }
+            continue;
+        }
+
+        if (cmd == "test") {
+            if (tokens.size() < 2) {
+                reportError(i + 1, "use test begin|assert|equal|summary");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+            if (action == "begin") {
+                trgTestRunner = {};
+                trgTestRunner.active = true;
+                trgTestRunner.suite = tokens.size() >= 3
+                    ? valueFor(tokens[2], variables) : "TRG tests";
+                appendOutput("TEST SUITE: " + trgTestRunner.suite + "\r\n");
+            } else if (action == "assert") {
+                if (!trgTestRunner.active) {
+                    reportError(i + 1, "use test begin before test assert");
+                    continue;
+                }
+                const std::size_t conditionStart = positionAfterArgument(line, tokens[1]);
+                const std::string condition = conditionStart == std::string::npos
+                    ? "" : trim(line.substr(conditionStart));
+                const bool passed = !condition.empty() && conditionIsTrue(condition, variables);
+                if (passed) ++trgTestRunner.passed;
+                else ++trgTestRunner.failed;
+                appendOutput(std::string(passed ? "PASS " : "FAIL ") + condition + "\r\n");
+            } else if (action == "equal") {
+                if (!trgTestRunner.active || tokens.size() != 4) {
+                    reportError(i + 1, "use test begin, then test equal ACTUAL EXPECTED");
+                    continue;
+                }
+                const std::string actual = valueFor(tokens[2], variables);
+                const std::string expected = valueFor(tokens[3], variables);
+                double actualNumber = 0, expectedNumber = 0;
+                const bool passed = parseNumber(actual, actualNumber) &&
+                    parseNumber(expected, expectedNumber)
+                    ? std::fabs(actualNumber - expectedNumber) <= 1e-12
+                    : actual == expected;
+                if (passed) ++trgTestRunner.passed;
+                else ++trgTestRunner.failed;
+                appendOutput(std::string(passed ? "PASS " : "FAIL ") +
+                             actual + " == " + expected + "\r\n");
+            } else if (action == "summary") {
+                if (!trgTestRunner.active) {
+                    reportError(i + 1, "no test suite is active");
+                    continue;
+                }
+                appendOutput("TEST SUMMARY: " + std::to_string(trgTestRunner.passed) +
+                             " passed, " + std::to_string(trgTestRunner.failed) + " failed\r\n");
+                const bool failed = trgTestRunner.failed != 0;
+                const std::string suite = trgTestRunner.suite;
+                trgTestRunner.active = false;
+                if (failed) reportError(i + 1, "test suite contains failed checks", suite);
+            } else {
+                reportError(i + 1, "unknown test action", action);
+            }
+            continue;
+        }
+
         if (cmd == "return") {
             if (tokens.size() < 2) {
                 flow.returnValue = VariableValue();
@@ -10499,6 +10626,7 @@ void executeProgram(const std::vector<std::string>& program) {
     webPageHtml.clear();
     Flow flow;
     errorCount = 0;
+    trgTestRunner = {};
     trgTryDepth = 0;
     trgCallStack.clear();
     trgFunctionScopes.clear();
@@ -10630,6 +10758,11 @@ void applyEditorSyntaxHighlighting() {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
+        L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",
+        L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
+        L"stack",L"queue",L"stack_push",L"stack_pop",L"stack_peek",
+        L"queue_enqueue",L"queue_dequeue",L"queue_peek",
+        L"set_create",L"set_add",L"set_has",L"set_remove",L"set_count",
         L"say",L"print",L"ask",L"random",L"add",L"create",L"run",L"json",L"database",L"table",
         L"query",L"sql",L"read_file",L"write_file",L"append_file",L"file_exists",L"delete_file",
         L"push",L"insert",L"get",L"set",L"remove",L"pop",L"join",L"split",L"upper",L"lower",
