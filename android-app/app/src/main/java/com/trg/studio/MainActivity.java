@@ -1439,7 +1439,7 @@ sourceText = exampleSource;
 
     public String queryTrgAndroid(String query) {
         if (query == null) return "";
-        String[] parts = query.split("\\\\|", -1);
+        String[] parts = query.split("\\|", -1);
         String operation = parts.length == 0 ? "" : parts[0];
         String argument = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
         try {
@@ -1455,7 +1455,7 @@ sourceText = exampleSource;
                 for (ResolveInfo app : apps) {
                     String packageName = app.activityInfo == null ? "" : app.activityInfo.packageName;
                     if (packageName.isEmpty() || !seen.add(packageName)) continue;
-                    if (result.length() > 0) result.append("\\n");
+                    if (result.length() > 0) result.append("\n");
                     result.append(app.loadLabel(getPackageManager())).append("  [").append(packageName).append("]");
                 }
                 return result.toString();
@@ -1486,7 +1486,7 @@ sourceText = exampleSource;
                     boolean closed = type == UsageEvents.Event.MOVE_TO_BACKGROUND;
                     if (opened) foreground = event.getPackageName();
                     if ("events".equals(operation) && (opened || closed)) {
-                        if (result.length() > 0) result.append("\\n");
+                        if (result.length() > 0) result.append("\n");
                         result.append(event.getPackageName()).append(opened ? " opened" : " closed");
                     }
                 }
@@ -1512,7 +1512,7 @@ sourceText = exampleSource;
     }
 
     private void handleAndroidAction(String payload) {
-        String[] parts = payload.split("\\\\|", -1);
+        String[] parts = payload.split("\\|", -1);
         String operation = parts.length > 0 ? parts[0] : "";
         String first = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
         String second = parts.length > 2 ? decodeAndroidArgument(parts[2]) : "";
