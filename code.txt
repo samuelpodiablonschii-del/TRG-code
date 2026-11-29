@@ -232,6 +232,78 @@ struct VariableValue {
 struct DictionaryData {
     std::unordered_map<std::string, VariableValue> values;
 };
+
+std::vector<std::string> splitDictionaryPath(const std::string& path) {
+    std::vector<std::string> parts;
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        const std::size_t dot = path.find('.', start);
+        const std::string part = path.substr(start,
+            dot == std::string::npos ? std::string::npos : dot - start);
+        if (part.empty() || !(std::isalpha(static_cast<unsigned char>(part.front())) || part.front() == '_'))
+            return {};
+        for (char ch : part)
+            if (!(std::isalnum(static_cast<unsigned char>(ch)) || ch == '_')) return {};
+        parts.push_back(part);
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    return parts;
+}
+
+bool dictionarySetPath(const std::shared_ptr<DictionaryData>& root,
+                       const std::string& path, const VariableValue& value) {
+    if (!root) return false;
+    const auto parts = splitDictionaryPath(path);
+    if (parts.empty()) return false;
+    std::shared_ptr<DictionaryData> current = root;
+    for (std::size_t index = 0; index + 1 < parts.size(); ++index) {
+        auto found = current->values.find(parts[index]);
+        if (found == current->values.end()) {
+            auto child = std::make_shared<DictionaryData>();
+            current->values[parts[index]] = child;
+            current = std::move(child);
+        } else {
+            auto* child = std::get_if<std::shared_ptr<DictionaryData>>(&found->second.value);
+            if (!child || !*child) return false;
+            current = *child;
+        }
+    }
+    current->values[parts.back()] = value;
+    return true;
+}
+
+bool dictionaryGetPath(const std::shared_ptr<DictionaryData>& root,
+                       const std::string& path, VariableValue& result) {
+    if (!root) return false;
+    const auto parts = splitDictionaryPath(path);
+    if (parts.empty()) return false;
+    std::shared_ptr<DictionaryData> current = root;
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        const auto found = current->values.find(parts[index]);
+        if (found == current->values.end()) return false;
+        if (index + 1 == parts.size()) { result = found->second; return true; }
+        const auto* child = std::get_if<std::shared_ptr<DictionaryData>>(&found->second.value);
+        if (!child || !*child) return false;
+        current = *child;
+    }
+    return false;
+}
+
+bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std::string& path) {
+    if (!root) return false;
+    const auto parts = splitDictionaryPath(path);
+    if (parts.empty()) return false;
+    std::shared_ptr<DictionaryData> current = root;
+    for (std::size_t index = 0; index + 1 < parts.size(); ++index) {
+        const auto found = current->values.find(parts[index]);
+        if (found == current->values.end()) return false;
+        const auto* child = std::get_if<std::shared_ptr<DictionaryData>>(&found->second.value);
+        if (!child || !*child) return false;
+        current = *child;
+    }
+    return current->values.erase(parts.back()) != 0;
+}
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
@@ -1820,9 +1892,39 @@ std::vector<std::string> tokenize(const std::string& text) {
     return result;
 }
 
+std::string interpolateTemplate(const std::string& source, const Vars& variables) {
+    std::string result;
+    result.reserve(source.size());
+    for (std::size_t i = 0; i < source.size();) {
+        if (source[i] == '$' && i + 1 < source.size() && source[i + 1] == '{') {
+            const std::size_t close = source.find('}', i + 2);
+            if (close != std::string::npos) {
+                const std::string name = source.substr(i + 2, close - i - 2);
+                const auto found = variables.find(name);
+                if (found != variables.end()) result += static_cast<std::string>(found->second);
+                else result.append(source, i, close - i + 1);
+                i = close + 1;
+                continue;
+            }
+        }
+        result.push_back(source[i++]);
+    }
+    return result;
+}
+
 std::string valueFor(const std::string& word, const Vars& variables) {
     const auto it = variables.find(word);
-    return it == variables.end() ? word : static_cast<std::string>(it->second);
+    return it == variables.end() ? interpolateTemplate(word, variables) :
+        static_cast<std::string>(it->second);
+}
+
+std::string runtimeTypeName(const VariableValue& value) {
+    if (std::holds_alternative<double>(value.value)) return "num";
+    if (std::holds_alternative<bool>(value.value)) return "toggle";
+    if (std::holds_alternative<VariableList>(value.value) ||
+        std::holds_alternative<std::vector<std::string>>(value.value)) return "list";
+    if (std::holds_alternative<std::shared_ptr<DictionaryData>>(value.value)) return "dictionary";
+    return "word";
 }
 
 
@@ -4095,6 +4197,34 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
+        if (cmd == "format") {
+            if (tokens.size() != 3 || !validName(tokens[2])) {
+                reportError(i + 1, "use format TEMPLATE RESULT");
+                continue;
+            }
+            variables[tokens[2]] = valueFor(tokens[1], variables);
+            types[tokens[2]] = "word";
+            continue;
+        }
+        if (cmd == "format_number") {
+            if (tokens.size() != 4 || !validName(tokens[3])) {
+                reportError(i + 1, "use format_number VALUE DECIMAL_PLACES RESULT");
+                continue;
+            }
+            double number = 0, places = 0;
+            if (!parseNumber(valueFor(tokens[1], variables), number) ||
+                !parseNumber(valueFor(tokens[2], variables), places) ||
+                places < 0 || places > 12 || std::floor(places) != places) {
+                reportError(i + 1, "format_number needs a number and 0-12 decimal places");
+                continue;
+            }
+            std::ostringstream formatted;
+            formatted << std::fixed << std::setprecision(static_cast<int>(places)) << number;
+            variables[tokens[3]] = formatted.str();
+            types[tokens[3]] = "word";
+            continue;
+        }
+
         if (cmd == "say") {
             std::string message;
             bool separateNext = false;
@@ -5356,48 +5486,47 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
         if (cmd == "dict_set" || cmd == "dict_get" || cmd == "dict_has" ||
             cmd == "dict_remove" || cmd == "dict_keys" || cmd == "dict_count") {
-            const std::size_t expected = cmd == "dict_set" ? 4 :
-                (cmd == "dict_get" || cmd == "dict_has" ? 4 :
-                 (cmd == "dict_remove" ? 3 : 3));
+            const std::size_t expected = cmd == "dict_set" || cmd == "dict_get" || cmd == "dict_has" ? 4 : 3;
             if (tokens.size() != expected || !variables.count(tokens[1]) ||
-                types[tokens[1]] != "dictionary") {
+                !types.count(tokens[1]) || types[tokens[1]] != "dictionary") {
                 reportError(i + 1, "use dictionary NAME, then dict_set/get/has/remove/keys/count");
                 continue;
             }
-            auto* dictionaryPointer = std::get_if<std::shared_ptr<DictionaryData>>(&variables[tokens[1]].value);
-            if (!dictionaryPointer || !*dictionaryPointer) {
-                reportError(i + 1, "dictionary value is invalid", tokens[1]);
-                continue;
-            }
-            auto& entries = (*dictionaryPointer)->values;
+            auto* pointer = std::get_if<std::shared_ptr<DictionaryData>>(&variables[tokens[1]].value);
+            if (!pointer || !*pointer) { reportError(i + 1, "dictionary value is invalid", tokens[1]); continue; }
+            auto& entries = (*pointer)->values;
             if (cmd == "dict_set") {
                 const std::string key = valueFor(tokens[2], variables);
                 const std::string raw = valueFor(tokens[3], variables);
-                if (variables.count(tokens[3])) entries[key] = variables[tokens[3]];
-                else if (lower(raw) == "true" || lower(raw) == "false") entries[key] = (lower(raw) == "true");
+                VariableValue assigned;
+                if (variables.count(tokens[3])) assigned = variables[tokens[3]];
+                else if (lower(raw) == "true" || lower(raw) == "false") assigned = (lower(raw) == "true");
                 else {
                     double numeric = 0;
-                    if (parseNumber(raw, numeric)) entries[key] = numeric;
-                    else entries[key] = raw;
+                    if (parseNumber(raw, numeric)) assigned = numeric;
+                    else assigned = raw;
+                }
+                if (!dictionarySetPath(*pointer, key, assigned)) {
+                    reportError(i + 1, "nested dictionary path crosses a non-dictionary value", key);
+                    continue;
                 }
             } else if (cmd == "dict_get") {
                 const std::string key = valueFor(tokens[2], variables);
-                const auto found = entries.find(key);
-                if (found == entries.end()) { reportError(i + 1, "dictionary key was not found", key); continue; }
+                VariableValue retrieved;
+                if (!dictionaryGetPath(*pointer, key, retrieved)) {
+                    reportError(i + 1, "dictionary key or nested path was not found", key);
+                    continue;
+                }
                 if (!validName(tokens[3])) { reportError(i + 1, "dict_get needs a destination variable", tokens[3]); continue; }
-                variables[tokens[3]] = found->second;
-                if (std::holds_alternative<double>(found->second.value)) types[tokens[3]] = "num";
-                else if (std::holds_alternative<bool>(found->second.value)) types[tokens[3]] = "toggle";
-                else if (std::holds_alternative<std::vector<std::string>>(found->second.value) ||
-                         std::holds_alternative<VariableList>(found->second.value)) types[tokens[3]] = "list";
-                else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(found->second.value)) types[tokens[3]] = "dictionary";
-                else types[tokens[3]] = "word";
+                variables[tokens[3]] = retrieved;
+                types[tokens[3]] = runtimeTypeName(retrieved);
             } else if (cmd == "dict_has") {
                 if (!validName(tokens[3])) { reportError(i + 1, "dict_has needs a result variable", tokens[3]); continue; }
-                variables[tokens[3]] = entries.count(valueFor(tokens[2], variables)) != 0;
+                VariableValue ignored;
+                variables[tokens[3]] = dictionaryGetPath(*pointer, valueFor(tokens[2], variables), ignored);
                 types[tokens[3]] = "toggle";
             } else if (cmd == "dict_remove") {
-                entries.erase(valueFor(tokens[2], variables));
+                dictionaryRemovePath(*pointer, valueFor(tokens[2], variables));
             } else if (cmd == "dict_count") {
                 if (!validName(tokens[2])) { reportError(i + 1, "dict_count needs a result variable", tokens[2]); continue; }
                 variables[tokens[2]] = static_cast<double>(entries.size());
