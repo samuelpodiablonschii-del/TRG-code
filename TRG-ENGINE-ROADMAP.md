@@ -13,6 +13,87 @@ The current performance update adds two pieces of reusable program metadata:
 
 These are interpreter optimizations, not native compilation. The next performance step is a real instruction representation and compiled expression evaluator.
 
+## Runtime feedback implementation status — 29 November 2026
+
+The following language/runtime improvements have now been added to the C++ interpreter and mirrored in `code.txt`:
+
+| Area | Implemented capability | Status / limits |
+|---|---|---|
+| Error recovery | `try (...)`, `catch error_name (...)`, and `throw`; runtime `reportError` failures inside a try block unwind into the catch handler | Implemented; uncaught errors still reach the normal error report |
+| Callable values | `lambda NAME PARAMS (...)`, `function ALIAS = NAME`, captured lexical values, and persistent captured assignments | Implemented for named lambdas and aliases; anonymous inline expressions and general function-valued parameters remain future work |
+| Collections | Sets, stacks, queues, `sort`, `reverse`, `unique`, `map`, and `filter`; for-each accepts lists, stacks, and queues | Implemented; collections remain dynamically typed |
+| Nested data | Dotted dictionary paths such as `dict_set settings display.theme "purple"` | Implemented for dictionaries; this does not yet provide general nested record/class field mutation |
+| Text formatting | `${name}` interpolation, `format TEMPLATE RESULT`, and `format_number VALUE DECIMAL_PLACES RESULT` | Implemented; interpolation is intentionally simple and does not yet support expression evaluation inside braces |
+| Testing and inspection | `type_of`, `exists`, `debug`, `assert`, `assert_equal`, and `test begin/assert/equal/summary` | Implemented; this is a script-level test runner, not an interactive debugger or breakpoint engine |
+| AI | `ai network MODEL INPUTS;HIDDEN...;1`, binary training with backpropagation, `ai predict`, and `ai classify` | Implemented as a small CPU dense-network backend; it is not an LLM framework or a GPU training engine |
+
+### New syntax examples
+
+```trg
+word user = "Ada"
+try (
+    throw "example failure"
+)
+catch message (
+    say "Recovered: ${message}"
+)
+
+num offset = 7
+lambda add_offset value (
+    return value + offset
+)
+function add = add_offset
+add 5 -> answer
+
+list scores = 5, 2, 5, 1
+sort scores asc
+unique scores
+reverse scores
+
+stack history
+stack_push history "opened"
+stack_pop history last_action
+
+queue tasks
+queue_enqueue tasks "compile"
+queue_dequeue tasks next_task
+
+set_create tags
+set_add tags "stable"
+set_has tags "stable" is_stable
+
+dictionary settings
+dict_set settings display.theme "purple"
+dict_get settings display.theme theme
+
+format "Welcome, ${user}" greeting
+format_number 12.345 2 rounded
+type_of scores scores_type
+assert_equal rounded "12.35"
+test begin "example"
+test assert is_stable = true
+test summary
+
+add (ai)
+ai network classifier 2;4;1
+ai teach classifier 0;0 0
+ai teach classifier 0;1 1
+ai teach classifier 1;0 1
+ai teach classifier 1;1 1
+ai train classifier 4000 0.4
+ai classify classifier 0;1 result
+```
+
+### Remaining work from the review
+
+- **Modules:** still a planned milestone. Existing `add global`, `add connect`, and `run` retain their backward-compatible shared-program behavior. They must not be described as private modules or isolated imports. A true `import path as alias` system still needs module-owned variable/function environments, explicit exports, deterministic resolution, and cycle detection.
+- **Debugger:** assertions and `debug VARIABLE` are available, but source breakpoints, stepping, variable watches, and stack-frame inspection UI are not.
+- **AI:** dense networks are now supported, but model persistence, multiple output targets, optimisers beyond basic gradient descent, batching, GPU acceleration, and larger-model tooling are not.
+- **3D and media:** the existing 3D scene/editor and scene-file round-trip remain available. A full hierarchical scene graph, skeletal animation, and native cross-platform audio mixer/video pipeline are still separate projects; shell playback is not an in-engine media engine.
+- **Performance:** no speedup is claimed from these feature additions. The token cache and function metadata caching remain the measured/benchmarkable foundation; a bytecode VM and repeatable benchmarks are still required before claiming compiled execution.
+
+The regression suite covers the new language constructs. Platform builds must still be checked independently before claiming every backend works.
+
 ## Target architecture
 
 ### 1. Compiler front end and fast execution
