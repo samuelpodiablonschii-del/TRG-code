@@ -52,10 +52,10 @@ block z 3 x 21 y 58 w 76 h 0.15 color #EEEAF3 name GRID_H4
 // Left tool rail
 block z 1 x 2 y 13 w 16 h 57 color #191622 edges round name TOOL_RAIL
 text "TOOLS" x 4 y 16 size 1.4 color #A99DBB bold true
-button tool_select "SELECT" x 3 y 19 w 14 h 6 color #56368F (
+button name tool_select label "SELECT" x 3 y 19 w 14 h 6 color #56368F (
     say "Select an object on the canvas, then drag it to move."
 )
-button tool_block "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
+button name tool_block label "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
     ui create block auto x 45 y 35 w 14 h 12 color currentColor shape square
     push objects last_ui_object
     length objects objectCount
@@ -64,7 +64,7 @@ button tool_block "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_circle "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
+button name tool_circle label "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
     ui create block auto x 45 y 35 w 12 h 12 color currentColor shape circle
     push objects last_ui_object
     length objects objectCount
@@ -73,10 +73,10 @@ button tool_circle "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_button "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
+button name tool_button label "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
     ask "Button object name:" renameInput
     ask "Button label:" addLabel
-    button renameInput addLabel x 45 y 35 w 24 h 9 color currentColor ( say "Button clicked" )
+    button name renameInput label addLabel x 45 y 35 w 24 h 9 color currentColor ( say "Button clicked" )
     push objects renameInput
     length objects objectCount
     selectedIndex = objectCount - 1
@@ -84,7 +84,7 @@ button tool_button "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_text "TEXT" x 3 y 47 w 14 h 6 color #30243F (
+button name tool_text label "TEXT" x 3 y 47 w 14 h 6 color #30243F (
     ask "Text object name:" renameInput
     ask "Text to display:" addLabel
     text renameInput addLabel x 45 y 35 size 3 color #211A30
@@ -95,7 +95,7 @@ button tool_text "TEXT" x 3 y 47 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_bg "BG" x 3 y 54 w 14 h 6 color #30243F (
+button name tool_bg label "BG" x 3 y 54 w 14 h 6 color #30243F (
     ask "Canvas background colour (#RRGGBB):" backgroundColor
     ui color CANVAS backgroundColor
 )
@@ -108,7 +108,7 @@ text "TAP TO SELECT  •  DRAG TO MOVE" x 21 y 75 size 1.2 color #A99DBB
 // Inspector panel
 block z 1 x 2 y 78 w 96 h 19 color #191622 edges round name INSPECTOR
 text "OBJECT INSPECTOR" x 4 y 80 size 1.5 color #BDA7F5 bold true
-button previous "‹" x 4 y 83 w 8 h 5 color #30243F (
+button name previous label "‹" x 4 y 83 w 8 h 5 color #30243F (
     if objectCount > 0 (
         selectedIndex = selectedIndex - 1
             if selectedIndex < 0 (
@@ -118,7 +118,7 @@ button previous "‹" x 4 y 83 w 8 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button next "›" x 13 y 83 w 8 h 5 color #30243F (
+button name next label "›" x 13 y 83 w 8 h 5 color #30243F (
     if objectCount > 0 (
         selectedIndex = selectedIndex + 1
         if selectedIndex >= objectCount (
@@ -128,7 +128,7 @@ button next "›" x 13 y 83 w 8 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button rename "NAME" x 22 y 83 w 13 h 5 color #30243F (
+button name rename label "NAME" x 22 y 83 w 13 h 5 color #30243F (
     if objectCount > 0 (
         ask "New object name:" renameInput
         ui rename selectedName renameInput
@@ -138,21 +138,21 @@ button rename "NAME" x 22 y 83 w 13 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button resize "SIZE" x 36 y 83 w 12 h 5 color #56368F (
+button name resize label "SIZE" x 36 y 83 w 12 h 5 color #56368F (
     if objectCount > 0 (
         ask "Width change (+/-):" widthChange
         ask "Height change (+/-):" heightChange
         ui resize selectedName widthChange heightChange
     )
 )
-button move "MOVE" x 49 y 83 w 12 h 5 color #30243F (
+button name move label "MOVE" x 49 y 83 w 12 h 5 color #30243F (
     if objectCount > 0 (
         ask "Horizontal movement:" moveX
         ask "Vertical movement:" moveY
         ui move selectedName moveX moveY
     )
 )
-button color "COLOR" x 62 y 83 w 12 h 5 color #30243F (
+button name color label "COLOR" x 62 y 83 w 12 h 5 color #30243F (
     if objectCount > 0 (
         if currentColor = "#8B5CF6" ( currentColor = "#3B82F6" )
         else ( if currentColor = "#3B82F6" ( currentColor = "#22C55E" )
@@ -161,7 +161,7 @@ button color "COLOR" x 62 y 83 w 12 h 5 color #30243F (
         ui color selectedName currentColor
     )
 )
-button shape "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
+button name shape label "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
     if objectCount > 0 (
         if currentShape = "square" ( currentShape = "circle" )
         else ( if currentShape = "circle" ( currentShape = "triangle" )
@@ -173,7 +173,7 @@ button shape "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
     )
 )
 
-button duplicate "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
+button name duplicate label "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
     if objectCount > 0 (
         ui duplicate selectedName auto
         push objects last_ui_object
@@ -184,7 +184,7 @@ button duplicate "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
         set_text object_count objectCount
     )
 )
-button delete "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
+button name delete label "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
     if objectCount > 0 (
         ui delete selectedName
         remove objects selectedIndex
@@ -201,7 +201,7 @@ button delete "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
         set_text object_count objectCount
     )
 )
-button animate "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
+button name animate label "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
     if objectCount > 0 (
         ask "Animation X movement:" animDx
         ask "Animation Y movement:" animDy
@@ -209,10 +209,10 @@ button animate "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
         animate selectedName x animDx y animDy fps 60 time animTime
     )
 )
-button copy_code "COPY CODE" x 56 y 90 w 17 h 5 color #56368F (
+button name copy_code label "COPY CODE" x 56 y 90 w 17 h 5 color #56368F (
     say "Select an object and use its creation command in your TRG project."
 )
-button exit "CODE" x 74 y 90 w 21 h 5 color #652A45 (
+button name exit label "CODE" x 74 y 90 w 21 h 5 color #652A45 (
     studio code
 )
 
@@ -256,23 +256,23 @@ push objects "Cube"
 block z 0 x 0 y 0 w 100 h 100 color #100B1C name ENGINE_BACKGROUND
 block z 1 x 0 y 0 w 100 h 6.2 color #171027 name ENGINE_TITLEBAR
 text "TRG ENGINE" x 15 y 4.15 size 2.55 color #F8F3FF bold true
-button engine_menu "☰" x 90 y 1.1 w 8 h 4.7 color #171027 text_color #A65BFF (
+button name engine_menu label "☰" x 90 y 1.1 w 8 h 4.7 color #171027 text_color #A65BFF (
     say "TRG ENGINE menu: use Save, Load, Reset or Code from the toolbar."
 )
 
 // Main action toolbar.
 block z 1 x 0 y 6.2 w 100 h 6.3 color #130D20 name TOOLBAR_BACKGROUND
-button select_tool "➤  Select" x 2 y 7.1 w 20 h 4.7 color #6630B5 (
+button name select_tool label "➤  Select" x 2 y 7.1 w 20 h 4.7 color #6630B5 (
     say "Select an object in the viewport. Drag it to move it."
 )
-button reset_view "⟳  Reset" x 23 y 7.1 w 19 h 4.7 color #302044 (
+button name reset_view label "⟳  Reset" x 23 y 7.1 w 19 h 4.7 color #302044 (
     say "Camera reset to its starting position."
 )
-button save_scene "▣  Save" x 43 y 7.1 w 18 h 4.7 color #302044 (
+button name save_scene label "▣  Save" x 43 y 7.1 w 18 h 4.7 color #302044 (
     3d save "scene.trgscene"
     say "Scene saved."
 )
-button load_scene "▰  Load" x 62 y 7.1 w 18 h 4.7 color #302044 (
+button name load_scene label "▰  Load" x 62 y 7.1 w 18 h 4.7 color #302044 (
     3d load "scene.trgscene"
     if objectCount > 0 (
         selectedIndex = 0
@@ -292,7 +292,7 @@ button load_scene "▰  Load" x 62 y 7.1 w 18 h 4.7 color #302044 (
     )
     say "Scene loaded."
 )
-button code "‹/›  Code" x 81 y 7.1 w 17 h 4.7 color #302044 (
+button name code label "‹/›  Code" x 81 y 7.1 w 17 h 4.7 color #302044 (
     studio code
 )
 
@@ -302,13 +302,13 @@ block z 1 x 0.6 y 13.1 w 98.8 h 34.2 color #0C0915 edges round name VIEWPORT_PAN
 
 // Hierarchy / inspector navigation tabs.
 block z 1 x 0 y 47.7 w 100 h 5.4 color #160F23 name EDITOR_TABS
-button tab_hierarchy "▰  Hierarchy" x 1.5 y 48.2 w 48 h 4.7 color #281B3A (
+button name tab_hierarchy label "▰  Hierarchy" x 1.5 y 48.2 w 48 h 4.7 color #281B3A (
     set_color tab_hierarchy #572A9B
     set_color tab_inspector #281B3A
     hide INSPECTOR_CARD
     show HIERARCHY_CARD
 )
-button tab_inspector "⚙  Inspector" x 50.5 y 48.2 w 48 h 4.7 color #572A9B (
+button name tab_inspector label "⚙  Inspector" x 50.5 y 48.2 w 48 h 4.7 color #572A9B (
     set_color tab_hierarchy #281B3A
     set_color tab_inspector #572A9B
     hide HIERARCHY_CARD
@@ -319,7 +319,7 @@ button tab_inspector "⚙  Inspector" x 50.5 y 48.2 w 48 h 4.7 color #572A9B (
 block z 1 x 0.7 y 53.4 w 98.6 h 26.1 color #191226 edges round name INSPECTOR_CARD
 text "◆" x 5 y 57.3 size 3.0 color #A65BFF
 text model_label "Cube (Selected)" x 14 y 57.3 size 1.8 color #F5EEFF bold true
-button hierarchy_item " " x 4 y 54.5 w 92 h 5.1 color #191226 opacity 0 (
+button name hierarchy_item label " " x 4 y 54.5 w 92 h 5.1 color #191226 opacity 0 (
     if objectCount > 0 (
         selectedIndex = selectedIndex + 1
         if selectedIndex >= objectCount ( selectedIndex = 0 )
@@ -333,7 +333,7 @@ block z 2 x 4 y 59.1 w 92 h 0.12 color #342447 name INSPECTOR_DIVIDER
 text "Name" x 4 y 62.3 size 1.35 color #D8CBEA
 block z 2 x 28 y 60.5 w 68 h 3.9 color #2B203D edges round name NAME_FIELD
 text rename_value "Cube" x 31 y 63 size 1.25 color #F1E9FF
-button rename_action " " x 28 y 60.5 w 68 h 3.9 color #2B203D opacity 0 (
+button name rename_action label " " x 28 y 60.5 w 68 h 3.9 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "Object name:" renameInput
         3d rename selectedName renameInput
@@ -348,7 +348,7 @@ button rename_action " " x 28 y 60.5 w 68 h 3.9 color #2B203D opacity 0 (
 text "Position" x 4 y 67.2 size 1.3 color #D8CBEA
 block z 2 x 28 y 65.1 w 21 h 3.6 color #2B203D edges round name POS_X_FIELD
 text pos_x_value "0.00" x 30 y 67.6 size 1.2 color #F1E9FF
-button pos_x " " x 28 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
+button name pos_x label " " x 28 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New X position:" editValue
         3d move selectedName editValue-posX 0 0
@@ -358,7 +358,7 @@ button pos_x " " x 28 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
 )
 block z 2 x 51 y 65.1 w 21 h 3.6 color #2B203D edges round name POS_Y_FIELD
 text pos_y_value "0.00" x 53 y 67.6 size 1.2 color #F1E9FF
-button pos_y " " x 51 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
+button name pos_y label " " x 51 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New Y position:" editValue
         3d move selectedName 0 editValue-posY 0
@@ -368,7 +368,7 @@ button pos_y " " x 51 y 65.1 w 21 h 3.6 color #2B203D opacity 0 (
 )
 block z 2 x 74 y 65.1 w 22 h 3.6 color #2B203D edges round name POS_Z_FIELD
 text pos_z_value "0.00" x 76 y 67.6 size 1.2 color #F1E9FF
-button pos_z " " x 74 y 65.1 w 22 h 3.6 color #2B203D opacity 0 (
+button name pos_z label " " x 74 y 65.1 w 22 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New Z position:" editValue
         3d move selectedName 0 0 editValue-posZ
@@ -380,7 +380,7 @@ button pos_z " " x 74 y 65.1 w 22 h 3.6 color #2B203D opacity 0 (
 text "Scale" x 4 y 71.8 size 1.3 color #D8CBEA
 block z 2 x 28 y 69.7 w 21 h 3.6 color #2B203D edges round name SCALE_X_FIELD
 text scale_x_value "1.00" x 30 y 72.2 size 1.2 color #F1E9FF
-button scale_x " " x 28 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
+button name scale_x label " " x 28 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New X scale (positive value):" editValue
         3d scale selectedName editValue/scaleX 1 1
@@ -390,7 +390,7 @@ button scale_x " " x 28 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
 )
 block z 2 x 51 y 69.7 w 21 h 3.6 color #2B203D edges round name SCALE_Y_FIELD
 text scale_y_value "1.00" x 53 y 72.2 size 1.2 color #F1E9FF
-button scale_y " " x 51 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
+button name scale_y label " " x 51 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New Y scale (positive value):" editValue
         3d scale selectedName 1 editValue/scaleY 1
@@ -400,7 +400,7 @@ button scale_y " " x 51 y 69.7 w 21 h 3.6 color #2B203D opacity 0 (
 )
 block z 2 x 74 y 69.7 w 22 h 3.6 color #2B203D edges round name SCALE_Z_FIELD
 text scale_z_value "1.00" x 76 y 72.2 size 1.2 color #F1E9FF
-button scale_z " " x 74 y 69.7 w 22 h 3.6 color #2B203D opacity 0 (
+button name scale_z label " " x 74 y 69.7 w 22 h 3.6 color #2B203D opacity 0 (
     if objectCount > 0 (
         ask "New Z scale (positive value):" editValue
         3d scale selectedName 1 1 editValue/scaleZ
@@ -412,7 +412,7 @@ button scale_z " " x 74 y 69.7 w 22 h 3.6 color #2B203D opacity 0 (
 text "Material" x 4 y 76.5 size 1.3 color #D8CBEA
 block z 2 x 28 y 74.3 w 68 h 3.8 color #2B203D edges round name MATERIAL_FIELD
 text material_value "●  Purple" x 32 y 76.8 size 1.2 color #DCCEFF
-button material "▾" x 89 y 74.3 w 7 h 3.8 color #39264F (
+button name material label "▾" x 89 y 74.3 w 7 h 3.8 color #39264F (
     if objectCount > 0 (
         if currentColor = "#8B42F5" ( currentColor = "#438FF5" )
         else ( if currentColor = "#438FF5" ( currentColor = "#E2A34D" )
@@ -434,7 +434,7 @@ block z 2 x 4 y 59.1 w 92 h 0.12 color #342447 name HIERARCHY_DIVIDER
 text "Selected object" x 4 y 62.3 size 1.35 color #D8CBEA
 block z 2 x 4 y 64 w 92 h 5.2 color #2B203D edges round name HIERARCHY_SELECTED_ROW
 text hierarchy_selected selectedName x 8 y 67.1 size 1.6 color #F1E9FF bold true
-button hierarchy_select "Select next object  ›" x 4 y 71 w 92 h 5.2 color #56368F (
+button name hierarchy_select label "Select next object  ›" x 4 y 71 w 92 h 5.2 color #56368F (
     if objectCount > 0 (
         selectedIndex = selectedIndex + 1
         if selectedIndex >= objectCount ( selectedIndex = 0 )
@@ -450,7 +450,7 @@ hide HIERARCHY_CARD
 block z 1 x 0.7 y 80.2 w 98.6 h 19.2 color #191226 edges round name ASSET_BROWSER
 text "◆" x 4 y 83.2 size 2.0 color #A65BFF
 text "Asset Browser" x 11 y 83.2 size 1.45 color #F4ECFF bold true
-button asset_more "›" x 91.5 y 81.5 w 6 h 3.2 color #191226 text_color #A65BFF (
+button name asset_more label "›" x 91.5 y 81.5 w 6 h 3.2 color #191226 text_color #A65BFF (
     say "The Asset Browser contains the built-in scene primitives."
 )
 
@@ -470,7 +470,7 @@ text asset_camera_label "Camera" x 49.75 y 96.4 size 1.7 color #F4ECFF align cen
 text asset_spawn_label "Spawn" x 68.75 y 96.4 size 1.7 color #F4ECFF align center
 text asset_plane_label "Plane" x 88 y 96.4 size 1.7 color #F4ECFF align center
 
-button asset_box " " x 3 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
+button name asset_box label " " x 3 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     3d box auto x 0 y 0 z 0 w 2 h 2 d 2 color currentColor
     push objects last_3d_object
     length objects objectCount
@@ -494,7 +494,7 @@ button asset_box " " x 3 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     set_text scale_y_value scaleY
     set_text scale_z_value scaleZ
 )
-button asset_sphere " " x 22 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
+button name asset_sphere label " " x 22 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     3d sphere auto x 0 y 0 z 0 size 1.7 color #8B42F5
     push objects last_3d_object
     length objects objectCount
@@ -517,7 +517,7 @@ button asset_sphere " " x 22 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     set_text scale_y_value scaleY
     set_text scale_z_value scaleZ
 )
-button asset_camera " " x 41 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
+button name asset_camera label " " x 41 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     3d box auto x 0 y 1 z 0 w 1.1 h 0.8 d 1.4 color #8B42F5
     push objects last_3d_object
     length objects objectCount
@@ -540,7 +540,7 @@ button asset_camera " " x 41 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     set_text scale_y_value scaleY
     set_text scale_z_value scaleZ
 )
-button asset_spawn " " x 60 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
+button name asset_spawn label " " x 60 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     3d sphere auto x 0 y 0 z 0 size 1 color #58B985
     push objects last_3d_object
     length objects objectCount
@@ -563,7 +563,7 @@ button asset_spawn " " x 60 y 85 w 17.5 h 12.2 color #302044 opacity 0 (
     set_text scale_y_value scaleY
     set_text scale_z_value scaleZ
 )
-button asset_plane " " x 79 y 85 w 18 h 12.2 color #302044 opacity 0 (
+button name asset_plane label " " x 79 y 85 w 18 h 12.2 color #302044 opacity 0 (
     3d box auto x 0 y -1 z 0 w 6 h 0.15 d 6 color #58B985
     push objects last_3d_object
     length objects objectCount
