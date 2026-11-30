@@ -12662,7 +12662,7 @@ int main(int argc, char** argv) {
 // changed later with: ELEMENT_NAME PROPERTY VALUE
 //
 // BUTTON EXAMPLE:
-// button start_button "Start" x 10 y 20 w 30 h 10 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1
+// button name start_button label "Start" x 10 y 20 w 30 h 10 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1
 // (
 //     say "Started"
 // )
