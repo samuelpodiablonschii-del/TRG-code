@@ -1421,7 +1421,7 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
-        L"  button NAME LABEL x X y Y w W h H color COLOR ( ... )\r\n"
+        L"  button [NAME] [LABEL] x X y Y w W h H color COLOR ( ... )\r\n"
         L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
         L"  ui create block NAME x X y Y w W h H color COLOR shape SHAPE\r\n"
@@ -8374,26 +8374,52 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "button") {
-            if (!uiMode || tokens.size() < 3) {
-                reportError(i + 1, "use button NAME LABEL x X y Y w WIDTH h HEIGHT ( ... ) inside add (ui)");
+            if (!uiMode) {
+                reportError(i + 1, "button needs add (ui)");
                 continue;
             }
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) {
-                reportError(i + 1, "button needs a code block", tokens[1]);
+                reportError(i + 1, "button needs a code block");
                 continue;
             }
             UiButton button;
-            button.name = tokens[1];
-            button.label = valueFor(tokens[2], variables);
             button.group = currentUiGroup;
             button.manualMode = manualMode;
+
+            // NAME and LABEL are optional. A command beginning with a property
+            // creates a button with an automatically generated name and no label.
+            // One positional token is NAME; two positional tokens are NAME and LABEL.
+            const auto isButtonProperty = [](const std::string& token) {
+                const std::string key = lower(token);
+                return key == "x" || key == "y" || key == "w" || key == "h" ||
+                       key == "width" || key == "height" || key == "color" ||
+                       key == "text_color" || key == "font" || key == "bold" ||
+                       key == "text_size" || key == "opacity" || key == "edges" ||
+                       key == "shape" || key == "radius" || key == "label";
+            };
+            std::size_t propertyStart = 1;
+            if (propertyStart < tokens.size() && !isButtonProperty(tokens[propertyStart])) {
+                button.name = tokens[propertyStart++];
+                if (propertyStart < tokens.size() && !isButtonProperty(tokens[propertyStart]))
+                    button.label = valueFor(tokens[propertyStart++], variables);
+            }
+            if (button.name.empty()) {
+                static unsigned generatedButtonId = 1;
+                do {
+                    button.name = "button_" + std::to_string(generatedButtonId++);
+                } while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& existing) {
+                    return existing.name == button.name;
+                }));
+            }
             bool validButton = validName(button.name);
-            for (std::size_t a = 3; validButton && a + 1 < tokens.size(); a += 2) {
+            for (std::size_t a = propertyStart; validButton && a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 double number = 0;
                 const std::string property = valueFor(tokens[a + 1], variables);
-                if (key == "color") {
+                if (key == "label") {
+                    button.label = property;
+                } else if (key == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button color must be #RRGGBB or 0xRRGGBB", property); validButton = false; }
                     else button.color = property;
