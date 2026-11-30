@@ -1963,7 +1963,7 @@ void showDesktopDictionary(HWND owner) {
         L"  say VALUE...              Join values; use / to insert a space\r\n"
         L"  print VALUE...            Alias for say\r\n"
         L"  show VALUE...             Alias for say\r\n"
-        L"  ask PROMPT VARIABLE       Read a value from the terminal input line\r\n\r\n"
+        L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  var NAME = VALUE          Declare a value\r\n"
         L"  num NAME = EXPRESSION     Number\r\n"
@@ -2160,7 +2160,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Export TRG saves the current source as a .trg file.\r\n"
         L"  Program output has vertical/horizontal scrollbars; select text and use\r\n"
         L"  Ctrl+C or right-click for Copy, Select All and Clear Output.\r\n"
-        L"  ask PROMPT VARIABLE writes its prompt here and accepts the answer in\r\n"
+        L"  ask PROMPT... VARIABLE writes all prompt words before the final variable and accepts the answer in\r\n"
         L"  the terminal input line at the bottom of the output panel.\r\n\r\n"
         L"DESKTOP 3D ENGINE CONTROLS\r\n"
         L"  Drag BOX, SPHERE, CAMERA, SPAWN or PLANE from the Content Browser.\r\n"
@@ -5366,8 +5366,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "ask") {
+            // The final token is always the destination variable. Every token
+            // between "ask" and that final token belongs to the prompt, including
+            // punctuation such as "/" (for example: ask variable / variable1 test).
             if (tokens.size() < 3 || !validName(tokens.back())) {
-                reportError(i + 1, "ask needs a prompt and valid variable name");
+                reportError(i + 1, "use ask PROMPT_WORDS... DESTINATION_VARIABLE");
                 continue;
             }
             const std::size_t targetIndex = tokens.size() - 1;
