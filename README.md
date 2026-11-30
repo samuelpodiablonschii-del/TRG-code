@@ -2,6 +2,8 @@
 
 `code.txt` is an exact, automatically synchronized copy of the latest C++ interpreter source in `TRG.cpp`.
 
+Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source.
+
 ## Build and run
 
 Run `build.bat` from the repository root to build the Windows desktop applications. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Checker.exe`, `UI-app.exe`, `Console-app.exe`, and `TRG.exe` (the editor). The two app executables are compiled as separate UI and terminal launch modes.
