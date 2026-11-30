@@ -17,9 +17,9 @@ This plan extends the current C++ interpreter without changing TRG's beginner-fr
 
 ### Data science — foundation implemented
 
-The interpreter now has `add (data)` with project-contained CSV load/save, named columns, row/column counts, display/head, numeric sum/mean/median/population-standard-deviation/min/max, filter, sort, unique values, drop, and rename. A sample CSV and `tests/data_science.trg` exercise the first workflow.
+The interpreter now has `add (data)` with project-contained CSV load/save, named columns, row/column counts, display/head, numeric sum/mean/median/population-standard-deviation/min/max, filter, sort, unique values, category grouping, inner joins, drop, and rename. A sample CSV and `tests/data_science.trg` exercise the first workflow.
 
-Current limits: CSV records are line-based (multiline quoted cells are not supported); values are stored as text; unique values are returned as a semicolon-joined word; there are no joins, pivots, plotting, vectorized expressions, or matrix engine yet.
+Current limits: CSV records are line-based (multiline quoted cells are not supported); values are stored as text; unique values are returned as a semicolon-joined word; there are no pivots, plotting, vectorized expressions, or matrix engine yet.
 
 ### AI — current foundation
 
@@ -27,7 +27,7 @@ The interpreter already supports a small logistic model and dense neural network
 
 ## UI component catalogue — target 60+ widgets
 
-The catalogue is a target API inventory, not a claim that every widget is already implemented.
+The catalogue remains a target API inventory. The current runtime still exposes its established primitives (buttons, text, blocks, sprites, and related controls); the shared 79-widget parser, state contract, and full native renderers are not complete.
 
 ### Inputs and selection
 1. text_field
