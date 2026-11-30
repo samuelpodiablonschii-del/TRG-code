@@ -12662,14 +12662,7 @@ int main(int argc, char** argv) {
 // changed later with: ELEMENT_NAME PROPERTY VALUE
 //
 // BUTTON EXAMPLE:
-// button start_button "Start" x 10 y 20 w 30 h 10
-//     background #7043BE
-//     font_color #FFFFFF
-//     font sans
-//     font_size 0.4
-//     bold true
-//     rounding round
-//     opacity 1
+// button start_button "Start" x 10 y 20 w 30 h 10 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1
 // (
 //     say "Started"
 // )
@@ -12684,8 +12677,7 @@ int main(int argc, char** argv) {
 // - opacity NUMBER: transparency from 0 to 1.
 //
 // TEXT EXAMPLE:
-// text heading "Welcome" x 10 y 8 font_color #FFFFFF font_size 6
-//     font sans align center bold true opacity 1
+// text heading "Welcome" x 10 y 8 font_color #FFFFFF font_size 6 font sans align center bold true opacity 1
 //
 // Supported text styles:
 // - font_color COLOR and font_size NUMBER are friendly aliases for color and size.
