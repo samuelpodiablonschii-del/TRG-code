@@ -48,7 +48,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [2/5] Building TRG Studio...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -lole32 -loleaut32 -o "%OUTPUT%"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%OUTPUT%"
 if errorlevel 1 goto :failed
 copy /Y "%OUTPUT%" "%ROOT%TRG.exe" >nul
 if errorlevel 1 (
@@ -57,12 +57,12 @@ if errorlevel 1 (
 
 echo.
 echo [3/5] Building UI-app.exe...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode -DTRG_FORCE_UI_APP "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -lole32 -loleaut32 -o "%ROOT%UI-app.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode -DTRG_FORCE_UI_APP "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%UI-app.exe"
 if errorlevel 1 goto :failed
 
 echo.
 echo [4/5] Building Console-app.exe...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode -DTRG_FORCE_CONSOLE_APP "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -lole32 -loleaut32 -o "%ROOT%Console-app.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode -DTRG_FORCE_CONSOLE_APP "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%Console-app.exe"
 if errorlevel 1 goto :failed
 
 echo.
