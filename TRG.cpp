@@ -11791,6 +11791,7 @@ void executeProgram(const std::vector<std::string>& program) {
     uiStyles.clear();
     threeDEnabled = libraries.threeD;
     aiModels.clear();
+    trgDataFrames.clear();
     if (libraries.controls) initializeControls(uiVariables, uiTypes);
     registerFunctions(uiProgram);
     try {
