@@ -1421,7 +1421,7 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
-        L"  button [NAME] [LABEL] x X y Y w W h H color COLOR ( ... )\r\n"
+        L"  button name NAME label LABEL x X y Y w W h H color COLOR ( ... )\r\n"
         L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
         L"  ui create block NAME x X y Y w W h H color COLOR shape SHAPE\r\n"
@@ -8387,32 +8387,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             button.group = currentUiGroup;
             button.manualMode = manualMode;
 
-            // NAME and LABEL are optional. A command beginning with a property
-            // creates a button with an automatically generated name and no label.
-            // One positional token is NAME; two positional tokens are NAME and LABEL.
-            const auto isButtonProperty = [](const std::string& token) {
-                const std::string key = lower(token);
-                return key == "x" || key == "y" || key == "w" || key == "h" ||
-                       key == "width" || key == "height" || key == "color" ||
-                       key == "text_color" || key == "font" || key == "bold" ||
-                       key == "text_size" || key == "opacity" || key == "edges" ||
-                       key == "shape" || key == "radius" || key == "label";
-            };
-            std::size_t propertyStart = 1;
-            if (propertyStart < tokens.size() && !isButtonProperty(tokens[propertyStart])) {
-                button.name = tokens[propertyStart++];
-                if (propertyStart < tokens.size() && !isButtonProperty(tokens[propertyStart]))
-                    button.label = valueFor(tokens[propertyStart++], variables);
+            // Every button must declare both its stable NAME and visible LABEL.
+            if (tokens.size() < 5 || lower(tokens[1]) != "name" || lower(tokens[3]) != "label") {
+                reportError(i + 1, "button syntax: button name NAME label LABEL ( ... )");
+                i = close;
+                continue;
             }
-            if (button.name.empty()) {
-                static unsigned generatedButtonId = 1;
-                do {
-                    button.name = "button_" + std::to_string(generatedButtonId++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& existing) {
-                    return existing.name == button.name;
-                }));
+            button.name = tokens[2];
+            button.label = valueFor(tokens[4], variables);
+            std::size_t propertyStart = 5;
+            bool validButton = validName(button.name) && !button.label.empty();
+            if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
+            } else if (button.label.empty()) {
+                reportError(i + 1, "button label cannot be empty", button.name);
             }
-            bool validButton = validName(button.name);
             for (std::size_t a = propertyStart; validButton && a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 double number = 0;
