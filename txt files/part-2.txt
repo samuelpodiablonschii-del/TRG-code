@@ -664,7 +664,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             auto sprite = std::find_if(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == tokens[0]; });
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == tokens[0]; });
             auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == tokens[0]; });
-            const std::string property = lower(tokens[1]);
+            std::string property = lower(tokens[1]);
+            if (property == "background") property = "color";
+            if (property == "font_color") property = "text_color";
+            if (property == "font_size") property = "size";
+            if (property == "rounding") property = "edges";
+            if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
@@ -768,7 +773,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 [&](const UiButton& button) { return button.name == tokens[0]; })) {
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == tokens[0]; });
-            const std::string property = lower(tokens[1]);
+            std::string property = lower(tokens[1]);
+            if (property == "background") property = "color";
+            if (property == "font_color") property = "text_color";
+            if (property == "font_size") property = "size";
+            if (property == "rounding") property = "edges";
+            if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (property == "color") {
                 unsigned red = 0, green = 0, blue = 0;
