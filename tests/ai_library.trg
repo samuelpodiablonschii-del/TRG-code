@@ -7,6 +7,7 @@ ai teach gate 0;1 1
 ai teach gate 1;0 1
 ai teach gate 1;1 1
 ai train gate 3000 0.1
+ai evaluate gate training_accuracy training_mse
 
 ai classify gate 0;0 off
 ai classify gate 1;0 on
@@ -18,4 +19,6 @@ if on = false (
 )
 say "AI_OR_OFF=" off
 say "AI_OR_ON=" on
+say "AI_TRAINING_ACCURACY=" training_accuracy
+say "AI_TRAINING_MSE=" training_mse
 say "TRG_AI_TESTS_PASSED"
