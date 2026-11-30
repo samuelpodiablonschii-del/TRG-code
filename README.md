@@ -910,17 +910,17 @@ UI buttons run their code when clicked:
 ```text
 add (ui)
 
-button greet "Say hello" x 10 y 10 w 30 h 12 color #7043BE opacity 0.8 (
+button name greet label "Say hello" x 10 y 10 w 30 h 12 color #7043BE opacity 0.8 (
     say "Hello from a button"
 )
 ```
 
-Every UI button requires both a unique `NAME` and a visible `LABEL` in the `button NAME LABEL ...` declaration. Buttons and text support simple style words rather than CSS syntax:
+Every UI button requires both a unique `NAME` and a visible `LABEL` in the `button name NAME label LABEL ...` declaration. Buttons and text support simple style words rather than CSS syntax:
 
 ```trg
 add (ui)
 
-button start "Start" x 10 y 10 w 35 h 12 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1 (
+button name start label "Start" x 10 y 10 w 35 h 12 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1 (
     say "Started"
 )
 
