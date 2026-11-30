@@ -1463,7 +1463,7 @@ void showDesktopDictionary(HWND owner) {
         L"  http_forget REQUEST_ID  Release a request result\r\n\r\n"
         L"  add (web): web_page, web_heading, web_text, web_button, web_image, web_show\r\n"
         L"  play_audio FILE | show_image FILE | play_video FILE\r\n"
-        L"  add (ai): ai create, network, teach, train, predict, classify, evaluate\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify, evaluate, save, load\r\n"
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
@@ -5673,7 +5673,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "ai") {
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
-            if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, or evaluate"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, evaluate, save, or load"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "create") {
                 if (tokens.size() != 4 || !validName(tokens[2])) {
@@ -5808,6 +5808,134 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     " examples for " + tokens[3] + " epochs.\r\n");
                 continue;
             }
+            if (action == "save") {
+                if (tokens.size() != 4 || !aiModels.count(tokens[2])) {
+                    reportError(i + 1, "use ai save MODEL FILE");
+                    continue;
+                }
+                bool pathValid = false;
+                const auto path = projectFilePath(valueFor(tokens[3], variables), pathValid);
+                if (!pathValid) { reportError(i + 1, "AI model file must stay inside the project folder", tokens[3]); continue; }
+                std::error_code directoryError;
+                if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path(), directoryError);
+                std::ofstream output(path, std::ios::binary | std::ios::trunc);
+                if (!output) { reportError(i + 1, "could not create AI model file", tokens[3]); continue; }
+                const AiModel& model = aiModels.at(tokens[2]);
+                output << "TRGAI2\n" << std::setprecision(17);
+                if (model.layers.empty()) {
+                    output << "linear\n" << model.weights.size() << ' ' << model.bias << '\n';
+                    for (double weight : model.weights) output << weight << ' ';
+                    output << '\n';
+                } else {
+                    output << "network\n" << model.layers.size() << '\n';
+                    for (const AiDenseLayer& layer : model.layers) {
+                        output << layer.inputCount << ' ' << layer.outputCount << '\n';
+                        for (double weight : layer.weights) output << weight << ' ';
+                        output << '\n';
+                        for (double bias : layer.biases) output << bias << ' ';
+                        output << '\n';
+                    }
+                }
+                output << model.samples.size() << '\n';
+                for (const AiSample& sample : model.samples) {
+                    output << sample.inputs.size() << ' ' << sample.expected << '\n';
+                    for (double value : sample.inputs) output << value << ' ';
+                    output << '\n';
+                }
+                if (!output) reportError(i + 1, "AI model file write failed", tokens[3]);
+                else appendOutput("Saved AI model " + tokens[2] + ".\r\n");
+                continue;
+            }
+            if (action == "load") {
+                if (tokens.size() != 4 || !validName(tokens[3])) {
+                    reportError(i + 1, "use ai load FILE MODEL");
+                    continue;
+                }
+                bool pathValid = false;
+                const auto path = projectExistingFile(valueFor(tokens[2], variables), pathValid);
+                if (!pathValid || !std::filesystem::is_regular_file(path)) {
+                    reportError(i + 1, "AI model file must exist inside the project folder", tokens[2]);
+                    continue;
+                }
+                std::ifstream input(path, std::ios::binary);
+                std::string magic, kind;
+                if (!(input >> magic >> kind) || magic != "TRGAI2") {
+                    reportError(i + 1, "invalid or unsupported AI model file", tokens[2]);
+                    continue;
+                }
+                AiModel loaded;
+                bool validModel = true;
+                if (kind == "linear") {
+                    std::size_t count = 0;
+                    if (!(input >> count >> loaded.bias) || count < 1 || count > 64 || !std::isfinite(loaded.bias)) validModel = false;
+                    if (validModel) {
+                        loaded.weights.resize(count);
+                        for (double& weight : loaded.weights)
+                            if (!(input >> weight) || !std::isfinite(weight)) { validModel = false; break; }
+                    }
+                } else if (kind == "network") {
+                    std::size_t layerCount = 0, totalWeights = 0;
+                    if (!(input >> layerCount) || layerCount < 1 || layerCount > 5) validModel = false;
+                    std::size_t expectedInputCount = 0;
+                    for (std::size_t layerIndex = 0; validModel && layerIndex < layerCount; ++layerIndex) {
+                        AiDenseLayer layer;
+                        if (!(input >> layer.inputCount >> layer.outputCount) ||
+                            layer.inputCount < 1 || layer.inputCount > 64 ||
+                            layer.outputCount < 1 || layer.outputCount > 64 ||
+                            (layerIndex > 0 && layer.inputCount != expectedInputCount)) {
+                            validModel = false;
+                            break;
+                        }
+                        const std::size_t layerWeights = layer.inputCount * layer.outputCount;
+                        if (layerWeights > 100000 - std::min<std::size_t>(totalWeights, 100000)) {
+                            validModel = false;
+                            break;
+                        }
+                        totalWeights += layerWeights;
+                        layer.weights.resize(layerWeights);
+                        layer.biases.resize(layer.outputCount);
+                        for (double& weight : layer.weights)
+                            if (!(input >> weight) || !std::isfinite(weight)) { validModel = false; break; }
+                        for (double& bias : layer.biases)
+                            if (!(input >> bias) || !std::isfinite(bias)) { validModel = false; break; }
+                        if (!validModel) break;
+                        expectedInputCount = layer.outputCount;
+                        loaded.layers.push_back(std::move(layer));
+                    }
+                } else {
+                    validModel = false;
+                }
+                std::size_t sampleCount = 0;
+                if (validModel && (!(input >> sampleCount) || sampleCount > 100000)) validModel = false;
+                const std::size_t requiredInputs = loaded.layers.empty()
+                    ? loaded.weights.size() : loaded.layers.front().inputCount;
+                for (std::size_t sampleIndex = 0; validModel && sampleIndex < sampleCount; ++sampleIndex) {
+                    std::size_t inputCount = 0;
+                    double expected = 0;
+                    if (!(input >> inputCount >> expected) || inputCount != requiredInputs ||
+                        (expected != 0.0 && expected != 1.0)) {
+                        validModel = false;
+                        break;
+                    }
+                    AiSample sample;
+                    sample.inputs.resize(inputCount);
+                    for (double& value : sample.inputs)
+                        if (!(input >> value) || !std::isfinite(value)) { validModel = false; break; }
+                    if (!validModel) break;
+                    sample.expected = expected;
+                    loaded.samples.push_back(std::move(sample));
+                }
+                input >> std::ws;
+                if (!input.eof()) validModel = false;
+                if (!validModel || (loaded.weights.empty() && loaded.layers.empty()) ||
+                    (!loaded.layers.empty() && loaded.layers.back().outputCount != 1)) {
+                    reportError(i + 1, "AI model file contains invalid dimensions, values, or trailing data", tokens[2]);
+                    continue;
+                }
+                aiModels[tokens[3]] = std::move(loaded);
+                appendOutput("Loaded AI model " + tokens[3] + ".\r\n");
+                continue;
+            }
             if (action == "evaluate") {
                 if (tokens.size() != 5 || !validName(tokens[3]) || !validName(tokens[4]) ||
                     !aiModels.count(tokens[2])) {
@@ -5891,7 +6019,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 continue;
             }
-            reportError(i + 1, "unknown AI action; use create, network, teach, train, predict, classify, or evaluate", action);
+            reportError(i + 1, "unknown AI action; use create, network, teach, train, predict, classify, evaluate, save, or load", action);
             continue;
         }
 
