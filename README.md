@@ -619,6 +619,8 @@ say "Prediction:" answer "confidence:" confidence
 - `ai train MODEL EPOCHS [LEARNING_RATE]` trains the model on its examples.
 - `ai predict MODEL INPUTS RESULT` stores a probability from 0 to 1.
 - `ai classify MODEL INPUTS RESULT` stores a boolean using a 0.5 threshold.
+- `ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` reports accuracy and mean squared error over the teaching examples; this is training-set evaluation, not a held-out test score.
+- `ai save MODEL FILE` writes a versioned model file inside the project folder; `ai load FILE MODEL` validates and restores it.
 
 ### Data science
 
