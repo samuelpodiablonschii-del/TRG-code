@@ -2,7 +2,7 @@
 
 `code.txt` is an exact, automatically synchronized copy of the latest C++ interpreter source in `TRG.cpp`.
 
-Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source.
+Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source. See [`TRG-PLATFORM-ROADMAP.md`](TRG-PLATFORM-ROADMAP.md) for the cross-platform widget catalogue and the next data, AI, and language upgrades.
 
 ## Build and run
 
@@ -652,7 +652,7 @@ Commands:
 - `data unique DATASET COLUMN RESULT` stores sorted unique values joined with semicolons.
 - `data drop DATASET COLUMN` removes a column; `data rename DATASET OLD_COLUMN NEW_COLUMN` renames one.
 
-This is the first data-science layer. It does not yet include DataFrame expressions, joins, pivot tables, plotting, SQL interoperability, or accelerated array/matrix operations.
+This is the first data-science layer. CSV input is currently line-based and does not support quoted fields spanning multiple lines. It does not yet include DataFrame expressions, joins, pivot tables, plotting, SQL interoperability, or accelerated array/matrix operations.
 ### Files
 
 File commands stay inside the project folder. Windows uses the folder containing the running `.trg` file; Android Studio uses the app's private project folder. Import assets in Android Studio before using them.
