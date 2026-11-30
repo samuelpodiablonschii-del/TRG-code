@@ -263,14 +263,16 @@
 //
 // DATA AND AI TEACHING NOTES
 // - Teach add (data) using a small CSV first; explain headers, rows, columns, and missing cells.
-// - Explain that data filter creates a separate dataset, while sort/drop/rename change the named dataset.
+// - Explain that data filter, group, and join create separate datasets, while sort/drop/rename change the named dataset.
 // - Explain that data std is population standard deviation and numeric statistics skip empty cells.
-// - Explain the current CSV reader's one-record-per-line limit; multiline quoted CSV fields are not supported yet.
+// - Explain that data group DATASET COLUMN RESULT creates category counts and data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
+- Explain the current CSV reader's one-record-per-line limit; multiline quoted CSV fields are not supported yet.
 // - TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
 // - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
 //   it does not replace a held-out validation or test set.
 // - ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
-// - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
+// - ask PROMPT_WORDS... DESTINATION_VARIABLE: every word after ask except the final word is the prompt; the final word receives the response. Example: ask variable / variable1 test.
+- For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
 //
 // AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
 // PURPOSE
@@ -5999,7 +6001,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "data") {
             if (!dataEnabled) { reportError(i + 1, "data commands need add (data)"); continue; }
             if (tokens.size() < 2) {
-                reportError(i + 1, "use data load, save, show, rows, columns, sum, mean, median, std, min, max, sort, filter, unique, or head");
+                reportError(i + 1, "use data load, save, show, rows, columns, sum, mean, median, std, min, max, sort, filter, unique, group, join, or head");
                 continue;
             }
             const std::string action = lower(tokens[1]);
@@ -6092,6 +6094,63 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else appendOutput("Saved dataset to " + path.filename().u8string() + ".\r\n");
                 continue;
             }
+            if (action == "join") {
+                if (tokens.size() != 7 || !validName(tokens[6])) {
+                    reportError(i + 1, "use data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT");
+                    continue;
+                }
+                const std::string leftName = valueFor(tokens[2], variables);
+                const std::string rightName = valueFor(tokens[3], variables);
+                const auto leftIt = trgDataFrames.find(leftName);
+                const auto rightIt = trgDataFrames.find(rightName);
+                if (leftIt == trgDataFrames.end() || rightIt == trgDataFrames.end()) {
+                    reportError(i + 1, "join needs two existing datasets");
+                    continue;
+                }
+                const auto& left = leftIt->second;
+                const auto& right = rightIt->second;
+                const std::string leftKey = valueFor(tokens[4], variables);
+                const std::string rightKey = valueFor(tokens[5], variables);
+                const auto leftColumn = std::find(left.columns.begin(), left.columns.end(), leftKey);
+                const auto rightColumn = std::find(right.columns.begin(), right.columns.end(), rightKey);
+                if (leftColumn == left.columns.end() || rightColumn == right.columns.end()) {
+                    reportError(i + 1, "join key column does not exist");
+                    continue;
+                }
+                const std::size_t leftIndex = static_cast<std::size_t>(leftColumn - left.columns.begin());
+                const std::size_t rightIndex = static_cast<std::size_t>(rightColumn - right.columns.begin());
+                TrgDataFrame joined;
+                joined.columns = left.columns;
+                for (std::size_t c = 0; c < right.columns.size(); ++c) {
+                    if (c == rightIndex) continue;
+                    std::string name = right.columns[c];
+                    if (std::find(joined.columns.begin(), joined.columns.end(), name) != joined.columns.end())
+                        name += "_right";
+                    while (std::find(joined.columns.begin(), joined.columns.end(), name) != joined.columns.end())
+                        name += "_2";
+                    joined.columns.push_back(name);
+                }
+                std::unordered_multimap<std::string, const std::vector<std::string>*> rightRows;
+                for (const auto& row : right.rows)
+                    if (rightIndex < row.size()) rightRows.emplace(row[rightIndex], &row);
+                for (const auto& leftRow : left.rows) {
+                    if (leftIndex >= leftRow.size()) continue;
+                    const auto range = rightRows.equal_range(leftRow[leftIndex]);
+                    for (auto match = range.first; match != range.second; ++match) {
+                        std::vector<std::string> outputRow = leftRow;
+                        const auto& rightRow = *match->second;
+                        for (std::size_t c = 0; c < rightRow.size(); ++c)
+                            if (c != rightIndex) outputRow.push_back(rightRow[c]);
+                        outputRow.resize(joined.columns.size());
+                        joined.rows.push_back(std::move(outputRow));
+                    }
+                }
+                trgDataFrames[tokens[6]] = std::move(joined);
+                variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
+                appendOutput("Joined datasets into " + tokens[6] + " (" +
+                    std::to_string(trgDataFrames[tokens[6]].rows.size()) + " matching rows).\\r\\n");
+                continue;
+            }
             if (tokens.size() < 3) { reportError(i + 1, "data command needs a dataset name"); continue; }
             const std::string datasetName = valueFor(tokens[2], variables);
             auto found = trgDataFrames.find(datasetName);
@@ -6132,6 +6191,25 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 if (frame.rows.size() > limit) display << "... " << (frame.rows.size() - limit) << " more rows\r\n";
                 appendOutput(display.str());
+                continue;
+            }
+            if (action == "group") {
+                if (tokens.size() != 5 || !validName(tokens[4])) {
+                    reportError(i + 1, "use data group DATASET COLUMN RESULT");
+                    continue;
+                }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                std::map<std::string, std::size_t> counts;
+                for (const auto& row : frame.rows)
+                    if (index < row.size()) ++counts[row[index]];
+                TrgDataFrame grouped;
+                grouped.columns = {frame.columns[index], "count"};
+                for (const auto& item : counts)
+                    grouped.rows.push_back({item.first, std::to_string(item.second)});
+                trgDataFrames[tokens[4]] = std::move(grouped);
+                variables["last_dataset"] = tokens[4]; types["last_dataset"] = "word";
                 continue;
             }
             if (action == "unique") {
