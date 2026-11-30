@@ -666,8 +666,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == tokens[0]; });
             std::string property = lower(tokens[1]);
             if (property == "background") property = "color";
-            if (property == "font_color") property = "text_color";
-            if (property == "font_size") property = "size";
+            if (property == "font_color") property = button != uiButtons.end() ? "text_color" : "color";
+            if (property == "font_size") property = button != uiButtons.end() ? "text_size" : "size";
+            if (property == "text_align") property = "align";
             if (property == "rounding") property = "edges";
             if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
@@ -738,6 +739,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->textColor = raw;
                 continue;
             }
+            if (button != uiButtons.end() && property == "text_size") {
+                double number = 0;
+                if (!parseNumber(raw, number) || number <= 0 || number > 1)
+                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
+                else button->textSize = number;
+                continue;
+            }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
@@ -776,7 +784,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::string property = lower(tokens[1]);
             if (property == "background") property = "color";
             if (property == "font_color") property = "text_color";
-            if (property == "font_size") property = "size";
+            if (property == "font_size") property = "text_size";
             if (property == "rounding") property = "edges";
             if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
@@ -799,6 +807,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (property == "y") button->y = relative ? button->y + number : number;
                 else if (property == "w") button->width = number;
                 else if (property == "h") button->height = number;
+                else if (property == "text_size" && number > 0 && number <= 1) button->textSize = number;
                 else if (property == "radius") button->cornerRadius = std::max(0.0, number);
                 else if (property == "opacity" && number >= 0 && number <= 1) button->opacity = number;
                 else { reportError(i + 1, "unknown UI button property", property); continue; }
