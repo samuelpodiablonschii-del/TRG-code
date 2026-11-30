@@ -170,7 +170,7 @@ You can still use the typed declarations (`num`, `word`, `toggle`, and `color`) 
 
 ## Language
 
-Comments start with `//`. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, and `color` is `#222222`.
+Comments start with `//`. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, and `color` is `#FFFFFFFF` (opaque white).
 
 ```text
 num score
@@ -182,7 +182,7 @@ say "Player:" player "Score:" score
 ask "What is your name?" player
 ```
 
-Colors accept `#RRGGBB`, `0xRRGGBB`, or `0xAARRGGBB`.
+Colors accept `#RRGGBB`, `#RRGGBBAA`, `0xRRGGBB`, or `0xAARRGGBB`. For `#RRGGBBAA`, the final two digits are the alpha channel; the current RGB renderer treats colours as opaque.
 
 ### Blocks use parentheses
 
