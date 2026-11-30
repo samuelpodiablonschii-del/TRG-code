@@ -23,7 +23,7 @@ Current limits: CSV records are line-based (multiline quoted cells are not suppo
 
 ### AI — current foundation
 
-The interpreter already supports a small logistic model and dense neural networks with backpropagation. `ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` now reports training-set accuracy and mean squared error. These metrics use the training examples and must not be presented as held-out validation results.
+The interpreter already supports a small logistic model and dense neural networks with backpropagation. `ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` reports training-set accuracy and mean squared error; `ai save MODEL FILE` and `ai load FILE MODEL` persist and validate versioned model files. Evaluation metrics use the training examples and must not be presented as held-out validation results.
 
 ## UI component catalogue — target 60+ widgets
 
