@@ -888,7 +888,7 @@ bool findBlock(const std::vector<std::string>& program, std::size_t start,
 }
 
 Defaults standardDefaults() {
-    return {{"num", "0"}, {"word", "none"}, {"color", "#222222"}, {"toggle", "false"}};
+    return {{"num", "0"}, {"word", "none"}, {"color", "#FFFFFFFF"}, {"toggle", "false"}};
 }
 
 std::vector<std::string> tokenize(const std::string& text) {
@@ -1013,7 +1013,12 @@ bool parseColor(const std::string& color, unsigned& red, unsigned& green, unsign
     std::string hex = color;
     const bool blueRedGreenFormat = hex.size() >= 2 && hex[0] == '#' && hex[1] == '#';
     if (blueRedGreenFormat) hex.erase(0, 2);
-    else if (!hex.empty() && hex[0] == '#') hex.erase(0, 1);
+    else if (!hex.empty() && hex[0] == '#') {
+        hex.erase(0, 1);
+        // #RRGGBBAA is accepted; alpha is currently treated as fully opaque by
+        // the RGB-only renderer, while the RGB channels remain R, G, and B.
+        if (hex.size() == 8) hex.resize(6);
+    }
     else if (hex.size() >= 8 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X')) {
         hex.erase(0, 2);
         if (hex.size() == 8) hex.erase(0, 2);
