@@ -45,10 +45,16 @@ ai teach logic_net 0;1 1
 ai teach logic_net 1;0 1
 ai teach logic_net 1;1 1
 ai train logic_net 6000 0.4
+ai save logic_net "tests/logic-network.trgai"
+ai load "tests/logic-network.trgai" restored_network
 ai classify logic_net 0;1 or_result
+ai classify restored_network 0;1 restored_or_result
 ai classify logic_net 0;0 zero_result
 if or_result = true (
     if zero_result = false (
         say "TRG_AI_NETWORK_PASSED"
+        if restored_or_result = true (
+            say "TRG_AI_NETWORK_PERSISTENCE_PASSED"
+        )
     )
 )
