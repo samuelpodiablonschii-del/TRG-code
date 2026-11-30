@@ -8,42 +8,42 @@ text "TRG STUDIO" x 6 y 8 size 4.7 color #F4ECFF bold true
 text "YOUR DEVELOPMENT WORKSPACE" x 6 y 13 size 1.9 color #9B6BFF bold true
 text "Choose an action" x 94 y 13 size 1.8 color #A99ABD align right
 
-button run "RUN PROGRAM" x 5 y 21 w 43 h 8.5 color #6B46A8 text_size 0.28 (
+button name run label "RUN PROGRAM" x 5 y 21 w 43 h 8.5 color #6B46A8 text_size 0.28 (
     studio run
 )
-button open_2d "2D EDITOR" x 52 y 21 w 43 h 8.5 color #30243F text_size 0.28 (
+button name open_2d label "2D EDITOR" x 52 y 21 w 43 h 8.5 color #30243F text_size 0.28 (
     studio 2d
 )
-button open_3d "3D EDITOR" x 5 y 31 w 43 h 8.5 color #30243F text_size 0.28 (
+button name open_3d label "3D EDITOR" x 5 y 31 w 43 h 8.5 color #30243F text_size 0.28 (
     studio 3d
 )
-button code "BACK TO CODE" x 52 y 31 w 43 h 8.5 color #30243F text_size 0.28 (
+button name code label "BACK TO CODE" x 52 y 31 w 43 h 8.5 color #30243F text_size 0.28 (
     studio code
 )
-button example "LOAD EXAMPLE" x 5 y 41 w 43 h 8.5 color #30243F text_size 0.28 (
+button name example label "LOAD EXAMPLE" x 5 y 41 w 43 h 8.5 color #30243F text_size 0.28 (
     studio example
 )
-button import "IMPORT FILE / MEDIA" x 52 y 41 w 43 h 8.5 color #30243F text_size 0.22 (
+button name import label "IMPORT FILE / MEDIA" x 52 y 41 w 43 h 8.5 color #30243F text_size 0.22 (
     studio import
 )
-button export "EXPORT SOURCE" x 5 y 51 w 43 h 8.5 color #30243F text_size 0.25 (
+button name export label "EXPORT SOURCE" x 5 y 51 w 43 h 8.5 color #30243F text_size 0.25 (
     studio export
 )
-button package "CREATE TRGPACK" x 52 y 51 w 43 h 8.5 color #30243F text_size 0.25 (
+button name package label "CREATE TRGPACK" x 52 y 51 w 43 h 8.5 color #30243F text_size 0.25 (
     studio package
 )
-button preview "FULL-SCREEN PREVIEW" x 5 y 61 w 43 h 8.5 color #30243F text_size 0.22 (
+button name preview label "FULL-SCREEN PREVIEW" x 5 y 61 w 43 h 8.5 color #30243F text_size 0.22 (
     studio preview
 )
-button dictionary "COMMAND DICTIONARY" x 52 y 61 w 43 h 8.5 color #30243F text_size 0.22 (
+button name dictionary label "COMMAND DICTIONARY" x 52 y 61 w 43 h 8.5 color #30243F text_size 0.22 (
     studio dictionary
 )
-button settings "EDITOR SETTINGS" x 5 y 71 w 43 h 8.5 color #30243F text_size 0.25 (
+button name settings label "EDITOR SETTINGS" x 5 y 71 w 43 h 8.5 color #30243F text_size 0.25 (
     studio settings
 )
-button debug "EXPLAIN LAST ERROR" x 52 y 71 w 43 h 8.5 color #30243F text_size 0.22 (
+button name debug label "EXPLAIN LAST ERROR" x 52 y 71 w 43 h 8.5 color #30243F text_size 0.22 (
     studio debug
 )
-button closemenu "CLOSE MENU" x 5 y 89 w 90 h 7 color #4A294F text_size 0.26 (
+button name closemenu label "CLOSE MENU" x 5 y 89 w 90 h 7 color #4A294F text_size 0.26 (
     studio closemenu
 )
