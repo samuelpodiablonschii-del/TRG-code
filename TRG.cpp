@@ -5927,7 +5927,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 input >> std::ws;
                 if (!input.eof()) validModel = false;
-                if (!validModel || (loaded.weights.empty() && loaded.layers.empty())) {
+                if (!validModel || (loaded.weights.empty() && loaded.layers.empty()) ||
+                    (!loaded.layers.empty() && loaded.layers.back().outputCount != 1)) {
                     reportError(i + 1, "AI model file contains invalid dimensions, values, or trailing data", tokens[2]);
                     continue;
                 }
