@@ -793,8 +793,8 @@
             continue;
         }
         if (cmd == "button") {
-            if (!uiMode || tokens.size() < 3) {
-                reportError(i + 1, "use button NAME LABEL x X y Y w WIDTH h HEIGHT ( ... ) inside add (ui)");
+            if (!uiMode) {
+                reportError(i + 1, "button needs add (ui)");
                 continue;
             }
             std::size_t open = 0, close = 0;
@@ -803,13 +803,18 @@
                 continue;
             }
             UiButton button;
-            button.name = tokens[1];
-            button.label = valueFor(tokens[2], variables);
             button.group = currentUiGroup;
+            if (tokens.size() < 5 || lower(tokens[1]) != "name" || lower(tokens[3]) != "label") {
+                reportError(i + 1, "button syntax: button name NAME label LABEL ( ... )");
+                i = close;
+                continue;
+            }
+            button.name = tokens[2];
+            button.label = valueFor(tokens[4], variables);
             bool validButton = validName(button.name) && !button.label.empty();
-            if (!validName(button.name)) reportError(i + 1, "button requires a valid NAME", button.name);
-            else if (button.label.empty()) reportError(i + 1, "button requires a non-empty LABEL", button.name);
-            for (std::size_t a = 3; validButton && a + 1 < tokens.size(); a += 2) {
+            if (!validName(button.name)) reportError(i + 1, "button name must be a valid identifier", button.name);
+            else if (button.label.empty()) reportError(i + 1, "button label cannot be empty", button.name);
+            for (std::size_t a = 5; validButton && a + 1 < tokens.size(); a += 2) {
                 std::string key = lower(tokens[a]);
                 if (key == "background") key = "color";
                 if (key == "font_color") key = "text_color";
