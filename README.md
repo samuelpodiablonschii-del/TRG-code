@@ -1039,3 +1039,12 @@ App installation and removal always use Android's system picker, installer, or u
 ### Mobile run preview
 
 The Studio toolbar is now inside the editor screen and disappears when a program runs. The run screen renders only the program's actual TRG UI (if it creates UI elements) and its text output; it does not draw the editor toolbar or a duplicate IDE surface.
+
+
+### Data-science grouping and joins
+
+The `add (data)` library also supports `data group DATASET COLUMN RESULT` for category counts and `data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT` for inner joins. Joins keep the left dataset's columns, omit the duplicate right key, and suffix colliding right-side column names with `_right`.
+
+### Input prompts
+
+`ask PROMPT_WORDS... DESTINATION_VARIABLE` treats every word after `ask` except the final word as the prompt. The final word receives the user's response. Example: `ask variable / variable1 test`.
