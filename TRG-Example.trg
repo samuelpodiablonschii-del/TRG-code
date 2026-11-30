@@ -21,7 +21,7 @@ block z 0 x 0 y 0 h 100 w 100 color #26242C name DEMO_BACKGROUND
 block z 1 x 12 y 47 h 38 w 76 color #35313F name DEMO_PANEL
 block z 2 x 43 y 57 h 12 w 12 color accent name DEMO_ORB
 
-button variables "Variables + say" x 2 y 7 w 22 h 12 (
+button name variables label "Variables + say" x 2 y 7 w 22 h 12 (
     say "Variables store typed values. say writes to the output panel."
     say "Code:"
     say "num demo_count = 3"
@@ -33,7 +33,7 @@ button variables "Variables + say" x 2 y 7 w 22 h 12 (
     say "Count:" demo_count "Name:" demo_name "Ready:" demo_ready
 )
 
-button input "ask + if / else" x 26 y 7 w 22 h 12 (
+button name input label "ask + if / else" x 26 y 7 w 22 h 12 (
     say "ask opens an input dialog; if and else choose a branch."
     say "Code: ask \"Type yes\" answer"
     say "      if answer = yes ( say \"You typed yes\" )"
@@ -46,7 +46,7 @@ button input "ask + if / else" x 26 y 7 w 22 h 12 (
     )
 )
 
-button defaults "Groups + defaults" x 50 y 7 w 22 h 12 (
+button name defaults label "Groups + defaults" x 50 y 7 w 22 h 12 (
     say "A group scopes changed defaults; declarations outside it keep standard defaults."
     say "Code: group demo_group ( default num 9; num group_score; say group_score )"
     group demo_group (
@@ -64,7 +64,7 @@ button defaults "Groups + defaults" x 50 y 7 w 22 h 12 (
     say "A normal num still defaults to:" standard_score
 )
 
-button functions "Functions + loops" x 74 y 7 w 22 h 12 (
+button name functions label "Functions + loops" x 74 y 7 w 22 h 12 (
     say "define creates a reusable function; loop repeats while its condition is true."
     say "Code: greet \"TRG learner\""
     greet "TRG learner"
@@ -83,7 +83,7 @@ button functions "Functions + loops" x 74 y 7 w 22 h 12 (
     say "The loop used continue at 2 and break at 4."
 )
 
-button stop "Stop / exit" x 2 y 43 w 22 h 12 (
+button name stop label "Stop / exit" x 2 y 43 w 22 h 12 (
     say "stop and exit end the current script action; the TRG window stays open."
     say "Code: say \"Before stop\"; stop; say \"Not shown\""
     say "Before stop."
@@ -91,7 +91,7 @@ button stop "Stop / exit" x 2 y 43 w 22 h 12 (
     say "This line is intentionally not reached."
 )
 
-button exit_alias "Run exit alias" x 26 y 43 w 22 h 12 (
+button name exit_alias label "Run exit alias" x 26 y 43 w 22 h 12 (
     say "exit is an alias for stop; it ends this button action."
     say "Code: say \"Before exit\"; exit; say \"Not shown\""
     say "Before exit."
@@ -99,7 +99,7 @@ button exit_alias "Run exit alias" x 26 y 43 w 22 h 12 (
     say "This line is intentionally not reached."
 )
 
-button manual "Manual registers" x 14 y 25 w 22 h 12 (
+button name manual label "Manual registers" x 14 y 25 w 22 h 12 (
     say "Low-level register operations are enabled by add (manual) for the whole file."
     say "Code: register counter num; move counter 2; add counter 3"
     register counter num
@@ -113,7 +113,7 @@ button manual "Manual registers" x 14 y 25 w 22 h 12 (
     say "Register result:" counter
 )
 
-button graphics "UI + animation" x 38 y 25 w 22 h 12 (
+button name graphics label "UI + animation" x 38 y 25 w 22 h 12 (
     say "UI blocks draw colored shapes. animate moves a named block over time."
     say "Code: animate DEMO_ORB x 10 y 0 fps 60 time 2s"
     add (animation)
@@ -121,7 +121,7 @@ button graphics "UI + animation" x 38 y 25 w 22 h 12 (
     say "The purple square in the panel should move to the right."
 )
 
-button controls "Keyboard + controller" x 62 y 25 w 22 h 12 (
+button name controls label "Keyboard + controller" x 62 y 25 w 22 h 12 (
     say "add (controls) creates key_* and controller_* state words."
     say "Press X or controller A, then click this button again."
     say "Code: if key_x = press ( x_pos = x_pos + 1 )"
