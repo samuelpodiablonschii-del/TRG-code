@@ -5779,7 +5779,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (action == "evaluate") {
-                if (tokens.size() != 6 || !validName(tokens[4]) || !validName(tokens[5]) ||
+                if (tokens.size() != 5 || !validName(tokens[3]) || !validName(tokens[4]) ||
                     !aiModels.count(tokens[2])) {
                     reportError(i + 1, "use ai evaluate MODEL ACCURACY_RESULT MSE_RESULT");
                     continue;
@@ -5815,10 +5815,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "AI model produced an invalid evaluation result", tokens[2]);
                     continue;
                 }
-                variables[tokens[4]] = correct / static_cast<double>(model.samples.size());
+                variables[tokens[3]] = correct / static_cast<double>(model.samples.size());
+                types[tokens[3]] = "num";
+                variables[tokens[4]] = squaredError / static_cast<double>(model.samples.size());
                 types[tokens[4]] = "num";
-                variables[tokens[5]] = squaredError / static_cast<double>(model.samples.size());
-                types[tokens[5]] = "num";
                 continue;
             }
             if (action == "predict" || action == "classify") {
