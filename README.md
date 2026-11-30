@@ -594,32 +594,65 @@ compress decode packed restored
 
 RLE output is text-safe and stores each run as a count plus a hexadecimal byte. Decoding is limited to 16 MiB per result.
 
-### AI
+### AI and machine learning
 
-`add (ai)` enables TRG's small, beginner-friendly machine-learning library. It uses a trainable logistic model for simple yes/no classification. It is designed for learning and small experiments, not as a replacement for full PyTorch or large language models.
+`add (ai)` provides a small CPU machine-learning toolkit. It supports a single-layer logistic model and configurable dense neural networks trained with backpropagation. It is useful for learning, small classifiers, and compact numeric experiments; it is not an LLM runtime or a replacement for large GPU frameworks.
 
 ```text
 add (ai)
 
-ai create gate 2
+ai network gate 2;4;1
 ai teach gate 0;0 0
 ai teach gate 0;1 1
 ai teach gate 1;0 1
 ai teach gate 1;1 1
-ai train gate 3000 0.1
+ai train gate 4000 0.4
 
 ai classify gate 1;0 answer
-say "Should turn on:" answer
-
 ai predict gate 1;1 confidence
-say "Confidence:" confidence
+say "Prediction:" answer "confidence:" confidence
 ```
 
-- `ai create MODEL INPUT_COUNT` creates a model with 1-64 numeric inputs.
-- `ai teach MODEL INPUTS EXPECTED` adds an example. Separate input values with semicolons; expected output must be `0` or `1`.
-- `ai train MODEL EPOCHS [LEARNING_RATE]` trains from the examples.
+- `ai create MODEL INPUT_COUNT` creates the compact logistic model.
+- `ai network MODEL INPUTS;HIDDEN...;1` creates a dense network with 2-6 layers, layer sizes from 1-64, and one output.
+- `ai teach MODEL INPUTS EXPECTED` adds a numeric training example. Separate input values with semicolons; the current target format is binary (0 or 1).
+- `ai train MODEL EPOCHS [LEARNING_RATE]` trains the model on its examples.
 - `ai predict MODEL INPUTS RESULT` stores a probability from 0 to 1.
-- `ai classify MODEL INPUTS RESULT` stores `true` or `false` using a 0.5 threshold.
+- `ai classify MODEL INPUTS RESULT` stores a boolean using a 0.5 threshold.
+
+### Data science
+
+`add (data)` adds a beginner-friendly, dependency-free CSV and tabular-data toolkit. A dataset has named columns and rows, and can be loaded, inspected, filtered, sorted, transformed, and exported on both Windows and Android. CSV paths stay inside the current TRG project folder.
+
+```text
+add (data)
+
+data load "students.csv" students
+data rows students row_count
+data columns students column_count
+data mean students score average_score
+data median students score middle_score
+data std students score score_spread
+
+data filter students score >= 80 high_scores
+data sort high_scores score descending
+data unique students grade grades
+data show high_scores
+data save high_scores "high-scores.csv"
+```
+
+Commands:
+- `data load FILE DATASET` loads a CSV with a header row.
+- `data save DATASET FILE` exports a dataset as CSV.
+- `data show DATASET` displays the first 20 rows; `data head DATASET ROW_COUNT` chooses a display limit.
+- `data rows DATASET RESULT` and `data columns DATASET RESULT` return row and column counts.
+- `data sum|mean|average|median|std|min|max DATASET COLUMN RESULT` calculates a numeric statistic. Standard deviation is population standard deviation; empty cells are skipped.
+- `data filter DATASET COLUMN OP VALUE RESULT` creates a filtered dataset. Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, and `contains`.
+- `data sort DATASET COLUMN ascending|descending` sorts the dataset in place, numerically when both compared cells are numbers and lexically otherwise.
+- `data unique DATASET COLUMN RESULT` stores sorted unique values joined with semicolons.
+- `data drop DATASET COLUMN` removes a column; `data rename DATASET OLD_COLUMN NEW_COLUMN` renames one.
+
+This is the first data-science layer. It does not yet include DataFrame expressions, joins, pivot tables, plotting, SQL interoperability, or accelerated array/matrix operations.
 ### Files
 
 File commands stay inside the project folder. Windows uses the folder containing the running `.trg` file; Android Studio uses the app's private project folder. Import assets in Android Studio before using them.
