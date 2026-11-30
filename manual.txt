@@ -493,7 +493,8 @@
 // The C++ source below is included for inspection and reference. The normal
 // build continues to compile TRG.cpp; manual.txt is a documentation/source copy.
 //
-//#include "EditorSources.h"
+
+#include "EditorSources.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
