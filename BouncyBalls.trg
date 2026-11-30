@@ -21,22 +21,22 @@ group menu visible true (
 
     text "BOUNCY BALLS" x 19 y 14 size 5.2 color #FFFFFF font mono bold true
 
-    button extras "◇" x 2 y 20 w 16 h 6.5 color #B99AF4 radius 2.7 font mono text_size 0.75 (
+    button name extras label "◇" x 2 y 20 w 16 h 6.5 color #B99AF4 radius 2.7 font mono text_size 0.75 (
         say "Extras"
     )
     text "EXTRAS" x 4.7 y 28.2 size 2.1 color #FFFFFF font mono
 
-    button levels "☷" x 2 y 31.5 w 16 h 6.5 color #A9BAC4 radius 2.7 font mono text_size 0.75 (
+    button name levels label "☷" x 2 y 31.5 w 16 h 6.5 color #A9BAC4 radius 2.7 font mono text_size 0.75 (
         say "Levels"
     )
     text "LEVELS" x 4.7 y 39.8 size 2.1 color #FFFFFF font mono
 
-    button editor "╱" x 2 y 43 w 16 h 6.5 color #74C8E8 radius 2.7 font mono text_size 0.9 (
+    button name editor label "╱" x 2 y 43 w 16 h 6.5 color #74C8E8 radius 2.7 font mono text_size 0.9 (
         say "Editor"
     )
     text "EDITOR" x 4.7 y 51.3 size 2.1 color #FFFFFF font mono
 
-    button shop "SHOP" x 75.5 y 29 w 21.5 h 8.5 color #A7ADB0 radius 3.4 font mono text_size 0.62 (
+    button name shop label "SHOP" x 75.5 y 29 w 21.5 h 8.5 color #A7ADB0 radius 3.4 font mono text_size 0.62 (
         say "Shop"
     )
 
@@ -46,7 +46,7 @@ group menu visible true (
     block name level_pill x 33 y 82.2 w 34 h 4.3 color #426F83 radius 2.3 z 2
     text "LEVEL 1" x 40 y 85.1 size 3.3 color #E8F5FA font mono bold true
 
-    button play "PLAY" x 18 y 90 w 64 h 7.5 color #A8EDB2 radius 3.4 font mono text_size 0.78 (
+    button name play label "PLAY" x 18 y 90 w 64 h 7.5 color #A8EDB2 radius 3.4 font mono text_size 0.78 (
         group menu visible false (
         )
         group gameplay visible true (
@@ -90,7 +90,7 @@ group gameplay visible false (
     watch_collision ball death_brick death_hit
     watch_collision ball freeze_pad frozen_hit
 
-    button restart "RESTART" x 72 y 5 w 25 h 9 color #426F83 radius 2.2 font mono text_size 0.5 (
+    button name restart label "RESTART" x 72 y 5 w 25 h 9 color #426F83 radius 2.2 font mono text_size 0.5 (
         physics position ball 72 85
         physics reset ball
         game_over = false
