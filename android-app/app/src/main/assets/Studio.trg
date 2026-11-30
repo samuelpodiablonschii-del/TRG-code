@@ -8,16 +8,16 @@ block z 1 x 0 y 0 w 100 h 5 color accent name TOOLBAR_ACCENT
 block z 1 x 0 y 95 w 100 h 5 color #211832 name TOOLBAR_BOTTOM
 block z 1 x 2 y 15 w 57 h 70 color #171222 edges round name ACTIONS_PANEL
 
-button menu "MENU" x 3 y 23 w 13 h 54 color #30243F text_size 0.27 edges round (
+button name menu label "MENU" x 3 y 23 w 13 h 54 color #30243F text_size 0.27 edges round (
     studio menu
 )
-button run "RUN" x 17 y 23 w 13 h 54 color #6B46A8 text_size 0.30 edges round (
+button name run label "RUN" x 17 y 23 w 13 h 54 color #6B46A8 text_size 0.30 edges round (
     studio run
 )
-button open_2d "2D" x 31 y 23 w 12 h 54 color #30243F text_size 0.34 edges round (
+button name open_2d label "2D" x 31 y 23 w 12 h 54 color #30243F text_size 0.34 edges round (
     studio 2d
 )
-button open_3d "3D" x 44 y 23 w 12 h 54 color #30243F text_size 0.34 edges round (
+button name open_3d label "3D" x 44 y 23 w 12 h 54 color #30243F text_size 0.34 edges round (
     studio 3d
 )
 
