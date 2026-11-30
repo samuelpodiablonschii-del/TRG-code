@@ -4094,6 +4094,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->textColor = raw;
                 continue;
             }
+            if (button != uiButtons.end() && property == "text_size") {
+                double number = 0;
+                if (!parseNumber(raw, number) || number <= 0 || number > 1)
+                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
+                else button->textSize = number;
+                continue;
+            }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
@@ -4150,6 +4157,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (property == "y") button->y = relative ? button->y + number : number;
                 else if (property == "w") button->width = number;
                 else if (property == "h") button->height = number;
+                else if (property == "text_size" && number > 0 && number <= 1) button->textSize = number;
                 else if (property == "radius") button->cornerRadius = std::max(0.0, number);
                 else if (property == "opacity" && number >= 0 && number <= 1) button->opacity = number;
                 else { reportError(i + 1, "unknown UI button property", property); continue; }
@@ -8070,7 +8078,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             unsigned red = 0, green = 0, blue = 0;
             bool validText = true;
             for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
-                const std::string key = lower(tokens[part]);
+                std::string key = lower(tokens[part]);
+                if (key == "font_color") key = "color";
+                if (key == "font_size") key = "size";
+                if (key == "text_align") key = "align";
+                if (key == "text_bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
@@ -8403,7 +8415,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "button label cannot be empty", button.name);
             }
             for (std::size_t a = propertyStart; validButton && a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
+                std::string key = lower(tokens[a]);
+                if (key == "background") key = "color";
+                if (key == "font_color") key = "text_color";
+                if (key == "font_size") key = "text_size";
+                if (key == "rounding") key = "edges";
+                if (key == "text_bold") key = "bold";
                 double number = 0;
                 const std::string property = valueFor(tokens[a + 1], variables);
                 if (key == "label") {
