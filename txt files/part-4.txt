@@ -759,7 +759,11 @@
             unsigned red = 0, green = 0, blue = 0;
             bool validText = true;
             for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
-                const std::string key = lower(tokens[part]);
+                std::string key = lower(tokens[part]);
+                if (key == "font_color") key = "color";
+                if (key == "font_size") key = "size";
+                if (key == "text_align") key = "align";
+                if (key == "text_bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
@@ -804,7 +808,12 @@
             button.group = currentUiGroup;
             bool validButton = validName(button.name);
             for (std::size_t a = 3; validButton && a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
+                std::string key = lower(tokens[a]);
+                if (key == "background") key = "color";
+                if (key == "font_color") key = "text_color";
+                if (key == "font_size") key = "text_size";
+                if (key == "rounding") key = "edges";
+                if (key == "text_bold") key = "bold";
                 double number = 0;
                 const std::string property = valueFor(tokens[a + 1], variables);
                 if (key == "color") {
