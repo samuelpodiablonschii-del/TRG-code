@@ -1463,7 +1463,8 @@ void showDesktopDictionary(HWND owner) {
         L"  http_forget REQUEST_ID  Release a request result\r\n\r\n"
         L"  add (web): web_page, web_heading, web_text, web_button, web_image, web_show\r\n"
         L"  play_audio FILE | show_image FILE | play_video FILE\r\n"
-        L"  add (ai): ai create, teach, train, predict, classify\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
+        L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
         L"  default num|word|toggle|color VALUE  Change a type's default value\r\n"
@@ -1532,7 +1533,8 @@ void showDesktopDictionary(HWND owner) {
         L"  run (FILE.trg)              Run another file in the current scope\r\n"
         L"  add global ( ... )          Share declarations across project files\r\n"
         L"  add connect (FILE.trg)      Connect variables across project files\r\n"
-        L"  add (ai): ai create, teach, train, predict, classify\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
+        L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (accessibility): enable accessibility helpers\r\n"
         L"  add (powershell): PowerShell integration on supported Windows builds\r\n"
         L"  add (raspberry): Raspberry Pi integration on supported builds\r\n\r\n"
@@ -4942,7 +4944,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
-                    filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = mathEnabled = true;
+                    filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     statsEnabled = unitsEnabled = true;
@@ -5522,8 +5524,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
                 if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
                 const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
-                std::set<std::string> uniqueValues;
-                for (const auto& row : frame.rows) if (index < row.size()) uniqueValues.insert(row[index]);
+                std::unordered_set<std::string> uniqueSet;
+                for (const auto& row : frame.rows) if (index < row.size()) uniqueSet.insert(row[index]);
+                std::vector<std::string> uniqueValues(uniqueSet.begin(), uniqueSet.end());
+                std::sort(uniqueValues.begin(), uniqueValues.end());
                 std::string joined;
                 for (const auto& value : uniqueValues) { if (!joined.empty()) joined += ";"; joined += value; }
                 variables[tokens[4]] = joined; types[tokens[4]] = "word";
@@ -5567,7 +5571,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (action == "filter") {
-                if (tokens.size() != 8 || !validName(tokens[7])) {
+                if (tokens.size() != 7 || !validName(tokens[6])) {
                     reportError(i + 1, "use data filter DATASET COLUMN OP VALUE RESULT (== != > >= < <= contains)"); continue;
                 }
                 const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
@@ -5595,8 +5599,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     if (match) filtered.rows.push_back(row);
                 }
-                trgDataFrames[tokens[7]] = std::move(filtered);
-                variables["last_dataset"] = tokens[7]; types["last_dataset"] = "word";
+                trgDataFrames[tokens[6]] = std::move(filtered);
+                variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
                 continue;
             }
             if (action == "sum" || action == "mean" || action == "average" || action == "median" ||
