@@ -307,9 +307,9 @@
 // word title = "Level One"
 // Avoid adding quotes around ordinary single-token values.
 // The say command always uses speech marks for literal text:
-// say "Player:" player
-// say "Score:" score
-// say "Status:" state
+// say "Player:" / player
+// say "Score:" / score
+// say "Status:" / state
 //
 // Variable names are case-sensitive. Command names are case-insensitive.
 // A declaration without an explicit value uses the current default for its type.
@@ -317,17 +317,21 @@
 // Example:
 // default num 100
 // num starting_health
-// say "Starting health:" starting_health
+// say "Starting health:" / starting_health
 //
 // 3. OUTPUT AND INPUT
 // say prints text and variable values in order. Put literal text in speech marks.
+// The / token inserts a space before the next item in the same say command.
+// Use / between a quoted label and a variable when you want a visible gap.
+// Example: say "Player:" / player
+// Without /, adjacent items are joined directly: say "Player:" player
 // ask displays a prompt and stores the user's response in a variable.
 // Example:
 // word player = Samuel
 // num score = 0
-// say "Player:" player
+// say "Player:" / player
 // ask "Enter a score:" score
-// say "Recorded score:" score
+// say "Recorded score:" / score
 //
 // 4. EXPRESSIONS AND ASSIGNMENT
 // Use set NAME = EXPRESSION or the shorter NAME = EXPRESSION form.
@@ -340,7 +344,7 @@
 // num area = base * width
 // num doubled = area * 2
 // set area = area + 10
-// say "Area:" area
+// say "Area:" / area
 //
 // 5. CONDITIONS
 // if CONDITION ( ... ) runs when the condition is true.
@@ -371,7 +375,7 @@
 //     set index = index + 1
 //     set total = total + index
 // )
-// say "Sum of the first twenty integers:" total
+// say "Sum of the first twenty integers:" / total
 //
 // 7. FUNCTIONS
 // define NAME PARAMETERS ( ... ) declares a reusable function.
@@ -384,7 +388,7 @@
 //     return points - penalty
 // )
 // calculate_score 14 3 -> league_score
-// say "League score:" league_score
+// say "League score:" / league_score
 //
 // 8. LISTS
 // Lists preserve value types and can contain numbers, text, toggles, and nested data.
@@ -392,7 +396,7 @@
 // list scores = 12, 18, 25, 31
 // push scores 40
 // get scores 2 selected_score
-// say "Selected score:" selected_score
+// say "Selected score:" / selected_score
 // for each score in scores (
 //     say score
 // )
