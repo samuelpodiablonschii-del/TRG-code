@@ -40,21 +40,21 @@ text "—    □    ×" x 97 y 4.6 size 1.4 color #BFA8E9 align right
 // Main ribbon
 block z 1 x 0 y 7.1 w 100 h 9.5 color #151020 name RIBBON
 text "TOOLS" x 1.4 y 8.8 size 0.9 color #9D8CB8 bold true
-button select_tool "➤  Select" x 1 y 9.5 w 8 h 5.6 color #6030A5 (
+button name select_tool label "➤  Select" x 1 y 9.5 w 8 h 5.6 color #6030A5 (
     say "Select objects in the scene viewport."
 )
-button move_tool "✥  Move" x 9.3 y 9.5 w 8 h 5.6 color #2B203D (
+button name move_tool label "✥  Move" x 9.3 y 9.5 w 8 h 5.6 color #2B203D (
     say "Move tool selected. Drag a selected object in the viewport."
 )
-button scale_tool "⛶  Scale" x 17.6 y 9.5 w 8 h 5.6 color #2B203D (
+button name scale_tool label "⛶  Scale" x 17.6 y 9.5 w 8 h 5.6 color #2B203D (
     say "Scale tool selected."
 )
-button rotate_tool "⟳  Rotate" x 25.9 y 9.5 w 8 h 5.6 color #2B203D (
+button name rotate_tool label "⟳  Rotate" x 25.9 y 9.5 w 8 h 5.6 color #2B203D (
     say "Rotate tool selected."
 )
 block z 2 x 34.5 y 8.2 w 0.18 h 7.5 color #45315E name RIBBON_DIVIDER_A
 text "CREATE" x 36 y 8.8 size 0.9 color #9D8CB8 bold true
-button part_tool "◆  Part" x 36 y 9.5 w 8 h 5.6 color #2B203D (
+button name part_tool label "◆  Part" x 36 y 9.5 w 8 h 5.6 color #2B203D (
     3d box auto x 0 y 0 z 0 w 2 h 2 d 2 color currentColor
     push objects last_3d_object
     length objects objectCount
@@ -64,7 +64,7 @@ button part_tool "◆  Part" x 36 y 9.5 w 8 h 5.6 color #2B203D (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button mesh_tool "⬡  Sphere" x 44.3 y 9.5 w 8 h 5.6 color #2B203D (
+button name mesh_tool label "⬡  Sphere" x 44.3 y 9.5 w 8 h 5.6 color #2B203D (
     3d sphere auto x 0 y 0 z 0 size 1.7 color #8D62F4
     push objects last_3d_object
     length objects objectCount
@@ -74,7 +74,7 @@ button mesh_tool "⬡  Sphere" x 44.3 y 9.5 w 8 h 5.6 color #2B203D (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button terrain_tool "▱  Terrain" x 52.6 y 9.5 w 8 h 5.6 color #2B203D (
+button name terrain_tool label "▱  Terrain" x 52.6 y 9.5 w 8 h 5.6 color #2B203D (
     3d plane auto x 0 y -1 z 0 w 8 h 0.2 d 8 color #538B69
     push objects last_3d_object
     length objects objectCount
@@ -84,7 +84,7 @@ button terrain_tool "▱  Terrain" x 52.6 y 9.5 w 8 h 5.6 color #2B203D (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button insert_tool "+  Insert" x 60.9 y 9.5 w 8 h 5.6 color #2B203D (
+button name insert_tool label "+  Insert" x 60.9 y 9.5 w 8 h 5.6 color #2B203D (
     3d camera auto x 0 y 2 z 4 w 1 h 1 d 1 color #B79BEA
     push objects last_3d_object
     length objects objectCount
@@ -95,17 +95,17 @@ button insert_tool "+  Insert" x 60.9 y 9.5 w 8 h 5.6 color #2B203D (
     set_text hierarchy_count objectCount
 )
 block z 2 x 69.5 y 8.2 w 0.18 h 7.5 color #45315E name RIBBON_DIVIDER_B
-button play_scene "▶  Play" x 71 y 9.5 w 7 h 5.6 color #245C48 (
+button name play_scene label "▶  Play" x 71 y 9.5 w 7 h 5.6 color #245C48 (
     say "Play test started."
 )
-button stop_scene "■  Stop" x 78.3 y 9.5 w 7 h 5.6 color #573044 (
+button name stop_scene label "■  Stop" x 78.3 y 9.5 w 7 h 5.6 color #573044 (
     say "Play test stopped."
 )
-button save_scene "▣  Save" x 85.6 y 9.5 w 6 h 5.6 color #2B203D (
+button name save_scene label "▣  Save" x 85.6 y 9.5 w 6 h 5.6 color #2B203D (
     3d save "scene.trgscene"
     say "Scene saved to scene.trgscene."
 )
-button load_scene "▰  Load" x 91.9 y 9.5 w 7 h 5.6 color #2B203D (
+button name load_scene label "▰  Load" x 91.9 y 9.5 w 7 h 5.6 color #2B203D (
     3d load "scene.trgscene"
     say "Scene loaded from scene.trgscene."
 )
@@ -120,21 +120,21 @@ text tree_selected "▶  Cube (Selected)" x 2.8 y 44 size 0.92 color #BFA0FF bol
 text "   ◉  Camera" x 2.8 y 31 size 1.0 color #CFC1E6
 text "   ▱  Baseplate" x 2.8 y 36 size 1.0 color #CFC1E6
 text "   ◆  Cube" x 2.8 y 41 size 1.0 color #CFC1E6
-button select_cube "Select Cube" x 1.5 y 44 w 15 h 4.2 color #392451 (
+button name select_cube label "Select Cube" x 1.5 y 44 w 15 h 4.2 color #392451 (
     selectedIndex = 0
     selectedName = "Cube"
     set_text selected_label selectedName
     set_text tree_selected selectedName
     say "Cube selected."
 )
-button select_baseplate "Select Baseplate" x 1.5 y 49 w 15 h 4.2 color #2B203D (
+button name select_baseplate label "Select Baseplate" x 1.5 y 49 w 15 h 4.2 color #2B203D (
     selectedIndex = 1
     selectedName = "Baseplate"
     set_text selected_label selectedName
     set_text tree_selected selectedName
     say "Baseplate selected."
 )
-button select_camera "Select Camera" x 1.5 y 54 w 15 h 4.2 color #2B203D (
+button name select_camera label "Select Camera" x 1.5 y 54 w 15 h 4.2 color #2B203D (
     selectedIndex = 2
     selectedName = "Camera"
     set_text selected_label selectedName
@@ -161,7 +161,7 @@ text selected_label "Cube (Selected)" x 80.4 y 25.5 size 1.05 color #DCCBFA bold
 block z 2 x 80.3 y 27 w 18 h 0.15 color #45315E name PROPERTIES_DIVIDER
 text "TRANSFORM" x 80.4 y 30 size 0.9 color #BDA7F5 bold true
 text "Move Offset  X / Y / Z" x 80.4 y 34 size 0.85 color #D8CBEA
-button edit_position "Edit Position" x 80.4 y 36 w 17.5 h 4.3 color #302044 (
+button name edit_position label "Edit Position" x 80.4 y 36 w 17.5 h 4.3 color #302044 (
     ask "Move X offset:" editX
     ask "Move Y offset:" editY
     ask "Move Z offset:" editZ
@@ -169,7 +169,7 @@ button edit_position "Edit Position" x 80.4 y 36 w 17.5 h 4.3 color #302044 (
     say "Position updated."
 )
 text "Rotation Delta" x 80.4 y 42 size 0.85 color #D8CBEA
-button edit_rotation "Edit Rotation" x 80.4 y 44 w 17.5 h 4.3 color #302044 (
+button name edit_rotation label "Edit Rotation" x 80.4 y 44 w 17.5 h 4.3 color #302044 (
     ask "Rotation X:" editX
     ask "Rotation Y:" editY
     ask "Rotation Z:" editZ
@@ -177,13 +177,13 @@ button edit_rotation "Edit Rotation" x 80.4 y 44 w 17.5 h 4.3 color #302044 (
     say "Rotation updated."
 )
 text "Scale" x 80.4 y 50 size 0.85 color #D8CBEA
-button edit_scale "Set Scale" x 80.4 y 52 w 17.5 h 4.3 color #302044 (
+button name edit_scale label "Set Scale" x 80.4 y 52 w 17.5 h 4.3 color #302044 (
     ask "Scale multiplier:" editValue
     3d scale selectedName editValue
     say "Scale updated."
 )
 text "APPEARANCE" x 80.4 y 59 size 0.9 color #BDA7F5 bold true
-button change_color "Material / Color" x 80.4 y 61 w 17.5 h 4.3 color #302044 (
+button name change_color label "Material / Color" x 80.4 y 61 w 17.5 h 4.3 color #302044 (
     if currentColor = "#8B42F5" ( currentColor = "#438FF5" )
     else ( if currentColor = "#438FF5" ( currentColor = "#58B985" )
     else ( if currentColor = "#58B985" ( currentColor = "#E2A34D" )
@@ -191,7 +191,7 @@ button change_color "Material / Color" x 80.4 y 61 w 17.5 h 4.3 color #302044 (
     3d color selectedName currentColor
     say "Material color changed."
 )
-button change_texture "Cycle Texture" x 80.4 y 66 w 17.5 h 4.3 color #302044 (
+button name change_texture label "Cycle Texture" x 80.4 y 66 w 17.5 h 4.3 color #302044 (
     if currentTexture = "smooth" ( currentTexture = "grid" )
     else ( if currentTexture = "grid" ( currentTexture = "metal" )
     else ( if currentTexture = "metal" ( currentTexture = "wood" )
@@ -200,7 +200,7 @@ button change_texture "Cycle Texture" x 80.4 y 66 w 17.5 h 4.3 color #302044 (
     3d texture selectedName currentTexture
     say "Texture updated."
 )
-button rename_object "Rename" x 80.4 y 71 w 8.2 h 4.3 color #302044 (
+button name rename_object label "Rename" x 80.4 y 71 w 8.2 h 4.3 color #302044 (
     ask "New object name:" renameInput
     3d rename selectedName renameInput
     remove objects selectedIndex
@@ -210,7 +210,7 @@ button rename_object "Rename" x 80.4 y 71 w 8.2 h 4.3 color #302044 (
     set_text tree_selected selectedName
     set_text tree_selected selectedName
 )
-button delete_object "Delete" x 89.2 y 71 w 8.7 h 4.3 color #63304A (
+button name delete_object label "Delete" x 89.2 y 71 w 8.7 h 4.3 color #63304A (
     3d delete selectedName
     remove objects selectedIndex
     length objects objectCount
@@ -233,7 +233,7 @@ block z 1 x 18.1 y 63.2 w 60.5 h 16.8 color #191226 edges round name TOOLBOX_PAN
 block z 2 x 18.1 y 63.2 w 60.5 h 4.5 color #211832 edges round name TOOLBOX_HEADER
 text "TOOLBOX  /  ASSETS" x 19.5 y 66.2 size 1.15 color #F4ECFF bold true
 text "Models     Parts     Cameras     Spawn" x 76.8 y 66.2 size 0.8 color #A995C5 align right
-button asset_box "◆  Box" x 19.5 y 69 w 10 h 8 color #302044 (
+button name asset_box label "◆  Box" x 19.5 y 69 w 10 h 8 color #302044 (
     3d box auto x 0 y 0 z 0 w 2 h 2 d 2 color currentColor
     push objects last_3d_object
     length objects objectCount
@@ -243,7 +243,7 @@ button asset_box "◆  Box" x 19.5 y 69 w 10 h 8 color #302044 (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button asset_sphere "●  Sphere" x 30.2 y 69 w 10 h 8 color #302044 (
+button name asset_sphere label "●  Sphere" x 30.2 y 69 w 10 h 8 color #302044 (
     3d sphere auto x 0 y 0 z 0 size 1.7 color #8D62F4
     push objects last_3d_object
     length objects objectCount
@@ -253,7 +253,7 @@ button asset_sphere "●  Sphere" x 30.2 y 69 w 10 h 8 color #302044 (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button asset_camera "◉  Camera" x 40.9 y 69 w 10 h 8 color #302044 (
+button name asset_camera label "◉  Camera" x 40.9 y 69 w 10 h 8 color #302044 (
     3d camera auto x 0 y 2 z 4 w 1 h 1 d 1 color #B79BEA
     push objects last_3d_object
     length objects objectCount
@@ -263,7 +263,7 @@ button asset_camera "◉  Camera" x 40.9 y 69 w 10 h 8 color #302044 (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button asset_spawn "▶  Spawn" x 51.6 y 69 w 10 h 8 color #245C48 (
+button name asset_spawn label "▶  Spawn" x 51.6 y 69 w 10 h 8 color #245C48 (
     3d spawn auto x 0 y 0 z 0 size 1 color #58C78D
     push objects last_3d_object
     length objects objectCount
@@ -273,7 +273,7 @@ button asset_spawn "▶  Spawn" x 51.6 y 69 w 10 h 8 color #245C48 (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button asset_plane "▱  Plane" x 62.3 y 69 w 10 h 8 color #302044 (
+button name asset_plane label "▱  Plane" x 62.3 y 69 w 10 h 8 color #302044 (
     3d plane auto x 0 y -1 z 0 w 6 h 0.15 d 6 color #70B68A
     push objects last_3d_object
     length objects objectCount
@@ -283,7 +283,7 @@ button asset_plane "▱  Plane" x 62.3 y 69 w 10 h 8 color #302044 (
     set_text tree_selected selectedName
     set_text hierarchy_count objectCount
 )
-button duplicate_object "Duplicate" x 73 y 69 w 4.2 h 8 color #4A3470 (
+button name duplicate_object label "Duplicate" x 73 y 69 w 4.2 h 8 color #4A3470 (
     3d duplicate selectedName auto
     push objects last_3d_object
     length objects objectCount
