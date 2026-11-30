@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TRG Remote</string>
+    <string name="accessibility_description">Allows taps sent by a currently connected TRG Remote session. Enable only when you intend to use remote touch control.</string>
+</resources>
