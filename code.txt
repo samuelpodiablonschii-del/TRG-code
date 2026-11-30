@@ -5535,7 +5535,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 trgDataFrames[tokens[6]] = std::move(joined);
                 variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
                 appendOutput("Joined datasets into " + tokens[6] + " (" +
-                    std::to_string(trgDataFrames[tokens[6]].rows.size()) + " matching rows).\\r\\n");
+                    std::to_string(trgDataFrames[tokens[6]].rows.size()) + " matching rows).\r\n");
                 continue;
             }
             if (tokens.size() < 3) { reportError(i + 1, "data command needs a dataset name"); continue; }
