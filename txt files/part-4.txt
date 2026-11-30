@@ -806,7 +806,9 @@
             button.name = tokens[1];
             button.label = valueFor(tokens[2], variables);
             button.group = currentUiGroup;
-            bool validButton = validName(button.name);
+            bool validButton = validName(button.name) && !button.label.empty();
+            if (!validName(button.name)) reportError(i + 1, "button requires a valid NAME", button.name);
+            else if (button.label.empty()) reportError(i + 1, "button requires a non-empty LABEL", button.name);
             for (std::size_t a = 3; validButton && a + 1 < tokens.size(); a += 2) {
                 std::string key = lower(tokens[a]);
                 if (key == "background") key = "color";
