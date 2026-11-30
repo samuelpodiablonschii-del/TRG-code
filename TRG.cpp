@@ -5561,10 +5561,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "sort needs an existing column and ascending or descending order"); continue;
                 }
                 const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                bool numericColumn = true;
+                for (const auto& row : frame.rows) {
+                    double parsed = 0;
+                    if (index >= row.size() || trim(row[index]).empty() || !parseNumber(row[index], parsed)) {
+                        numericColumn = false;
+                        break;
+                    }
+                }
                 auto less = [&](const auto& a, const auto& b) {
-                    double av = 0, bv = 0;
-                    if (index < a.size() && index < b.size() && parseNumber(a[index], av) && parseNumber(b[index], bv)) return av < bv;
-                    return index < a.size() && index < b.size() && a[index] < b[index];
+                    if (index >= a.size() || index >= b.size()) return a.size() < b.size();
+                    if (numericColumn) {
+                        double av = 0, bv = 0;
+                        if (parseNumber(a[index], av) && parseNumber(b[index], bv)) return av < bv;
+                    }
+                    return a[index] < b[index];
                 };
                 std::stable_sort(frame.rows.begin(), frame.rows.end(), [&](const auto& a, const auto& b) {
                     return order == "ascending" ? less(a, b) : less(b, a);
@@ -5579,9 +5590,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string op = valueFor(tokens[4], variables);
                 const std::string expectedText = valueFor(tokens[5], variables);
                 if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const bool validOperator = op == "==" || op == "!=" || op == ">" ||
+                    op == ">=" || op == "<" || op == "<=" || op == "contains";
+                if (!validOperator) { reportError(i + 1, "filter operator must be ==, !=, >, >=, <, <=, or contains", op); continue; }
                 const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
                 TrgDataFrame filtered; filtered.columns = frame.columns;
                 double expectedNumber = 0; const bool expectedNumeric = parseNumber(expectedText, expectedNumber);
+                const bool numericComparison = op == ">" || op == ">=" || op == "<" || op == "<=";
+                if (numericComparison && !expectedNumeric) {
+                    reportError(i + 1, "numeric filter comparison needs a numeric value", expectedText);
+                    continue;
+                }
+                bool validNumericColumn = true;
+                if (numericComparison) {
+                    for (const auto& row : frame.rows) {
+                        double parsed = 0;
+                        if (index >= row.size() || trim(row[index]).empty() || !parseNumber(row[index], parsed)) {
+                            validNumericColumn = false;
+                            break;
+                        }
+                    }
+                    if (!validNumericColumn) {
+                        reportError(i + 1, "numeric filter comparison needs a numeric column without empty cells", tokens[3]);
+                        continue;
+                    }
+                }
                 for (const auto& row : frame.rows) {
                     if (index >= row.size()) continue;
                     const std::string& actual = row[index];
@@ -5594,9 +5627,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else if (op == ">=") match = actualNumber >= expectedNumber;
                         else if (op == "<") match = actualNumber < expectedNumber;
                         else match = actualNumber <= expectedNumber;
-                    } else if (op != "==" && op != "!=" && op != "contains") {
-                        reportError(i + 1, "numeric filter comparisons need numeric cell values and a valid operator", op);
-                        match = false;
                     }
                     if (match) filtered.rows.push_back(row);
                 }
