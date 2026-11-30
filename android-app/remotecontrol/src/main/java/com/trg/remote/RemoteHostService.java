@@ -92,7 +92,7 @@ public final class RemoteHostService extends Service {
                     while (running.get()) {
                         byte[] packet = current.readPacket();
                         if (packet == null) break;
-                        if (packet.length == 5 && packet[0] == 2) {
+                        if ((packet.length == 5 || packet.length == 6) && packet[0] == 2) {
                             int x = ((packet[1] & 255) << 8) | (packet[2] & 255);
                             int y = ((packet[3] & 255) << 8) | (packet[4] & 255);
                             RemoteAccessService.tapNormalized(x, y);

@@ -309,25 +309,96 @@ static void UpdateFrame(const unsigned char* bytes, size_t length) {
     }
     if (gWindow) InvalidateRect(gWindow, nullptr, FALSE);
 }
-static void ApplyTap(unsigned short x, unsigned short y) {
-    int px = MulDiv(x, 65535, 65535);
-    int py = MulDiv(y, 65535, 65535);
+static void ApplyPointer(unsigned short x, unsigned short y, unsigned char button) {
+    DWORD down = MOUSEEVENTF_LEFTDOWN, up = MOUSEEVENTF_LEFTUP;
+    if (button == 2) { down = MOUSEEVENTF_RIGHTDOWN; up = MOUSEEVENTF_RIGHTUP; }
+    else if (button == 3) { down = MOUSEEVENTF_MIDDLEDOWN; up = MOUSEEVENTF_MIDDLEUP; }
     INPUT input[3]{};
     input[0].type = INPUT_MOUSE;
-    input[0].mi.dx = px; input[0].mi.dy = py;
+    input[0].mi.dx = x;
+    input[0].mi.dy = y;
     input[0].mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
-    input[1].type = INPUT_MOUSE; input[1].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-    input[2].type = INPUT_MOUSE; input[2].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    input[1].type = INPUT_MOUSE;
+    input[1].mi.dwFlags = down;
+    input[2].type = INPUT_MOUSE;
+    input[2].mi.dwFlags = up;
     SendInput(3, input, sizeof(INPUT));
+}
+static void ApplyWheel(unsigned short x, unsigned short y, short delta) {
+    INPUT input[2]{};
+    input[0].type = INPUT_MOUSE;
+    input[0].mi.dx = x;
+    input[0].mi.dy = y;
+    input[0].mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
+    input[1].type = INPUT_MOUSE;
+    input[1].mi.mouseData = (DWORD)(LONG)delta;
+    input[1].mi.dwFlags = MOUSEEVENTF_WHEEL;
+    SendInput(2, input, sizeof(INPUT));
+}
+static void SendUnicodeText(const unsigned char* utf8, size_t length) {
+    if (!utf8 || length == 0 || length > 4096) return;
+    int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        reinterpret_cast<LPCCH>(utf8), (int)length, nullptr, 0);
+    if (required <= 0 || required > 4096) return;
+    std::wstring text(required, L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        reinterpret_cast<LPCCH>(utf8), (int)length, text.data(), required) != required) return;
+    std::vector<INPUT> events;
+    events.reserve(text.size() * 2);
+    for (wchar_t character : text) {
+        INPUT down{};
+        down.type = INPUT_KEYBOARD;
+        down.ki.wScan = (WORD)character;
+        down.ki.dwFlags = KEYEVENTF_UNICODE;
+        events.push_back(down);
+        INPUT up = down;
+        up.ki.dwFlags |= KEYEVENTF_KEYUP;
+        events.push_back(up);
+    }
+    for (size_t offset = 0; offset < events.size();) {
+        UINT amount = (UINT)std::min<size_t>(events.size() - offset, 512);
+        SendInput(amount, events.data() + offset, sizeof(INPUT));
+        offset += amount;
+    }
+}
+static void SendRemoteKey(unsigned char code) {
+    WORD key = 0;
+    switch (code) {
+        case 1: key = VK_BACK; break;
+        case 2: key = VK_RETURN; break;
+        case 3: key = VK_TAB; break;
+        case 4: key = VK_ESCAPE; break;
+        case 5: key = VK_LEFT; break;
+        case 6: key = VK_RIGHT; break;
+        case 7: key = VK_UP; break;
+        case 8: key = VK_DOWN; break;
+        default: return;
+    }
+    INPUT input[2]{};
+    input[0].type = INPUT_KEYBOARD;
+    input[0].ki.wVk = key;
+    input[1] = input[0];
+    input[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, input, sizeof(INPUT));
 }
 static void ReaderLoop(SOCKET s) {
     while (gRunning.load()) {
         std::vector<unsigned char> packet;
-        if (!ReadPacket(s, packet)) break;
-        if (packet.size() == 5 && packet[0] == 2) {
+        if (!ReadPacket(s, packet) || packet.empty()) break;
+        if (packet[0] == 2 && (packet.size() == 5 || packet.size() == 6)) {
             unsigned short x = (unsigned short)((packet[1] << 8) | packet[2]);
             unsigned short y = (unsigned short)((packet[3] << 8) | packet[4]);
-            ApplyTap(x, y);
+            unsigned char button = packet.size() == 6 ? packet[5] : 1;
+            if (button >= 1 && button <= 3) ApplyPointer(x, y, button);
+        } else if (packet[0] == 3 && packet.size() == 7) {
+            unsigned short x = (unsigned short)((packet[1] << 8) | packet[2]);
+            unsigned short y = (unsigned short)((packet[3] << 8) | packet[4]);
+            short delta = (short)(((unsigned short)packet[5] << 8) | packet[6]);
+            ApplyWheel(x, y, delta);
+        } else if (packet[0] == 4 && packet.size() > 1 && packet.size() <= 4097) {
+            SendUnicodeText(packet.data() + 1, packet.size() - 1);
+        } else if (packet[0] == 5 && packet.size() == 2) {
+            SendRemoteKey(packet[1]);
         }
     }
     gRunning = false;
@@ -473,7 +544,8 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
             int top = 120, usableH = std::max(1, (int)rect.bottom - top);
             unsigned short nx = (unsigned short)(std::clamp(x, 0, width - 1) * 65535 / width);
             unsigned short ny = (unsigned short)(std::clamp(y - top, 0, usableH - 1) * 65535 / usableH);
-            unsigned char tap[5] = {2, (unsigned char)(nx >> 8), (unsigned char)nx, (unsigned char)(ny >> 8), (unsigned char)ny};
+            unsigned char tap[6] = {2, (unsigned char)(nx >> 8), (unsigned char)nx,
+                (unsigned char)(ny >> 8), (unsigned char)ny, 1};
             SendPacket(tap, sizeof(tap));
         }
         return 0;
