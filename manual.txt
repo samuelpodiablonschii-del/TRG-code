@@ -258,7 +258,16 @@
 // 12. UI, graphics, animation, and physics
 // 13. Networking and web features
 // 14. Platform libraries (Windows and Android)
-// 15. Error handling, tests, and advanced runtime features
+// 15. Data science, CSV datasets, and machine learning
+// 16. Error handling, tests, and advanced runtime features
+//
+// DATA AND AI TEACHING NOTES
+// - Teach add (data) using a small CSV first; explain headers, rows, columns, and missing cells.
+// - Explain that data filter creates a separate dataset, while sort/drop/rename change the named dataset.
+// - Explain that data std is population standard deviation and numeric statistics skip empty cells.
+// - Explain the current CSV reader's one-record-per-line limit; multiline quoted CSV fields are not supported yet.
+// - TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
+// - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
 //
 // AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
 // PURPOSE
@@ -1278,6 +1287,8 @@ std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
 bool jsonEnabled = false;
 struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
+struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
+std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
 std::filesystem::path trgDatabasePath;
 bool databaseEnabled = false;
@@ -1342,6 +1353,7 @@ bool webEnabled = false;
 bool collisionEnabled = false;
 bool physicsEnabled = false;
 bool aiEnabled = false;
+bool dataEnabled = false;
 bool mathEnabled = false;
 bool binaryEnabled = false;
 bool regexEnabled = false;
@@ -2059,7 +2071,8 @@ void showDesktopDictionary(HWND owner) {
         L"  http_forget REQUEST_ID  Release a request result\r\n\r\n"
         L"  add (web): web_page, web_heading, web_text, web_button, web_image, web_show\r\n"
         L"  play_audio FILE | show_image FILE | play_video FILE\r\n"
-        L"  add (ai): ai create, teach, train, predict, classify\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
+        L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
         L"  default num|word|toggle|color VALUE  Change a type's default value\r\n"
@@ -2128,7 +2141,8 @@ void showDesktopDictionary(HWND owner) {
         L"  run (FILE.trg)              Run another file in the current scope\r\n"
         L"  add global ( ... )          Share declarations across project files\r\n"
         L"  add connect (FILE.trg)      Connect variables across project files\r\n"
-        L"  add (ai): ai create, teach, train, predict, classify\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
+        L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (accessibility): enable accessibility helpers\r\n"
         L"  add (powershell): PowerShell integration on supported Windows builds\r\n"
         L"  add (raspberry): Raspberry Pi integration on supported builds\r\n\r\n"
@@ -3930,6 +3944,7 @@ struct LibraryState {
     bool controls = false;
     bool network = false;
     bool ai = false;
+    bool data = false;
     bool math = false;
     bool binary = false;
     bool regex = false;
@@ -4057,9 +4072,11 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (name == "all") {
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
+            libraries.data = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
             libraries.stats = libraries.units = true;
+            libraries.data = true;
             libraries.physics = true;
             libraries.style = true;
             libraries.threeD = true;
@@ -4081,6 +4098,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
         else if (name == "ai") libraries.ai = true;
+        else if (name == "data" || name == "datascience" || name == "data_science") libraries.data = true;
         else if (name == "math") libraries.math = true;
         else if (name == "binary") libraries.binary = true;
         else if (name == "regex") libraries.regex = true;
@@ -4624,7 +4642,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             auto sprite = std::find_if(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == tokens[0]; });
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == tokens[0]; });
             auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == tokens[0]; });
-            const std::string property = lower(tokens[1]);
+            std::string property = lower(tokens[1]);
+            if (property == "background") property = "color";
+            if (property == "font_color") property = button != uiButtons.end() ? "text_color" : "color";
+            if (property == "font_size") property = button != uiButtons.end() ? "text_size" : "size";
+            if (property == "text_align") property = "align";
+            if (property == "rounding") property = "edges";
+            if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
@@ -4693,6 +4717,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->textColor = raw;
                 continue;
             }
+            if (button != uiButtons.end() && property == "text_size") {
+                double number = 0;
+                if (!parseNumber(raw, number) || number <= 0 || number > 1)
+                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
+                else button->textSize = number;
+                continue;
+            }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
@@ -4728,7 +4759,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 [&](const UiButton& button) { return button.name == tokens[0]; })) {
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == tokens[0]; });
-            const std::string property = lower(tokens[1]);
+            std::string property = lower(tokens[1]);
+            if (property == "background") property = "color";
+            if (property == "font_color") property = "text_color";
+            if (property == "font_size") property = "text_size";
+            if (property == "rounding") property = "edges";
+            if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (property == "color") {
                 unsigned red = 0, green = 0, blue = 0;
@@ -4749,6 +4785,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (property == "y") button->y = relative ? button->y + number : number;
                 else if (property == "w") button->width = number;
                 else if (property == "h") button->height = number;
+                else if (property == "text_size" && number > 0 && number <= 1) button->textSize = number;
                 else if (property == "radius") button->cornerRadius = std::max(0.0, number);
                 else if (property == "opacity" && number >= 0 && number <= 1) button->opacity = number;
                 else { reportError(i + 1, "unknown UI button property", property); continue; }
@@ -5409,6 +5446,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 collisionEnabled = collisionEnabled || connectedLibraries.collision;
                 physicsEnabled = physicsEnabled || connectedLibraries.physics;
                 aiEnabled = aiEnabled || connectedLibraries.ai;
+                dataEnabled = dataEnabled || connectedLibraries.data;
                 mathEnabled = mathEnabled || connectedLibraries.math;
             binaryEnabled = binaryEnabled || connectedLibraries.binary;
             regexEnabled = regexEnabled || connectedLibraries.regex;
@@ -5455,6 +5493,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     collisionEnabled = collisionEnabled || moduleLibraries.collision;
                     physicsEnabled = physicsEnabled || moduleLibraries.physics;
                     aiEnabled = aiEnabled || moduleLibraries.ai;
+                    dataEnabled = dataEnabled || moduleLibraries.data;
                     mathEnabled = mathEnabled || moduleLibraries.math;
                     binaryEnabled = binaryEnabled || moduleLibraries.binary;
                     regexEnabled = regexEnabled || moduleLibraries.regex;
@@ -5495,6 +5534,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(controls)") { initializeControls(variables, types); continue; }
                 if (library == "(network)") { networkEnabled = true; appendOutput("TRG network library enabled.\r\n"); continue; }
                 if (library == "(ai)") { aiEnabled = true; appendOutput("TRG AI library enabled.\r\n"); continue; }
+                if (library == "(data)" || library == "(datascience)" || library == "(data_science)") { dataEnabled = true; appendOutput("TRG Data Science library enabled.\r\n"); continue; }
                 if (library == "(math)") { mathEnabled = true; appendOutput("TRG math library enabled.\r\n"); continue; }
                 if (library == "(binary)") { binaryEnabled = true; appendOutput("TRG binary library enabled.\r\n"); continue; }
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
@@ -5513,10 +5553,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
-                    filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = mathEnabled = true;
+                    filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     statsEnabled = unitsEnabled = true;
+                    dataEnabled = true;
                     styleEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
@@ -5594,6 +5635,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             collisionEnabled = collisionEnabled || moduleLibraries.collision;
             networkEnabled = networkEnabled || moduleLibraries.network;
             aiEnabled = aiEnabled || moduleLibraries.ai;
+            dataEnabled = dataEnabled || moduleLibraries.data;
             mathEnabled = mathEnabled || moduleLibraries.math;
             binaryEnabled = binaryEnabled || moduleLibraries.binary;
             regexEnabled = regexEnabled || moduleLibraries.regex;
@@ -5945,6 +5987,265 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::ofstream output(outputPath, std::ios::binary | std::ios::trunc);
             if (!output) { reportError(i + 1, "could not write JSON file", relative); continue; }
             output << content;
+            continue;
+        }
+
+        if (cmd == "data") {
+            if (!dataEnabled) { reportError(i + 1, "data commands need add (data)"); continue; }
+            if (tokens.size() < 2) {
+                reportError(i + 1, "use data load, save, show, rows, columns, sum, mean, median, std, min, max, sort, filter, unique, or head");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+            auto csvParse = [](const std::string& line) {
+                std::vector<std::string> fields;
+                std::string field;
+                bool quoted = false;
+                for (std::size_t p = 0; p < line.size(); ++p) {
+                    const char ch = line[p];
+                    if (quoted) {
+                        if (ch == '"' && p + 1 < line.size() && line[p + 1] == '"') { field += '"'; ++p; }
+                        else if (ch == '"') quoted = false;
+                        else field += ch;
+                    } else if (ch == '"' && field.empty()) quoted = true;
+                    else if (ch == ',') { fields.push_back(field); field.clear(); }
+                    else field += ch;
+                }
+                fields.push_back(field);
+                return fields;
+            };
+            auto csvWrite = [](std::ostream& output, const std::vector<std::string>& row) {
+                for (std::size_t c = 0; c < row.size(); ++c) {
+                    if (c) output << ',';
+                    const std::string& value = row[c];
+                    const bool quote = value.find_first_of(",\"\r\n") != std::string::npos;
+                    if (quote) output << '"';
+                    for (char ch : value) { if (ch == '"') output << '"'; output << ch; }
+                    if (quote) output << '"';
+                }
+                output << '\n';
+            };
+            if (action == "load") {
+                if (tokens.size() != 4 || !validName(tokens[3])) {
+                    reportError(i + 1, "use data load FILE DATASET");
+                    continue;
+                }
+                bool pathValid = false;
+                const auto path = projectExistingFile(valueFor(tokens[2], variables), pathValid);
+                if (!pathValid || !std::filesystem::is_regular_file(path)) {
+                    reportError(i + 1, "data load needs an existing CSV inside the project folder", tokens[2]);
+                    continue;
+                }
+                std::ifstream input(path, std::ios::binary);
+                if (!input) { reportError(i + 1, "could not open CSV file", tokens[2]); continue; }
+                TrgDataFrame frame;
+                std::string rowText;
+                if (!std::getline(input, rowText)) { reportError(i + 1, "CSV file is empty", tokens[2]); continue; }
+                if (!rowText.empty() && rowText.back() == '\r') rowText.pop_back();
+                frame.columns = csvParse(rowText);
+                bool validHeader = !frame.columns.empty();
+                std::unordered_set<std::string> seenColumns;
+                for (std::string& column : frame.columns) {
+                    column = trim(column);
+                    if (column.empty() || !validName(column) || !seenColumns.insert(column).second) validHeader = false;
+                }
+                if (!validHeader) { reportError(i + 1, "CSV headers must be non-empty, valid, and unique TRG names"); continue; }
+                bool validRows = true;
+                while (std::getline(input, rowText)) {
+                    if (!rowText.empty() && rowText.back() == '\r') rowText.pop_back();
+                    if (rowText.empty()) continue;
+                    auto row = csvParse(rowText);
+                    if (row.size() > frame.columns.size()) { validRows = false; break; }
+                    row.resize(frame.columns.size());
+                    frame.rows.push_back(std::move(row));
+                }
+                if (!validRows || input.bad()) { reportError(i + 1, "CSV contains a row with too many fields or could not be read", tokens[2]); continue; }
+                trgDataFrames[tokens[3]] = std::move(frame);
+                variables["last_dataset"] = tokens[3]; types["last_dataset"] = "word";
+                appendOutput("Loaded dataset " + tokens[3] + " (" +
+                    std::to_string(trgDataFrames[tokens[3]].rows.size()) + " rows, " +
+                    std::to_string(trgDataFrames[tokens[3]].columns.size()) + " columns).\r\n");
+                continue;
+            }
+            if (action == "save") {
+                if (tokens.size() != 4 || !trgDataFrames.count(valueFor(tokens[2], variables))) {
+                    reportError(i + 1, "use data save DATASET FILE");
+                    continue;
+                }
+                bool pathValid = false;
+                const auto path = projectFilePath(valueFor(tokens[3], variables), pathValid);
+                if (!pathValid) { reportError(i + 1, "CSV output must stay inside the project folder", tokens[3]); continue; }
+                std::error_code directoryError;
+                if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path(), directoryError);
+                std::ofstream output(path, std::ios::binary | std::ios::trunc);
+                if (!output) { reportError(i + 1, "could not create CSV output", tokens[3]); continue; }
+                const auto& frame = trgDataFrames.at(valueFor(tokens[2], variables));
+                csvWrite(output, frame.columns);
+                for (const auto& row : frame.rows) csvWrite(output, row);
+                if (!output) reportError(i + 1, "CSV write failed", tokens[3]);
+                else appendOutput("Saved dataset to " + path.filename().u8string() + ".\r\n");
+                continue;
+            }
+            if (tokens.size() < 3) { reportError(i + 1, "data command needs a dataset name"); continue; }
+            const std::string datasetName = valueFor(tokens[2], variables);
+            auto found = trgDataFrames.find(datasetName);
+            if (found == trgDataFrames.end()) { reportError(i + 1, "unknown dataset", datasetName); continue; }
+            TrgDataFrame& frame = found->second;
+            if (action == "rows" || action == "count") {
+                if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use data rows DATASET RESULT"); continue; }
+                variables[tokens[3]] = static_cast<double>(frame.rows.size()); types[tokens[3]] = "num";
+                continue;
+            }
+            if (action == "columns") {
+                if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use data columns DATASET RESULT"); continue; }
+                variables[tokens[3]] = static_cast<double>(frame.columns.size()); types[tokens[3]] = "num";
+                continue;
+            }
+            if (action == "show" || action == "head") {
+                std::size_t limit = 20;
+                if (action == "head") {
+                    double requested = 0;
+                    if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), requested) ||
+                        requested < 0 || requested > 500 || std::floor(requested) != requested) {
+                        reportError(i + 1, "use data head DATASET ROW_COUNT (0-500)"); continue;
+                    }
+                    limit = static_cast<std::size_t>(requested);
+                } else if (tokens.size() != 3) { reportError(i + 1, "use data show DATASET"); continue; }
+                std::ostringstream display;
+                for (std::size_t c = 0; c < frame.columns.size(); ++c) {
+                    if (c) display << " | ";
+                    display << frame.columns[c];
+                }
+                display << "\r\n";
+                for (std::size_t r = 0; r < std::min(limit, frame.rows.size()); ++r) {
+                    for (std::size_t c = 0; c < frame.rows[r].size(); ++c) {
+                        if (c) display << " | ";
+                        display << frame.rows[r][c];
+                    }
+                    display << "\r\n";
+                }
+                if (frame.rows.size() > limit) display << "... " << (frame.rows.size() - limit) << " more rows\r\n";
+                appendOutput(display.str());
+                continue;
+            }
+            if (action == "unique") {
+                if (tokens.size() != 5 || !validName(tokens[4])) { reportError(i + 1, "use data unique DATASET COLUMN RESULT"); continue; }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                std::unordered_set<std::string> uniqueSet;
+                for (const auto& row : frame.rows) if (index < row.size()) uniqueSet.insert(row[index]);
+                std::vector<std::string> uniqueValues(uniqueSet.begin(), uniqueSet.end());
+                std::sort(uniqueValues.begin(), uniqueValues.end());
+                std::string joined;
+                for (const auto& value : uniqueValues) { if (!joined.empty()) joined += ";"; joined += value; }
+                variables[tokens[4]] = joined; types[tokens[4]] = "word";
+                continue;
+            }
+            if (action == "drop") {
+                if (tokens.size() != 4) { reportError(i + 1, "use data drop DATASET COLUMN"); continue; }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                frame.columns.erase(column);
+                for (auto& row : frame.rows) if (index < row.size()) row.erase(row.begin() + static_cast<std::ptrdiff_t>(index));
+                continue;
+            }
+            if (action == "rename") {
+                if (tokens.size() != 5 || !validName(valueFor(tokens[4], variables))) { reportError(i + 1, "use data rename DATASET OLD_COLUMN NEW_COLUMN"); continue; }
+                const std::string oldName = valueFor(tokens[3], variables), newName = valueFor(tokens[4], variables);
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), oldName);
+                if (column == frame.columns.end() || std::find(frame.columns.begin(), frame.columns.end(), newName) != frame.columns.end()) {
+                    reportError(i + 1, "column must exist and new name must be unique", oldName); continue;
+                }
+                *column = newName;
+                continue;
+            }
+            if (action == "sort") {
+                if (tokens.size() != 5) { reportError(i + 1, "use data sort DATASET COLUMN ascending|descending"); continue; }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                const std::string order = lower(valueFor(tokens[4], variables));
+                if (column == frame.columns.end() || (order != "ascending" && order != "descending")) {
+                    reportError(i + 1, "sort needs an existing column and ascending or descending order"); continue;
+                }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                auto less = [&](const auto& a, const auto& b) {
+                    double av = 0, bv = 0;
+                    if (index < a.size() && index < b.size() && parseNumber(a[index], av) && parseNumber(b[index], bv)) return av < bv;
+                    return index < a.size() && index < b.size() && a[index] < b[index];
+                };
+                std::stable_sort(frame.rows.begin(), frame.rows.end(), [&](const auto& a, const auto& b) {
+                    return order == "ascending" ? less(a, b) : less(b, a);
+                });
+                continue;
+            }
+            if (action == "filter") {
+                if (tokens.size() != 7 || !validName(tokens[6])) {
+                    reportError(i + 1, "use data filter DATASET COLUMN OP VALUE RESULT (== != > >= < <= contains)"); continue;
+                }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                const std::string op = valueFor(tokens[4], variables);
+                const std::string expectedText = valueFor(tokens[5], variables);
+                if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                TrgDataFrame filtered; filtered.columns = frame.columns;
+                double expectedNumber = 0; const bool expectedNumeric = parseNumber(expectedText, expectedNumber);
+                for (const auto& row : frame.rows) {
+                    if (index >= row.size()) continue;
+                    const std::string& actual = row[index];
+                    double actualNumber = 0; const bool actualNumeric = parseNumber(actual, actualNumber);
+                    bool match = false;
+                    if (op == "contains") match = actual.find(expectedText) != std::string::npos;
+                    else if (op == "==" || op == "!=") match = (actual == expectedText) == (op == "==");
+                    else if ((op == ">" || op == ">=" || op == "<" || op == "<=") && actualNumeric && expectedNumeric) {
+                        if (op == ">") match = actualNumber > expectedNumber;
+                        else if (op == ">=") match = actualNumber >= expectedNumber;
+                        else if (op == "<") match = actualNumber < expectedNumber;
+                        else match = actualNumber <= expectedNumber;
+                    } else if (op != "==" && op != "!=" && op != "contains") {
+                        reportError(i + 1, "numeric filter comparisons need numeric cell values and a valid operator", op);
+                        match = false;
+                    }
+                    if (match) filtered.rows.push_back(row);
+                }
+                trgDataFrames[tokens[6]] = std::move(filtered);
+                variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
+                continue;
+            }
+            if (action == "sum" || action == "mean" || action == "average" || action == "median" ||
+                action == "std" || action == "min" || action == "max") {
+                if (tokens.size() != 5 || !validName(tokens[4])) { reportError(i + 1, "use data mean DATASET COLUMN RESULT"); continue; }
+                const auto column = std::find(frame.columns.begin(), frame.columns.end(), valueFor(tokens[3], variables));
+                if (column == frame.columns.end()) { reportError(i + 1, "unknown dataset column", tokens[3]); continue; }
+                const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
+                std::vector<double> values;
+                bool numeric = true;
+                for (const auto& row : frame.rows) {
+                    if (index >= row.size() || trim(row[index]).empty()) continue;
+                    double value = 0;
+                    if (!parseNumber(trim(row[index]), value) || !std::isfinite(value)) { numeric = false; break; }
+                    values.push_back(value);
+                }
+                if (!numeric || values.empty()) { reportError(i + 1, "statistic needs at least one valid numeric value in the selected column", tokens[3]); continue; }
+                double result = 0;
+                if (action == "sum") result = std::accumulate(values.begin(), values.end(), 0.0);
+                else if (action == "mean" || action == "average") result = std::accumulate(values.begin(), values.end(), 0.0) / values.size();
+                else if (action == "min") result = *std::min_element(values.begin(), values.end());
+                else if (action == "max") result = *std::max_element(values.begin(), values.end());
+                else if (action == "median") {
+                    std::sort(values.begin(), values.end());
+                    const std::size_t middle = values.size() / 2;
+                    result = values.size() % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2.0;
+                } else {
+                    const double mean = std::accumulate(values.begin(), values.end(), 0.0) / values.size();
+                    double squared = 0;
+                    for (double value : values) squared += (value - mean) * (value - mean);
+                    result = std::sqrt(squared / values.size());
+                }
+                variables[tokens[4]] = result; types[tokens[4]] = "num";
+                continue;
+            }
+            reportError(i + 1, "unknown data action", action);
             continue;
         }
 
@@ -8669,7 +8970,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             unsigned red = 0, green = 0, blue = 0;
             bool validText = true;
             for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
-                const std::string key = lower(tokens[part]);
+                std::string key = lower(tokens[part]);
+                if (key == "font_color") key = "color";
+                if (key == "font_size") key = "size";
+                if (key == "text_align") key = "align";
+                if (key == "text_bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
@@ -9002,7 +9307,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "button label cannot be empty", button.name);
             }
             for (std::size_t a = propertyStart; validButton && a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
+                std::string key = lower(tokens[a]);
+                if (key == "background") key = "color";
+                if (key == "font_color") key = "text_color";
+                if (key == "font_size") key = "text_size";
+                if (key == "rounding") key = "edges";
+                if (key == "text_bold") key = "bold";
                 double number = 0;
                 const std::string property = valueFor(tokens[a + 1], variables);
                 if (key == "label") {
@@ -11999,6 +12309,7 @@ void executeProgram(const std::vector<std::string>& program) {
     physicsEnabled = libraries.physics;
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
+    dataEnabled = libraries.data;
     mathEnabled = libraries.math;
     binaryEnabled = libraries.binary;
     regexEnabled = libraries.regex;
@@ -12654,45 +12965,3 @@ int main(int argc, char** argv) {
 }
 #endif
 #endif
-
-
-// 16. SIMPLE UI STYLING — FRIENDLY PROPERTY NAMES
-// TRG uses short, readable style words instead of requiring CSS syntax.
-// These properties are written directly in a UI element declaration or
-// changed later with: ELEMENT_NAME PROPERTY VALUE
-//
-// BUTTON EXAMPLE:
-// button name start_button label "Start" x 10 y 20 w 30 h 10 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1
-// (
-//     say "Started"
-// )
-//
-// Supported button styles:
-// - background COLOR: button fill colour (same as the existing color property).
-// - font_color COLOR: button label colour (same as text_color).
-// - font sans|serif|mono: label typeface.
-// - font_size NUMBER: label size (same as text_size; current range is > 0 to 1).
-// - bold true|false: bold label text.
-// - rounding round|square: rounded or square corners (same as edges).
-// - opacity NUMBER: transparency from 0 to 1.
-//
-// TEXT EXAMPLE:
-// text heading "Welcome" x 10 y 8 font_color #FFFFFF font_size 6 font sans align center bold true opacity 1
-//
-// Supported text styles:
-// - font_color COLOR and font_size NUMBER are friendly aliases for color and size.
-// - text_align left|center|right is an alias for align.
-// - text_bold true|false is an alias for bold.
-// - font sans|serif|mono and opacity 0..1.
-//
-// EXISTING ELEMENTS:
-// Styles can be changed after creation, for example:
-// start_button font_color #FFE080
-// start_button background #30243F
-// start_button font_size 0.5
-// heading font_color #FFFFFF
-// heading font_size 7
-//
-// The interpreter validates colour values, numeric ranges, and supported font
-// names. These are TRG UI properties, not arbitrary CSS declarations. The
-// native renderer controls the final platform-specific appearance.
