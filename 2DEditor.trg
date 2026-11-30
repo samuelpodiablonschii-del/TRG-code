@@ -48,10 +48,10 @@ block z 3 x 21 y 58 w 76 h 0.15 color #EEEAF3 name GRID_H4
 // Left tool rail
 block z 1 x 2 y 13 w 16 h 57 color #191622 edges round name TOOL_RAIL
 text "TOOLS" x 4 y 16 size 1.4 color #A99DBB bold true
-button tool_select "SELECT" x 3 y 19 w 14 h 6 color #56368F (
+button name tool_select label "SELECT" x 3 y 19 w 14 h 6 color #56368F (
     say "Select an object on the canvas, then drag it to move."
 )
-button tool_block "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
+button name tool_block label "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
     ui create block auto x 45 y 35 w 14 h 12 color currentColor shape square
     push objects last_ui_object
     length objects objectCount
@@ -60,7 +60,7 @@ button tool_block "+ BLOCK" x 3 y 26 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_circle "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
+button name tool_circle label "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
     ui create block auto x 45 y 35 w 12 h 12 color currentColor shape circle
     push objects last_ui_object
     length objects objectCount
@@ -69,10 +69,10 @@ button tool_circle "CIRCLE" x 3 y 33 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_button "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
+button name tool_button label "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
     ask "Button object name:" renameInput
     ask "Button label:" addLabel
-    button renameInput addLabel x 45 y 35 w 24 h 9 color currentColor ( say "Button clicked" )
+    button name renameInput label addLabel x 45 y 35 w 24 h 9 color currentColor ( say "Button clicked" )
     push objects renameInput
     length objects objectCount
     selectedIndex = objectCount - 1
@@ -80,7 +80,7 @@ button tool_button "BUTTON" x 3 y 40 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_text "TEXT" x 3 y 47 w 14 h 6 color #30243F (
+button name tool_text label "TEXT" x 3 y 47 w 14 h 6 color #30243F (
     ask "Text object name:" renameInput
     ask "Text to display:" addLabel
     text renameInput addLabel x 45 y 35 size 3 color #211A30
@@ -91,7 +91,7 @@ button tool_text "TEXT" x 3 y 47 w 14 h 6 color #30243F (
     set_text object_label selectedName
     set_text object_count objectCount
 )
-button tool_bg "BG" x 3 y 54 w 14 h 6 color #30243F (
+button name tool_bg label "BG" x 3 y 54 w 14 h 6 color #30243F (
     ask "Canvas background colour (#RRGGBB):" backgroundColor
     ui color CANVAS backgroundColor
 )
@@ -104,7 +104,7 @@ text "TAP TO SELECT  •  DRAG TO MOVE" x 21 y 75 size 1.2 color #A99DBB
 // Inspector panel
 block z 1 x 2 y 78 w 96 h 19 color #191622 edges round name INSPECTOR
 text "OBJECT INSPECTOR" x 4 y 80 size 1.5 color #BDA7F5 bold true
-button previous "‹" x 4 y 83 w 8 h 5 color #30243F (
+button name previous label "‹" x 4 y 83 w 8 h 5 color #30243F (
     if objectCount > 0 (
         selectedIndex = selectedIndex - 1
             if selectedIndex < 0 (
@@ -114,7 +114,7 @@ button previous "‹" x 4 y 83 w 8 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button next "›" x 13 y 83 w 8 h 5 color #30243F (
+button name next label "›" x 13 y 83 w 8 h 5 color #30243F (
     if objectCount > 0 (
         selectedIndex = selectedIndex + 1
         if selectedIndex >= objectCount (
@@ -124,7 +124,7 @@ button next "›" x 13 y 83 w 8 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button rename "NAME" x 22 y 83 w 13 h 5 color #30243F (
+button name rename label "NAME" x 22 y 83 w 13 h 5 color #30243F (
     if objectCount > 0 (
         ask "New object name:" renameInput
         ui rename selectedName renameInput
@@ -134,21 +134,21 @@ button rename "NAME" x 22 y 83 w 13 h 5 color #30243F (
         set_text object_label selectedName
     )
 )
-button resize "SIZE" x 36 y 83 w 12 h 5 color #56368F (
+button name resize label "SIZE" x 36 y 83 w 12 h 5 color #56368F (
     if objectCount > 0 (
         ask "Width change (+/-):" widthChange
         ask "Height change (+/-):" heightChange
         ui resize selectedName widthChange heightChange
     )
 )
-button move "MOVE" x 49 y 83 w 12 h 5 color #30243F (
+button name move label "MOVE" x 49 y 83 w 12 h 5 color #30243F (
     if objectCount > 0 (
         ask "Horizontal movement:" moveX
         ask "Vertical movement:" moveY
         ui move selectedName moveX moveY
     )
 )
-button color "COLOR" x 62 y 83 w 12 h 5 color #30243F (
+button name color label "COLOR" x 62 y 83 w 12 h 5 color #30243F (
     if objectCount > 0 (
         if currentColor = "#8B5CF6" ( currentColor = "#3B82F6" )
         else ( if currentColor = "#3B82F6" ( currentColor = "#22C55E" )
@@ -157,7 +157,7 @@ button color "COLOR" x 62 y 83 w 12 h 5 color #30243F (
         ui color selectedName currentColor
     )
 )
-button shape "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
+button name shape label "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
     if objectCount > 0 (
         if currentShape = "square" ( currentShape = "circle" )
         else ( if currentShape = "circle" ( currentShape = "triangle" )
@@ -169,7 +169,7 @@ button shape "SHAPE" x 75 y 83 w 20 h 5 color #30243F (
     )
 )
 
-button duplicate "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
+button name duplicate label "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
     if objectCount > 0 (
         ui duplicate selectedName auto
         push objects last_ui_object
@@ -180,7 +180,7 @@ button duplicate "DUPLICATE" x 4 y 90 w 18 h 5 color #30243F (
         set_text object_count objectCount
     )
 )
-button delete "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
+button name delete label "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
     if objectCount > 0 (
         ui delete selectedName
         remove objects selectedIndex
@@ -197,7 +197,7 @@ button delete "DELETE" x 23 y 90 w 15 h 5 color #652A45 (
         set_text object_count objectCount
     )
 )
-button animate "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
+button name animate label "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
     if objectCount > 0 (
         ask "Animation X movement:" animDx
         ask "Animation Y movement:" animDy
@@ -205,10 +205,10 @@ button animate "ANIMATE" x 39 y 90 w 16 h 5 color #30243F (
         animate selectedName x animDx y animDy fps 60 time animTime
     )
 )
-button copy_code "COPY CODE" x 56 y 90 w 17 h 5 color #56368F (
+button name copy_code label "COPY CODE" x 56 y 90 w 17 h 5 color #56368F (
     say "Select an object and use its creation command in your TRG project."
 )
-button exit "CODE" x 74 y 90 w 21 h 5 color #652A45 (
+button name exit label "CODE" x 74 y 90 w 21 h 5 color #652A45 (
     studio code
 )
 
