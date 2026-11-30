@@ -915,7 +915,28 @@ button greet "Say hello" x 10 y 10 w 30 h 12 color #7043BE opacity 0.8 (
 )
 ```
 
-Buttons accept an optional `color COLOR` (`#RRGGBB` or `0xRRGGBB`) and `opacity VALUE` from `0` (transparent) to `1` (fully opaque). Both desktop and Android previews use these settings.
+Every UI button requires both a unique `NAME` and a visible `LABEL` in the `button NAME LABEL ...` declaration. Buttons and text support simple style words rather than CSS syntax:
+
+```trg
+add (ui)
+
+button start "Start" x 10 y 10 w 35 h 12 background #7043BE font_color #FFFFFF font sans font_size 0.4 bold true rounding round opacity 1 (
+    say "Started"
+)
+
+text heading "Welcome" x 10 y 30 size 6 font_color #FFFFFF font serif align center bold true opacity 1
+```
+
+- `background COLOR`: button fill colour (alias for `color`).
+- `font_color COLOR`: button label or text colour (alias for `text_color` on buttons and `color` on text).
+- `font sans|serif|mono`: typeface.
+- `font_size NUMBER`: button label size (greater than 0 and at most 1); text size uses the existing 0 to 100 scale.
+- `bold true|false`: bold text.
+- `rounding round|square`: button corners (alias for `edges`).
+- `text_align left|center|right`: text alignment (alias for `align`).
+- `opacity 0..1`: transparency.
+
+You can change styles after creation with `start font_color #FFE080` or `start background #30243F`. Both desktop and Android previews use the shared TRG style properties.
 
 `add (controls)` declares `key_*` variables for letters, digits, function keys, modifiers, navigation, and numpad keys. On Windows, conditions refresh those values as `press` or `released`. It also declares Xbox/XInput button states such as `controller_a`, `controller_lt`, and `controller_dpad_up`, plus normalized stick axes such as `controller_left_stick_x`. Controller state is read from the first connected XInput controller. Mobile variables (`mobile_tap`, `mobile_hold`, swipes, and buttons) are declared as `unavailable` on Windows.
 
