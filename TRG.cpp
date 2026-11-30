@@ -1463,7 +1463,7 @@ void showDesktopDictionary(HWND owner) {
         L"  http_forget REQUEST_ID  Release a request result\r\n\r\n"
         L"  add (web): web_page, web_heading, web_text, web_button, web_image, web_show\r\n"
         L"  play_audio FILE | show_image FILE | play_video FILE\r\n"
-        L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
+        L"  add (ai): ai create, network, teach, train, predict, classify, evaluate\r\n"
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
@@ -5643,7 +5643,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "ai") {
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
-            if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, or classify"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, or evaluate"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "create") {
                 if (tokens.size() != 4 || !validName(tokens[2])) {
@@ -5778,6 +5778,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     " examples for " + tokens[3] + " epochs.\r\n");
                 continue;
             }
+            if (action == "evaluate") {
+                if (tokens.size() != 6 || !validName(tokens[4]) || !validName(tokens[5]) ||
+                    !aiModels.count(tokens[2])) {
+                    reportError(i + 1, "use ai evaluate MODEL ACCURACY_RESULT MSE_RESULT");
+                    continue;
+                }
+                const AiModel& model = aiModels.at(tokens[2]);
+                if (model.samples.empty()) {
+                    reportError(i + 1, "AI evaluation needs at least one teaching example", tokens[2]);
+                    continue;
+                }
+                const std::size_t requiredInputs = model.layers.empty()
+                    ? model.weights.size() : model.layers.front().inputCount;
+                double correct = 0.0;
+                double squaredError = 0.0;
+                bool validEvaluation = true;
+                for (const AiSample& sample : model.samples) {
+                    if (sample.inputs.size() != requiredInputs) { validEvaluation = false; break; }
+                    double prediction = 0.0;
+                    if (!model.layers.empty()) {
+                        prediction = aiNetworkPrediction(model, sample.inputs);
+                    } else {
+                        double total = model.bias;
+                        for (std::size_t index = 0; index < model.weights.size(); ++index)
+                            total += model.weights[index] * sample.inputs[index];
+                        total = std::clamp(total, -30.0, 30.0);
+                        prediction = 1.0 / (1.0 + std::exp(-total));
+                    }
+                    if (!std::isfinite(prediction)) { validEvaluation = false; break; }
+                    if ((prediction >= 0.5) == (sample.expected >= 0.5)) correct += 1.0;
+                    const double error = prediction - sample.expected;
+                    squaredError += error * error;
+                }
+                if (!validEvaluation) {
+                    reportError(i + 1, "AI model produced an invalid evaluation result", tokens[2]);
+                    continue;
+                }
+                variables[tokens[4]] = correct / static_cast<double>(model.samples.size());
+                types[tokens[4]] = "num";
+                variables[tokens[5]] = squaredError / static_cast<double>(model.samples.size());
+                types[tokens[5]] = "num";
+                continue;
+            }
             if (action == "predict" || action == "classify") {
                 if (tokens.size() != 5 || !validName(tokens[4]) || !aiModels.count(tokens[2])) {
                     reportError(i + 1, "use ai predict MODEL INPUTS RESULT or ai classify MODEL INPUTS RESULT");
@@ -5818,7 +5861,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 continue;
             }
-            reportError(i + 1, "unknown AI action; use create, network, teach, train, predict, or classify", action);
+            reportError(i + 1, "unknown AI action; use create, network, teach, train, predict, classify, or evaluate", action);
             continue;
         }
 
