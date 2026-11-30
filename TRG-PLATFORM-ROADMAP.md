@@ -1,33 +1,67 @@
 # TRG Platform, UI, Data, and AI Upgrade Plan
 
-This plan extends the current C++ interpreter without changing TRG's beginner-friendly command style. Windows and Android must use the same source syntax and component definitions. Platform-specific code is limited to rendering, input, filesystem integration, and operating-system services.
+This plan extends the existing C++ interpreter without changing TRG's beginner-friendly command style. Windows and Android use the same source syntax and shared runtime model; platform-specific code is limited to rendering, input, filesystem integration, and operating-system services.
 
-## Compatibility rules
+## Compatibility and project rules
 
 - Keep existing TRG programs working; new syntax is additive.
 - Keep the C++ interpreter as the runtime source of truth.
-- Do not require Python, Qt, Node.js, or an external runtime.
-- Keep the default UI theme purple and avoid automatic correction of source code.
-- Every UI control has a stable `name` and visible `label`; no anonymous interactive controls.
-- Keep a shared widget model and event/state contract, with native Windows and Android renderers.
-- Test each widget on both platforms before marking it complete.
-- Do not advertise a feature as implemented until its parser, state, renderer, interaction, accessibility behavior, and regression tests exist.
+- Do not require Python, Qt, Node.js, or an external runtime for TRG itself.
+- Preserve the purple default UI theme and never autocorrect source code.
+- Every interactive UI control must have a stable name and visible label.
+- Keep shared state and event semantics across Windows and Android.
+- Do not call a feature complete until parser, runtime, renderer, interaction, accessibility, documentation, and regression coverage exist.
+- Do not claim a build or platform test passed unless it was actually run.
 
-## Current implementation in this branch
+## Verified implementation status
 
-### Data science — foundation implemented
+### Data science — first functional layer implemented
 
-The interpreter now has `add (data)` with project-contained CSV load/save, named columns, row/column counts, display/head, numeric sum/mean/median/population-standard-deviation/min/max, filter, sort, unique values, category grouping, inner joins, drop, and rename. A sample CSV and `tests/data_science.trg` exercise the first workflow.
+The current runtime supports `add (data)` with project-contained CSV load/save, named columns, row/column counts, display/head, numeric sum/mean/median/population-standard-deviation/min/max, filter, sort, unique values, category grouping, inner joins, drop, and rename.
 
-Current limits: CSV records are line-based (multiline quoted cells are not supported); values are stored as text; unique values are returned as a semicolon-joined word; there are no pivots, plotting, vectorized expressions, or matrix engine yet.
+Syntax:
+```trg
+add (data)
+data load "students.csv" students
+data group students grade grade_counts
+data join students students grade grade joined
+```
 
-### AI — current foundation
+The inner join keeps left-side columns, omits the duplicate right join key, and suffixes colliding right-side column names with `_right`.
 
-The interpreter already supports a small logistic model and dense neural networks with backpropagation. `ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` reports training-set accuracy and mean squared error; `ai save MODEL FILE` and `ai load FILE MODEL` persist and validate versioned model files. Evaluation metrics use the training examples and must not be presented as held-out validation results.
+Known limits to address next:
+- CSV records are currently line-based; multiline quoted cells are not supported.
+- Values are stored as text rather than typed column arrays.
+- Unique values are returned as a semicolon-joined word.
+- Pivot/reshape, vectorized expressions, plotting, and matrix operations are not implemented.
 
-## UI component catalogue — target 60+ widgets
+Next data milestones:
+1. Add a tested CSV parser supporting escaped quotes, delimiters inside quoted cells, CRLF, and clear malformed-input errors.
+2. Add schema inspection, missing-value handling, and typed numeric/text/boolean columns without breaking current text-based scripts.
+3. Add vector operations and safe column expressions.
+4. Add pivot/reshape and grouped aggregations.
+5. Add bounded contiguous vector/matrix storage and common statistics.
+6. Add train/test splitting and dataset-to-model workflows.
+7. Add charts that consume named dataset columns.
 
-The catalogue remains a target API inventory. The current runtime still exposes its established primitives (buttons, text, blocks, sprites, and related controls); the shared 79-widget parser, state contract, and full native renderers are not complete.
+### AI — foundational models and persistence implemented
+
+The runtime includes a small logistic model and dense neural networks with backpropagation. It supports model evaluation and versioned, validated model persistence.
+
+`ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` currently evaluates the training examples. These values must not be described as held-out validation metrics.
+
+Next AI milestones:
+1. Explicit train/validation/test splits and reproducible random seeds.
+2. Configurable activation functions, loss functions, optimizers, and batch sizes.
+3. Regression and multi-class classification.
+4. Decision trees, random forests, k-means, and nearest-neighbour models.
+5. Feature scaling, categorical encoding, and batch prediction.
+6. Dataset-to-model training and prediction workflows.
+7. Text tokenization and embedding interfaces for experiments.
+
+## UI component catalogue — target 79 widgets
+
+This is a target API inventory, not a claim that all controls are implemented. The current runtime has established primitives such as buttons, text, blocks, sprites, and related controls. The complete shared widget catalogue, state contract, and native renderers remain unfinished.
 
 ### Inputs and selection
 1. text_field
@@ -118,92 +152,53 @@ The catalogue remains a target API inventory. The current runtime still exposes 
 78. spacer
 79. resizable_panel
 
-## Shared widget contract
+### Shared widget contract
 
-Each widget should be declared with a stable identifier and visible label, for example:
+Each widget needs a stable identifier and visible label. The final grammar must be implemented and documented before examples are advertised as executable syntax.
 
-```trg
-add (ui)
+Shared state must cover:
+- Identity: name, type, label, group, visibility, enabled/disabled.
+- Geometry: x, y, width, height, min/max size, responsive layout hints.
+- Appearance: background, foreground, border, radius, font, font size, opacity, padding, alignment.
+- Data: value, placeholder, options, selected item, minimum, maximum, step.
+- Behavior: click, change, submit, focus, blur, selection, open, close, drag, keyboard events.
+- Accessibility: role, accessible label, hint, focus order, scalable text.
 
-widget name email_input type text_field label "Email" (
-    x 8 y 12 w 84 h 8
-    placeholder "name@example.com"
-    value email
-)
+### Cross-platform implementation stages
 
-widget name remember_me type checkbox label "Remember me" (
-    x 8 y 24 w 40 h 7
-    value remember
-)
+1. Shared C++ widget model, validation, defaults, stable names, labels, groups, values, and event payloads.
+2. Windows renderer with drawing, hit testing, focus, keyboard input, and pointer interaction.
+3. JNI serialization of the same widget records and values.
+4. Android native renderer with touch, keyboard, accessibility, and scrolling.
+5. State synchronization between controls, TRG variables, and event blocks.
+6. Responsive layout, anchors, fill sizing, min/max constraints, row/column layout, and scroll containers.
+7. Shared fixtures and parity tests that compare names, values, events, and visibility on both platforms.
 
-widget name submit_button type button label "Continue" (
-    x 8 y 36 w 30 h 9
-    color "#7043BE"
-    on_click (
-        say "Submitted:" email
-    )
-)
-```
-
-The exact final grammar must be implemented and documented by the parser before these examples are treated as executable syntax.
-
-Shared widget state should cover:
-- identity: name, type, label, group, visibility, enabled/disabled
-- geometry: x, y, width, height, min/max size, responsive layout hints
-- appearance: background, foreground, border, radius, font, font size, opacity, padding, alignment
-- data: value, placeholder, options, selected item, minimum, maximum, step
-- behavior: click, change, submit, focus, blur, selection, open, close, drag, and keyboard events
-- accessibility: role, accessible label, hint, focus order, and scalable text
-
-## Cross-platform implementation stages
-
-1. **Shared widget model:** define one C++ widget record, validation, defaults, stable names, labels, groups, values, and event payloads.
-2. **Windows renderer:** draw each widget type in the existing desktop UI canvas and implement hit testing, focus, keyboard input, and pointer interaction.
-3. **Android bridge:** serialize the same widget records and values through JNI; do not create a second widget syntax or a divergent data model.
-4. **Android renderer:** render the same component catalogue with native Android canvas/view behavior, touch, keyboard, accessibility, and scrolling.
-5. **State synchronization:** make input values readable and writable from TRG variables; ensure changes are visible to event blocks.
-6. **Responsive layout:** add anchors, percentage/fill sizing, min/max constraints, row/column layout, and scroll containers.
-7. **Parity tests:** run the same `.trg` fixtures on Windows and Android and compare widget names, values, events, and visibility.
-
-## Data science roadmap
-
-1. Typed numeric, text, boolean, and missing-value columns.
-2. Vector operations and column expressions.
-3. Dataset selection, joins, grouping, aggregation, pivot, and reshape.
-4. CSV dialect options, JSON import/export, and database interoperability.
-5. Matrix and vector primitives with bounds checks and efficient contiguous storage.
-6. Correlation, covariance, quantiles, outlier detection, normalization, encoding, and train/test splitting.
-7. Time-series resampling and rolling windows.
-8. Charts and plotting widgets that consume dataset columns directly.
-9. Data validation, schema inspection, and clear errors for malformed input.
-
-## AI and machine-learning roadmap
-
-1. Model persistence with versioned, validated files.
-2. Explicit train/validation/test splits and reproducible random seeds.
-3. Configurable activations, loss functions, optimizers, and batch sizes.
-4. Numeric regression and multi-class classification.
-5. Decision trees, random forests, k-means, and nearest-neighbour models.
-6. Feature scaling, categorical encoding, and model metrics.
-7. Batch prediction and dataset-to-model workflows.
-8. Tokenization and embedding interfaces for text experiments.
-9. Optional hardware acceleration only where the platform supports it and where a tested fallback exists.
-
-TRG should compete by making common workflows concise, portable, and easy to learn—not by claiming full parity with every Python package or large-scale ML framework.
+Build the catalogue incrementally: finish a small end-to-end group of widgets before adding more parser names. A parser-only widget is not a completed widget.
 
 ## General language and runtime improvements
 
-- A real instruction/bytecode representation so loops do not repeatedly tokenize source.
-- Better static diagnostics: unknown names, incompatible types, unreachable code, and source spans.
-- Consistent module boundaries, imports, exports, and package metadata.
-- A standard test runner with assertions, test grouping, and clear pass/fail summaries.
-- Debugger support: breakpoints, step, variable inspection, call stack, and watch expressions.
-- Profiler output for command time, function calls, memory estimates, and hot loops.
-- Async tasks and structured cancellation for network and long-running operations.
-- A stable collection API with typed lists, maps, sets, queues, and efficient iteration.
-- A package/library manager with versioning and dependency checks.
-- Clear platform capability checks so scripts can safely adapt between Windows and Android.
+Priority order:
+1. Static diagnostics for unknown names, invalid arguments, incompatible types, and source locations.
+2. A stable test runner with assertions, test grouping, and clear pass/fail summaries.
+3. A real instruction/bytecode representation so loops do not repeatedly tokenize source.
+4. Consistent module boundaries, imports, exports, and package metadata.
+5. Debugger support: breakpoints, step, variable inspection, call stack, and watch expressions.
+6. Profiler output for command time, function calls, memory estimates, and hot loops.
+7. Async tasks and structured cancellation for network and long-running operations.
+8. Stable typed collection APIs and efficient iteration.
+9. A package/library manager with versioning and dependency checks.
+10. Platform capability checks so scripts can adapt safely between Windows and Android.
+
+## Input prompt syntax
+
+The supported shorthand is:
+```trg
+ask variable / variable1 test
+```
+
+Every word after `ask`, except the final word, forms the prompt. The final word is the destination variable. No quotes are required for this word-based form.
 
 ## Completion standard
 
-A feature is complete only when its syntax is documented, the C++ runtime implements it, Windows and Android behavior is verified where relevant, regression tests cover normal and invalid inputs, and the manual and dictionary agree with the code.
+A feature is complete only when its syntax is documented, the C++ runtime implements it, Windows and Android behavior is verified where relevant, regression tests cover normal and invalid inputs, and the manual, README, and command dictionary agree with the code.
