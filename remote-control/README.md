@@ -29,11 +29,8 @@ Windows hosting starts only after the local user presses Host PC. Every incoming
 
 Install:
 - MinGW-w64 with g++.exe (the build script checks C:\\mingw64\\bin).
-- Android Studio / SDK Platform 35.
-- Android Build Tools 36.0.0.
-- Android NDK 28.2.13676358.
-- CMake 3.22.1.
-- JDK 17.
+- Android SDK Platform 35 and Android Build Tools 36.0.0.
+- JDK 17 (the repository Gradle wrapper downloads Gradle 9.6.0).
 
 Run build-remote-control.bat from the repository root.
 
