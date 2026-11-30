@@ -222,6 +222,16 @@
 //   run_wasm
 //   use
 //   add
+// LANGUAGE KEYWORDS AND MULTI-WORD FORMS
+//   use
+//   else
+//   else if
+//   catch
+//   for each
+//   add (LIBRARY) — legacy library-enabling form
+//   global ( ... ) — global setup block
+//   define NAME PARAMETERS ( ... ) — function declaration
+//   -> RESULT_VARIABLE — function return capture
 // ADDITIONAL RECOGNIZED COMMAND TOKENS AND SPECIALIZED SUBCOMMANDS
 //   exit
 //   format
@@ -249,6 +259,15 @@
 // 13. Networking and web features
 // 14. Platform libraries (Windows and Android)
 // 15. Error handling, tests, and advanced runtime features
+//
+// PLACEHOLDER LABELS IN THIS MANUAL
+// Any replaceable item in a syntax pattern is written as an UPPERCASE label,
+// for example FILE_PATH, VARIABLE_NAME, LIST_NAME, INDEX, or RESULT_VARIABLE.
+// These labels describe what belongs there; they are not literal TRG commands.
+// Each placeholder is explained beside the syntax pattern or in the example.
+// Example pattern: read_file FILE_PATH RESULT_VARIABLE
+// Replace FILE_PATH with a real project file path and RESULT_VARIABLE with
+// the name of a word variable that should receive the file contents.
 //
 // 1. SOURCE FILES AND COMMENTS
 // A TRG program is normally saved as a .trg file and executed by Checker/TRG.
