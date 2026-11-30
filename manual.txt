@@ -12654,3 +12654,53 @@ int main(int argc, char** argv) {
 }
 #endif
 #endif
+
+
+// 16. SIMPLE UI STYLING — FRIENDLY PROPERTY NAMES
+// TRG uses short, readable style words instead of requiring CSS syntax.
+// These properties are written directly in a UI element declaration or
+// changed later with: ELEMENT_NAME PROPERTY VALUE
+//
+// BUTTON EXAMPLE:
+// button start_button "Start" x 10 y 20 w 30 h 10
+//     background #7043BE
+//     font_color #FFFFFF
+//     font sans
+//     font_size 0.4
+//     bold true
+//     rounding round
+//     opacity 1
+// (
+//     say "Started"
+// )
+//
+// Supported button styles:
+// - background COLOR: button fill colour (same as the existing color property).
+// - font_color COLOR: button label colour (same as text_color).
+// - font sans|serif|mono: label typeface.
+// - font_size NUMBER: label size (same as text_size; current range is > 0 to 1).
+// - bold true|false: bold label text.
+// - rounding round|square: rounded or square corners (same as edges).
+// - opacity NUMBER: transparency from 0 to 1.
+//
+// TEXT EXAMPLE:
+// text heading "Welcome" x 10 y 8 font_color #FFFFFF font_size 6
+//     font sans align center bold true opacity 1
+//
+// Supported text styles:
+// - font_color COLOR and font_size NUMBER are friendly aliases for color and size.
+// - text_align left|center|right is an alias for align.
+// - text_bold true|false is an alias for bold.
+// - font sans|serif|mono and opacity 0..1.
+//
+// EXISTING ELEMENTS:
+// Styles can be changed after creation, for example:
+// start_button font_color #FFE080
+// start_button background #30243F
+// start_button font_size 0.5
+// heading font_color #FFFFFF
+// heading font_size 7
+//
+// The interpreter validates colour values, numeric ranges, and supported font
+// names. These are TRG UI properties, not arbitrary CSS declarations. The
+// native renderer controls the final platform-specific appearance.
