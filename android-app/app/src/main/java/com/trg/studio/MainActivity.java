@@ -324,13 +324,13 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(15, 11, 26));
 
+        // Keep the runtime preview renderer available, but do not embed the Studio
+        // landing/menu preview above the code editor.
         preview = new PreviewView(true);
-
 
         editorScreen = new LinearLayout(this);
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.rgb(15, 11, 26));
-        editorScreen.addView(preview, new LinearLayout.LayoutParams(-1, dp(72)));
 
         // Large primary MENU / RUN controls in the code editor.
         LinearLayout editorPrimaryBar = new LinearLayout(this);
@@ -339,7 +339,7 @@ public final class MainActivity extends Activity {
         editorPrimaryBar.setPadding(dp(8), dp(4), dp(8), dp(4));
         editorPrimaryBar.setBackgroundColor(Color.rgb(15, 11, 26));
         addEditorPrimaryAction(editorPrimaryBar, "MENU", Color.rgb(48, 34, 68),
-                () -> showStudioMenu(preview), 1f);
+                () -> showStudioMenu(editorPrimaryBar), 1f);
         addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
                 this::runSource, 1f);
         editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(54)));
