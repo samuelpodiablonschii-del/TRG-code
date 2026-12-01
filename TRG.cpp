@@ -9144,6 +9144,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
             UiBlock block;
             block.group = currentUiGroup;
+            bool validBlock = true;
             for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 const std::string value = valueFor(tokens[a + 1], variables);
@@ -9151,7 +9152,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "name") block.name = tokens[a + 1];
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
-                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
                 }
                 else if (key == "edges" || key == "shape") {
@@ -9163,40 +9164,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else if (edge == "pentagon") block.shape = "pentagon";
                         else if (edge == "hexagon") block.shape = "hexagon";
                         else if (edge == "star") block.shape = "star";
-                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
                         block.cornerRadius = 0;
                     } else {
                         if (edge == "round" || edge == "rounded") block.cornerRadius = 10;
                         else if (edge == "square") block.cornerRadius = 0;
-                        else { reportError(i + 1, "block edges must be round or square", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block edges must be round or square", value); validBlock = false; break; }
                     }
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
                     if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); block.name.clear(); break; }
+                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
                         block.glowIntensity = 0.5;
                     }
                 } else if (key == "radius") {
-                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h" || key == "height") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); block.name.clear(); break; }
+                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+            }
+            if (!validBlock) continue;
+            // A name is optional for simple visual blocks. Generate a stable unique
+            // runtime name so unnamed blocks render and can still be targeted later.
+            if (block.name.empty()) {
+                do {
+                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                    [&](const UiBlock& item) { return item.name == block.name; }));
             }
             unsigned red = 0, green = 0, blue = 0;
-            if (block.name.empty() || !parseColor(block.color, red, green, blue)) {
-                if (!block.name.empty()) reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
+            if (!parseColor(block.color, red, green, blue)) {
+                reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
                 continue;
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
