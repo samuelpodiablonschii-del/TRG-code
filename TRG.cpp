@@ -51,6 +51,10 @@
 #include <oleacc.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "oleacc.lib")
 #endif
 
 // The current runtime exposes Bluetooth extension declarations but does not
