@@ -1280,23 +1280,12 @@ public final class MainActivity extends Activity {
     private void showFullScreenContent(View mainContent, Runnable onDismiss) {
         FrameLayout content = new FrameLayout(this);
         content.addView(mainContent, new FrameLayout.LayoutParams(-1, -1));
-        TextView menuButton = new TextView(this);
-        menuButton.setText("MENU");
-        menuButton.setTextColor(Color.WHITE);
-        menuButton.setTextSize(12);
-        menuButton.setGravity(Gravity.CENTER);
-        menuButton.setPadding(dp(14), dp(8), dp(14), dp(8));
-        menuButton.setBackgroundColor(Color.rgb(91, 52, 170));
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        params.setMargins(0, dp(16), dp(16), 0);
-        content.addView(menuButton, params);
         Dialog dialog = new Dialog(this);
         programPreviewDialog = dialog;
         dialog.setOnDismissListener(ignored -> {
             onDismiss.run();
             if (programPreviewDialog == dialog) programPreviewDialog = null;
         });
-        menuButton.setOnClickListener(view -> showStudioMenu(menuButton));
         dialog.setContentView(content);
         dialog.show();
         makeImmersive(dialog);
