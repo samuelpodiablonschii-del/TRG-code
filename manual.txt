@@ -122,6 +122,8 @@
 //   struct
 //   class
 // FILES, PROJECTS AND SYSTEM
+//   git
+//   batch
 //   read_file
 //   write_file
 //   append_file
@@ -809,6 +811,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <array>
 #include <deque>
 #include <regex>
+#include <cerrno>
 #ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -4651,7 +4654,7 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
     int fds[2];if(pipe(fds)!=0){r.error="could not create process output pipe";return r;}pid_t pid=fork();
     if(pid<0){close(fds[0]);close(fds[1]);r.error="could not create child process";return r;}
     if(pid==0){close(fds[0]);dup2(fds[1],STDOUT_FILENO);dup2(fds[1],STDERR_FILENO);close(fds[1]);if(!cwd.empty()&&chdir(cwd.c_str())!=0)_exit(126);std::vector<char*> av;for(const auto&a:args)av.push_back(const_cast<char*>(a.c_str()));av.push_back(nullptr);execvp(av[0],av.data());_exit(127);}
-    close(fds[1]);char buf[4096];ssize_t n=0;while((n=read(fds[0],buf,sizeof(buf)))>0)r.output.append(buf,static_cast<std::size_t>(n));close(fds[0]);int status=0;while(waitpid(pid,&status,0)<0){}r.exitCode=WIFEXITED(status)?WEXITSTATUS(status):(WIFSIGNALED(status)?128+WTERMSIG(status):1);
+    close(fds[1]);char buf[4096];ssize_t n=0;while((n=read(fds[0],buf,sizeof(buf)))>0)r.output.append(buf,static_cast<std::size_t>(n));close(fds[0]);int status=0;pid_t waited=0;do{waited=waitpid(pid,&status,0);}while(waited<0&&errno==EINTR);if(waited<0){r.error="could not collect child process status";return r;}r.exitCode=WIFEXITED(status)?WEXITSTATUS(status):(WIFSIGNALED(status)?128+WTERMSIG(status):1);
 #endif
     return r;
 }
@@ -6220,7 +6223,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if(!batchEnabled){reportError(i+1,"batch commands need use batch");continue;}
             if(tokens.size()<2){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...] | cwd PATH | reset | env NAME RESULT");continue;}
             std::string action=lower(tokens[1]);
-            if(action=="cwd"){if(tokens.size()!=3){reportError(i+1,"use batch cwd PATH");continue;}std::error_code ec;auto p=std::filesystem::absolute(std::filesystem::u8path(valueFor(tokens[2],variables)),ec).lexically_normal();if(ec||!std::filesystem::is_directory(p)){reportError(i+1,"batch working directory does not exist",tokens[2]);continue;}batchWorkingDirectory=p;variables["batch_directory"]=p.u8string();types["batch_directory"]="word";continue;}
+            if(action=="cwd"){if(tokens.size()!=3){reportError(i+1,"use batch cwd PATH");continue;}std::error_code ec;auto requested=std::filesystem::u8path(valueFor(tokens[2],variables));if(requested.is_relative())requested=projectRoot/requested;auto p=std::filesystem::absolute(requested,ec).lexically_normal();if(ec||!std::filesystem::is_directory(p)){reportError(i+1,"batch working directory does not exist",tokens[2]);continue;}batchWorkingDirectory=p;variables["batch_directory"]=p.u8string();types["batch_directory"]="word";continue;}
             if(action=="reset"){batchWorkingDirectory=projectRoot;variables["batch_directory"]=batchWorkingDirectory.u8string();types["batch_directory"]="word";continue;}
             if(action=="env"){if(tokens.size()!=4||!validName(tokens[3])){reportError(i+1,"use batch env NAME RESULT");continue;}std::string key=valueFor(tokens[2],variables);const char*v=std::getenv(key.c_str());variables[tokens[3]]=v?v:"";types[tokens[3]]="word";continue;}
             if(action=="run"){if(tokens.size()<3){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...]");continue;}std::vector<std::string>a;for(std::size_t p=2;p<tokens.size();++p)a.push_back(valueFor(tokens[p],variables));auto r=runTrgProcess(a,batchWorkingDirectory.empty()?projectRoot:batchWorkingDirectory);variables["batch_output"]=r.output;types["batch_output"]="word";variables["batch_exit_code"]=static_cast<double>(r.exitCode);types["batch_exit_code"]="num";if(!r.output.empty())appendOutput(r.output);if(!r.error.empty())appendOutput("ERROR "+r.error+"\r\n");if(r.exitCode!=0)appendOutput("Process exited with code "+std::to_string(r.exitCode)+".\r\n");continue;}
