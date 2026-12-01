@@ -243,8 +243,8 @@
 //   ttrim
 // ============================================================================
 // TRG LANGUAGE MANUAL
-// This document is a learning guide followed by the complete C++ interpreter.
-// The source section is copied from TRG.cpp at the time this manual was created.
+// This document is a learning guide followed by the current C++ interpreter source.
+// Keep the embedded source synchronized with TRG.cpp when updating the manual.
 // ============================================================================
 //
 // LEARNING ORDER
@@ -575,6 +575,28 @@
 // database close
 //
 // 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
+// COORDINATE SYSTEM — BOTTOM-LEFT ORIGIN
+// TRG 2D UI coordinates use a 0–100 canvas with the origin at the bottom-left.
+// x 0 is the left edge; x 100 is the right edge.
+// y 0 is the bottom edge; y 100 is the top edge.
+// X increases to the right. Y increases upwards.
+// For blocks, buttons, images, and sprites, x/y identifies the bottom-left
+// corner of the object. Width extends right; height extends upwards.
+// Keep the full object inside the canvas: x + w <= 100 and y + h <= 100.
+// For text objects, y is the text baseline measured upwards from the bottom;
+// it is not the top edge of the glyphs. Increase y to move text higher.
+// Pointer/touch input coordinates, pointer_y, UI movement, and physics
+// positions use the same bottom-left, Y-up coordinate system.
+// Example: a 20-by-10 block at x 10 y 15 occupies x 10–30 and y 15–25.
+// A block at y 0 rests on the bottom edge; a block at y 90 with h 10
+// reaches the top edge.
+// Desktop, Android, and web renderers convert this logical coordinate system
+// to their native top-left screen coordinates internally. Do not invert Y
+// again in application scripts or examples.
+// Raw pixel-buffer memory is different: pixel rows are image data, with the
+// first row at the top, unless a specific pixel-buffer command says otherwise.
+// 3D editor/world coordinates remain Y-up and are not changed by the 2D UI rule.
+//
 // Every button requires an explicit NAME and LABEL, in that order:
 // button name submit label "Submit" x 10 y 10 w 30 h 12 ( ... )
 // NAME is the identifier used to reference the button in TRG code.
@@ -587,7 +609,7 @@
 // Physics commands include physics, collides, touching, and watch_collision.
 // UI geometry and event details are runtime-specific; consult the matching
 // example programs and the command handlers in the source below.
-//
+
 // 14. NETWORK AND WEB
 // use network enables HTTP operations.
 // http_get and http_post are synchronous compatibility commands.
@@ -827,6 +849,10 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <oleacc.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "oleacc.lib")
 #endif
 
 // The current runtime exposes Bluetooth extension declarations but does not
@@ -9920,6 +9946,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
             UiBlock block;
             block.group = currentUiGroup;
+            bool validBlock = true;
             for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 const std::string value = valueFor(tokens[a + 1], variables);
@@ -9927,7 +9954,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "name") block.name = tokens[a + 1];
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
-                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
                 }
                 else if (key == "edges" || key == "shape") {
@@ -9939,40 +9966,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else if (edge == "pentagon") block.shape = "pentagon";
                         else if (edge == "hexagon") block.shape = "hexagon";
                         else if (edge == "star") block.shape = "star";
-                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
                         block.cornerRadius = 0;
                     } else {
                         if (edge == "round" || edge == "rounded") block.cornerRadius = 10;
                         else if (edge == "square") block.cornerRadius = 0;
-                        else { reportError(i + 1, "block edges must be round or square", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block edges must be round or square", value); validBlock = false; break; }
                     }
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
                     if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); block.name.clear(); break; }
+                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
                         block.glowIntensity = 0.5;
                     }
                 } else if (key == "radius") {
-                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h" || key == "height") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); block.name.clear(); break; }
+                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+            }
+            if (!validBlock) continue;
+            // A name is optional for simple visual blocks. Generate a stable unique
+            // runtime name so unnamed blocks render and can still be targeted later.
+            if (block.name.empty()) {
+                do {
+                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                    [&](const UiBlock& item) { return item.name == block.name; }));
             }
             unsigned red = 0, green = 0, blue = 0;
-            if (block.name.empty() || !parseColor(block.color, red, green, blue)) {
-                if (!block.name.empty()) reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
+            if (!parseColor(block.color, red, green, blue)) {
+                reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
                 continue;
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
@@ -10222,8 +10258,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
         if (body.frozen || (body.dragLaunch && !body.launched)) continue;
 
-        if (body.gravityDirection == "top") body.vy -= body.gravity * dt;
-        else if (body.gravityDirection == "bottom") body.vy += body.gravity * dt;
+        // Y is positive upward: gravity toward the top adds Y, toward the
+        // bottom subtracts Y. Horizontal directions retain their signs.
+        if (body.gravityDirection == "top") body.vy += body.gravity * dt;
+        else if (body.gravityDirection == "bottom") body.vy -= body.gravity * dt;
         else if (body.gravityDirection == "left") body.vx -= body.gravity * dt;
         else if (body.gravityDirection == "right") body.vx += body.gravity * dt;
         if (body.drag > 0) {
@@ -11751,7 +11789,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
         uiVariables["pointer_x"] = mouseX * 100.0 / canvasWidth + viewportX;
-        uiVariables["pointer_y"] = (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        uiVariables["pointer_y"] = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
         uiTypes["pointer_x"] = "num";
@@ -11772,12 +11810,13 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (!button->visible || !uiGroupIsVisible(button->group)) continue;
             const double buttonX = button->x - viewportX;
             const double buttonY = button->y - viewportY;
+            const double buttonTop = 100.0 - buttonY - button->height;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + buttonTop * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button->width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button->height) * canvasHeight / 100.0)
+                    (buttonTop + button->height) * canvasHeight / 100.0)
             };
             if (PtInRect(&area, POINT{mouseX, mouseY})) {
                 clearDesktopOutput();
@@ -11980,9 +12019,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             double by = position.second - viewportY;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + by * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - by - block->height) * canvasHeight / 100.0),
                 static_cast<LONG>((bx + block->width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (by + block->height) * canvasHeight / 100.0)
+                static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
             };
             if (block->glowIntensity > 0 && !block->glowColor.empty()) {
                 unsigned gr = 0, gg = 0, gb = 0;
@@ -12081,7 +12120,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 double py = p.y - viewportY;
                 Gdiplus::RectF rect(
                     static_cast<Gdiplus::REAL>(px * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + py * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - py - p.size) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasHeight / 100.0));
                 graphics.FillEllipse(&brush, rect);
@@ -12117,7 +12156,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + sprite.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -12139,7 +12179,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + pixelBuffer.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
                 graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
@@ -12404,10 +12445,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const double buttonY = button.y - viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button.width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button.height) * canvasHeight / 100.0)
+                    (100.0 - buttonY) * canvasHeight / 100.0)
             };
             unsigned red = 0, green = 0, blue = 0;
             parseColor(button.color, red, green, blue);
@@ -12447,7 +12488,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const std::wstring value = wideFromUtf8(text.value);
             const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + text.y * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(dc, previousFont);
