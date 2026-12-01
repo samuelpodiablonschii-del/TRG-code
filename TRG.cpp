@@ -9460,8 +9460,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
         if (body.frozen || (body.dragLaunch && !body.launched)) continue;
 
-        if (body.gravityDirection == "top") body.vy -= body.gravity * dt;
-        else if (body.gravityDirection == "bottom") body.vy += body.gravity * dt;
+        // Y is positive upward: gravity toward the top adds Y, toward the
+        // bottom subtracts Y. Horizontal directions retain their signs.
+        if (body.gravityDirection == "top") body.vy += body.gravity * dt;
+        else if (body.gravityDirection == "bottom") body.vy -= body.gravity * dt;
         else if (body.gravityDirection == "left") body.vx -= body.gravity * dt;
         else if (body.gravityDirection == "right") body.vx += body.gravity * dt;
         if (body.drag > 0) {
