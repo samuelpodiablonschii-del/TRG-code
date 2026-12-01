@@ -593,12 +593,21 @@
 // Web UI commands include web_page, web_text, web_heading, web_button,
 // web_color, web_image, and web_show.
 //
-// 13. DATA SCIENCE AND CSV DATASETS
+// 15. WINDOWS AND ANDROID
+// Windows commands are available only in the Windows runtime and depend on
+// the relevant library being enabled. They can open apps, inspect or manage
+// supported windows, and access accessibility information.
+// Android commands require the Android runtime and Android permissions.
+// The android_* command family includes app discovery and supported app/device
+// operations, notifications, text entry, touch/swipe events, and accessibility.
+// A command listed in the dictionary may be platform-specific or permission-gated.
+//
+// 16. DATA SCIENCE AND CSV DATASETS
 // Enable the data library with: add (data)
 // A dataset is a named table with a header row, named columns, and text cells.
 // CSV paths are restricted to the current project folder.
 // Example workflow:
- // add (data)
+// add (data)
 // data load "students.csv" students
 // data rows students row_count
 // data columns students column_count
@@ -637,15 +646,6 @@
 // semicolon-joined word, and CSV input is line-based (multiline quoted fields are
 // not supported). Pivot tables, plotting, vectorized expressions, and matrix
 // operations are not part of this current data library implementation.
-//
-// 14. WINDOWS AND ANDROID
-// Windows commands are available only in the Windows runtime and depend on
-// the relevant library being enabled. They can open apps, inspect or manage
-// supported windows, and access accessibility information.
-// Android commands require the Android runtime and Android permissions.
-// The android_* command family includes app discovery and supported app/device
-// operations, notifications, text entry, touch/swipe events, and accessibility.
-// A command listed in the dictionary may be platform-specific or permission-gated.
 //
 // 17. ERROR HANDLING AND TESTING
 // try ( ... ) catch error ( ... ) handles supported runtime errors.
