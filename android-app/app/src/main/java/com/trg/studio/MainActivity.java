@@ -255,7 +255,18 @@ public final class MainActivity extends Activity {
             try (InputStream studioMenu = getAssets().open("StudioMenu.trg")) {
                 studioMenuSource = readText(studioMenu);
             }
-sourceText = exampleSource;
+            // Phones in portrait use dedicated layouts. Keep the desktop assets
+            // unchanged for landscape and larger-screen workspaces.
+            if (getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+                try (InputStream mobileStudio = getAssets().open("StudioMobile.trg")) {
+                    studioSource = readText(mobileStudio);
+                }
+                try (InputStream mobileMenu = getAssets().open("StudioMenuMobile.trg")) {
+                    studioMenuSource = readText(mobileMenu);
+                }
+            }
+            sourceText = exampleSource;
             openDocuments.put("program.trg", sourceText);
             restoreWorkspace();
         } catch (Exception exception) {
