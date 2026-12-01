@@ -1,4 +1,4 @@
-// TRG Studio — responsive portrait workspace menu
+// TRG Studio — redesigned workspace menu (portrait layout)
 add (ui)
 
 block z 0 x 0 y 0 w 100 h 100 color #100C19 name MENU_BACKGROUND
