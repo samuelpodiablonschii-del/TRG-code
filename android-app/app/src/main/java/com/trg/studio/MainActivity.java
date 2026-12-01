@@ -2351,12 +2351,16 @@ public final class MainActivity extends Activity {
             JSONObject match = findJsonObject(state.optJSONArray("blocks"), selectedEditorName);
             if (match == null) match = findJsonObject(state.optJSONArray("sprites"), selectedEditorName);
             if (match == null) match = findJsonObject(state.optJSONArray("buttons"), selectedEditorName);
-            if (match == null) match = findJsonObject(state.optJSONArray("texts"), selectedEditorName);
+            boolean textObject = false;
+            if (match == null) {
+                match = findJsonObject(state.optJSONArray("texts"), selectedEditorName);
+                textObject = match != null;
+            }
             if (match == null) return;
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = screenTopPercent(y, h) * height / 100f;
+            float top = (textObject ? (float) (100.0 - y) : screenTopPercent(y, h)) * height / 100f;
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
                     (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
@@ -2688,7 +2692,7 @@ public final class MainActivity extends Activity {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
             float y = 100f - py * 100f / getHeight();
-            if (y < 13 || y > 48) return null;
+            if (y < 52 || y > 87) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
                     JSONObject model = models.get(i);
