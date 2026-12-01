@@ -332,19 +332,29 @@ public final class MainActivity extends Activity {
         editorScreen.setBackgroundColor(Color.rgb(15, 11, 26));
         editorScreen.addView(preview, new LinearLayout.LayoutParams(-1, dp(72)));
 
-        // OneCompiler-style compact project/action toolbar.
+        // Large primary MENU / RUN controls in the code editor.
+        LinearLayout editorPrimaryBar = new LinearLayout(this);
+        editorPrimaryBar.setOrientation(LinearLayout.HORIZONTAL);
+        editorPrimaryBar.setGravity(Gravity.CENTER);
+        editorPrimaryBar.setPadding(dp(8), dp(7), dp(8), dp(7));
+        editorPrimaryBar.setBackgroundColor(Color.rgb(15, 11, 26));
+        addEditorPrimaryAction(editorPrimaryBar, "MENU", Color.rgb(48, 34, 68),
+                () -> showStudioMenu(preview), 1f);
+        addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
+                this::runSource, 1f);
+        editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(78)));
+
+        // File actions remain available in a smaller secondary toolbar.
         LinearLayout editorToolbar = new LinearLayout(this);
         editorToolbar.setOrientation(LinearLayout.HORIZONTAL);
         editorToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        editorToolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        editorToolbar.setPadding(dp(8), dp(3), dp(8), dp(3));
         editorToolbar.setBackgroundColor(Color.rgb(32, 23, 48));
-        addEditorToolbarAction(editorToolbar, "▶ RUN", Color.rgb(104, 70, 170), this::runSource, 1.25f);
         addEditorToolbarAction(editorToolbar, "＋ NEW", Color.rgb(45, 33, 66), this::createNewDocument, 1f);
         addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
         addEditorToolbarAction(editorToolbar, "SAVE", Color.rgb(45, 33, 66),
                 () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
-        addEditorToolbarAction(editorToolbar, "MENU", Color.rgb(45, 33, 66), this::showStudioMenu, 1f);
-        editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(48)));
+        editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
         tabScroller.setHorizontalScrollBarEnabled(false);
@@ -973,12 +983,32 @@ public final class MainActivity extends Activity {
     }
 
     private void showCodeScreen() {
+        // The menu's BACK TO CODE action must also dismiss the fullscreen preview dialog.
+        Dialog previewDialog = programPreviewDialog;
+        programPreviewDialog = null;
+        if (previewDialog != null && previewDialog.isShowing()) previewDialog.dismiss();
+        activeProgramPreview = null;
         cancelEverySchedules();
         nativeStop();
         showingOutput = false;
         outputScreen.setVisibility(View.GONE);
         editorScreen.setVisibility(View.VISIBLE);
         status.setText("Editor ready  |  " + currentDocumentName);
+    }
+
+    private void addEditorPrimaryAction(LinearLayout parent, String label, int background,
+                                        Runnable action, float weight) {
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(21);
+        button.setTypeface(fixedUiFontBold);
+        button.setGravity(Gravity.CENTER);
+        button.setBackgroundColor(background);
+        button.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(64), weight);
+        params.setMargins(dp(4), 0, dp(4), 0);
+        parent.addView(button, params);
     }
 
     private void addEditorToolbarAction(LinearLayout parent, String label, int background,
