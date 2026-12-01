@@ -104,6 +104,7 @@
 //   upper
 //   lower
 //   unique
+//   data
 //   json
 //   regex
 //   checksum
@@ -257,8 +258,8 @@
 // 11. Database operations
 // 12. UI, graphics, animation, and physics
 // 13. Networking and web features
-// 14. Platform libraries (Windows and Android)
-// 15. Data science, CSV datasets, and machine learning
+// 14. Data science, CSV datasets, and machine learning
+// 15. Platform libraries (Windows and Android)
 // 16. Error handling, tests, and advanced runtime features
 //
 // DATA AND AI TEACHING NOTES
@@ -266,13 +267,13 @@
 // - Explain that data filter, group, and join create separate datasets, while sort/drop/rename change the named dataset.
 // - Explain that data std is population standard deviation and numeric statistics skip empty cells.
 // - Explain that data group DATASET COLUMN RESULT creates category counts and data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
-- Explain the current CSV reader's one-record-per-line limit; multiline quoted CSV fields are not supported yet.
+// - The current CSV reader is line-based; multiline quoted CSV fields are not supported yet.
 // - TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
 // - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
 //   it does not replace a held-out validation or test set.
 // - ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
 // - ask PROMPT_WORDS... DESTINATION_VARIABLE: every word after ask except the final word is the prompt; the final word receives the response. Example: ask variable / variable1 test.
-- For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
+// - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
 //
 // AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
 // PURPOSE
@@ -438,10 +439,18 @@
 // Example: say "Player:" / player
 // Without /, adjacent items are joined directly: say "Player:" player
 // ask displays a prompt and stores the user's response in a variable.
+// Two prompt forms are supported:
+// 1. Quoted prompt followed by destination: ask "Enter a score:" score
+// 2. Word-based prompt: ask variable / variable1 test
+// In the word-based form, every word after ask except the FINAL word forms
+// the prompt. The final word is the destination variable. No quotes are needed.
 // Example:
-// word player = Samuel
+// word variable = variable
+// word variable1 = variable1
+// ask variable / variable1 test
+// say "Your answer:" / test
+// A conventional quoted prompt also works:
 // num score = 0
-// say "Player:" / player
 // ask "Enter a score:" score
 // say "Recorded score:" / score
 //
@@ -584,7 +593,52 @@
 // Web UI commands include web_page, web_text, web_heading, web_button,
 // web_color, web_image, and web_show.
 //
-// 15. WINDOWS AND ANDROID
+// 13. DATA SCIENCE AND CSV DATASETS
+// Enable the data library with: add (data)
+// A dataset is a named table with a header row, named columns, and text cells.
+// CSV paths are restricted to the current project folder.
+// Example workflow:
+ // add (data)
+// data load "students.csv" students
+// data rows students row_count
+// data columns students column_count
+// data mean students score average_score
+// data median students score middle_score
+// data std students score score_spread
+// data filter students score >= 80 high_scores
+// data sort high_scores score descending
+// data unique students grade grades
+// data group students grade grade_counts
+// data join students students grade grade joined_students
+// data show high_scores
+// data head high_scores 5
+// data save high_scores "high-scores.csv"
+//
+// Commands:
+// - data load FILE DATASET loads a CSV file with a header row.
+// - data save DATASET FILE exports a dataset as CSV.
+// - data show DATASET displays up to 20 rows; data head DATASET ROW_COUNT sets a limit.
+// - data rows DATASET RESULT and data columns DATASET RESULT return counts.
+// - data sum|mean|average|median|std|min|max DATASET COLUMN RESULT calculates a statistic.
+//   Empty cells are skipped; std is population standard deviation.
+// - data filter DATASET COLUMN OP VALUE RESULT creates a separate filtered dataset.
+//   Operators: ==, !=, >, >=, <, <=, and contains.
+// - data sort DATASET COLUMN ascending|descending sorts the named dataset in place.
+//   It compares numeric values numerically when both cells are numeric; otherwise it sorts text.
+// - data unique DATASET COLUMN RESULT stores sorted unique values joined with semicolons.
+// - data group DATASET COLUMN RESULT creates a category-count dataset.
+// - data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
+//   It keeps the left columns, omits the duplicate right join key, and adds _right
+//   to colliding right-side column names.
+// - data drop DATASET COLUMN removes a column.
+// - data rename DATASET OLD_COLUMN NEW_COLUMN renames a column.
+//
+// Current limitations: cells are stored as text, unique values are returned as a
+// semicolon-joined word, and CSV input is line-based (multiline quoted fields are
+// not supported). Pivot tables, plotting, vectorized expressions, and matrix
+// operations are not part of this current data library implementation.
+//
+// 14. WINDOWS AND ANDROID
 // Windows commands are available only in the Windows runtime and depend on
 // the relevant library being enabled. They can open apps, inspect or manage
 // supported windows, and access accessibility information.
@@ -593,7 +647,7 @@
 // operations, notifications, text entry, touch/swipe events, and accessibility.
 // A command listed in the dictionary may be platform-specific or permission-gated.
 //
-// 16. ERROR HANDLING AND TESTING
+// 17. ERROR HANDLING AND TESTING
 // try ( ... ) catch error ( ... ) handles supported runtime errors.
 // assert and assert_equal check program expectations.
 // test and debug provide testing/diagnostic facilities.
