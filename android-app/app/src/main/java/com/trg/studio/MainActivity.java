@@ -173,6 +173,7 @@ public final class MainActivity extends Activity {
     private MediaPlayer activeAudio;
     private Dialog programPreviewDialog;
     private PreviewView activeProgramPreview;
+    private String activePreviewSource = "";
     private Dialog studioMenuDialog;
     private PreviewView studioMenuPreview;
     private boolean studioMenuOpening;
@@ -588,6 +589,7 @@ public final class MainActivity extends Activity {
         outputScreen.setVisibility(View.VISIBLE);
         output.setText("Opening " + name + "...\\n");
         status.setText("Opening TRG editor  |  " + name);
+        activePreviewSource = source;
         executor.execute(() -> {
             String result = nativeRun(source);
             runOnUiThread(() -> {
@@ -608,7 +610,7 @@ public final class MainActivity extends Activity {
             sourceText = editor.getText().toString();
             openDocuments.put(currentDocumentName, sourceText);
         }
-        menuReturnShowingOutput = showingOutput;
+        menuReturnShowingOutput = showingOutput || programPreviewDialog != null;
         studioMenuOpening = true;
         cancelEverySchedules();
         nativeStop();
@@ -1087,7 +1089,38 @@ public final class MainActivity extends Activity {
     private void showProgramPreview() {
         boolean editor2D = "2DEditor.trg".equalsIgnoreCase(currentDocumentName);
         boolean editor3D = "3DEditor.trg".equalsIgnoreCase(currentDocumentName);
-        showProgramPreview(editor2D, editor3D);
+        String source = editor != null ? editor.getText().toString() : sourceText;
+        sourceText = source;
+        activePreviewSource = source;
+        cancelEverySchedules();
+        showingOutput = true;
+        status.setText("Building live preview  |  " + currentDocumentName);
+        executor.execute(() -> {
+            String result = nativeRun(source);
+            runOnUiThread(() -> {
+                applyState(result);
+                showProgramPreview(editor2D, editor3D);
+            });
+        });
+    }
+
+    private void runPreviewProgram() {
+        String source = activePreviewSource;
+        if (source == null || source.isEmpty()) {
+            source = editor != null ? editor.getText().toString() : sourceText;
+            activePreviewSource = source;
+        }
+        final String program = source;
+        cancelEverySchedules();
+        showingOutput = true;
+        status.setText("Running preview  |  " + currentDocumentName);
+        executor.execute(() -> {
+            String result = nativeRun(program);
+            runOnUiThread(() -> {
+                applyState(result);
+                status.setText("Live preview updated  |  " + currentDocumentName);
+            });
+        });
     }
 
     private void showProgramPreview(boolean editor2D, boolean editor3D) {
@@ -1102,32 +1135,45 @@ public final class MainActivity extends Activity {
         dialog.setOnDismissListener(ignored -> {
             if (programPreviewDialog == dialog) programPreviewDialog = null;
             if (activeProgramPreview == programPreview) activeProgramPreview = null;
+            showCodeScreen();
         });
-        FrameLayout fullScreen = new FrameLayout(this);
-        fullScreen.addView(programPreview, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout fullScreen = new LinearLayout(this);
+        fullScreen.setOrientation(LinearLayout.VERTICAL);
+        fullScreen.setBackgroundColor(Color.rgb(15, 11, 26));
+
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER);
+        topBar.setPadding(dp(8), dp(8), dp(8), dp(8));
+        topBar.setBackgroundColor(Color.rgb(15, 11, 26));
+
         TextView menuButton = new TextView(this);
         menuButton.setTypeface(fixedUiFontBold);
         menuButton.setText("MENU");
         menuButton.setTextColor(Color.WHITE);
-        menuButton.setTextSize(12);
+        menuButton.setTextSize(21);
         menuButton.setGravity(Gravity.CENTER);
-        menuButton.setPadding(dp(14), dp(8), dp(14), dp(8));
-        menuButton.setBackgroundColor(Color.rgb(91, 52, 170));
-        FrameLayout.LayoutParams menuLayout = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        menuLayout.setMargins(0, dp(16), dp(16), 0);
-        fullScreen.addView(menuButton, menuLayout);
+        menuButton.setBackgroundColor(Color.rgb(48, 34, 68));
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(0, dp(64), 1f);
+        menuParams.setMargins(0, 0, dp(6), 0);
+        topBar.addView(menuButton, menuParams);
         menuButton.setOnClickListener(view -> showStudioMenu(menuButton));
-        TextView closeButton = new TextView(this);
-        closeButton.setTypeface(fixedUiFontBold);
-        closeButton.setText("×");
-        closeButton.setTextColor(Color.WHITE);
-        closeButton.setTextSize(25);
-        closeButton.setGravity(Gravity.CENTER);
-        closeButton.setBackgroundColor(Color.rgb(38, 27, 59));
-        FrameLayout.LayoutParams closeLayout = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.START);
-        closeLayout.setMargins(dp(14), dp(14), 0, 0);
-        fullScreen.addView(closeButton, closeLayout);
-        closeButton.setOnClickListener(view -> { dialog.dismiss(); showCodeScreen(); });
+
+        TextView runButton = new TextView(this);
+        runButton.setTypeface(fixedUiFontBold);
+        runButton.setText("RUN");
+        runButton.setTextColor(Color.WHITE);
+        runButton.setTextSize(21);
+        runButton.setGravity(Gravity.CENTER);
+        runButton.setBackgroundColor(Color.rgb(104, 70, 170));
+        LinearLayout.LayoutParams runParams = new LinearLayout.LayoutParams(0, dp(64), 1f);
+        runParams.setMargins(dp(6), 0, 0, 0);
+        topBar.addView(runButton, runParams);
+        runButton.setOnClickListener(view -> runPreviewProgram());
+
+        fullScreen.addView(topBar, new LinearLayout.LayoutParams(-1, dp(80)));
+        fullScreen.addView(programPreview, new LinearLayout.LayoutParams(-1, 0, 1f));
         dialog.setContentView(fullScreen);
         dialog.show();
         makeImmersive(dialog);
