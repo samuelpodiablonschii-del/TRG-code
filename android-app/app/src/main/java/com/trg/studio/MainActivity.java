@@ -1345,15 +1345,11 @@ public final class MainActivity extends Activity {
             }
         } else {
             int sourceLineNumber = 1;
+            numbers.append(sourceLineNumber);
             for (int i = 0; i < source.length(); i++) {
-                if (i > 0 && source.charAt(i - 1) == '\n') numbers.append('\n');
-                if (i == 0 || source.charAt(i - 1) == '\n') {
-                    if (i > 0) sourceLineNumber++;
-                    numbers.append(sourceLineNumber);
+                if (source.charAt(i) == '\n') {
+                    numbers.append('\n').append(++sourceLineNumber);
                 }
-            }
-            if (source.length() == 0 || source.charAt(source.length() - 1) != '\n') {
-                // The fallback is replaced with the measured visual gutter after layout.
             }
         }
         if (numbers.length() == 0) numbers.append('1');
