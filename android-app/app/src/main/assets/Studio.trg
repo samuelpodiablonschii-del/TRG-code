@@ -4,8 +4,8 @@ color accent = #9B6BFF
 add (ui)
 
 block z 0 x 0 y 0 w 100 h 100 color #100C19 name TOOLBAR_BACKGROUND
-block z 1 x 0 y 0 w 100 h 5 color accent name TOOLBAR_ACCENT
-block z 1 x 0 y 95 w 100 h 5 color #211832 name TOOLBAR_BOTTOM
+block z 1 x 0 y 95 w 100 h 5 color accent name TOOLBAR_ACCENT
+block z 1 x 0 y 0 w 100 h 5 color #211832 name TOOLBAR_BOTTOM
 block z 1 x 2 y 15 w 57 h 70 color #171222 edges round name ACTIONS_PANEL
 
 button name menu label "MENU" x 3 y 23 w 13 h 54 color #30243F text_size 0.27 edges round (
@@ -21,6 +21,6 @@ button name open_3d label "3D" x 44 y 23 w 12 h 54 color #30243F text_size 0.34 
     studio 3d
 )
 
-text "TRG" x 64 y 58 size 22 color #F4ECFF bold true
-text "STUDIO" x 65 y 82 size 7 color accent bold true
-text "C++ ENGINE  •  LIVE PREVIEW" x 98 y 39 size 3.2 color #A99ABD align right
+text "TRG" x 64 y 42 size 22 color #F4ECFF bold true
+text "STUDIO" x 65 y 18 size 7 color accent bold true
+text "C++ ENGINE  •  LIVE PREVIEW" x 98 y 61 size 3.2 color #A99ABD align right
