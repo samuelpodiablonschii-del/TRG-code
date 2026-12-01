@@ -702,6 +702,75 @@
 // - Do not assume platform commands exist on every runtime.
 //
 // ============================================================================
+
+GIT AND GITHUB LIBRARY
+----------------------
+Enable with:
+use git
+
+The Git library calls the installed Git executable directly. It does not fake commits or emulate a repository. Commands run in the current TRG project directory.
+
+git init
+git clone URL [FOLDER]
+git status
+git add all
+git add FILE
+git commit MESSAGE
+git identity NAME EMAIL
+git push [REMOTE] [BRANCH]
+git pull [REMOTE] [BRANCH]
+git fetch [REMOTE]
+git branch list
+git branch create NAME
+git branch switch NAME
+git branch delete NAME
+git log [COUNT]
+git diff [FILE]
+git remote list
+git remote add NAME URL
+git remote remove NAME
+git auth
+git pr create TITLE BODY [BASE]
+git pr list
+git pr view NUMBER
+git pr merge NUMBER
+
+Every command stores its combined output in git_output and its numeric exit status in git_exit_code. Git operations require Git to be installed and available on PATH. Pull requests use the GitHub CLI (gh); install it and sign in once with gh auth login. The git auth command checks that sign-in. Push and pull require a configured remote and suitable credentials. git identity sets the repository-local commit author name and email. TRG does not store GitHub passwords or access tokens.
+
+BATCH AND BUILD-PROCESS LIBRARY
+-------------------------------
+Enable with:
+use batch
+
+Batch commands are native TRG instructions, not a .bat file parser. Each command runs a real program as a child process. Arguments are passed separately (not joined into a shell command), output is captured, and the process exit code is returned. There is no need for echo, @echo off, or shell boilerplate. Normal TRG if/loop blocks can control the build.
+
+batch cwd "build"
+batch run "C:\mingw64\bin\g++.exe" main.cpp -std=c++17 -O2 -o app.exe
+batch run "gradlew.bat" assembleDebug
+batch run "gradle" test
+batch run "cmake" --build build --config Release
+batch reset
+
+batch run PROGRAM ARGUMENTS...
+batch cwd PATH
+batch reset
+batch env NAME RESULT
+
+After batch run, batch_output contains captured standard output/error and batch_exit_code contains the numeric exit code. batch cwd changes the working directory for later batch run commands; batch reset returns it to the TRG project directory. batch env reads an existing environment variable into a TRG word variable. Existing .bat and .cmd files are launched through cmd.exe on Windows; executable tools such as MinGW are launched directly. On Android and other POSIX targets, TRG uses the platform process API; Windows .bat/.cmd scripts are Windows-only, and a program such as Gradle is available only if that platform has the required runtime and executable installed.
+
+Build example:
+use batch
+batch run "C:\mingw64\bin\g++.exe" main.cpp -std=c++17 -O2 -o game.exe
+if batch_exit_code = 0 (
+    say "Build succeeded"
+)
+else (
+    say "Build failed:"
+    say batch_output
+)
+
+Security and platform notes: batch run executes the program named in the TRG source with the current user's permissions. It does not request administrator/root access, silently install software, or run commands through a shell except when a Windows .bat/.cmd file explicitly requires cmd.exe. Only run TRG projects you trust. Git and batch commands are disabled unless their libraries are enabled.
+
 // COMPLETE C++ INTERPRETER SOURCE — copied from TRG.cpp
 #include "EditorSources.h"
 #include <iostream>
@@ -740,6 +809,11 @@
 #include <array>
 #include <deque>
 #include <regex>
+#ifndef _WIN32
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -1507,6 +1581,9 @@ std::vector<Particle> particles;
 double viewportX = 0;
 double viewportY = 0;
 bool networkEnabled = false;
+bool gitEnabled = false;
+bool batchEnabled = false;
+std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
 bool windowsEnabled = false;
 bool raspberryEnabled = false;
@@ -4042,6 +4119,8 @@ struct LibraryState {
     bool network = false;
     bool ai = false;
     bool data = false;
+    bool git = false;
+    bool batch = false;
     bool math = false;
     bool binary = false;
     bool regex = false;
@@ -4170,6 +4249,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.data = true;
+            libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
             libraries.stats = libraries.units = true;
@@ -4196,6 +4276,8 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "network") libraries.network = true;
         else if (name == "ai") libraries.ai = true;
         else if (name == "data" || name == "datascience" || name == "data_science") libraries.data = true;
+        else if (name == "git" || name == "github") libraries.git = true;
+        else if (name == "batch" || name == "process" || name == "build") libraries.batch = true;
         else if (name == "math") libraries.math = true;
         else if (name == "binary") libraries.binary = true;
         else if (name == "regex") libraries.regex = true;
@@ -4535,6 +4617,43 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     trgDatabaseTables = std::move(loaded);
     trgDatabasePath = path;
     return true;
+}
+
+struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
+#ifdef _WIN32
+std::wstring trgWide(const std::string& value) {
+    if(value.empty())return {};
+    int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
+    if(n<=0)return std::wstring(value.begin(),value.end());
+    std::wstring out(static_cast<std::size_t>(n),L'\0');
+    MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
+}
+std::wstring trgQuoteWindowsArgument(const std::wstring& value) {
+    std::wstring out=L"\"";unsigned slashes=0;
+    for(wchar_t ch:value){if(ch==L'\\'){++slashes;continue;}if(ch==L'"'){out.append(slashes*2+1,L'\\');out+=L'"';}else{out.append(slashes,L'\\');out+=ch;}slashes=0;}
+    out.append(slashes*2,L'\\');out+=L'"';return out;
+}
+#endif
+TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::filesystem::path& cwd){
+    TrgProcessResult r;if(args.empty()||args.front().empty()){r.error="no executable was supplied";return r;}
+#ifdef _WIN32
+    SECURITY_ATTRIBUTES sa{};sa.nLength=sizeof(sa);sa.bInheritHandle=TRUE;HANDLE rd=nullptr,wr=nullptr;
+    if(!CreatePipe(&rd,&wr,&sa,0)){r.error="could not create process output pipe";return r;}SetHandleInformation(rd,HANDLE_FLAG_INHERIT,0);
+    STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdOutput=wr;si.hStdError=wr;si.hStdInput=GetStdHandle(STD_INPUT_HANDLE);
+    PROCESS_INFORMATION pi{};std::string ext=lower(std::filesystem::u8path(args[0]).extension().u8string());bool bat=ext==".bat"||ext==".cmd";std::wstring cmd;
+    if(bat){std::wstring inner;for(auto&a:args){if(!inner.empty())inner+=L" ";inner+=trgQuoteWindowsArgument(trgWide(a));}cmd=L"cmd.exe /d /s /c \""+inner+L"\"";}
+    else for(auto&a:args){if(!cmd.empty())cmd+=L" ";cmd+=trgQuoteWindowsArgument(trgWide(a));}
+    std::vector<wchar_t> mutableCmd(cmd.begin(),cmd.end());mutableCmd.push_back(L'\0');std::wstring exe=trgWide(args[0]),dir=cwd.empty()?L"":cwd.wstring();
+    BOOL ok=CreateProcessW(bat?nullptr:exe.c_str(),mutableCmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,dir.empty()?nullptr:dir.c_str(),&si,&pi);CloseHandle(wr);
+    if(!ok){DWORD e=GetLastError();CloseHandle(rd);r.error="could not start "+args[0]+" (Windows error "+std::to_string(e)+")";return r;}
+    char buf[4096];DWORD n=0;while(ReadFile(rd,buf,sizeof(buf),&n,nullptr)&&n)r.output.append(buf,buf+n);CloseHandle(rd);WaitForSingleObject(pi.hProcess,INFINITE);DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);r.exitCode=static_cast<int>(code);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+#else
+    int fds[2];if(pipe(fds)!=0){r.error="could not create process output pipe";return r;}pid_t pid=fork();
+    if(pid<0){close(fds[0]);close(fds[1]);r.error="could not create child process";return r;}
+    if(pid==0){close(fds[0]);dup2(fds[1],STDOUT_FILENO);dup2(fds[1],STDERR_FILENO);close(fds[1]);if(!cwd.empty()&&chdir(cwd.c_str())!=0)_exit(126);std::vector<char*> av;for(const auto&a:args)av.push_back(const_cast<char*>(a.c_str()));av.push_back(nullptr);execvp(av[0],av.data());_exit(127);}
+    close(fds[1]);char buf[4096];ssize_t n=0;while((n=read(fds[0],buf,sizeof(buf)))>0)r.output.append(buf,static_cast<std::size_t>(n));close(fds[0]);int status=0;while(waitpid(pid,&status,0)<0){}r.exitCode=WIFEXITED(status)?WEXITSTATUS(status):(WIFSIGNALED(status)?128+WTERMSIG(status):1);
+#endif
+    return r;
 }
 
 void executeBlock(const std::vector<std::string>& program, std::size_t begin, std::size_t end,
@@ -5547,6 +5666,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 physicsEnabled = physicsEnabled || connectedLibraries.physics;
                 aiEnabled = aiEnabled || connectedLibraries.ai;
                 dataEnabled = dataEnabled || connectedLibraries.data;
+                gitEnabled = gitEnabled || connectedLibraries.git;
+                batchEnabled = batchEnabled || connectedLibraries.batch;
                 mathEnabled = mathEnabled || connectedLibraries.math;
             binaryEnabled = binaryEnabled || connectedLibraries.binary;
             regexEnabled = regexEnabled || connectedLibraries.regex;
@@ -5594,6 +5715,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     physicsEnabled = physicsEnabled || moduleLibraries.physics;
                     aiEnabled = aiEnabled || moduleLibraries.ai;
                     dataEnabled = dataEnabled || moduleLibraries.data;
+                    gitEnabled = gitEnabled || moduleLibraries.git;
+                    batchEnabled = batchEnabled || moduleLibraries.batch;
                     mathEnabled = mathEnabled || moduleLibraries.math;
                     binaryEnabled = binaryEnabled || moduleLibraries.binary;
                     regexEnabled = regexEnabled || moduleLibraries.regex;
@@ -5635,6 +5758,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(network)") { networkEnabled = true; appendOutput("TRG network library enabled.\r\n"); continue; }
                 if (library == "(ai)") { aiEnabled = true; appendOutput("TRG AI library enabled.\r\n"); continue; }
                 if (library == "(data)" || library == "(datascience)" || library == "(data_science)") { dataEnabled = true; appendOutput("TRG Data Science library enabled.\r\n"); continue; }
+                if (library == "(git)" || library == "(github)") { gitEnabled = true; appendOutput("TRG Git and GitHub library enabled.\r\n"); continue; }
+                if (library == "(batch)" || library == "(process)" || library == "(build)") { batchEnabled = true; appendOutput("TRG Batch and process library enabled.\r\n"); continue; }
                 if (library == "(math)") { mathEnabled = true; appendOutput("TRG math library enabled.\r\n"); continue; }
                 if (library == "(binary)") { binaryEnabled = true; appendOutput("TRG binary library enabled.\r\n"); continue; }
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
@@ -5658,6 +5783,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
+                    gitEnabled = batchEnabled = true;
                     styleEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
@@ -6088,6 +6214,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!output) { reportError(i + 1, "could not write JSON file", relative); continue; }
             output << content;
             continue;
+        }
+
+        if(cmd=="batch"){
+            if(!batchEnabled){reportError(i+1,"batch commands need use batch");continue;}
+            if(tokens.size()<2){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...] | cwd PATH | reset | env NAME RESULT");continue;}
+            std::string action=lower(tokens[1]);
+            if(action=="cwd"){if(tokens.size()!=3){reportError(i+1,"use batch cwd PATH");continue;}std::error_code ec;auto p=std::filesystem::absolute(std::filesystem::u8path(valueFor(tokens[2],variables)),ec).lexically_normal();if(ec||!std::filesystem::is_directory(p)){reportError(i+1,"batch working directory does not exist",tokens[2]);continue;}batchWorkingDirectory=p;variables["batch_directory"]=p.u8string();types["batch_directory"]="word";continue;}
+            if(action=="reset"){batchWorkingDirectory=projectRoot;variables["batch_directory"]=batchWorkingDirectory.u8string();types["batch_directory"]="word";continue;}
+            if(action=="env"){if(tokens.size()!=4||!validName(tokens[3])){reportError(i+1,"use batch env NAME RESULT");continue;}std::string key=valueFor(tokens[2],variables);const char*v=std::getenv(key.c_str());variables[tokens[3]]=v?v:"";types[tokens[3]]="word";continue;}
+            if(action=="run"){if(tokens.size()<3){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...]");continue;}std::vector<std::string>a;for(std::size_t p=2;p<tokens.size();++p)a.push_back(valueFor(tokens[p],variables));auto r=runTrgProcess(a,batchWorkingDirectory.empty()?projectRoot:batchWorkingDirectory);variables["batch_output"]=r.output;types["batch_output"]="word";variables["batch_exit_code"]=static_cast<double>(r.exitCode);types["batch_exit_code"]="num";if(!r.output.empty())appendOutput(r.output);if(!r.error.empty())appendOutput("ERROR "+r.error+"\r\n");if(r.exitCode!=0)appendOutput("Process exited with code "+std::to_string(r.exitCode)+".\r\n");continue;}
+            reportError(i+1,"unknown batch action",action);continue;
+        }
+        if(cmd=="git"){
+            if(!gitEnabled){reportError(i+1,"Git commands need use git");continue;}if(tokens.size()<2){reportError(i+1,"use git init|clone|status|add|commit|push|pull|fetch|branch|log|diff|remote|identity|auth|pr");continue;}
+            std::string action=lower(tokens[1]);std::vector<std::string>a;bool valid=true;auto v=[&](std::size_t p){return valueFor(tokens[p],variables);};
+            if(action=="init")a={"git","init"};
+            else if(action=="clone"){if(tokens.size()<3||tokens.size()>4)valid=false;else{a={"git","clone",v(2)};if(tokens.size()==4)a.push_back(v(3));}}
+            else if(action=="status")a={"git","status","--short","--branch"};
+            else if(action=="add"){if(tokens.size()!=3)valid=false;else a={"git","add",v(2)=="all"?"-A":v(2)};}
+            else if(action=="commit"){if(tokens.size()<3)valid=false;else{std::string msg;for(std::size_t p=2;p<tokens.size();++p){if(!msg.empty())msg+=' ';msg+=v(p);}a={"git","commit","-m",msg};}}
+            else if(action=="push"||action=="pull"){a={"git",action};if(tokens.size()>4)valid=false;else{if(tokens.size()>2)a.push_back(v(2));if(tokens.size()>3)a.push_back(v(3));}}
+            else if(action=="fetch"){if(tokens.size()>3)valid=false;a={"git","fetch"};if(tokens.size()==3)a.push_back(v(2));}
+            else if(action=="branch"){if(tokens.size()==2||(tokens.size()==3&&lower(tokens[2])=="list"))a={"git","branch","--list"};else if(tokens.size()==4&&lower(tokens[2])=="create")a={"git","branch",v(3)};else if(tokens.size()==4&&lower(tokens[2])=="switch")a={"git","switch",v(3)};else if(tokens.size()==4&&lower(tokens[2])=="delete")a={"git","branch","-d",v(3)};else valid=false;}
+            else if(action=="log"){if(tokens.size()>3)valid=false;a={"git","--no-pager","log","--oneline","--decorate"};if(tokens.size()==3)a.push_back("-"+v(2));}
+            else if(action=="diff"){if(tokens.size()>3)valid=false;a={"git","--no-pager","diff"};if(tokens.size()==3)a.push_back(v(2));}
+            else if(action=="remote"){if(tokens.size()==3&&lower(tokens[2])=="list")a={"git","remote","-v"};else if(tokens.size()==5&&lower(tokens[2])=="add")a={"git","remote","add",v(3),v(4)};else if(tokens.size()==4&&lower(tokens[2])=="remove")a={"git","remote","remove",v(3)};else valid=false;}
+            else if(action=="identity"){if(tokens.size()!=4)valid=false;else{auto first=runTrgProcess({"git","config","--local","user.name",v(2)},projectRoot);if(first.exitCode!=0){appendOutput(first.output);variables["git_exit_code"]=static_cast<double>(first.exitCode);types["git_exit_code"]="num";continue;}a={"git","config","--local","user.email",v(3)};}}
+            else if(action=="auth")a={"gh","auth","status"};
+            else if(action=="pr"){if(tokens.size()<3)valid=false;else{std::string sub=lower(tokens[2]);if(sub=="create"&&tokens.size()>=5&&tokens.size()<=6){a={"gh","pr","create","--title",v(3),"--body",v(4)};if(tokens.size()==6){a.push_back("--base");a.push_back(v(5));}}else if(sub=="list"&&tokens.size()==3)a={"gh","pr","list"};else if(sub=="view"&&tokens.size()==4)a={"gh","pr","view",v(3)};else if(sub=="merge"&&tokens.size()==4)a={"gh","pr","merge",v(3)};else valid=false;}}
+            else valid=false;
+            if(!valid){reportError(i+1,"invalid Git command arguments",action);continue;}auto r=runTrgProcess(a,projectRoot);variables["git_output"]=r.output;types["git_output"]="word";variables["git_exit_code"]=static_cast<double>(r.exitCode);types["git_exit_code"]="num";if(!r.output.empty())appendOutput(r.output);if(!r.error.empty())appendOutput("ERROR "+r.error+"\r\n");if(r.exitCode!=0)appendOutput("Git command exited with code "+std::to_string(r.exitCode)+".\r\n");continue;
         }
 
         if (cmd == "data") {
@@ -11104,6 +11261,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetWindowTextW(previewButton, L"Preview");
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
+    batchWorkingDirectory = projectRoot;
             uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
             collisionWatches.clear();
@@ -12622,6 +12780,9 @@ void executeProgram(const std::vector<std::string>& program) {
     trgDatabaseTables.clear();
     trgDatabasePath.clear();
     webEnabled = false;
+    gitEnabled = false;
+    batchEnabled = false;
+    batchWorkingDirectory.clear();
     collisionEnabled = false;
     physicsEnabled = false;
     physicsBodies.clear();
@@ -12687,6 +12848,8 @@ void executeProgram(const std::vector<std::string>& program) {
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
     dataEnabled = libraries.data;
+    gitEnabled = libraries.git;
+    batchEnabled = libraries.batch;
     mathEnabled = libraries.math;
     binaryEnabled = libraries.binary;
     regexEnabled = libraries.regex;
