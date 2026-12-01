@@ -2341,6 +2341,11 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
+        // TRG UI coordinates use a bottom-left origin. Android Canvas uses top-left.
+        private float screenTopPercent(double y, double objectHeight) {
+            return (float) (100.0 - y - objectHeight);
+        }
+
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
             if (selectedEditorName.isEmpty() || editor3D) return;
             JSONObject match = findJsonObject(state.optJSONArray("blocks"), selectedEditorName);
@@ -2351,8 +2356,9 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            buttonRect.set((float) (x * width / 100 - dp(3)), (float) (y * height / 100 - dp(3)),
-                    (float) ((x + w) * width / 100 + dp(3)), (float) ((y + h) * height / 100 + dp(3)));
+            float top = screenTopPercent(y, h) * height / 100f;
+            buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
+                    (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(2));
             paint.setColor(Color.rgb(224, 204, 255));
@@ -2433,9 +2439,12 @@ public final class MainActivity extends Activity {
                             Math.min(1f, (float) block.optDouble("opacity", 1.0)))), Color.red(blockColor),
                             Color.green(blockColor), Color.blue(blockColor)));
                     paint.setStyle(Paint.Style.FILL);
-                    buttonRect.set((float) (bx * width / 100), (float) (by * height / 100),
-                            (float) ((bx + block.optDouble("w")) * width / 100),
-                            (float) ((by + block.optDouble("h")) * height / 100));
+                    double blockWidth = block.optDouble("w");
+                    double blockHeight = block.optDouble("h");
+                    float blockTop = screenTopPercent(by, blockHeight) * height / 100f;
+                    buttonRect.set((float) (bx * width / 100), blockTop,
+                            (float) ((bx + blockWidth) * width / 100),
+                            blockTop + (float) (blockHeight * height / 100));
                     drawBlockShape(canvas, block, buttonRect);
                 }
             }
@@ -2469,7 +2478,8 @@ public final class MainActivity extends Activity {
                         drawHeight *= fit;
                     }
                     float left = spritePosition[0] * width / 100f;
-                    float top = spritePosition[1] * height / 100f;
+                    float top = screenTopPercent(spritePosition[1],
+                            drawHeight * 100f / Math.max(1f, height)) * height / 100f;
                     buttonRect.set(left, top, left + drawWidth, top + drawHeight);
                     paint.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f,
                             (float) sprite.optDouble("opacity", 1.0)))));
@@ -2482,9 +2492,12 @@ public final class MainActivity extends Activity {
                 Bitmap bitmap = pixelBufferBitmaps.get(pixelBuffer.optString("name"));
                 if (bitmap == null || bitmap.isRecycled()) continue;
                 float left = (float) (pixelBuffer.optDouble("x") * width / 100f);
-                float top = (float) (pixelBuffer.optDouble("y") * height / 100f);
-                float right = left + (float) (pixelBuffer.optDouble("w") * width / 100f);
-                float bottom = top + (float) (pixelBuffer.optDouble("h") * height / 100f);
+                float bufferWidth = (float) (pixelBuffer.optDouble("w") * width / 100f);
+                float bufferHeight = (float) (pixelBuffer.optDouble("h") * height / 100f);
+                float top = screenTopPercent(pixelBuffer.optDouble("y"),
+                        pixelBuffer.optDouble("h")) * height / 100f;
+                float right = left + bufferWidth;
+                float bottom = top + bufferHeight;
                 buttonRect.set(left, top, right, bottom);
                 paint.setAlpha(255);
                 paint.setFilterBitmap(false);
@@ -2507,7 +2520,7 @@ public final class MainActivity extends Activity {
                 float[] textPosition = animatedPosition(text.optString("name"),
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
                 float textX = textPosition[0] * width / 100;
-                float textY = textPosition[1] * height / 100;
+                float textY = (float) ((100.0 - textPosition[1]) * height / 100.0);
                 float availableTextWidth = paint.getTextAlign() == Paint.Align.RIGHT
                         ? textX : paint.getTextAlign() == Paint.Align.CENTER
                         ? 2f * Math.min(textX, width - textX) : width - textX;
@@ -2528,9 +2541,9 @@ public final class MainActivity extends Activity {
                     float[] buttonPosition = animatedPosition(button.optString("name"),
                             (float) button.optDouble("x"), (float) button.optDouble("y"), elapsed, animations);
                     float left = buttonPosition[0] * width / 100;
-                    float top = buttonPosition[1] * height / 100;
+                    float top = screenTopPercent(buttonPosition[1], button.optDouble("h")) * height / 100;
                     float right = (buttonPosition[0] + (float) button.optDouble("w")) * width / 100;
-                    float bottom = (buttonPosition[1] + (float) button.optDouble("h")) * height / 100;
+                    float bottom = top + (float) button.optDouble("h") * height / 100;
                     int buttonColor = parseColor(button.optString("color", "#7043BE"));
                     paint.setColor(Color.argb(Math.round(255 * Math.max(0f, Math.min(1f,
                             (float) button.optDouble("opacity", 1.0)))), Color.red(buttonColor),
@@ -2589,12 +2602,12 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_tap", "press");
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
                 return true;
             }
             if (event.getAction() == MotionEvent.ACTION_MOVE) {
                 nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
                 if (swipeDetected) return true;
                 float deltaX = event.getX() - touchStartX;
                 float deltaY = event.getY() - touchStartY;
@@ -2610,7 +2623,7 @@ public final class MainActivity extends Activity {
             }
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
                     JSONArray toolbarButtons = state.optJSONArray("buttons");
@@ -2661,7 +2674,7 @@ public final class MainActivity extends Activity {
             }
             if (event.getAction() == MotionEvent.ACTION_CANCEL) {
                 nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
                 touchSequence++;
                 nativeSetMobileInput("mobile_hold", "released");
                 nativeSetMobileInput("mobile_tap", "released");
@@ -2674,7 +2687,7 @@ public final class MainActivity extends Activity {
         private EditorHit hitEditorObject(float px, float py) {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
-            float y = py * 100f / getHeight();
+            float y = 100f - py * 100f / getHeight();
             if (y < 13 || y > 48) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
@@ -2793,7 +2806,7 @@ public final class MainActivity extends Activity {
                     if (editor2D) {
                         String result = nativeTransformEditorObject("2d", selectedEditorName,
                                 dx * 100f / Math.max(1, getWidth()),
-                                dy * 100f / Math.max(1, getHeight()), 0);
+                                -dy * 100f / Math.max(1, getHeight()), 0);
                         applyEditorTransform(result);
                     } else if (editor3D) {
                         float unit = 1f / Math.max(1f, Math.min(getWidth(), getHeight()) * 0.115f * cameraZoom);
@@ -3000,9 +3013,9 @@ public final class MainActivity extends Activity {
                 JSONObject button = buttons.optJSONObject(i);
                 if (button == null || !button.optBoolean("visible", true)) continue;
                 float left = (float) (button.optDouble("x") * getWidth() / 100);
-                float top = (float) (button.optDouble("y") * getHeight() / 100);
+                float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
                 float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
-                float bottom = (float) ((button.optDouble("y") + button.optDouble("h")) * getHeight() / 100);
+                float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
                 if (x >= left && x <= right && y >= top && y <= bottom) return button.optInt("index", i);
             }
             return -1;
