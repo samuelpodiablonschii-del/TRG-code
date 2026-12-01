@@ -91,7 +91,7 @@ group gameplay visible false (
     watch_collision ball freeze_pad frozen_hit
 
     button name restart label "RESTART" x 72 y 86 w 25 h 9 color #426F83 radius 2.2 font mono text_size 0.5 (
-        physics position ball 72 85
+        physics position ball 72 10
         physics reset ball
         game_over = false
         say "Drag from the ball and release to launch."
