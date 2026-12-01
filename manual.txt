@@ -113,6 +113,7 @@
 //   bit
 //   query
 //   sql
+//   data
 //   database
 //   db
 //   table
@@ -438,21 +439,21 @@
 // Use / between a quoted label and a variable when you want a visible gap.
 // Example: say "Player:" / player
 // Without /, adjacent items are joined directly: say "Player:" player
-// ask displays a prompt and stores the user's response in a variable.
-// Two prompt forms are supported:
-// 1. Quoted prompt followed by destination: ask "Enter a score:" score
-// 2. Word-based prompt: ask variable / variable1 test
-// In the word-based form, every word after ask except the FINAL word forms
-// the prompt. The final word is the destination variable. No quotes are needed.
+// ask reads user input and stores the response in a destination variable.
+// Preferred word-based form: every item after ask except the FINAL item builds
+// the prompt; the final item is the destination variable.
 // Example:
-// word variable = variable
-// word variable1 = variable1
+// word variable = "variable"
+// word variable1 = "variable1"
 // ask variable / variable1 test
 // say "Your answer:" / test
-// A conventional quoted prompt also works:
-// num score = 0
+// The prompt is built from variable, /, and variable1. The final token test
+// is not displayed as part of the prompt: it receives the user's response.
+// If the user types hello, test receives hello.
+// The interpreter also retains the quoted compatibility form:
 // ask "Enter a score:" score
-// say "Recorded score:" / score
+// Teach the final-token rule clearly for word-based prompts; do not mistake
+// the final destination token for part of the prompt.
 //
 // 4. EXPRESSIONS AND ASSIGNMENT
 // Use set NAME = EXPRESSION or the shorter NAME = EXPRESSION form.
@@ -603,12 +604,20 @@
 // A command listed in the dictionary may be platform-specific or permission-gated.
 //
 // 16. DATA SCIENCE AND CSV DATASETS
-// Enable the data library with: add (data)
-// A dataset is a named table with a header row, named columns, and text cells.
-// CSV paths are restricted to the current project folder.
-// Example workflow:
+// Enable the library before using its commands:
 // add (data)
-// data load "students.csv" students
+//
+// A dataset is a named table. Its first CSV row supplies the column names;
+// following CSV rows become records. Cells are currently stored as text, with
+// numeric conversion performed by statistical and sorting operations.
+// File paths must stay inside the current TRG project folder.
+//
+// BASIC WORKFLOW
+// The following example uses the repository regression-test CSV:
+// tests/students.csv
+//
+// add (data)
+// data load "tests/students.csv" students
 // data rows students row_count
 // data columns students column_count
 // data mean students score average_score
@@ -621,46 +630,75 @@
 // data join students students grade grade joined_students
 // data show high_scores
 // data head high_scores 5
-// data save high_scores "high-scores.csv"
+// data save high_scores "tests/high-scores-output.csv"
 //
-// Commands:
-// - data load FILE DATASET loads a CSV file with a header row.
-// - data save DATASET FILE exports a dataset as CSV.
-// - data show DATASET displays up to 20 rows; data head DATASET ROW_COUNT sets a limit.
-// - data rows DATASET RESULT and data columns DATASET RESULT return counts.
-// - data sum|mean|average|median|std|min|max DATASET COLUMN RESULT calculates a statistic.
-//   Empty cells are skipped; std is population standard deviation.
-// - data filter DATASET COLUMN OP VALUE RESULT creates a separate filtered dataset.
-//   Operators: ==, !=, >, >=, <, <=, and contains.
-// - data sort DATASET COLUMN ascending|descending sorts the named dataset in place.
-//   It compares numeric values numerically when both cells are numeric; otherwise it sorts text.
-// - data unique DATASET COLUMN RESULT stores sorted unique values joined with semicolons.
-// - data group DATASET COLUMN RESULT creates a category-count dataset.
-// - data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
-//   It keeps the left columns, omits the duplicate right join key, and adds _right
-//   to colliding right-side column names.
-// - data drop DATASET COLUMN removes a column.
-// - data rename DATASET OLD_COLUMN NEW_COLUMN renames a column.
+// For the included students.csv sample, the table has 5 rows and 3 columns.
+// The score mean is 84.2, the median is 85, and the population standard
+// deviation is approximately 11.57. Filtering score >= 80 returns Ava, Cara,
+// and Eli (3 rows). The grade counts are A=2, B=1, C=1, D=1.
 //
-// Current limitations: cells are stored as text, unique values are returned as a
-// semicolon-joined word, and CSV input is line-based (multiline quoted fields are
-// not supported). Pivot tables, plotting, vectorized expressions, and matrix
-// operations are not part of this current data library implementation.
+// COMMAND REFERENCE
+// - data load FILE DATASET
+//   Reads a CSV file with a header row and stores it as DATASET.
+// - data save DATASET FILE
+//   Writes the dataset to a project-local CSV file.
+// - data show DATASET
+//   Displays up to 20 rows. Use data head DATASET ROW_COUNT to choose a limit.
+// - data rows DATASET RESULT
+//   Stores the number of records in RESULT.
+// - data columns DATASET RESULT
+//   Stores the number of columns in RESULT.
+// - data sum|mean|average|median|std|min|max DATASET COLUMN RESULT
+//   Calculates a numeric statistic. Empty cells are skipped. std is population
+//   standard deviation (divide by N, not N-1).
+// - data filter DATASET COLUMN OP VALUE RESULT
+//   Creates a separate dataset containing rows that match OP and VALUE.
+//   Supported operators: ==, !=, >, >=, <, <=, and contains.
+// - data sort DATASET COLUMN ascending|descending
+//   Sorts the named dataset in place. If the compared values are numeric, they
+//   are sorted numerically; otherwise they are sorted as text.
+// - data unique DATASET COLUMN RESULT
+//   Stores sorted unique values as one semicolon-separated word.
+// - data group DATASET COLUMN RESULT
+//   Creates a new two-column dataset containing each category and its count.
+//   The output columns are the selected category column and count.
+// - data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT
+//   Performs an inner join: only matching key values are kept. Left columns are
+//   retained, the duplicate right join-key column is omitted, and colliding
+//   right-side column names receive the suffix _right.
+// - data drop DATASET COLUMN
+//   Removes a column from the named dataset in place.
+// - data rename DATASET OLD_COLUMN NEW_COLUMN
+//   Renames a column in place. The old column must exist and the new name must
+//   not already be used.
 //
-// 17. ERROR HANDLING AND TESTING
+// DATASET BEHAVIOUR AND LIMITATIONS
+// - load, filter, group, and join create or populate a named dataset.
+// - sort, drop, and rename modify the named dataset in place.
+// - Statistical commands ignore empty cells. Numeric values are parsed when
+//   needed; data cells are not yet stored as strongly typed numeric objects.
+// - CSV input is currently line-based. Quoted fields spanning multiple lines
+//   are not supported.
+// - unique returns a semicolon-separated word rather than a list value.
+// - This library does not currently provide plotting, pivot tables, a general
+//   DataFrame expression engine, SQL interoperability, or accelerated matrices.
+//
+//// 17. ERROR HANDLING AND TESTING
 // try ( ... ) catch error ( ... ) handles supported runtime errors.
 // assert and assert_equal check program expectations.
 // test and debug provide testing/diagnostic facilities.
 // Runtime errors report the source line and, where available, a function call chain.
 //
-// 17. IMPORTANT SYNTAX RULES
+// 18. IMPORTANT SYNTAX RULES
 // - Use num/word/toggle/color/code declarations rather than var/let by default.
 // - say always uses speech marks around literal text.
 // - word values do not need speech marks for ordinary values such as Samuel.
 // - use quotes when a text literal needs leading/trailing spaces or embedded spaces.
 // - use parentheses for every block.
 // - use = for assignment; use comparison operators in conditions.
-// - Enable libraries with use LIBRARY before calling their commands.
+// - Enable libraries with use LIBRARY (or the documented add (LIBRARY) form).
+// - In word-based ask prompts, the final token is the response destination;
+//   all preceding items after ask form the prompt.
 // - Do not assume platform commands exist on every runtime.
 //
 // ============================================================================
