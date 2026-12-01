@@ -269,12 +269,24 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
     androidOutput.clear();
     androidStopRequested.store(false);
+
+    // Built-in Studio screens are standalone UI documents. Do not merge the
+    // currently open project/editor file into them: doing so can leave the
+    // editor toolbar visible underneath or inside the workspace-menu preview.
+    const std::string sourceText = fromJavaString(env, source);
+    const bool isolatedStudioMenu =
+        sourceText.find("TRG Studio — redesigned workspace menu") != std::string::npos;
+    const std::filesystem::path previousSourcePath = currentSourcePath;
+    if (isolatedStudioMenu) currentSourcePath.clear();
+
     try {
-        std::istringstream input(fromJavaString(env, source));
+        std::istringstream input(sourceText);
         executeProgram(readProgram(input));
     } catch (const std::exception& error) {
         appendOutput(std::string("ERROR: ") + error.what() + "\n");
     }
+
+    if (isolatedStudioMenu) currentSourcePath = previousSourcePath;
     return toJavaString(env, serializeState());
 }
 
