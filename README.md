@@ -1048,3 +1048,12 @@ The `add (data)` library also supports `data group DATASET COLUMN RESULT` for ca
 ### Input prompts
 
 `ask PROMPT_WORDS... DESTINATION_VARIABLE` treats every word after `ask` except the final word as the prompt. The final word receives the user's response. Example: `ask variable / variable1 test`.
+
+
+## Git and GitHub automation
+
+Enable use git in a TRG program to run real Git operations in the project directory: init, clone, status, stage, commit, push, pull, fetch, branches, logs, diffs, and remotes. Pull-request commands use the GitHub CLI (gh), which must be installed and authenticated separately (gh auth login). TRG does not collect or store GitHub passwords or tokens. See the Git and GitHub library section in manual.txt for the full command list.
+
+## Batch-style build automation
+
+Enable use batch to launch native programs without writing .bat syntax or echo commands. For example, TRG can invoke MinGW, Gradle, CMake, or an existing Windows .bat/.cmd script. Output is captured in batch_output, and batch_exit_code can be checked with normal TRG if blocks. batch cwd selects a working directory and batch reset returns to the project directory. Child processes run with the current user's permissions. Windows batch scripts are Windows-only; other targets use their native process APIs and installed tools.
