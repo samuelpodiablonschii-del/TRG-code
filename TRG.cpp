@@ -12009,7 +12009,7 @@ void executeProgram(const std::vector<std::string>& program) {
     webEnabled = false;
     gitEnabled = false;
     batchEnabled = false;
-    batchWorkingDirectory.clear();
+    batchWorkingDirectory = projectRoot;
     collisionEnabled = false;
     physicsEnabled = false;
     physicsBodies.clear();
