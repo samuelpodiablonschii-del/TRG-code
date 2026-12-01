@@ -336,13 +336,13 @@ public final class MainActivity extends Activity {
         LinearLayout editorPrimaryBar = new LinearLayout(this);
         editorPrimaryBar.setOrientation(LinearLayout.HORIZONTAL);
         editorPrimaryBar.setGravity(Gravity.CENTER);
-        editorPrimaryBar.setPadding(dp(8), dp(7), dp(8), dp(7));
+        editorPrimaryBar.setPadding(dp(8), dp(4), dp(8), dp(4));
         editorPrimaryBar.setBackgroundColor(Color.rgb(15, 11, 26));
         addEditorPrimaryAction(editorPrimaryBar, "MENU", Color.rgb(48, 34, 68),
                 () -> showStudioMenu(preview), 1f);
         addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
                 this::runSource, 1f);
-        editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(78)));
+        editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(54)));
 
         // File actions remain available in a smaller secondary toolbar.
         LinearLayout editorToolbar = new LinearLayout(this);
@@ -1006,7 +1006,7 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         button.setBackgroundColor(background);
         button.setOnClickListener(view -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(64), weight);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), weight);
         params.setMargins(dp(4), 0, dp(4), 0);
         parent.addView(button, params);
     }
@@ -1168,45 +1168,36 @@ public final class MainActivity extends Activity {
             showCodeScreen();
         });
 
-        LinearLayout fullScreen = new LinearLayout(this);
-        fullScreen.setOrientation(LinearLayout.VERTICAL);
+        // The program owns every pixel in fullscreen preview: no Studio chrome or controls.
+        FrameLayout fullScreen = new FrameLayout(this);
         fullScreen.setBackgroundColor(Color.rgb(15, 11, 26));
-
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER);
-        topBar.setPadding(dp(8), dp(8), dp(8), dp(8));
-        topBar.setBackgroundColor(Color.rgb(15, 11, 26));
-
-        TextView menuButton = new TextView(this);
-        menuButton.setTypeface(fixedUiFontBold);
-        menuButton.setText("MENU");
-        menuButton.setTextColor(Color.WHITE);
-        menuButton.setTextSize(21);
-        menuButton.setGravity(Gravity.CENTER);
-        menuButton.setBackgroundColor(Color.rgb(48, 34, 68));
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(0, dp(64), 1f);
-        menuParams.setMargins(0, 0, dp(6), 0);
-        topBar.addView(menuButton, menuParams);
-        menuButton.setOnClickListener(view -> showStudioMenu(menuButton));
-
-        TextView runButton = new TextView(this);
-        runButton.setTypeface(fixedUiFontBold);
-        runButton.setText("RUN");
-        runButton.setTextColor(Color.WHITE);
-        runButton.setTextSize(21);
-        runButton.setGravity(Gravity.CENTER);
-        runButton.setBackgroundColor(Color.rgb(104, 70, 170));
-        LinearLayout.LayoutParams runParams = new LinearLayout.LayoutParams(0, dp(64), 1f);
-        runParams.setMargins(dp(6), 0, 0, 0);
-        topBar.addView(runButton, runParams);
-        runButton.setOnClickListener(view -> runPreviewProgram());
-
-        fullScreen.addView(topBar, new LinearLayout.LayoutParams(-1, dp(80)));
-        fullScreen.addView(programPreview, new LinearLayout.LayoutParams(-1, 0, 1f));
+        fullScreen.addView(programPreview, new FrameLayout.LayoutParams(-1, -1));
         dialog.setContentView(fullScreen);
         dialog.show();
         makeImmersive(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(-1, -1);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                dialog.getWindow().setDecorFitsSystemWindows(false);
+                android.view.WindowInsetsController controller =
+                        dialog.getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.hide(android.view.WindowInsets.Type.statusBars()
+                            | android.view.WindowInsets.Type.navigationBars()
+                            | android.view.WindowInsets.Type.captionBar());
+                    controller.setSystemBarsBehavior(
+                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+            } else {
+                dialog.getWindow().getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+        }
     }
 
     private void displayTrgMedia(String action) {
