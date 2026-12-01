@@ -10985,7 +10985,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
         uiVariables["pointer_x"] = mouseX * 100.0 / canvasWidth + viewportX;
-        uiVariables["pointer_y"] = (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        uiVariables["pointer_y"] = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
         uiTypes["pointer_x"] = "num";
@@ -11006,12 +11006,13 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (!button->visible || !uiGroupIsVisible(button->group)) continue;
             const double buttonX = button->x - viewportX;
             const double buttonY = button->y - viewportY;
+            const double buttonTop = 100.0 - buttonY - button->height;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + buttonTop * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button->width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button->height) * canvasHeight / 100.0)
+                    (buttonTop + button->height) * canvasHeight / 100.0)
             };
             if (PtInRect(&area, POINT{mouseX, mouseY})) {
                 clearDesktopOutput();
@@ -11214,9 +11215,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             double by = position.second - viewportY;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + by * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - by - block->height) * canvasHeight / 100.0),
                 static_cast<LONG>((bx + block->width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (by + block->height) * canvasHeight / 100.0)
+                static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
             };
             if (block->glowIntensity > 0 && !block->glowColor.empty()) {
                 unsigned gr = 0, gg = 0, gb = 0;
@@ -11315,7 +11316,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 double py = p.y - viewportY;
                 Gdiplus::RectF rect(
                     static_cast<Gdiplus::REAL>(px * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + py * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - py - p.size) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasHeight / 100.0));
                 graphics.FillEllipse(&brush, rect);
@@ -11351,7 +11352,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + sprite.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -11373,7 +11375,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + pixelBuffer.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
                 graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
@@ -11638,10 +11641,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const double buttonY = button.y - viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button.width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button.height) * canvasHeight / 100.0)
+                    (100.0 - buttonY) * canvasHeight / 100.0)
             };
             unsigned red = 0, green = 0, blue = 0;
             parseColor(button.color, red, green, blue);
@@ -11681,7 +11684,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const std::wstring value = wideFromUtf8(text.value);
             const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + text.y * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(dc, previousFont);
