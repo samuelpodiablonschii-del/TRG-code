@@ -387,6 +387,7 @@ public final class MainActivity extends Activity {
         editor.setTextSize(editorFontSize);
         editor.setTypeface(fixedUiFont);
         editor.setMaxLines(Integer.MAX_VALUE);
+        editor.setHorizontallyScrolling(false);
         editor.setIncludeFontPadding(false);
         // Treat TRG source as code, never prose: disable keyboard corrections and suggestions.
         // Use a normal text keyboard. Password/no-personal-learning flags force
@@ -462,7 +463,7 @@ public final class MainActivity extends Activity {
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
                 scheduleWorkspaceSave();
-                updateLineNumbers(value);
+                editor.post(() -> updateLineNumbers(editor.getText()));
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
             }
 
@@ -470,7 +471,10 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        updateLineNumbers(editor.getText());
+        editor.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                          oldLeft, oldTop, oldRight, oldBottom) ->
+                updateLineNumbers(editor.getText()));
+        editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
     }
@@ -1320,16 +1324,39 @@ public final class MainActivity extends Activity {
     }
 
     private void updateLineNumbers(CharSequence source) {
-        if (lineNumbers == null) return;
-        int lines = 1;
-        for (int i = 0; i < source.length(); i++) {
-            if (source.charAt(i) == '\n') lines++;
+        if (lineNumbers == null || source == null) return;
+        android.text.Layout editorLayout = editor == null ? null : editor.getLayout();
+        StringBuilder numbers = new StringBuilder(Math.max(8, source.length() / 8));
+        if (editorLayout != null && editorLayout.getLineCount() > 0) {
+            // Mirror every visual row in the editor. Soft-wrapped continuation
+            // rows deliberately stay blank; only a real newline advances the
+            // source line number, like a desktop IDE gutter.
+            int sourceLineNumber = 1;
+            for (int visualLine = 0; visualLine < editorLayout.getLineCount(); visualLine++) {
+                if (visualLine > 0) numbers.append('\n');
+                int lineStart = editorLayout.getLineStart(visualLine);
+                boolean startsNewSourceLine = visualLine == 0 || lineStart == 0
+                        || (lineStart > 0 && source.charAt(Math.min(lineStart - 1,
+                                source.length() - 1)) == '\n');
+                if (startsNewSourceLine) {
+                    if (visualLine > 0) sourceLineNumber++;
+                    numbers.append(sourceLineNumber);
+                }
+            }
+        } else {
+            int sourceLineNumber = 1;
+            for (int i = 0; i < source.length(); i++) {
+                if (i > 0 && source.charAt(i - 1) == '\n') numbers.append('\n');
+                if (i == 0 || source.charAt(i - 1) == '\n') {
+                    if (i > 0) sourceLineNumber++;
+                    numbers.append(sourceLineNumber);
+                }
+            }
+            if (source.length() == 0 || source.charAt(source.length() - 1) != '\n') {
+                // The fallback is replaced with the measured visual gutter after layout.
+            }
         }
-        StringBuilder numbers = new StringBuilder(lines * 3);
-        for (int i = 1; i <= lines; i++) {
-            if (i > 1) numbers.append('\n');
-            numbers.append(i);
-        }
+        if (numbers.length() == 0) numbers.append('1');
         lineNumbers.setText(numbers);
     }
 
