@@ -6,7 +6,7 @@
 // Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
 // Edit an existing file: ./trg-linux edit path/to/file.trg.
 // Studio includes a native SDL2 source editor, syntax colouring, line numbers,
-// keyboard editing, clipboard, undo, open/save, output panel, F5 run, and a 2D Scene editor.
+// keyboard editing, clipboard, undo/redo, open/save/save-as, output panel, F5 run, and a 2D Scene editor.
 // The running program opens its own preview window; close it to return to Studio.
 // Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
 // pointer input, repeating tasks, physics updates, and resizable windows.
