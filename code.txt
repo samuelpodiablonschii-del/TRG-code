@@ -35,6 +35,15 @@
 #include <array>
 #include <deque>
 #include <regex>
+#include <cerrno>
+#ifndef _WIN32
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+#ifdef __linux__
+#include <sys/utsname.h>
+#endif
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -45,6 +54,10 @@
 #include <oleacc.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "oleacc.lib")
 #endif
 
 // The current runtime exposes Bluetooth extension declarations but does not
@@ -802,8 +815,12 @@ std::vector<Particle> particles;
 double viewportX = 0;
 double viewportY = 0;
 bool networkEnabled = false;
+bool gitEnabled = false;
+bool batchEnabled = false;
+std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
 bool windowsEnabled = false;
+bool linuxEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
 bool androidEnabled = false;
@@ -3337,12 +3354,15 @@ struct LibraryState {
     bool network = false;
     bool ai = false;
     bool data = false;
+    bool git = false;
+    bool batch = false;
     bool math = false;
     bool binary = false;
     bool regex = false;
     bool compression = false;
     bool powershell = false;
     bool windows = false;
+    bool linux = false;
     bool raspberry = false;
     bool accessibility = false;
     bool time = false;
@@ -3465,8 +3485,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.data = true;
+            libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
+            libraries.linux = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
             libraries.physics = true;
@@ -3484,19 +3506,23 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
+            // Loading UI commands alone does not make a graphical app.
+            // The final mode is selected only when an actual UI display command exists.
             libraries.ui = true;
-            libraries.standaloneUi = true;
         }
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
         else if (name == "ai") libraries.ai = true;
         else if (name == "data" || name == "datascience" || name == "data_science") libraries.data = true;
+        else if (name == "git" || name == "github") libraries.git = true;
+        else if (name == "batch" || name == "process" || name == "build") libraries.batch = true;
         else if (name == "math") libraries.math = true;
         else if (name == "binary") libraries.binary = true;
         else if (name == "regex") libraries.regex = true;
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
         else if (name == "windows") libraries.windows = true;
+        else if (name == "linux") libraries.linux = true;
         else if (name == "raspberry") libraries.raspberry = true;
         else if (name == "accessibility") libraries.accessibility = true;
         else if (name == "time") libraries.time = true;
@@ -3830,6 +3856,43 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     trgDatabaseTables = std::move(loaded);
     trgDatabasePath = path;
     return true;
+}
+
+struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
+#ifdef _WIN32
+std::wstring trgWide(const std::string& value) {
+    if(value.empty())return {};
+    int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
+    if(n<=0)return std::wstring(value.begin(),value.end());
+    std::wstring out(static_cast<std::size_t>(n),L'\0');
+    MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
+}
+std::wstring trgQuoteWindowsArgument(const std::wstring& value) {
+    std::wstring out=L"\"";unsigned slashes=0;
+    for(wchar_t ch:value){if(ch==L'\\'){++slashes;continue;}if(ch==L'"'){out.append(slashes*2+1,L'\\');out+=L'"';}else{out.append(slashes,L'\\');out+=ch;}slashes=0;}
+    out.append(slashes*2,L'\\');out+=L'"';return out;
+}
+#endif
+TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::filesystem::path& cwd){
+    TrgProcessResult r;if(args.empty()||args.front().empty()){r.error="no executable was supplied";return r;}
+#ifdef _WIN32
+    SECURITY_ATTRIBUTES sa{};sa.nLength=sizeof(sa);sa.bInheritHandle=TRUE;HANDLE rd=nullptr,wr=nullptr;
+    if(!CreatePipe(&rd,&wr,&sa,0)){r.error="could not create process output pipe";return r;}SetHandleInformation(rd,HANDLE_FLAG_INHERIT,0);
+    STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdOutput=wr;si.hStdError=wr;si.hStdInput=GetStdHandle(STD_INPUT_HANDLE);
+    PROCESS_INFORMATION pi{};std::string ext=lower(std::filesystem::u8path(args[0]).extension().u8string());bool bat=ext==".bat"||ext==".cmd";std::wstring cmd;
+    if(bat){std::wstring inner;for(auto&a:args){if(!inner.empty())inner+=L" ";inner+=trgQuoteWindowsArgument(trgWide(a));}cmd=L"cmd.exe /d /s /c \""+inner+L"\"";}
+    else for(auto&a:args){if(!cmd.empty())cmd+=L" ";cmd+=trgQuoteWindowsArgument(trgWide(a));}
+    std::vector<wchar_t> mutableCmd(cmd.begin(),cmd.end());mutableCmd.push_back(L'\0');std::wstring exe=trgWide(args[0]),dir=cwd.empty()?L"":cwd.wstring();
+    BOOL ok=CreateProcessW(bat?nullptr:exe.c_str(),mutableCmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,dir.empty()?nullptr:dir.c_str(),&si,&pi);CloseHandle(wr);
+    if(!ok){DWORD e=GetLastError();CloseHandle(rd);r.error="could not start "+args[0]+" (Windows error "+std::to_string(e)+")";return r;}
+    char buf[4096];DWORD n=0;while(ReadFile(rd,buf,sizeof(buf),&n,nullptr)&&n)r.output.append(buf,buf+n);CloseHandle(rd);WaitForSingleObject(pi.hProcess,INFINITE);DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);r.exitCode=static_cast<int>(code);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+#else
+    int fds[2];if(pipe(fds)!=0){r.error="could not create process output pipe";return r;}pid_t pid=fork();
+    if(pid<0){close(fds[0]);close(fds[1]);r.error="could not create child process";return r;}
+    if(pid==0){close(fds[0]);dup2(fds[1],STDOUT_FILENO);dup2(fds[1],STDERR_FILENO);close(fds[1]);if(!cwd.empty()&&chdir(cwd.c_str())!=0)_exit(126);std::vector<char*> av;for(const auto&a:args)av.push_back(const_cast<char*>(a.c_str()));av.push_back(nullptr);execvp(av[0],av.data());_exit(127);}
+    close(fds[1]);char buf[4096];ssize_t n=0;while((n=read(fds[0],buf,sizeof(buf)))>0)r.output.append(buf,static_cast<std::size_t>(n));close(fds[0]);int status=0;pid_t waited=0;do{waited=waitpid(pid,&status,0);}while(waited<0&&errno==EINTR);if(waited<0){r.error="could not collect child process status";return r;}r.exitCode=WIFEXITED(status)?WEXITSTATUS(status):(WIFSIGNALED(status)?128+WTERMSIG(status):1);
+#endif
+    return r;
 }
 
 void executeBlock(const std::vector<std::string>& program, std::size_t begin, std::size_t end,
@@ -4842,11 +4905,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 physicsEnabled = physicsEnabled || connectedLibraries.physics;
                 aiEnabled = aiEnabled || connectedLibraries.ai;
                 dataEnabled = dataEnabled || connectedLibraries.data;
+                gitEnabled = gitEnabled || connectedLibraries.git;
+                batchEnabled = batchEnabled || connectedLibraries.batch;
                 mathEnabled = mathEnabled || connectedLibraries.math;
             binaryEnabled = binaryEnabled || connectedLibraries.binary;
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
+                linuxEnabled = linuxEnabled || connectedLibraries.linux;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
                 timeEnabled = timeEnabled || connectedLibraries.time;
@@ -4889,11 +4955,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     physicsEnabled = physicsEnabled || moduleLibraries.physics;
                     aiEnabled = aiEnabled || moduleLibraries.ai;
                     dataEnabled = dataEnabled || moduleLibraries.data;
+                    gitEnabled = gitEnabled || moduleLibraries.git;
+                    batchEnabled = batchEnabled || moduleLibraries.batch;
                     mathEnabled = mathEnabled || moduleLibraries.math;
                     binaryEnabled = binaryEnabled || moduleLibraries.binary;
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+                    linuxEnabled = linuxEnabled || moduleLibraries.linux;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
                     timeEnabled = timeEnabled || moduleLibraries.time;
@@ -4930,11 +4999,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(network)") { networkEnabled = true; appendOutput("TRG network library enabled.\r\n"); continue; }
                 if (library == "(ai)") { aiEnabled = true; appendOutput("TRG AI library enabled.\r\n"); continue; }
                 if (library == "(data)" || library == "(datascience)" || library == "(data_science)") { dataEnabled = true; appendOutput("TRG Data Science library enabled.\r\n"); continue; }
+                if (library == "(git)" || library == "(github)") { gitEnabled = true; appendOutput("TRG Git and GitHub library enabled.\r\n"); continue; }
+                if (library == "(batch)" || library == "(process)" || library == "(build)") { batchEnabled = true; appendOutput("TRG Batch and process library enabled.\r\n"); continue; }
                 if (library == "(math)") { mathEnabled = true; appendOutput("TRG math library enabled.\r\n"); continue; }
                 if (library == "(binary)") { binaryEnabled = true; appendOutput("TRG binary library enabled.\r\n"); continue; }
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
+                if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
                 if (library == "(time)") { timeEnabled = true; appendOutput("TRG time library enabled.\r\n"); continue; }
@@ -4951,8 +5023,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
+                    linuxEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
+                    gitEnabled = batchEnabled = true;
                     styleEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
@@ -5383,6 +5457,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!output) { reportError(i + 1, "could not write JSON file", relative); continue; }
             output << content;
             continue;
+        }
+
+        if(cmd=="batch"){
+            if(!batchEnabled){reportError(i+1,"batch commands need use batch");continue;}
+            if(tokens.size()<2){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...] | cwd PATH | reset | env NAME RESULT");continue;}
+            std::string action=lower(tokens[1]);
+            if(action=="cwd"){if(tokens.size()!=3){reportError(i+1,"use batch cwd PATH");continue;}std::error_code ec;auto requested=std::filesystem::u8path(valueFor(tokens[2],variables));if(requested.is_relative())requested=projectRoot/requested;auto p=std::filesystem::absolute(requested,ec).lexically_normal();if(ec||!std::filesystem::is_directory(p)){reportError(i+1,"batch working directory does not exist",tokens[2]);continue;}batchWorkingDirectory=p;variables["batch_directory"]=p.u8string();types["batch_directory"]="word";continue;}
+            if(action=="reset"){batchWorkingDirectory=projectRoot;variables["batch_directory"]=batchWorkingDirectory.u8string();types["batch_directory"]="word";continue;}
+            if(action=="env"){if(tokens.size()!=4||!validName(tokens[3])){reportError(i+1,"use batch env NAME RESULT");continue;}std::string key=valueFor(tokens[2],variables);const char*v=std::getenv(key.c_str());variables[tokens[3]]=v?v:"";types[tokens[3]]="word";continue;}
+            if(action=="run"){if(tokens.size()<3){reportError(i+1,"use batch run PROGRAM [ARGUMENTS...]");continue;}std::vector<std::string>a;for(std::size_t p=2;p<tokens.size();++p)a.push_back(valueFor(tokens[p],variables));auto r=runTrgProcess(a,batchWorkingDirectory.empty()?projectRoot:batchWorkingDirectory);variables["batch_output"]=r.output;types["batch_output"]="word";variables["batch_exit_code"]=static_cast<double>(r.exitCode);types["batch_exit_code"]="num";if(!r.output.empty())appendOutput(r.output);if(!r.error.empty())appendOutput("ERROR "+r.error+"\r\n");if(r.exitCode!=0)appendOutput("Process exited with code "+std::to_string(r.exitCode)+".\r\n");continue;}
+            reportError(i+1,"unknown batch action",action);continue;
+        }
+        if(cmd=="git"){
+            if(!gitEnabled){reportError(i+1,"Git commands need use git");continue;}if(tokens.size()<2){reportError(i+1,"use git init|clone|status|add|commit|push|pull|fetch|branch|log|diff|remote|identity|auth|pr");continue;}
+            std::string action=lower(tokens[1]);std::vector<std::string>a;bool valid=true;auto v=[&](std::size_t p){return valueFor(tokens[p],variables);};
+            if(action=="init")a={"git","init"};
+            else if(action=="clone"){if(tokens.size()<3||tokens.size()>4)valid=false;else{a={"git","clone",v(2)};if(tokens.size()==4)a.push_back(v(3));}}
+            else if(action=="status")a={"git","status","--short","--branch"};
+            else if(action=="add"){if(tokens.size()!=3)valid=false;else a={"git","add",v(2)=="all"?"-A":v(2)};}
+            else if(action=="commit"){if(tokens.size()<3)valid=false;else{std::string msg;for(std::size_t p=2;p<tokens.size();++p){if(!msg.empty())msg+=' ';msg+=v(p);}a={"git","commit","-m",msg};}}
+            else if(action=="push"||action=="pull"){a={"git",action};if(tokens.size()>4)valid=false;else{if(tokens.size()>2)a.push_back(v(2));if(tokens.size()>3)a.push_back(v(3));}}
+            else if(action=="fetch"){if(tokens.size()>3)valid=false;a={"git","fetch"};if(tokens.size()==3)a.push_back(v(2));}
+            else if(action=="branch"){if(tokens.size()==2||(tokens.size()==3&&lower(tokens[2])=="list"))a={"git","branch","--list"};else if(tokens.size()==4&&lower(tokens[2])=="create")a={"git","branch",v(3)};else if(tokens.size()==4&&lower(tokens[2])=="switch")a={"git","switch",v(3)};else if(tokens.size()==4&&lower(tokens[2])=="delete")a={"git","branch","-d",v(3)};else valid=false;}
+            else if(action=="log"){if(tokens.size()>3)valid=false;a={"git","--no-pager","log","--oneline","--decorate"};if(tokens.size()==3)a.push_back("-"+v(2));}
+            else if(action=="diff"){if(tokens.size()>3)valid=false;a={"git","--no-pager","diff"};if(tokens.size()==3)a.push_back(v(2));}
+            else if(action=="remote"){if(tokens.size()==3&&lower(tokens[2])=="list")a={"git","remote","-v"};else if(tokens.size()==5&&lower(tokens[2])=="add")a={"git","remote","add",v(3),v(4)};else if(tokens.size()==4&&lower(tokens[2])=="remove")a={"git","remote","remove",v(3)};else valid=false;}
+            else if(action=="identity"){if(tokens.size()!=4)valid=false;else{auto first=runTrgProcess({"git","config","--local","user.name",v(2)},projectRoot);if(first.exitCode!=0){appendOutput(first.output);variables["git_exit_code"]=static_cast<double>(first.exitCode);types["git_exit_code"]="num";continue;}a={"git","config","--local","user.email",v(3)};}}
+            else if(action=="auth")a={"gh","auth","status"};
+            else if(action=="pr"){if(tokens.size()<3)valid=false;else{std::string sub=lower(tokens[2]);if(sub=="create"&&tokens.size()>=5&&tokens.size()<=6){a={"gh","pr","create","--title",v(3),"--body",v(4)};if(tokens.size()==6){a.push_back("--base");a.push_back(v(5));}}else if(sub=="list"&&tokens.size()==3)a={"gh","pr","list"};else if(sub=="view"&&tokens.size()==4)a={"gh","pr","view",v(3)};else if(sub=="merge"&&tokens.size()==4)a={"gh","pr","merge",v(3)};else valid=false;}}
+            else valid=false;
+            if(!valid){reportError(i+1,"invalid Git command arguments",action);continue;}auto r=runTrgProcess(a,projectRoot);variables["git_output"]=r.output;types["git_output"]="word";variables["git_exit_code"]=static_cast<double>(r.exitCode);types["git_exit_code"]="num";if(!r.output.empty())appendOutput(r.output);if(!r.error.empty())appendOutput("ERROR "+r.error+"\r\n");if(r.exitCode!=0)appendOutput("Git command exited with code "+std::to_string(r.exitCode)+".\r\n");continue;
         }
 
         if (cmd == "data") {
@@ -7205,6 +7310,88 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             else reportError(i+1,"use accessibility settings|click TEXT|set_text VALUE|back|home");
 #else
             reportError(i+1,"accessibility APIs are not available on this platform");
+#endif
+            continue;
+        }
+
+        if (cmd == "linux") {
+            if (!linuxEnabled) { reportError(i + 1, "enable Linux commands with add (linux)"); continue; }
+            if (tokens.size() < 3) {
+                reportError(i + 1, "use linux info|home|user|cwd|temp RESULT, linux exists PATH RESULT, or linux open PATH_OR_URL");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+#ifdef __linux__
+            if (action == "info" || action == "home" || action == "user" ||
+                action == "cwd" || action == "temp") {
+                if (tokens.size() != 3 || !validName(tokens[2])) {
+                    reportError(i + 1, "Linux information commands need a result variable");
+                    continue;
+                }
+                std::string value;
+                if (action == "info") {
+                    struct utsname details {};
+                    if (uname(&details) != 0) {
+                        reportError(i + 1, "could not read Linux system information");
+                        continue;
+                    }
+                    value = std::string(details.sysname) + " " + details.release + " " + details.machine;
+                } else if (action == "cwd") {
+                    std::error_code error;
+                    const auto path = std::filesystem::current_path(error);
+                    if (error) { reportError(i + 1, "could not read the current directory: " + error.message()); continue; }
+                    value = path.u8string();
+                } else {
+                    const char* environmentName = action == "home" ? "HOME" :
+                        action == "user" ? "USER" : "TMPDIR";
+                    const char* environmentValue = std::getenv(environmentName);
+                    value = environmentValue ? environmentValue : (action == "temp" ? "/tmp" : "");
+                }
+                variables[tokens[2]] = value;
+                types[tokens[2]] = "word";
+            } else if (action == "exists") {
+                if (tokens.size() != 4 || !validName(tokens[3])) {
+                    reportError(i + 1, "use linux exists PATH RESULT");
+                    continue;
+                }
+                std::filesystem::path path = std::filesystem::u8path(valueFor(tokens[2], variables));
+                if (path.is_relative()) path = projectRoot / path;
+                std::error_code error;
+                const bool found = std::filesystem::exists(path, error);
+                if (error) { reportError(i + 1, "could not check Linux path: " + error.message()); continue; }
+                variables[tokens[3]] = found;
+                types[tokens[3]] = "toggle";
+            } else if (action == "open") {
+                if (tokens.size() != 3) {
+                    reportError(i + 1, "use linux open PATH_OR_URL");
+                    continue;
+                }
+                std::string target = valueFor(tokens[2], variables);
+                if (target.empty()) { reportError(i + 1, "linux open needs a path or URL"); continue; }
+                if (target.find("://") == std::string::npos) {
+                    std::filesystem::path path = std::filesystem::u8path(target);
+                    if (path.is_relative()) path = projectRoot / path;
+                    target = path.u8string();
+                }
+                const pid_t child = fork();
+                if (child < 0) {
+                    reportError(i + 1, "could not start the Linux file opener");
+                    continue;
+                }
+                if (child == 0) {
+                    execlp("xdg-open", "xdg-open", target.c_str(), static_cast<char*>(nullptr));
+                    _exit(127);
+                }
+                int status = 0;
+                pid_t waited = -1;
+                do { waited = waitpid(child, &status, 0); } while (waited < 0 && errno == EINTR);
+                if (waited < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+                    reportError(i + 1, "xdg-open could not open the requested path or URL");
+            } else {
+                reportError(i + 1, "unknown Linux action", action);
+            }
+#else
+            reportError(i + 1, "Linux commands are only available in Linux builds");
 #endif
             continue;
         }
@@ -9055,6 +9242,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
             UiBlock block;
             block.group = currentUiGroup;
+            bool validBlock = true;
             for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 const std::string value = valueFor(tokens[a + 1], variables);
@@ -9062,7 +9250,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "name") block.name = tokens[a + 1];
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
-                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
                 }
                 else if (key == "edges" || key == "shape") {
@@ -9074,40 +9262,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else if (edge == "pentagon") block.shape = "pentagon";
                         else if (edge == "hexagon") block.shape = "hexagon";
                         else if (edge == "star") block.shape = "star";
-                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
                         block.cornerRadius = 0;
                     } else {
                         if (edge == "round" || edge == "rounded") block.cornerRadius = 10;
                         else if (edge == "square") block.cornerRadius = 0;
-                        else { reportError(i + 1, "block edges must be round or square", value); block.name.clear(); break; }
+                        else { reportError(i + 1, "block edges must be round or square", value); validBlock = false; break; }
                     }
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
                     if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); block.name.clear(); break; }
+                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
                         block.glowIntensity = 0.5;
                     }
                 } else if (key == "radius") {
-                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); block.name.clear(); break; }
+                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h" || key == "height") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); block.name.clear(); break; }
+                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+            }
+            if (!validBlock) continue;
+            // A name is optional for simple visual blocks. Generate a stable unique
+            // runtime name so unnamed blocks render and can still be targeted later.
+            if (block.name.empty()) {
+                do {
+                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                    [&](const UiBlock& item) { return item.name == block.name; }));
             }
             unsigned red = 0, green = 0, blue = 0;
-            if (block.name.empty() || !parseColor(block.color, red, green, blue)) {
-                if (!block.name.empty()) reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
+            if (!parseColor(block.color, red, green, blue)) {
+                reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
                 continue;
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
@@ -9357,8 +9554,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
         if (body.frozen || (body.dragLaunch && !body.launched)) continue;
 
-        if (body.gravityDirection == "top") body.vy -= body.gravity * dt;
-        else if (body.gravityDirection == "bottom") body.vy += body.gravity * dt;
+        // Y is positive upward: gravity toward the top adds Y, toward the
+        // bottom subtracts Y. Horizontal directions retain their signs.
+        if (body.gravityDirection == "top") body.vy += body.gravity * dt;
+        else if (body.gravityDirection == "bottom") body.vy -= body.gravity * dt;
         else if (body.gravityDirection == "left") body.vx -= body.gravity * dt;
         else if (body.gravityDirection == "right") body.vx += body.gravity * dt;
         if (body.drag > 0) {
@@ -10399,6 +10598,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetWindowTextW(previewButton, L"Preview");
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
+    batchWorkingDirectory = projectRoot;
             uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
             collisionWatches.clear();
@@ -10885,7 +11085,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
         uiVariables["pointer_x"] = mouseX * 100.0 / canvasWidth + viewportX;
-        uiVariables["pointer_y"] = (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        uiVariables["pointer_y"] = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
         uiTypes["pointer_x"] = "num";
@@ -10906,12 +11106,13 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (!button->visible || !uiGroupIsVisible(button->group)) continue;
             const double buttonX = button->x - viewportX;
             const double buttonY = button->y - viewportY;
+            const double buttonTop = 100.0 - buttonY - button->height;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + buttonTop * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button->width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button->height) * canvasHeight / 100.0)
+                    (buttonTop + button->height) * canvasHeight / 100.0)
             };
             if (PtInRect(&area, POINT{mouseX, mouseY})) {
                 clearDesktopOutput();
@@ -11114,9 +11315,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             double by = position.second - viewportY;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + by * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - by - block->height) * canvasHeight / 100.0),
                 static_cast<LONG>((bx + block->width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (by + block->height) * canvasHeight / 100.0)
+                static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
             };
             if (block->glowIntensity > 0 && !block->glowColor.empty()) {
                 unsigned gr = 0, gg = 0, gb = 0;
@@ -11215,7 +11416,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 double py = p.y - viewportY;
                 Gdiplus::RectF rect(
                     static_cast<Gdiplus::REAL>(px * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + py * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - py - p.size) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasHeight / 100.0));
                 graphics.FillEllipse(&brush, rect);
@@ -11251,7 +11452,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + sprite.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -11273,7 +11475,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + pixelBuffer.y * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight +
+                        (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
                 graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
@@ -11538,10 +11741,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const double buttonY = button.y - viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button.width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (buttonY + button.height) * canvasHeight / 100.0)
+                    (100.0 - buttonY) * canvasHeight / 100.0)
             };
             unsigned red = 0, green = 0, blue = 0;
             parseColor(button.color, red, green, blue);
@@ -11581,7 +11784,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const std::wstring value = wideFromUtf8(text.value);
             const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + text.y * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(dc, previousFont);
@@ -11716,76 +11919,22 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         return false;
     }
 
-    // Full-screen TRG apps hide the shared terminal controls. Use the existing
-    // dedicated input dialog in that mode instead of waiting for hidden controls.
+    // UI apps temporarily expose the same inline terminal input used by
+    // console programs. No separate popup/dialog is created for ask.
+    const bool restoreAppMode = standaloneAppMode;
+    const bool restoreTerminalMode = standaloneTerminalMode;
     if (standaloneAppMode) {
-        static const wchar_t* inputClassName = L"TRGInputDialog";
-        WNDCLASSW inputClass = {};
-        inputClass.lpfnWndProc = inputWindowProc;
-        inputClass.hInstance = GetModuleHandleW(nullptr);
-        inputClass.lpszClassName = inputClassName;
-        inputClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-        inputClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-        if (!RegisterClassW(&inputClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            appendOutput("[Input unavailable: could not register the input dialog.]\r\n");
-            return false;
-        }
-
-        inputFinished = false;
-        inputAccepted = false;
-        inputResult.clear();
-        inputPrompt = wideFromUtf8(prompt);
-        inputControl = nullptr;
-
-        RECT ownerRect = {};
-        GetWindowRect(mainWindow, &ownerRect);
-        const int dialogWidth = scaleForDpi(mainWindow, 450);
-        const int dialogHeight = scaleForDpi(mainWindow, 180);
-        const LONG dialogX = ownerRect.left + std::max<LONG>(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
-        const LONG dialogY = ownerRect.top + std::max<LONG>(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
-        HWND inputDialog = CreateWindowExW(
-            WS_EX_DLGMODALFRAME, inputClassName, L"TRG Input",
-            WS_POPUP | WS_CAPTION | WS_SYSMENU,
-            dialogX, dialogY, dialogWidth, dialogHeight,
-            mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!inputDialog) {
-            appendOutput("[Input unavailable: could not create the input dialog.]\r\n");
-            return false;
-        }
-
-        EnableWindow(mainWindow, FALSE);
-        ShowWindow(inputDialog, SW_SHOWNORMAL);
-        SetForegroundWindow(inputDialog);
-        UpdateWindow(inputDialog);
-        if (inputControl) SetFocus(inputControl);
-
-        MSG dialogMessage = {};
-        while (!inputFinished) {
-            const BOOL received = GetMessageW(&dialogMessage, nullptr, 0, 0);
-            if (received <= 0) {
-                inputAccepted = false;
-                inputFinished = true;
-                if (received == 0) PostQuitMessage(static_cast<int>(dialogMessage.wParam));
-                break;
-            }
-            if (!IsDialogMessageW(inputDialog, &dialogMessage)) {
-                TranslateMessage(&dialogMessage);
-                DispatchMessageW(&dialogMessage);
-            }
-        }
-
-        if (IsWindow(inputDialog)) DestroyWindow(inputDialog);
-        inputControl = nullptr;
-        if (mainWindow && IsWindow(mainWindow)) {
-            EnableWindow(mainWindow, TRUE);
-            SetForegroundWindow(mainWindow);
-            SetFocus(mainWindow);
-        }
-        if (inputAccepted) answer = inputResult;
-        return inputAccepted;
+        standaloneAppMode = false;
+        standaloneTerminalMode = true;
+        terminalInputActive = false;
+        layoutOutputControls(mainWindow);
+        InvalidateRect(mainWindow, nullptr, TRUE);
     }
 
     if (!terminalInputControl || !terminalSendButton) {
+        standaloneAppMode = restoreAppMode;
+        standaloneTerminalMode = restoreTerminalMode;
+        layoutOutputControls(mainWindow);
         appendOutput(prompt + "\r\n[Input unavailable: terminal input controls were not created.]\r\n");
         return false;
     }
@@ -11811,7 +11960,10 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         DispatchMessageW(&message);
     }
     terminalInputActive = false;
+    standaloneAppMode = restoreAppMode;
+    standaloneTerminalMode = restoreTerminalMode;
     layoutOutputControls(mainWindow);
+    InvalidateRect(mainWindow, nullptr, TRUE);
     if (mainWindow) SetFocus(mainWindow);
     if (inputAccepted) answer = inputResult;
     return inputAccepted;
@@ -11917,6 +12069,9 @@ void executeProgram(const std::vector<std::string>& program) {
     trgDatabaseTables.clear();
     trgDatabasePath.clear();
     webEnabled = false;
+    gitEnabled = false;
+    batchEnabled = false;
+    batchWorkingDirectory = projectRoot;
     collisionEnabled = false;
     physicsEnabled = false;
     physicsBodies.clear();
@@ -11982,12 +12137,15 @@ void executeProgram(const std::vector<std::string>& program) {
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
     dataEnabled = libraries.data;
+    gitEnabled = libraries.git;
+    batchEnabled = libraries.batch;
     mathEnabled = libraries.math;
     binaryEnabled = libraries.binary;
     regexEnabled = libraries.regex;
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
     windowsEnabled = libraries.windows;
+    linuxEnabled = libraries.linux;
     raspberryEnabled = libraries.raspberry;
     accessibilityEnabled = libraries.accessibility;
     timeEnabled = libraries.time;
@@ -12392,7 +12550,9 @@ int runApplication(int argc, char** argv) {
         standaloneTerminalMode = true;
         previewMode = true;
     }
-    if (!runUi(true, !launchingProgram)) {
+    // Keep program launches hidden until source/library inspection chooses
+    // the final terminal or UI layout. This removes the initial wrong-menu flash.
+    if (!runUi(!launchingProgram, !launchingProgram)) {
         MessageBoxW(nullptr, L"Could not create the TRG window.", L"TRG error", MB_OK | MB_ICONERROR);
         return 1;
     }
@@ -12633,8 +12793,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 }
 #endif
 #if !defined(_WIN32) || defined(TRG_TEST_CONSOLE)
+#if defined(TRG_BUILD_SHARED)
+int trg_embedded_main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#else
 int main(int argc, char** argv) {
     return runApplication(argc, argv);
 }
+#endif
 #endif
 #endif
