@@ -6,6 +6,10 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Build and run
 
+Run `compile-linux.bat` from Windows to build the Linux terminal runtime through WSL. WSL must have `g++` installed. It creates `libtrg.so` and `trg-linux` in the repository root; keep the two files together. From WSL or Linux, run `./trg-linux program.trg`. The Linux runtime supports terminal execution and inline `ask` input. The Win32 desktop editor and native Windows UI renderer are not yet ported to Linux.
+
+The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`. Linux UI rendering is not implied by this library.
+
 Run `build.bat` from the repository root to build the Windows desktop applications. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Checker.exe`, `UI-app.exe`, `Console-app.exe`, and `TRG.exe` (the editor). The two app executables are compiled as separate UI and terminal launch modes.
 
 Run `build-installer.bat` to build the applications and create `TRG-Installer.exe` in one step. The installer embeds Checker, both app executables, TRG Studio, the purple icon, README, and the interactive example. It installs under `C:\Program Files\TRG Code`, registers `.trg` files to open with `Checker.exe`, and adds **Edit in TRG** to the right-click menu. The Desktop shortcut opens TRG Studio; the example file is placed on the Desktop and launches through Checker. Existing Desktop files are preserved, and the installer does not download anything from the internet.
