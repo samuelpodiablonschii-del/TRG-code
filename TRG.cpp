@@ -713,6 +713,7 @@ int trgScreenWidth = 1280;
 int trgScreenHeight = 720;
 #ifdef __linux__
 int runLinuxUi();
+int runLinuxStudio(const std::filesystem::path& initial={});
 #endif
 #ifdef _WIN32
 extern HWND mainWindow;
@@ -12531,10 +12532,22 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 #ifdef __linux__
 #include "TRG-Linux-UI.inc"
+#include "TRG-Linux-Studio.inc"
 #endif
 
 #ifndef TRG_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+    if (argc == 1 || (argc > 1 && lower(argv[1]) == "--studio"))
+        return runLinuxStudio();
+    if (argc > 1 && lower(argv[1]) == "edit") {
+        if (argc != 3) {
+            std::cerr << "Usage: trg-linux edit <file.trg>\\n";
+            return 2;
+        }
+        return runLinuxStudio(std::filesystem::u8path(argv[2]));
+    }
+#endif
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     const bool editMode = argc > 2 && lower(argv[1]) == "edit";
     bool launchingProgram = argc > 1 && lower(argv[1]) != "compile" && !editMode;
