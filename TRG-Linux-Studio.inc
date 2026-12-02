@@ -31,6 +31,7 @@ static std::vector<std::string> linesOf(const std::string& s) {
 }
 static std::size_t lineStart(const std::string& s,std::size_t p) {
     p=std::min(p,s.size());
+    if(p==0)return 0;
     const auto n=s.rfind('\n',p==0?0:p-1);
     return n==std::string::npos?0:n+1;
 }
@@ -259,7 +260,7 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     }
     if(ctrl && key==SDLK_s){save(e);return;}
     if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
-    if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save or open another file to keep these changes.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}return;}
+    if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}return;}
     if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
     if(ctrl && key==SDLK_a){e.anchor=0;e.cursor=e.source.size();return;}
     if(ctrl && key==SDLK_c){const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);if(a!=b)SDL_SetClipboardText(e.source.substr(a,b-a).c_str());return;}
@@ -356,7 +357,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
 
 } // namespace trg_linux_studio
 
-int runLinuxStudio(const std::filesystem::path& initial={}) {
+int runLinuxStudio(const std::filesystem::path& initial) {
     return trg_linux_studio::runStudio(initial);
 }
 
