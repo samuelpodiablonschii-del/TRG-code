@@ -41,6 +41,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+#ifdef __linux__
+#include <sys/utsname.h>
+#endif
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -817,6 +820,7 @@ bool batchEnabled = false;
 std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
 bool windowsEnabled = false;
+bool linuxEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
 bool androidEnabled = false;
@@ -3358,6 +3362,7 @@ struct LibraryState {
     bool compression = false;
     bool powershell = false;
     bool windows = false;
+    bool linux = false;
     bool raspberry = false;
     bool accessibility = false;
     bool time = false;
@@ -3483,6 +3488,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
+            libraries.linux = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
             libraries.physics = true;
@@ -3516,6 +3522,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
         else if (name == "windows") libraries.windows = true;
+        else if (name == "linux") libraries.linux = true;
         else if (name == "raspberry") libraries.raspberry = true;
         else if (name == "accessibility") libraries.accessibility = true;
         else if (name == "time") libraries.time = true;
@@ -4905,6 +4912,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
+                linuxEnabled = linuxEnabled || connectedLibraries.linux;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
                 timeEnabled = timeEnabled || connectedLibraries.time;
@@ -4954,6 +4962,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+                    linuxEnabled = linuxEnabled || moduleLibraries.linux;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
                     timeEnabled = timeEnabled || moduleLibraries.time;
@@ -4997,6 +5006,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
+                if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
                 if (library == "(time)") { timeEnabled = true; appendOutput("TRG time library enabled.\r\n"); continue; }
@@ -5013,6 +5023,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
+                    linuxEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
                     gitEnabled = batchEnabled = true;
@@ -7299,6 +7310,88 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             else reportError(i+1,"use accessibility settings|click TEXT|set_text VALUE|back|home");
 #else
             reportError(i+1,"accessibility APIs are not available on this platform");
+#endif
+            continue;
+        }
+
+        if (cmd == "linux") {
+            if (!linuxEnabled) { reportError(i + 1, "enable Linux commands with add (linux)"); continue; }
+            if (tokens.size() < 3) {
+                reportError(i + 1, "use linux info|home|user|cwd|temp RESULT, linux exists PATH RESULT, or linux open PATH_OR_URL");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+#ifdef __linux__
+            if (action == "info" || action == "home" || action == "user" ||
+                action == "cwd" || action == "temp") {
+                if (tokens.size() != 3 || !validName(tokens[2])) {
+                    reportError(i + 1, "Linux information commands need a result variable");
+                    continue;
+                }
+                std::string value;
+                if (action == "info") {
+                    struct utsname details {};
+                    if (uname(&details) != 0) {
+                        reportError(i + 1, "could not read Linux system information");
+                        continue;
+                    }
+                    value = std::string(details.sysname) + " " + details.release + " " + details.machine;
+                } else if (action == "cwd") {
+                    std::error_code error;
+                    const auto path = std::filesystem::current_path(error);
+                    if (error) { reportError(i + 1, "could not read the current directory: " + error.message()); continue; }
+                    value = path.u8string();
+                } else {
+                    const char* environmentName = action == "home" ? "HOME" :
+                        action == "user" ? "USER" : "TMPDIR";
+                    const char* environmentValue = std::getenv(environmentName);
+                    value = environmentValue ? environmentValue : (action == "temp" ? "/tmp" : "");
+                }
+                variables[tokens[2]] = value;
+                types[tokens[2]] = "word";
+            } else if (action == "exists") {
+                if (tokens.size() != 4 || !validName(tokens[3])) {
+                    reportError(i + 1, "use linux exists PATH RESULT");
+                    continue;
+                }
+                std::filesystem::path path = std::filesystem::u8path(valueFor(tokens[2], variables));
+                if (path.is_relative()) path = projectRoot / path;
+                std::error_code error;
+                const bool found = std::filesystem::exists(path, error);
+                if (error) { reportError(i + 1, "could not check Linux path: " + error.message()); continue; }
+                variables[tokens[3]] = found;
+                types[tokens[3]] = "toggle";
+            } else if (action == "open") {
+                if (tokens.size() != 3) {
+                    reportError(i + 1, "use linux open PATH_OR_URL");
+                    continue;
+                }
+                std::string target = valueFor(tokens[2], variables);
+                if (target.empty()) { reportError(i + 1, "linux open needs a path or URL"); continue; }
+                if (target.find("://") == std::string::npos) {
+                    std::filesystem::path path = std::filesystem::u8path(target);
+                    if (path.is_relative()) path = projectRoot / path;
+                    target = path.u8string();
+                }
+                const pid_t child = fork();
+                if (child < 0) {
+                    reportError(i + 1, "could not start the Linux file opener");
+                    continue;
+                }
+                if (child == 0) {
+                    execlp("xdg-open", "xdg-open", target.c_str(), static_cast<char*>(nullptr));
+                    _exit(127);
+                }
+                int status = 0;
+                pid_t waited = -1;
+                do { waited = waitpid(child, &status, 0); } while (waited < 0 && errno == EINTR);
+                if (waited < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+                    reportError(i + 1, "xdg-open could not open the requested path or URL");
+            } else {
+                reportError(i + 1, "unknown Linux action", action);
+            }
+#else
+            reportError(i + 1, "Linux commands are only available in Linux builds");
 #endif
             continue;
         }
@@ -12052,6 +12145,7 @@ void executeProgram(const std::vector<std::string>& program) {
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
     windowsEnabled = libraries.windows;
+    linuxEnabled = libraries.linux;
     raspberryEnabled = libraries.raspberry;
     accessibilityEnabled = libraries.accessibility;
     timeEnabled = libraries.time;
@@ -12699,8 +12793,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 }
 #endif
 #if !defined(_WIN32) || defined(TRG_TEST_CONSOLE)
+#if defined(TRG_BUILD_SHARED)
+int trg_embedded_main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#else
 int main(int argc, char** argv) {
     return runApplication(argc, argv);
 }
+#endif
 #endif
 #endif
