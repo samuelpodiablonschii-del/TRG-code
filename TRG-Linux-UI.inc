@@ -203,27 +203,29 @@ static bool click(double px,double py,int width,int height) {
 } // namespace trg_linux_ui
 
 int runLinuxUi() {
-    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) {
+    const bool ownSDL = (SDL_WasInit(SDL_INIT_VIDEO|SDL_INIT_EVENTS)==0);
+    if(ownSDL && SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) {
         appendOutput(std::string("ERROR: SDL could not initialise: ")+SDL_GetError()+"\n");
         return 1;
     }
-    if(TTF_Init()!=0) {
+    const bool ownTTF = (TTF_WasInit()==0);
+    if(ownTTF && TTF_Init()!=0) {
         appendOutput(std::string("ERROR: SDL_ttf could not initialise: ")+TTF_GetError()+"\n");
-        SDL_Quit();
+        if(ownSDL) SDL_Quit();
         return 1;
     }
     SDL_Window* window=SDL_CreateWindow("TRG Application",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
         std::max(640,trgScreenWidth),std::max(480,trgScreenHeight),SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     if(!window) {
         appendOutput(std::string("ERROR: Could not create the TRG window: ")+SDL_GetError()+"\n");
-        TTF_Quit(); SDL_Quit(); return 1;
+        if(ownTTF) TTF_Quit(); if(ownSDL) SDL_Quit(); return 1;
     }
     SDL_SetWindowMinimumSize(window,420,300);
     SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
     if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer) {
         appendOutput(std::string("ERROR: Could not create the TRG renderer: ")+SDL_GetError()+"\n");
-        SDL_DestroyWindow(window); TTF_Quit(); SDL_Quit(); return 1;
+        SDL_DestroyWindow(window); if(ownTTF) TTF_Quit(); if(ownSDL) SDL_Quit(); return 1;
     }
     TTF_Font* fallback=trg_linux_ui::openFont(16,true);
     if(!fallback) appendOutput("WARNING: No system font found; install fonts-dejavu-core for readable UI text.\n");
@@ -273,8 +275,8 @@ int runLinuxUi() {
     if(fallback) TTF_CloseFont(fallback);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
-    TTF_Quit();
-    SDL_Quit();
+    if(ownTTF) TTF_Quit();
+    if(ownSDL) SDL_Quit();
     return 0;
 }
 
