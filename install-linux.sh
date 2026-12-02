@@ -44,9 +44,9 @@ MIME
 } > "${APP_DIR}/trg.desktop"
 
 {
-    printf '[Desktop Entry]\\nType=Application\\nName=TRG Studio\\nGenericName=TRG IDE\\nComment=Edit and run TRG programs\\n'
-    printf 'Exec=%s/trg-linux --studio\\n' "${BIN_DIR}"
-    printf 'Terminal=false\\nCategories=Development;Education;\\nStartupNotify=true\\n'
+    printf '[Desktop Entry]\nType=Application\nName=TRG Studio\nGenericName=TRG IDE\nComment=Edit and run TRG programs\n'
+    printf 'Exec=%s/trg-linux --studio\n' "${BIN_DIR}"
+    printf 'Terminal=false\nCategories=Development;Education;\nStartupNotify=true\n'
 } > "${STUDIO_DESKTOP}"
 
 chmod 644 "${MIME_DIR}/trg.xml" "${APP_DIR}/trg.desktop" "${STUDIO_DESKTOP}"
