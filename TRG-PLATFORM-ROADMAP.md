@@ -17,9 +17,13 @@ This plan extends the existing C++ interpreter without changing TRG's beginner-f
 
 Linux builds are available through `./build-linux.sh` or Windows `compile-linux.bat` (WSL). The C++ runtime is built as `libtrg.so` and linked into `trg-linux`. SDL2 and SDL2_ttf provide a native Linux window and text rendering.
 
-The first Linux renderer draws 2D blocks and circles, text, buttons, pixel buffers, and BMP sprites. Buttons execute their existing TRG bodies; pointer coordinates, repeating tasks, physics updates, and window resizing are connected to the interpreter. This is an initial 2D backend, not a feature-complete port: the Win32 Studio code editor, 3D viewport, advanced image formats, and full parity with the Windows renderer remain future work.
+The Linux renderer draws 2D blocks and circles, text, buttons, pixel buffers, and BMP sprites. Buttons execute their existing TRG bodies; pointer coordinates, repeating tasks, physics updates, and window resizing are connected to the interpreter.
 
-Run `./install-linux.sh` to install the launcher in `~/.local`, register `application/x-trg`, and associate the `.trg` extension with TRG. The desktop entry launches through a terminal so console output and `ask` input remain available; graphical scripts also create their SDL2 window.
+The Linux TRG Studio milestone now includes a native SDL2 source editor launched by `./trg-linux` or `./trg-linux --studio`. Open a specific file with `./trg-linux edit path/to/file.trg`. The editor includes a resizable workspace, source view with line numbers and basic syntax colouring, keyboard text editing, indentation, clipboard shortcuts, undo, open/save path prompts, output display, and F5 execution. Runtime UI opens in a separate SDL2 preview window; closing it returns to the editor. The Studio and runtime share the same interpreter source and Linux renderer.
+
+Remaining Linux parity work: 3D viewport rendering and interaction, full image-format support, multi-document tabs, richer diagnostics/debugging, native file-picker dialogs, and full parity with the Windows editor. The current editor is a useful native first release, not a feature-complete replacement for every Windows Studio feature.
+
+Run `bash install-linux.sh` to install the launcher in `~/.local`, register `application/x-trg`, and associate the `.trg` extension with program execution. The installer also adds a separate TRG Studio application launcher.
 
 The Linux-only library is enabled with `add (linux)` and provides system/kernel information, home/user/current/temp directory lookup, path existence checks, and opening a file, folder, or URL through `xdg-open`. It does not expose arbitrary shell execution.
 
