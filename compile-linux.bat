@@ -50,7 +50,7 @@ if errorlevel 1 (
 
 echo.
 echo [1/2] Building libtrg.so...
-wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so"
+wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)"
 if errorlevel 1 goto :failed
 
 echo.
