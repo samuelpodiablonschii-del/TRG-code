@@ -40,7 +40,7 @@ MIME
 {
     printf '[Desktop Entry]\nType=Application\nName=TRG\nGenericName=TRG Program\nComment=Run a TRG program\n'
     printf 'Exec=%s/trg-linux %%f\n' "${BIN_DIR}"
-    printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\n'
+    printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\nActions=Edit;\n\n[Desktop Action Edit]\nName=Edit in TRG Studio\nExec=%s/trg-linux edit %%f\nTerminal=false\n' "${BIN_DIR}"
 } > "${APP_DIR}/trg.desktop"
 
 {
