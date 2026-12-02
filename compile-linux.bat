@@ -39,12 +39,17 @@ if not exist "%ROOT%EditorSources.h" (
     echo ERROR: EditorSources.h is missing.
     goto :failed
 )
+if not exist "%ROOT%TRG-Linux-UI.inc" (
+    echo ERROR: TRG-Linux-UI.inc is missing.
+    goto :failed
+)
 
-echo Checking the WSL C++ compiler...
-wsl.exe bash -lc "command -v g++ >/dev/null 2>&1"
+echo Checking the WSL C++ compiler and SDL2 development libraries...
+wsl.exe bash -lc "command -v g++ >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists sdl2 SDL2_ttf"
 if errorlevel 1 (
-    echo ERROR: g++ is not installed inside WSL.
-    echo Install the standard build tools in your Linux distribution.
+    echo ERROR: Linux build dependencies are missing inside WSL.
+    echo Install them with:
+    echo sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core
     goto :failed
 )
 
@@ -65,6 +70,7 @@ echo ========================================
 echo Created:
 echo   libtrg.so
 echo   trg-linux
+echo   install-linux.sh  (registers .trg file association)
 echo.
 echo Run from WSL/Linux:
 echo   ./trg-linux your-program.trg
