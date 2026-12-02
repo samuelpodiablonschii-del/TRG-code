@@ -19,6 +19,7 @@ struct EditorState {
     int outputScroll=0;
     int fontSize=16;
     std::vector<std::string> undo;
+    std::vector<std::string> redo;
 };
 
 static std::vector<std::string> linesOf(const std::string& s) {
@@ -60,6 +61,7 @@ static std::size_t nextUtf8(const std::string& s,std::size_t p) {
 static void remember(EditorState& e) {
     if(e.undo.empty() || e.undo.back()!=e.source) e.undo.push_back(e.source);
     if(e.undo.size()>80) e.undo.erase(e.undo.begin());
+    e.redo.clear();
 }
 static void eraseSelection(EditorState& e) {
     if(e.cursor==e.anchor) return;
@@ -76,7 +78,7 @@ static bool load(EditorState& e,const std::filesystem::path& path) {
     if(!in){e.status="Cannot open: "+path.string();return false;}
     std::ostringstream data; data<<in.rdbuf();
     e.source=data.str(); e.path=std::filesystem::absolute(path);
-    e.cursor=e.anchor=0;e.firstLine=0;e.dirty=false;e.undo.clear();
+    e.cursor=e.anchor=0;e.firstLine=0;e.dirty=false;e.undo.clear();e.redo.clear();
     e.status="Opened "+e.path.filename().string();return true;
 }
 static bool save(EditorState& e,const std::filesystem::path& target={}) {
@@ -97,7 +99,7 @@ static bool save(EditorState& e,const std::filesystem::path& target={}) {
 }
 static void openPrompt(EditorState& e,bool saving) {
     if(!saving && e.dirty){e.status="Save current changes first (Ctrl+S) before opening another file.";return;}
-    e.pathPrompt=true;e.promptSave=saving;e.pathText=e.path.empty()?"":e.path.string();
+    e.pathPrompt=true;e.promptSave=saving;e.pathText=saving?"":(e.path.empty()?"":e.path.string());
     e.status=saving?"Save as — enter a path":"Open — enter a .trg path";
 }
 static void finishPrompt(EditorState& e) {
@@ -190,7 +192,7 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     label(r,small,"Ctrl+S  Save",16,326,{188,176,208,255});
     label(r,small,"Ctrl+O  Open",16,350,{188,176,208,255});
     label(r,small,"Ctrl+N  New",16,374,{188,176,208,255});
-    label(r,small,"Ctrl+Z  Undo",16,398,{188,176,208,255});
+    label(r,small,"Ctrl+Z / Y  Undo / Redo",16,398,{188,176,208,255});
     fill(r,172,54,w-172,outputY-54,{18,15,27,255});
     fill(r,172,54,w-172,32,{26,21,38,255});
     label(r,small,"SOURCE",190,62,{191,165,238,255});
@@ -263,10 +265,12 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
         else if(key==SDLK_BACKSPACE){if(!e.pathText.empty())e.pathText.pop_back();}
         return;
     }
+    if(ctrl && shift && key==SDLK_s){openPrompt(e,true);return;}
     if(ctrl && key==SDLK_s){save(e);return;}
     if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
     if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}return;}
-    if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
+    if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.redo.push_back(e.source);e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
+    if(ctrl && key==SDLK_y){if(!e.redo.empty()){e.undo.push_back(e.source);e.source=e.redo.back();e.redo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
     if(ctrl && key==SDLK_a){e.anchor=0;e.cursor=e.source.size();return;}
     if(ctrl && key==SDLK_c){const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);if(a!=b)SDL_SetClipboardText(e.source.substr(a,b-a).c_str());return;}
     if(ctrl && key==SDLK_x){const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);if(a!=b){SDL_SetClipboardText(e.source.substr(a,b-a).c_str());remember(e);eraseSelection(e);e.dirty=true;}return;}
