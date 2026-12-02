@@ -53,16 +53,17 @@ static SDL_Rect area(double x,double y,double w,double h,int width,int height) {
 }
 
 static void drawText(SDL_Renderer* renderer, TTF_Font* font, const std::string& value,
-                     Color color, int x, int y, int maxWidth, bool centered=false) {
+                     Color color, int x, int y, int maxWidth, bool centered=false, bool rightAligned=false) {
     if(!font || value.empty()) return;
     SDL_Color tint{color.r,color.g,color.b,color.a};
-    SDL_Surface* surface=TTF_RenderUTF8_Blended_Wrapped(font,value.c_str(),tint,
-        static_cast<Uint32>(std::max(0,maxWidth)));
+    (void)maxWidth;
+    SDL_Surface* surface=TTF_RenderUTF8_Blended(font,value.c_str(),tint);
     if(!surface) return;
     SDL_Texture* texture=SDL_CreateTextureFromSurface(renderer,surface);
     if(texture) {
         SDL_Rect target{x,y,surface->w,surface->h};
         if(centered) target.x-=surface->w/2;
+        else if(rightAligned) target.x-=surface->w;
         SDL_RenderCopy(renderer,texture,nullptr,&target);
         SDL_DestroyTexture(texture);
     }
@@ -151,7 +152,7 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         Color c=colorFromString(text.color,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255));
         const int x=static_cast<int>((text.x-viewportX)*width/100.0);
         const int y=static_cast<int>((100.0-(text.y-viewportY))*height/100.0-fontSize);
-        drawText(renderer,font,text.value,c,x,y,width-x,lower(text.align)=="center");
+        drawText(renderer,font,text.value,c,x,y,width-x,lower(text.align)=="center",lower(text.align)=="right");
         if(font && font!=fallbackFont) TTF_CloseFont(font);
     }
 
@@ -161,7 +162,7 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         Color bg=colorFromString(button.color,static_cast<Uint8>(std::clamp(button.opacity,0.0,1.0)*255));
         setColor(renderer,bg);
         SDL_RenderFillRect(renderer,&r);
-        const int fontSize=std::clamp(static_cast<int>(std::max(12.0,r.h*0.38)),8,96);
+        const int fontSize=std::clamp(static_cast<int>(button.textSize*r.h),8,96);
         TTF_Font* font=openFont(fontSize,button.textBold);
         if(!font) font=fallbackFont;
         Color fg=colorFromString(button.textColor);
