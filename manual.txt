@@ -1,14 +1,24 @@
-// LINUX LIBRARY — Linux desktop/terminal builds
+// LINUX DESKTOP RUNTIME
+// Build on Linux with ./build-linux.sh, or on Windows with compile-linux.bat (WSL).
+// Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
+// The build creates libtrg.so and trg-linux.
+// Run: ./trg-linux program.trg
+// Linux UI backend: SDL2 native window, 2D blocks/circles, text, buttons,
+// pixel buffers, BMP sprites, pointer input, every tasks, and physics updates.
+// Linux Studio editor and Linux 3D viewport are not implemented yet.
+// Register .trg double-click launching with ./install-linux.sh.
+// This installs the runtime under ~/.local and registers application/x-trg.
+//
+// LINUX LIBRARY
 //   add (linux)
-//   linux info RESULT       Linux system name, kernel release, and CPU architecture
-//   linux home RESULT       User home directory
-//   linux user RESULT       Current account name
-//   linux cwd RESULT        Current working directory
-//   linux temp RESULT       Temporary directory (TMPDIR or /tmp)
+//   linux info RESULT         Linux system name, kernel release, and CPU architecture
+//   linux home RESULT         User home directory
+//   linux user RESULT         Current account name
+//   linux cwd RESULT          Current working directory
+//   linux temp RESULT         Temporary directory (TMPDIR or /tmp)
 //   linux exists PATH RESULT  Check whether a project-relative or absolute path exists
-//   linux open PATH_OR_URL  Open a file, folder, or URL with the desktop's xdg-open handler
-// These commands are available only in Linux builds. linux open uses xdg-open directly;
-// it does not execute the supplied text as a shell command.
+//   linux open PATH_OR_URL    Open a file, folder, or URL with xdg-open
+// linux open does not execute the supplied text as a shell command.
 
 // TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
 // Every recognized command token found in the current C++ interpreter is indexed below.
@@ -846,6 +856,10 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <deque>
 #include <regex>
 #include <cerrno>
+#ifdef __linux__
+#include <SDL.h>
+#include <SDL_ttf.h>
+#endif
 #ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -1517,6 +1531,9 @@ Types uiTypes;
 Defaults uiDefaults;
 int trgScreenWidth = 1280;
 int trgScreenHeight = 720;
+#ifdef __linux__
+int runLinuxUi();
+#endif
 #ifdef _WIN32
 extern HWND mainWindow;
 #endif
@@ -12985,8 +13002,11 @@ void executeProgram(const std::vector<std::string>& program) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
         InvalidateRect(mainWindow, nullptr, TRUE);
     }
+#elif defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+    if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty() || !ui3DObjects.empty())
+        runLinuxUi();
 #elif !defined(__ANDROID__)
-    if (!uiBlocks.empty()) appendOutput("TRG UI is currently supported on Windows only.\n");
+    if (!uiBlocks.empty()) appendOutput("TRG UI is not available in this build.\n");
 #endif
 }
 
@@ -13329,6 +13349,9 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
+#ifdef __linux__
+#include "TRG-Linux-UI.inc"
+#endif
 
 #ifndef TRG_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
