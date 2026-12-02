@@ -14,7 +14,7 @@ Linux now includes a native TRG Studio source editor. Run `./trg-linux` or `./tr
 
 The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`.
 
-To register the `.trg` extension for double-click launching, run `bash install-linux.sh` after building. This installs the runtime under `~/.local/lib/trg`, adds a `trg-linux` command under `~/.local/bin`, registers the `application/x-trg` MIME type, and associates `.trg` files with TRG. The desktop entry opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
+To register the `.trg` extension for double-click launching, run `bash install-linux.sh` after building. This installs the runtime under `~/.local/lib/trg`, adds a `trg-linux` command under `~/.local/bin`, registers the `application/x-trg` MIME type, and associates `.trg` files with TRG, and adds **Edit in TRG Studio** to the file's desktop actions. A separate TRG Studio application launcher opens the editor without a terminal. The `.trg` default action opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
 
 Run `build.bat` from the repository root to build the Windows desktop applications. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Checker.exe`, `UI-app.exe`, `Console-app.exe`, and `TRG.exe` (the editor). The two app executables are compiled as separate UI and terminal launch modes.
 
