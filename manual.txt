@@ -2,14 +2,28 @@
 // Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
 // Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
 // The build creates libtrg.so and trg-linux.
-// Run: ./trg-linux program.trg
-// Linux UI backend: SDL2 native window, 2D blocks/circles, text, buttons,
-// pixel buffers, BMP sprites, pointer input, every tasks, and physics updates.
-// Linux Studio editor and Linux 3D viewport are not implemented yet.
+// Run a program: ./trg-linux program.trg
+// Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
+// Edit an existing file: ./trg-linux edit path/to/file.trg.
+// Studio includes a native SDL2 source editor, syntax colouring, line numbers,
+// keyboard editing, clipboard, undo, open/save, output panel, and F5 live run.
+// The running program opens its own preview window; close it to return to Studio.
+// Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
+// pointer input, repeating tasks, physics updates, and resizable windows.
+// The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
 // Register .trg double-click launching with bash install-linux.sh.
-// This installs the runtime under ~/.local and registers application/x-trg.
+// The installer registers .trg to run programs and adds a separate TRG Studio app entry.
 //
 // LINUX LIBRARY
+//   add (linux)
+//   linux info RESULT         Linux system name, kernel release, and CPU architecture
+//   linux home RESULT         User home directory
+//   linux user RESULT         Current account name
+//   linux cwd RESULT          Current working directory
+//   linux temp RESULT         Temporary directory (TMPDIR or /tmp)
+//   linux exists PATH RESULT  Check whether a project-relative or absolute path exists
+//   linux open PATH_OR_URL    Open a file, folder, or URL with xdg-open
+// linux open does not execute the supplied
 //   add (linux)
 //   linux info RESULT         Linux system name, kernel release, and CPU architecture
 //   linux home RESULT         User home directory
@@ -1534,6 +1548,7 @@ int trgScreenWidth = 1280;
 int trgScreenHeight = 720;
 #ifdef __linux__
 int runLinuxUi();
+int runLinuxStudio(const std::filesystem::path& initial={});
 #endif
 #ifdef _WIN32
 extern HWND mainWindow;
@@ -13352,10 +13367,22 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 #ifdef __linux__
 #include "TRG-Linux-UI.inc"
+#include "TRG-Linux-Studio.inc"
 #endif
 
 #ifndef TRG_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+    if (argc == 1 || (argc > 1 && lower(argv[1]) == "--studio"))
+        return runLinuxStudio();
+    if (argc > 1 && lower(argv[1]) == "edit") {
+        if (argc != 3) {
+            std::cerr << "Usage: trg-linux edit <file.trg>\n";
+            return 2;
+        }
+        return runLinuxStudio(std::filesystem::u8path(argv[2]));
+    }
+#endif
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     const bool editMode = argc > 2 && lower(argv[1]) == "edit";
     bool launchingProgram = argc > 1 && lower(argv[1]) != "compile" && !editMode;
