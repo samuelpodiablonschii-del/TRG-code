@@ -1,0 +1,363 @@
+// Native Linux TRG Studio editor. Included by TRG.cpp after the SDL2 runtime.
+#ifdef __linux__
+
+namespace trg_linux_studio {
+
+struct EditorState {
+    std::string source;
+    std::filesystem::path path;
+    bool dirty=false;
+    bool pathPrompt=false;
+    bool promptSave=false;
+    std::string pathText;
+    std::string status="Ready";
+    std::string output="TRG Studio ready.  F5 runs the current source.";
+    std::size_t cursor=0;
+    std::size_t anchor=0;
+    int firstLine=0;
+    int horizontalOffset=0;
+    int outputScroll=0;
+    int fontSize=16;
+    std::vector<std::string> undo;
+};
+
+static std::vector<std::string> linesOf(const std::string& s) {
+    std::vector<std::string> out;
+    std::istringstream in(s);
+    std::string line;
+    while(std::getline(in,line)) out.push_back(line);
+    if(out.empty() || (!s.empty() && s.back()=='\n')) out.push_back("");
+    return out;
+}
+static std::size_t lineStart(const std::string& s,std::size_t p) {
+    p=std::min(p,s.size());
+    const auto n=s.rfind('\n',p==0?0:p-1);
+    return n==std::string::npos?0:n+1;
+}
+static std::size_t lineEnd(const std::string& s,std::size_t p) {
+    const auto n=s.find('\n',std::min(p,s.size()));
+    return n==std::string::npos?s.size():n;
+}
+static int lineNumber(const std::string& s,std::size_t p) {
+    return 1+static_cast<int>(std::count(s.begin(),s.begin()+static_cast<std::ptrdiff_t>(std::min(p,s.size())),'\n'));
+}
+static int columnNumber(const std::string& s,std::size_t p) {
+    return 1+static_cast<int>(std::min(p,s.size())-lineStart(s,p));
+}
+static std::size_t previousUtf8(const std::string& s,std::size_t p) {
+    if(!p) return 0;
+    --p;
+    while(p>0 && (static_cast<unsigned char>(s[p])&0xC0)==0x80) --p;
+    return p;
+}
+static std::size_t nextUtf8(const std::string& s,std::size_t p) {
+    if(p>=s.size()) return s.size();
+    ++p;
+    while(p<s.size() && (static_cast<unsigned char>(s[p])&0xC0)==0x80) ++p;
+    return p;
+}
+static void remember(EditorState& e) {
+    if(e.undo.empty() || e.undo.back()!=e.source) e.undo.push_back(e.source);
+    if(e.undo.size()>80) e.undo.erase(e.undo.begin());
+}
+static void eraseSelection(EditorState& e) {
+    if(e.cursor==e.anchor) return;
+    const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);
+    e.source.erase(a,b-a); e.cursor=e.anchor=a;
+}
+static void insertText(EditorState& e,const std::string& value) {
+    if(value.empty()) return;
+    remember(e); eraseSelection(e);
+    e.source.insert(e.cursor,value); e.cursor+=value.size(); e.anchor=e.cursor; e.dirty=true;
+}
+static bool load(EditorState& e,const std::filesystem::path& path) {
+    std::ifstream in(path,std::ios::binary);
+    if(!in){e.status="Cannot open: "+path.string();return false;}
+    std::ostringstream data; data<<in.rdbuf();
+    e.source=data.str(); e.path=std::filesystem::absolute(path);
+    e.cursor=e.anchor=0;e.firstLine=0;e.dirty=false;e.undo.clear();
+    e.status="Opened "+e.path.filename().string();return true;
+}
+static bool save(EditorState& e,const std::filesystem::path& target={}) {
+    const auto path=target.empty()?e.path:target;
+    if(path.empty()){e.pathPrompt=true;e.promptSave=true;e.pathText="";e.status="Enter a file path to save.";return false;}
+    std::error_code ec;
+    if(!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path(),ec);
+    auto temp=path; temp += ".trg-tmp";
+    { std::ofstream out(temp,std::ios::binary|std::ios::trunc);
+      if(!out){e.status="Cannot write: "+temp.string();return false;}
+      out.write(e.source.data(),static_cast<std::streamsize>(e.source.size()));
+      if(!out){e.status="Write failed.";return false;} }
+    std::filesystem::rename(temp,path,ec);
+    if(ec){std::filesystem::remove(path,ec);ec.clear();std::filesystem::rename(temp,path,ec);}
+    if(ec){e.status="Save failed: "+ec.message();return false;}
+    e.path=std::filesystem::absolute(path);e.dirty=false;
+    e.status="Saved "+e.path.filename().string();return true;
+}
+static void openPrompt(EditorState& e,bool saving) {
+    e.pathPrompt=true;e.promptSave=saving;e.pathText=e.path.empty()?"":e.path.string();
+    e.status=saving?"Save as — enter a path":"Open — enter a .trg path";
+}
+static void finishPrompt(EditorState& e) {
+    const auto p=std::filesystem::u8path(e.pathText);
+    if(e.pathText.empty()){e.pathPrompt=false;return;}
+    if(e.promptSave) save(e,p); else load(e,p);
+    e.pathPrompt=false;
+}
+static void run(EditorState& e) {
+    if(e.dirty && !e.path.empty()) save(e);
+    const auto previous=currentSourcePath;
+    const auto previousRoot=projectRoot;
+    if(!e.path.empty()){currentSourcePath=std::filesystem::absolute(e.path);projectRoot=currentSourcePath.parent_path();}
+    else {currentSourcePath.clear();projectRoot=std::filesystem::current_path();}
+    std::ostringstream captured;
+    auto* old=std::cout.rdbuf(captured.rdbuf());
+    try {
+        std::istringstream in(e.source);
+        executeProgram(readProgram(in));
+    } catch(const std::exception& ex) {
+        captured<<"ERROR: "<<ex.what()<<"\n";
+    } catch(...) {
+        captured<<"ERROR: Unknown runtime exception\n";
+    }
+    std::cout.rdbuf(old);
+    e.output=captured.str();
+    if(e.output.empty()) e.output="Program finished with no console output.";
+    e.status="Run finished — close the preview window to return to Studio.";
+    currentSourcePath=previous;projectRoot=previousRoot;
+}
+static SDL_Color syntaxColor(const std::string& token,bool comment=false) {
+    if(comment) return {125,137,154,255};
+    const std::string t=lower(token);
+    static const std::unordered_set<std::string> keywords={
+        "add","say","ask","if","else","while","for","each","in","function","return","stop",
+        "break","continue","try","catch","throw","num","word","var","toggle","list","map",
+        "button","block","text","circle","sprite","style","ui","animate","every","studio"
+    };
+    if(keywords.count(t)) return {190,150,255,255};
+    if(token.size()>=2 && token.front()=='"' && token.back()=='"') return {156,210,164,255};
+    if(!token.empty() && std::isdigit(static_cast<unsigned char>(token[0]))) return {235,184,126,255};
+    return {222,218,234,255};
+}
+static TTF_Font* monoFont(int size) {
+    const char* paths[]={"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf"};
+    for(const char* p:paths){TTF_Font* f=TTF_OpenFont(p,size);if(f)return f;}
+    return trg_linux_ui::openFont(size,false);
+}
+static void fill(SDL_Renderer* r,int x,int y,int w,int h,SDL_Color c) {
+    SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);SDL_Rect a{x,y,w,h};SDL_RenderFillRect(r,&a);
+}
+static void label(SDL_Renderer* r,TTF_Font* f,const std::string& s,int x,int y,SDL_Color c) {
+    if(!f||s.empty())return;SDL_Color cc=c;SDL_Surface* sf=TTF_RenderUTF8_Blended(f,s.c_str(),cc);
+    if(!sf)return;SDL_Texture* tx=SDL_CreateTextureFromSurface(r,sf);
+    if(tx){SDL_Rect d{x,y,sf->w,sf->h};SDL_RenderCopy(r,tx,nullptr,&d);SDL_DestroyTexture(tx);}
+    SDL_FreeSurface(sf);
+}
+static int textWidth(TTF_Font* f,const std::string& s) {
+    int w=0,h=0;if(f)TTF_SizeUTF8(f,s.c_str(),&w,&h);return w;
+}
+static void drawButton(SDL_Renderer* r,TTF_Font* f,int x,int y,int w,int h,const std::string& text,bool primary=false) {
+    fill(r,x,y,w,h,primary?SDL_Color{105,66,164,255}:SDL_Color{48,37,65,255});
+    label(r,f,text,x+12,y+(h-(f?TTF_FontHeight(f):16))/2,{245,239,255,255});
+}
+static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font,TTF_Font* small) {
+    fill(r,0,0,w,h,{15,12,23,255});
+    fill(r,0,0,w,54,{25,19,37,255});fill(r,0,52,w,2,{153,103,238,255});
+    label(r,small,"TRG",18,12,{184,145,255,255});
+    label(r,font,"STUDIO",62,10,{247,241,255,255});
+    label(r,small,e.path.empty()?"Untitled.trg":e.path.filename().string()+(e.dirty?" *":""),160,17,{177,165,196,255});
+    drawButton(r,small,w-330,10,78,34,"OPEN");
+    drawButton(r,small,w-244,10,78,34,"SAVE");
+    drawButton(r,small,w-158,10,78,34,"RUN",true);
+    drawButton(r,small,w-72,10,54,34,"?");
+    const int bottom=112;
+    const int outputY=h-bottom;
+    fill(r,0,54,172,outputY-54,{23,18,34,255});
+    label(r,small,"WORKSPACE",16,70,{170,151,204,255});
+    drawButton(r,small,12,96,148,34,"NEW FILE");
+    drawButton(r,small,12,138,148,34,"OPEN FILE");
+    label(r,small,"PROJECT",16,198,{170,151,204,255});
+    label(r,small,e.path.empty()?"No file opened":e.path.filename().string(),16,224,{231,222,247,255});
+    label(r,small,"SHORTCUTS",16,278,{170,151,204,255});
+    label(r,small,"F5  Run",16,302,{188,176,208,255});
+    label(r,small,"Ctrl+S  Save",16,326,{188,176,208,255});
+    label(r,small,"Ctrl+O  Open",16,350,{188,176,208,255});
+    label(r,small,"Ctrl+N  New",16,374,{188,176,208,255});
+    label(r,small,"Ctrl+Z  Undo",16,398,{188,176,208,255});
+    fill(r,172,54,w-172,outputY-54,{18,15,27,255});
+    fill(r,172,54,w-172,32,{26,21,38,255});
+    label(r,small,"SOURCE",190,62,{191,165,238,255});
+    label(r,small,"TRG",w-78,62,{151,132,180,255});
+    const int lineHeight=std::max(17,TTF_FontHeight(font)+5);
+    const int gutter=62;
+    auto lines=linesOf(e.source);
+    const int visible=std::max(1,(outputY-104)/lineHeight);
+    e.firstLine=std::clamp(e.firstLine,0,std::max(0,static_cast<int>(lines.size())-visible));
+    for(int row=0;row<visible && e.firstLine+row<static_cast<int>(lines.size());++row){
+        const int li=e.firstLine+row, y=94+row*lineHeight;
+        if(li+1==lineNumber(e.source,e.cursor)) fill(r,172,y-2,w-172,lineHeight,{28,23,42,255});
+        label(r,small,std::to_string(li+1),184,y+2,{111,101,132,255});
+        const std::string& ln=lines[li];
+        int x=172+gutter-e.horizontalOffset;
+        std::size_t p=0;
+        while(p<ln.size()){
+            if(std::isspace(static_cast<unsigned char>(ln[p]))){x+=textWidth(font," ");++p;continue;}
+            std::size_t q=p;
+            if(ln[p]=='/' && p+1<ln.size() && ln[p+1]=='/') q=ln.size();
+            else if(ln[p]=='"'){q=p+1;while(q<ln.size() && (ln[q]!='"'||ln[q-1]=='\\'))++q;if(q<ln.size())++q;}
+            else if(std::isalnum(static_cast<unsigned char>(ln[p]))||ln[p]=='_'){
+                q=p+1;while(q<ln.size()&&(std::isalnum(static_cast<unsigned char>(ln[q]))||ln[q]=='_'||ln[q]=='-'))++q;
+            } else q=p+1;
+            const std::string token=ln.substr(p,q-p);
+            label(r,font,token,x,y,syntaxColor(token,token.rfind("//",0)==0));
+            x+=textWidth(font,token);p=q;
+        }
+    }
+    const int caretLine=lineNumber(e.source,e.cursor);
+    const int caretCol=columnNumber(e.source,e.cursor);
+    const int caretY=94+(caretLine-1-e.firstLine)*lineHeight;
+    if(caretY>=94 && caretY<outputY-4){
+        const std::string prefix=e.source.substr(lineStart(e.source,e.cursor),e.cursor-lineStart(e.source,e.cursor));
+        const int cx=172+gutter+textWidth(font,prefix)-e.horizontalOffset;
+        fill(r,cx,caretY,2,lineHeight-2,{220,190,255,255});
+    }
+    fill(r,0,outputY,w,bottom,{23,18,34,255});fill(r,0,outputY,w,1,{68,54,88,255});
+    label(r,small,"OUTPUT",16,outputY+12,{185,155,234,255});
+    std::string out=e.output;auto outLines=linesOf(out);
+    int oy=outputY+36;
+    for(std::size_t i=0;i<outLines.size() && oy<h-28;i++,oy+=18)
+        label(r,small,outLines[i].substr(0,220),16,oy,{196,190,210,255});
+    fill(r,0,h-25,w,25,{12,10,18,255});
+    label(r,small,e.status,14,h-20,{161,146,184,255});
+    label(r,small,"Ln "+std::to_string(caretLine)+", Col "+std::to_string(caretCol),w-145,h-20,{161,146,184,255});
+    if(e.pathPrompt){
+        fill(r,0,0,w,h,{0,0,0,170});
+        const int pw=std::min(700,w-50),px=(w-pw)/2,py=h/2-76;
+        fill(r,px,py,pw,152,{35,27,51,255});
+        label(r,font,e.promptSave?"SAVE FILE":"OPEN FILE",px+22,py+18,{244,235,255,255});
+        fill(r,px+18,py+60,pw-36,42,{17,14,26,255});
+        label(r,small,e.pathText+"_",px+28,py+72,{220,211,239,255});
+        label(r,small,"Enter = confirm     Escape = cancel",px+22,py+119,{167,151,190,255});
+    }
+}
+static void ensureCursorVisible(EditorState& e,int h,TTF_Font* f) {
+    const int line=lineNumber(e.source,e.cursor)-1;
+    const int visible=std::max(1,(h-112-104)/std::max(17,TTF_FontHeight(f)+5));
+    if(line<e.firstLine)e.firstLine=line;
+    if(line>=e.firstLine+visible)e.firstLine=line-visible+1;
+}
+static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
+    const SDL_Keycode key=k.keysym.sym;
+    const SDL_Keymod mod=static_cast<SDL_Keymod>(k.keysym.mod);
+    const bool ctrl=(mod&KMOD_CTRL)!=0,shift=(mod&KMOD_SHIFT)!=0;
+    if(e.pathPrompt){
+        if(key==SDLK_ESCAPE)e.pathPrompt=false;
+        else if(key==SDLK_RETURN)finishPrompt(e);
+        else if(key==SDLK_BACKSPACE){if(!e.pathText.empty())e.pathText.pop_back();}
+        return;
+    }
+    if(ctrl && key==SDLK_s){save(e);return;}
+    if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
+    if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save or open another file to keep these changes.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}return;}
+    if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
+    if(ctrl && key==SDLK_a){e.anchor=0;e.cursor=e.source.size();return;}
+    if(ctrl && key==SDLK_c){const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);if(a!=b)SDL_SetClipboardText(e.source.substr(a,b-a).c_str());return;}
+    if(ctrl && key==SDLK_x){const auto a=std::min(e.cursor,e.anchor),b=std::max(e.cursor,e.anchor);if(a!=b){SDL_SetClipboardText(e.source.substr(a,b-a).c_str());remember(e);eraseSelection(e);e.dirty=true;}return;}
+    if(ctrl && key==SDLK_v){char* clip=SDL_GetClipboardText();if(clip){insertText(e,clip);SDL_free(clip);}return;}
+    if(key==SDLK_LEFT){e.cursor=shift?previousUtf8(e.source,e.cursor):previousUtf8(e.source,e.cursor);if(!shift)e.anchor=e.cursor;}
+    else if(key==SDLK_RIGHT){e.cursor=nextUtf8(e.source,e.cursor);if(!shift)e.anchor=e.cursor;}
+    else if(key==SDLK_HOME){e.cursor=lineStart(e.source,e.cursor);if(!shift)e.anchor=e.cursor;}
+    else if(key==SDLK_END){e.cursor=lineEnd(e.source,e.cursor);if(!shift)e.anchor=e.cursor;}
+    else if(key==SDLK_UP||key==SDLK_DOWN){
+        const auto start=lineStart(e.source,e.cursor);const int col=static_cast<int>(e.cursor-start);
+        if(key==SDLK_UP&&start>0){const auto prevEnd=start-1;const auto prevStart=lineStart(e.source,prevEnd);e.cursor=std::min(prevStart+col,prevEnd);}
+        if(key==SDLK_DOWN){const auto end=lineEnd(e.source,e.cursor);if(end<e.source.size()){const auto nextStart=end+1;e.cursor=std::min(nextStart+col,lineEnd(e.source,nextStart));}}
+        if(!shift)e.anchor=e.cursor;
+    }
+    else if(key==SDLK_BACKSPACE){if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor){remember(e);auto p=previousUtf8(e.source,e.cursor);e.source.erase(p,e.cursor-p);e.cursor=e.anchor=p;e.dirty=true;}}
+    else if(key==SDLK_DELETE){if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor<e.source.size()){remember(e);auto n=nextUtf8(e.source,e.cursor);e.source.erase(e.cursor,n-e.cursor);e.dirty=true;}}
+    else if(key==SDLK_RETURN){
+        const auto start=lineStart(e.source,e.cursor);std::size_t n=start;while(n<e.source.size()&&(e.source[n]==' '||e.source[n]=='\t'))++n;
+        insertText(e,"\n"+e.source.substr(start,n-start));
+    }
+    else if(key==SDLK_TAB)insertText(e,"    ");
+}
+static bool hit(int x,int y,int bx,int by,int bw,int bh){return x>=bx&&x<bx+bw&&y>=by&&y<by+bh;}
+static int runStudio(const std::filesystem::path& initial={}) {
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0){std::cerr<<"SDL init failed: "<<SDL_GetError()<<"\n";return 1;}
+    if(TTF_Init()!=0){std::cerr<<"SDL_ttf init failed: "<<TTF_GetError()<<"\n";SDL_Quit();return 1;}
+    SDL_Window* window=SDL_CreateWindow("TRG Studio",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,820,
+        SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    if(!window){std::cerr<<"Could not create TRG Studio: "<<SDL_GetError()<<"\n";TTF_Quit();SDL_Quit();return 1;}
+    SDL_SetWindowMinimumSize(window,760,520);
+    SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+    if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
+    if(!renderer){SDL_DestroyWindow(window);TTF_Quit();SDL_Quit();return 1;}
+    EditorState e;
+    if(!initial.empty())load(e,initial);
+    if(e.source.empty()&&e.path.empty())e.source="// Welcome to TRG Studio\n// Open a .trg file or start writing TRG code.\n\nadd (ui)\n\ntext heading \"Hello from TRG\" x 10 y 80 size 5 color #FFFFFF\nbutton name demo label \"Run this program\" x 10 y 60 w 30 h 10 color #7043BE (\n    say \"TRG Studio is running your code.\"\n)\n";
+    TTF_Font* font=monoFont(16);TTF_Font* small=trg_linux_ui::openFont(14,false);TTF_Font* title=trg_linux_ui::openFont(18,true);
+    if(!font)font=title;
+    if(!small)small=title;
+    SDL_StartTextInput();
+    bool running=true;
+    while(running){
+        SDL_Event ev;
+        while(SDL_PollEvent(&ev)){
+            if(ev.type==SDL_QUIT)running=false;
+            else if(ev.type==SDL_TEXTINPUT){
+                if(e.pathPrompt)e.pathText+=ev.text.text;
+                else insertText(e,ev.text.text);
+            }
+            else if(ev.type==SDL_KEYDOWN){
+                if(!e.pathPrompt && ev.key.keysym.sym==SDLK_F5)run(e);
+                else handleKey(e,ev.key);
+            }
+            else if(ev.type==SDL_MOUSEWHEEL){
+                if(ev.wheel.y>0)e.firstLine=std::max(0,e.firstLine-3);
+                else if(ev.wheel.y<0)e.firstLine+=3;
+            }
+            else if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT){
+                int w=1,h=1;SDL_GetWindowSize(window,&w,&h);const int x=ev.button.x,y=ev.button.y;
+                if(e.pathPrompt)continue;
+                if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
+                else if(hit(x,y,w-244,10,78,34))save(e);
+                else if(hit(x,y,w-158,10,78,34))run(e);
+                else if(hit(x,y,12,96,148,34)){e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}
+                else if(hit(x,y,12,138,148,34))openPrompt(e,false);
+                else if(y>=94 && y<h-112 && x>=234){
+                    const int row=std::max(0,(y-94)/std::max(17,TTF_FontHeight(font)+5));
+                    const int li=e.firstLine+row;
+                    auto ls=linesOf(e.source);
+                    if(li<static_cast<int>(ls.size())){
+                        const int charX=x-(172+62)+e.horizontalOffset;
+                        int pos=0;std::size_t n=0;
+                        while(n<ls[li].size() && pos< charX){std::string c(1,ls[li][n]);int cw=textWidth(font,c);if(pos+cw/2>=charX)break;pos+=cw;++n;}
+                        const auto starts=lineStart(e.source,[&](){std::size_t p=0;for(int z=0;z<li;z++){auto q=e.source.find('\n',p);if(q==std::string::npos)return e.source.size();p=q+1;}return p;}());
+                        e.cursor=e.anchor=std::min(starts+n,e.source.size());
+                    }
+                }
+            }
+        }
+        int w=1,h=1;SDL_GetWindowSize(window,&w,&h);
+        ensureCursorVisible(e,h,font);
+        drawEditor(renderer,e,w,h,font,small);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(8);
+    }
+    SDL_StopTextInput();
+    if(font && font!=title)TTF_CloseFont(font);
+    if(small && small!=title && small!=font)TTF_CloseFont(small);
+    if(title)TTF_CloseFont(title);
+    SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);TTF_Quit();SDL_Quit();
+    return 0;
+}
+
+} // namespace trg_linux_studio
+
+int runLinuxStudio(const std::filesystem::path& initial={}) {
+    return trg_linux_studio::runStudio(initial);
+}
+
+#endif
