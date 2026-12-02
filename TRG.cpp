@@ -12183,7 +12183,7 @@ void executeProgram(const std::vector<std::string>& program) {
         InvalidateRect(mainWindow, nullptr, TRUE);
     }
 #elif defined(__linux__) && !defined(TRG_TEST_CONSOLE)
-    if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty())
+    if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty() || !ui3DObjects.empty())
         runLinuxUi();
 #elif !defined(__ANDROID__)
     if (!uiBlocks.empty()) appendOutput("TRG UI is not available in this build.\n");
