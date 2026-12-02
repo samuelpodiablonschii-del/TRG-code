@@ -1,12 +1,12 @@
 // LINUX DESKTOP RUNTIME
-// Build on Linux with ./build-linux.sh, or on Windows with compile-linux.bat (WSL).
+// Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
 // Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
 // The build creates libtrg.so and trg-linux.
 // Run: ./trg-linux program.trg
 // Linux UI backend: SDL2 native window, 2D blocks/circles, text, buttons,
 // pixel buffers, BMP sprites, pointer input, every tasks, and physics updates.
 // Linux Studio editor and Linux 3D viewport are not implemented yet.
-// Register .trg double-click launching with ./install-linux.sh.
+// Register .trg double-click launching with bash install-linux.sh.
 // This installs the runtime under ~/.local and registers application/x-trg.
 //
 // LINUX LIBRARY
@@ -167,6 +167,7 @@
 //   registry
 //   register_add
 //   windows
+//   linux
 //   accessibility
 // UI, GRAPHICS, ANIMATION AND PHYSICS
 //   ui
