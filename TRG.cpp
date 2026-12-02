@@ -12542,7 +12542,7 @@ int runApplication(int argc, char** argv) {
         return runLinuxStudio();
     if (argc > 1 && lower(argv[1]) == "edit") {
         if (argc != 3) {
-            std::cerr << "Usage: trg-linux edit <file.trg>\\n";
+            std::cerr << "Usage: trg-linux edit <file.trg>\n";
             return 2;
         }
         return runLinuxStudio(std::filesystem::u8path(argv[2]));
