@@ -6,9 +6,13 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Build and run
 
-Run `compile-linux.bat` from Windows to build the Linux terminal runtime through WSL. WSL must have `g++` installed. It creates `libtrg.so` and `trg-linux` in the repository root; keep the two files together. From WSL or Linux, run `./trg-linux program.trg`. The Linux runtime supports terminal execution and inline `ask` input. The Win32 desktop editor and native Windows UI renderer are not yet ported to Linux.
+Build on native Linux with `./build-linux.sh`, or from Windows with `compile-linux.bat` (WSL). Install the SDL2 development packages first: `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.trg`.
 
-The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`. Linux UI rendering is not implied by this library.
+Linux graphical programs open a native SDL2 window. The first renderer supports 2D blocks and circles, text, buttons with executable TRG bodies, pixel buffers, BMP sprites, resize handling, pointer variables, repeating tasks, and physics updates. Buttons run their existing TRG code in the interpreter. The Linux renderer is independent of the Win32 renderer. The native TRG Studio code editor and the Linux 3D viewport are not ported yet.
+
+The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`.
+
+To register the `.trg` extension for double-click launching, run `./install-linux.sh` after building. This installs the runtime under `~/.local/lib/trg`, adds a `trg-linux` command under `~/.local/bin`, registers the `application/x-trg` MIME type, and associates `.trg` files with TRG. The desktop entry opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
 
 Run `build.bat` from the repository root to build the Windows desktop applications. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Checker.exe`, `UI-app.exe`, `Console-app.exe`, and `TRG.exe` (the editor). The two app executables are compiled as separate UI and terminal launch modes.
 
