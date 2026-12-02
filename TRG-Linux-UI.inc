@@ -182,7 +182,7 @@ static bool click(double px,double py,int width,int height) {
     const double y=100.0-py*100.0/height+viewportY;
     uiVariables["pointer_x"]=x;
     uiVariables["pointer_y"]=y;
-    uiVariables["pointer_down"]="released";
+    uiVariables["pointer_down"]="press";
     uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num"; uiTypes["pointer_down"]="word";
     for(auto button=uiButtons.rbegin();button!=uiButtons.rend();++button) {
         if(!button->visible || !uiGroupIsVisible(button->group)) continue;
@@ -191,6 +191,7 @@ static bool click(double px,double py,int width,int height) {
         Flow flow;
         executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
                      flow,button->manualMode,true,button->blockIndex.get());
+        uiVariables["pointer_down"]="released";
         refreshCollisionWatches(uiVariables,uiTypes);
         if(flow.stopped) everyTasks.clear();
         return true;
@@ -233,6 +234,12 @@ int runLinuxUi() {
         while(SDL_PollEvent(&event)) {
             if(event.type==SDL_QUIT) running=false;
             else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) running=false;
+            else if(event.type==SDL_MOUSEMOTION) {
+                int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
+                uiVariables["pointer_x"]=event.motion.x*100.0/w+viewportX;
+                uiVariables["pointer_y"]=100.0-event.motion.y*100.0/h+viewportY;
+                uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num";
+            }
             else if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
                 int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
                 trg_linux_ui::click(event.button.x,event.button.y,w,h);
@@ -256,7 +263,8 @@ int runLinuxUi() {
         if(!physicsBodies.empty()) physicsStep(std::clamp(delta,0.0,0.05),uiVariables,uiTypes);
         refreshCollisionWatches(uiVariables,uiTypes);
         int width=1,height=1;
-        SDL_GetRendererOutputSize(renderer,&width,&height);
+        SDL_GetWindowSize(window,&width,&height);
+        SDL_RenderSetLogicalSize(renderer,width,height);
         trgScreenWidth=width; trgScreenHeight=height;
         trg_linux_ui::render(renderer,width,height,fallback);
         SDL_Delay(1);
