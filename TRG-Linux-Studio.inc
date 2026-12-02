@@ -96,6 +96,7 @@ static bool save(EditorState& e,const std::filesystem::path& target={}) {
     e.status="Saved "+e.path.filename().string();return true;
 }
 static void openPrompt(EditorState& e,bool saving) {
+    if(!saving && e.dirty){e.status="Save current changes first (Ctrl+S) before opening another file.";return;}
     e.pathPrompt=true;e.promptSave=saving;e.pathText=e.path.empty()?"":e.path.string();
     e.status=saving?"Save as — enter a path":"Open — enter a .trg path";
 }
@@ -105,8 +106,7 @@ static void finishPrompt(EditorState& e) {
     if(e.promptSave) save(e,p); else load(e,p);
     e.pathPrompt=false;
 }
-static void run(EditorState& e) {
-    if(e.dirty && !e.path.empty()) save(e);
+static void runSource(EditorState& e,const std::string& source,const std::string& labelText) {
     const auto previous=currentSourcePath;
     const auto previousRoot=projectRoot;
     if(!e.path.empty()){currentSourcePath=std::filesystem::absolute(e.path);projectRoot=currentSourcePath.parent_path();}
@@ -114,7 +114,7 @@ static void run(EditorState& e) {
     std::ostringstream captured;
     auto* old=std::cout.rdbuf(captured.rdbuf());
     try {
-        std::istringstream in(e.source);
+        std::istringstream in(source);
         executeProgram(readProgram(in));
     } catch(const std::exception& ex) {
         captured<<"ERROR: "<<ex.what()<<"\n";
@@ -124,8 +124,12 @@ static void run(EditorState& e) {
     std::cout.rdbuf(old);
     e.output=captured.str();
     if(e.output.empty()) e.output="Program finished with no console output.";
-    e.status="Run finished — close the preview window to return to Studio.";
+    e.status=labelText+" — close the preview window to return to Studio.";
     currentSourcePath=previous;projectRoot=previousRoot;
+}
+static void run(EditorState& e) {
+    if(e.dirty && !e.path.empty()) save(e);
+    runSource(e,e.source,"Run finished");
 }
 static SDL_Color syntaxColor(const std::string& token,bool comment=false) {
     if(comment) return {125,137,154,255};
@@ -168,7 +172,7 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     label(r,small,"TRG",18,12,{184,145,255,255});
     label(r,font,"STUDIO",62,10,{247,241,255,255});
     label(r,small,e.path.empty()?"Untitled.trg":e.path.filename().string()+(e.dirty?" *":""),160,17,{177,165,196,255});
-    drawButton(r,small,w-330,10,78,34,"OPEN");
+    drawButton(r,small,w-420,10,80,34,"2D SCENE");\n    drawButton(r,small,w-330,10,78,34,"OPEN");
     drawButton(r,small,w-244,10,78,34,"SAVE");
     drawButton(r,small,w-158,10,78,34,"RUN",true);
     drawButton(r,small,w-72,10,54,34,"?");
@@ -322,7 +326,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
             else if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT){
                 int w=1,h=1;SDL_GetWindowSize(window,&w,&h);const int x=ev.button.x,y=ev.button.y;
                 if(e.pathPrompt)continue;
-                if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
+                if(hit(x,y,w-420,10,80,34))runSource(e,trg_builtin::editor2D,"2D editor closed");\n                else if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
                 else if(hit(x,y,w-244,10,78,34))save(e);
                 else if(hit(x,y,w-158,10,78,34))run(e);
                 else if(hit(x,y,12,96,148,34)){e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}
