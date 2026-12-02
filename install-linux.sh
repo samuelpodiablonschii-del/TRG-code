@@ -9,7 +9,7 @@ MIME_DIR="${HOME}/.local/share/mime/packages"
 
 for file in trg-linux libtrg.so; do
     if [[ ! -f "${ROOT}/${file}" ]]; then
-        echo "Missing ${file}. Run compile-linux.bat or build the Linux runtime first." >&2
+        echo "Missing ${file}. Run bash build-linux.sh or compile-linux.bat (WSL) first." >&2
         exit 1
     fi
 done
