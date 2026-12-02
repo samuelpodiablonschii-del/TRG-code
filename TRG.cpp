@@ -36,6 +36,10 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
+#ifdef __linux__
+#include <SDL.h>
+#include <SDL_ttf.h>
+#endif
 #ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -707,6 +711,9 @@ Types uiTypes;
 Defaults uiDefaults;
 int trgScreenWidth = 1280;
 int trgScreenHeight = 720;
+#ifdef __linux__
+int runLinuxUi();
+#endif
 #ifdef _WIN32
 extern HWND mainWindow;
 #endif
@@ -12175,8 +12182,11 @@ void executeProgram(const std::vector<std::string>& program) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
         InvalidateRect(mainWindow, nullptr, TRUE);
     }
+#elif defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+    if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty())
+        runLinuxUi();
 #elif !defined(__ANDROID__)
-    if (!uiBlocks.empty()) appendOutput("TRG UI is currently supported on Windows only.\n");
+    if (!uiBlocks.empty()) appendOutput("TRG UI is not available in this build.\n");
 #endif
 }
 
@@ -12519,6 +12529,9 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
+#ifdef __linux__
+#include "TRG-Linux-UI.inc"
+#endif
 
 #ifndef TRG_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
