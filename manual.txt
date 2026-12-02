@@ -851,6 +851,9 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+#ifdef __linux__
+#include <sys/utsname.h>
+#endif
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -1627,6 +1630,7 @@ bool batchEnabled = false;
 std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
 bool windowsEnabled = false;
+bool linuxEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
 bool androidEnabled = false;
@@ -4168,6 +4172,7 @@ struct LibraryState {
     bool compression = false;
     bool powershell = false;
     bool windows = false;
+    bool linux = false;
     bool raspberry = false;
     bool accessibility = false;
     bool time = false;
@@ -4293,6 +4298,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
+            libraries.linux = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
             libraries.physics = true;
@@ -4310,8 +4316,9 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
+            // Loading UI commands alone does not make a graphical app.
+            // The final mode is selected only when an actual UI display command exists.
             libraries.ui = true;
-            libraries.standaloneUi = true;
         }
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
@@ -4325,6 +4332,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
         else if (name == "windows") libraries.windows = true;
+        else if (name == "linux") libraries.linux = true;
         else if (name == "raspberry") libraries.raspberry = true;
         else if (name == "accessibility") libraries.accessibility = true;
         else if (name == "time") libraries.time = true;
@@ -5714,6 +5722,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
+                linuxEnabled = linuxEnabled || connectedLibraries.linux;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
                 timeEnabled = timeEnabled || connectedLibraries.time;
@@ -5763,6 +5772,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+                    linuxEnabled = linuxEnabled || moduleLibraries.linux;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
                     timeEnabled = timeEnabled || moduleLibraries.time;
@@ -5806,6 +5816,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
+                if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
                 if (library == "(time)") { timeEnabled = true; appendOutput("TRG time library enabled.\r\n"); continue; }
@@ -5822,6 +5833,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
+                    linuxEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
                     gitEnabled = batchEnabled = true;
@@ -8108,6 +8120,88 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             else reportError(i+1,"use accessibility settings|click TEXT|set_text VALUE|back|home");
 #else
             reportError(i+1,"accessibility APIs are not available on this platform");
+#endif
+            continue;
+        }
+
+        if (cmd == "linux") {
+            if (!linuxEnabled) { reportError(i + 1, "enable Linux commands with add (linux)"); continue; }
+            if (tokens.size() < 3) {
+                reportError(i + 1, "use linux info|home|user|cwd|temp RESULT, linux exists PATH RESULT, or linux open PATH_OR_URL");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+#ifdef __linux__
+            if (action == "info" || action == "home" || action == "user" ||
+                action == "cwd" || action == "temp") {
+                if (tokens.size() != 3 || !validName(tokens[2])) {
+                    reportError(i + 1, "Linux information commands need a result variable");
+                    continue;
+                }
+                std::string value;
+                if (action == "info") {
+                    struct utsname details {};
+                    if (uname(&details) != 0) {
+                        reportError(i + 1, "could not read Linux system information");
+                        continue;
+                    }
+                    value = std::string(details.sysname) + " " + details.release + " " + details.machine;
+                } else if (action == "cwd") {
+                    std::error_code error;
+                    const auto path = std::filesystem::current_path(error);
+                    if (error) { reportError(i + 1, "could not read the current directory: " + error.message()); continue; }
+                    value = path.u8string();
+                } else {
+                    const char* environmentName = action == "home" ? "HOME" :
+                        action == "user" ? "USER" : "TMPDIR";
+                    const char* environmentValue = std::getenv(environmentName);
+                    value = environmentValue ? environmentValue : (action == "temp" ? "/tmp" : "");
+                }
+                variables[tokens[2]] = value;
+                types[tokens[2]] = "word";
+            } else if (action == "exists") {
+                if (tokens.size() != 4 || !validName(tokens[3])) {
+                    reportError(i + 1, "use linux exists PATH RESULT");
+                    continue;
+                }
+                std::filesystem::path path = std::filesystem::u8path(valueFor(tokens[2], variables));
+                if (path.is_relative()) path = projectRoot / path;
+                std::error_code error;
+                const bool found = std::filesystem::exists(path, error);
+                if (error) { reportError(i + 1, "could not check Linux path: " + error.message()); continue; }
+                variables[tokens[3]] = found;
+                types[tokens[3]] = "toggle";
+            } else if (action == "open") {
+                if (tokens.size() != 3) {
+                    reportError(i + 1, "use linux open PATH_OR_URL");
+                    continue;
+                }
+                std::string target = valueFor(tokens[2], variables);
+                if (target.empty()) { reportError(i + 1, "linux open needs a path or URL"); continue; }
+                if (target.find("://") == std::string::npos) {
+                    std::filesystem::path path = std::filesystem::u8path(target);
+                    if (path.is_relative()) path = projectRoot / path;
+                    target = path.u8string();
+                }
+                const pid_t child = fork();
+                if (child < 0) {
+                    reportError(i + 1, "could not start the Linux file opener");
+                    continue;
+                }
+                if (child == 0) {
+                    execlp("xdg-open", "xdg-open", target.c_str(), static_cast<char*>(nullptr));
+                    _exit(127);
+                }
+                int status = 0;
+                pid_t waited = -1;
+                do { waited = waitpid(child, &status, 0); } while (waited < 0 && errno == EINTR);
+                if (waited < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+                    reportError(i + 1, "xdg-open could not open the requested path or URL");
+            } else {
+                reportError(i + 1, "unknown Linux action", action);
+            }
+#else
+            reportError(i + 1, "Linux commands are only available in Linux builds");
 #endif
             continue;
         }
@@ -12635,76 +12729,22 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         return false;
     }
 
-    // Full-screen TRG apps hide the shared terminal controls. Use the existing
-    // dedicated input dialog in that mode instead of waiting for hidden controls.
+    // UI apps temporarily expose the same inline terminal input used by
+    // console programs. No separate popup/dialog is created for ask.
+    const bool restoreAppMode = standaloneAppMode;
+    const bool restoreTerminalMode = standaloneTerminalMode;
     if (standaloneAppMode) {
-        static const wchar_t* inputClassName = L"TRGInputDialog";
-        WNDCLASSW inputClass = {};
-        inputClass.lpfnWndProc = inputWindowProc;
-        inputClass.hInstance = GetModuleHandleW(nullptr);
-        inputClass.lpszClassName = inputClassName;
-        inputClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-        inputClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-        if (!RegisterClassW(&inputClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            appendOutput("[Input unavailable: could not register the input dialog.]\r\n");
-            return false;
-        }
-
-        inputFinished = false;
-        inputAccepted = false;
-        inputResult.clear();
-        inputPrompt = wideFromUtf8(prompt);
-        inputControl = nullptr;
-
-        RECT ownerRect = {};
-        GetWindowRect(mainWindow, &ownerRect);
-        const int dialogWidth = scaleForDpi(mainWindow, 450);
-        const int dialogHeight = scaleForDpi(mainWindow, 180);
-        const LONG dialogX = ownerRect.left + std::max<LONG>(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
-        const LONG dialogY = ownerRect.top + std::max<LONG>(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
-        HWND inputDialog = CreateWindowExW(
-            WS_EX_DLGMODALFRAME, inputClassName, L"TRG Input",
-            WS_POPUP | WS_CAPTION | WS_SYSMENU,
-            dialogX, dialogY, dialogWidth, dialogHeight,
-            mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!inputDialog) {
-            appendOutput("[Input unavailable: could not create the input dialog.]\r\n");
-            return false;
-        }
-
-        EnableWindow(mainWindow, FALSE);
-        ShowWindow(inputDialog, SW_SHOWNORMAL);
-        SetForegroundWindow(inputDialog);
-        UpdateWindow(inputDialog);
-        if (inputControl) SetFocus(inputControl);
-
-        MSG dialogMessage = {};
-        while (!inputFinished) {
-            const BOOL received = GetMessageW(&dialogMessage, nullptr, 0, 0);
-            if (received <= 0) {
-                inputAccepted = false;
-                inputFinished = true;
-                if (received == 0) PostQuitMessage(static_cast<int>(dialogMessage.wParam));
-                break;
-            }
-            if (!IsDialogMessageW(inputDialog, &dialogMessage)) {
-                TranslateMessage(&dialogMessage);
-                DispatchMessageW(&dialogMessage);
-            }
-        }
-
-        if (IsWindow(inputDialog)) DestroyWindow(inputDialog);
-        inputControl = nullptr;
-        if (mainWindow && IsWindow(mainWindow)) {
-            EnableWindow(mainWindow, TRUE);
-            SetForegroundWindow(mainWindow);
-            SetFocus(mainWindow);
-        }
-        if (inputAccepted) answer = inputResult;
-        return inputAccepted;
+        standaloneAppMode = false;
+        standaloneTerminalMode = true;
+        terminalInputActive = false;
+        layoutOutputControls(mainWindow);
+        InvalidateRect(mainWindow, nullptr, TRUE);
     }
 
     if (!terminalInputControl || !terminalSendButton) {
+        standaloneAppMode = restoreAppMode;
+        standaloneTerminalMode = restoreTerminalMode;
+        layoutOutputControls(mainWindow);
         appendOutput(prompt + "\r\n[Input unavailable: terminal input controls were not created.]\r\n");
         return false;
     }
@@ -12730,7 +12770,10 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         DispatchMessageW(&message);
     }
     terminalInputActive = false;
+    standaloneAppMode = restoreAppMode;
+    standaloneTerminalMode = restoreTerminalMode;
     layoutOutputControls(mainWindow);
+    InvalidateRect(mainWindow, nullptr, TRUE);
     if (mainWindow) SetFocus(mainWindow);
     if (inputAccepted) answer = inputResult;
     return inputAccepted;
@@ -12912,6 +12955,7 @@ void executeProgram(const std::vector<std::string>& program) {
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
     windowsEnabled = libraries.windows;
+    linuxEnabled = libraries.linux;
     raspberryEnabled = libraries.raspberry;
     accessibilityEnabled = libraries.accessibility;
     timeEnabled = libraries.time;
@@ -13316,7 +13360,9 @@ int runApplication(int argc, char** argv) {
         standaloneTerminalMode = true;
         previewMode = true;
     }
-    if (!runUi(true, !launchingProgram)) {
+    // Keep program launches hidden until source/library inspection chooses
+    // the final terminal or UI layout. This removes the initial wrong-menu flash.
+    if (!runUi(!launchingProgram, !launchingProgram)) {
         MessageBoxW(nullptr, L"Could not create the TRG window.", L"TRG error", MB_OK | MB_ICONERROR);
         return 1;
     }
@@ -13557,8 +13603,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 }
 #endif
 #if !defined(_WIN32) || defined(TRG_TEST_CONSOLE)
+#if defined(TRG_BUILD_SHARED)
+int trg_embedded_main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#else
 int main(int argc, char** argv) {
     return runApplication(argc, argv);
 }
+#endif
 #endif
 #endif
