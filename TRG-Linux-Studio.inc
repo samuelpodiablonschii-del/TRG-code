@@ -268,7 +268,7 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     if(ctrl && shift && key==SDLK_s){openPrompt(e,true);return;}
     if(ctrl && key==SDLK_s){save(e);return;}
     if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
-    if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}return;}
+    if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.undo.clear();e.redo.clear();e.status="New file";}return;}
     if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.redo.push_back(e.source);e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
     if(ctrl && key==SDLK_y){if(!e.redo.empty()){e.undo.push_back(e.source);e.source=e.redo.back();e.redo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
     if(ctrl && key==SDLK_a){e.anchor=0;e.cursor=e.source.size();return;}
