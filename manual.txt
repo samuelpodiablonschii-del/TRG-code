@@ -4172,7 +4172,7 @@ struct LibraryState {
     bool compression = false;
     bool powershell = false;
     bool windows = false;
-    bool linux = false;
+    bool linuxPlatform = false;
     bool raspberry = false;
     bool accessibility = false;
     bool time = false;
@@ -4298,7 +4298,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
-            libraries.linux = true;
+            libraries.linuxPlatform = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
             libraries.physics = true;
@@ -4332,7 +4332,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
         else if (name == "windows") libraries.windows = true;
-        else if (name == "linux") libraries.linux = true;
+        else if (name == "linux") libraries.linuxPlatform = true;
         else if (name == "raspberry") libraries.raspberry = true;
         else if (name == "accessibility") libraries.accessibility = true;
         else if (name == "time") libraries.time = true;
@@ -5722,7 +5722,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
-                linuxEnabled = linuxEnabled || connectedLibraries.linux;
+                linuxEnabled = linuxEnabled || connectedLibraries.linuxPlatform;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
                 timeEnabled = timeEnabled || connectedLibraries.time;
@@ -5772,7 +5772,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
-                    linuxEnabled = linuxEnabled || moduleLibraries.linux;
+                    linuxEnabled = linuxEnabled || moduleLibraries.linuxPlatform;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
                     timeEnabled = timeEnabled || moduleLibraries.time;
@@ -12955,7 +12955,7 @@ void executeProgram(const std::vector<std::string>& program) {
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
     windowsEnabled = libraries.windows;
-    linuxEnabled = libraries.linux;
+    linuxEnabled = libraries.linuxPlatform;
     raspberryEnabled = libraries.raspberry;
     accessibilityEnabled = libraries.accessibility;
     timeEnabled = libraries.time;
