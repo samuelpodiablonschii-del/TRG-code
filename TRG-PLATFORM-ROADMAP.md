@@ -13,11 +13,15 @@ This plan extends the existing C++ interpreter without changing TRG's beginner-f
 - Do not call a feature complete until parser, runtime, renderer, interaction, accessibility, documentation, and regression coverage exist.
 - Do not claim a build or platform test passed unless it was actually run.
 
-## Linux desktop runtime — initial terminal backend
+## Linux desktop runtime — first graphical backend
 
-The desktop C++ interpreter now has a Linux build path. `compile-linux.bat` uses WSL to compile the runtime as `libtrg.so` and links the `trg-linux` command-line launcher against it. Linux builds can execute `.trg` files and accept inline terminal input. This is not a Linux port of the Win32 Studio editor or native UI renderer; UI drawing remains unavailable on Linux until a separate renderer is implemented and tested.
+Linux builds are available through `./build-linux.sh` or Windows `compile-linux.bat` (WSL). The C++ runtime is built as `libtrg.so` and linked into `trg-linux`. SDL2 and SDL2_ttf provide a native Linux window and text rendering.
 
-The Linux-only library is enabled with `add (linux)` and currently provides system/kernel information, home/user/current/temp directory lookup, path existence checks, and opening a file, folder, or URL through `xdg-open`. It does not expose arbitrary shell execution.
+The first Linux renderer draws 2D blocks and circles, text, buttons, pixel buffers, and BMP sprites. Buttons execute their existing TRG bodies; pointer coordinates, repeating tasks, physics updates, and window resizing are connected to the interpreter. This is an initial 2D backend, not a feature-complete port: the Win32 Studio code editor, 3D viewport, advanced image formats, and full parity with the Windows renderer remain future work.
+
+Run `./install-linux.sh` to install the launcher in `~/.local`, register `application/x-trg`, and associate the `.trg` extension with TRG. The desktop entry launches through a terminal so console output and `ask` input remain available; graphical scripts also create their SDL2 window.
+
+The Linux-only library is enabled with `add (linux)` and provides system/kernel information, home/user/current/temp directory lookup, path existence checks, and opening a file, folder, or URL through `xdg-open`. It does not expose arbitrary shell execution.
 
 ## Verified implementation status
 
