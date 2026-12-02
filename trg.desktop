@@ -8,3 +8,9 @@ Terminal=true
 Categories=Development;Education;
 MimeType=application/x-trg;
 StartupNotify=true
+Actions=Edit;
+
+[Desktop Action Edit]
+Name=Edit in TRG Studio
+Exec=trg-linux edit %f
+Terminal=false
