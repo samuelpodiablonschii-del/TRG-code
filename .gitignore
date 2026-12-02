@@ -1,4 +1,6 @@
 # Native build outputs
+libtrg.so
+trg-linux
 *.exe
 *.dll
 *.o
