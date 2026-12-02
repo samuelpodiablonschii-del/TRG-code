@@ -5,6 +5,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${HOME}/.local/bin"
 LIB_DIR="${HOME}/.local/lib/trg"
 APP_DIR="${HOME}/.local/share/applications"
+STUDIO_DESKTOP="${APP_DIR}/trg-studio.desktop"
 MIME_DIR="${HOME}/.local/share/mime/packages"
 
 for file in trg-linux libtrg.so; do
@@ -42,7 +43,13 @@ MIME
     printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\n'
 } > "${APP_DIR}/trg.desktop"
 
-chmod 644 "${MIME_DIR}/trg.xml" "${APP_DIR}/trg.desktop"
+{
+    printf '[Desktop Entry]\\nType=Application\\nName=TRG Studio\\nGenericName=TRG IDE\\nComment=Edit and run TRG programs\\n'
+    printf 'Exec=%s/trg-linux --studio\\n' "${BIN_DIR}"
+    printf 'Terminal=false\\nCategories=Development;Education;\\nStartupNotify=true\\n'
+} > "${STUDIO_DESKTOP}"
+
+chmod 644 "${MIME_DIR}/trg.xml" "${APP_DIR}/trg.desktop" "${STUDIO_DESKTOP}"
 if command -v update-mime-database >/dev/null 2>&1; then
     update-mime-database "${HOME}/.local/share/mime"
 fi
@@ -60,3 +67,4 @@ esac
 
 echo "TRG installed for this Linux user."
 echo "Double-click .trg files to run them (your desktop environment may need a refresh)."
+echo "Launch TRG Studio from your applications menu or run: trg-linux --studio"
