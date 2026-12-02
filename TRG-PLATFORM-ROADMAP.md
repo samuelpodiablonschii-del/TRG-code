@@ -13,6 +13,12 @@ This plan extends the existing C++ interpreter without changing TRG's beginner-f
 - Do not call a feature complete until parser, runtime, renderer, interaction, accessibility, documentation, and regression coverage exist.
 - Do not claim a build or platform test passed unless it was actually run.
 
+## Linux desktop runtime — initial terminal backend
+
+The desktop C++ interpreter now has a Linux build path. `compile-linux.bat` uses WSL to compile the runtime as `libtrg.so` and links the `trg-linux` command-line launcher against it. Linux builds can execute `.trg` files and accept inline terminal input. This is not a Linux port of the Win32 Studio editor or native UI renderer; UI drawing remains unavailable on Linux until a separate renderer is implemented and tested.
+
+The Linux-only library is enabled with `add (linux)` and currently provides system/kernel information, home/user/current/temp directory lookup, path existence checks, and opening a file, folder, or URL through `xdg-open`. It does not expose arbitrary shell execution.
+
 ## Verified implementation status
 
 ### Data science — first functional layer implemented
