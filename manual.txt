@@ -13045,7 +13045,7 @@ void applyEditorSyntaxHighlighting() {
         L"math",L"stats",L"units",L"convert",L"time",L"physics",L"collides",L"watch_collision",
         L"particle",L"scroll",L"set_text",L"set_color",L"ai",L"text",L"button",L"block",
         L"rectangle",L"circle",L"image",L"sprite",L"animate",L"ui",L"3d",L"box",L"sphere",
-        L"camera",L"spawn",L"plane",L"texture",L"save",L"load",L"move",L"rotate",L"scale",
+        L"camera",L"spawn",L"plane",L"texture",L"save",L"load",L"move",L"rotate",L"scale",L"linux",
         L"duplicate",L"rename",L"delete",L"true",L"false",L"none"
     };
     auto paint = [&](std::size_t start, std::size_t count, COLORREF color, bool bold = false) {
