@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TRG
+GenericName=TRG Program
+Comment=Run a TRG program
+Exec=trg-linux %f
+Terminal=true
+Categories=Development;Education;
+MimeType=application/x-trg;
+StartupNotify=true
