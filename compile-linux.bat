@@ -12,7 +12,7 @@ echo          TRG - LINUX BUILD
 echo ========================================
 echo.
 echo This build uses WSL and the Linux g++ compiler.
-echo The Windows desktop editor is not cross-compiled.
+echo Linux TRG Studio is built as a native SDL2 editor.
 echo.
 
 where wsl.exe >nul 2>nul
@@ -41,6 +41,10 @@ if not exist "%ROOT%EditorSources.h" (
 )
 if not exist "%ROOT%TRG-Linux-UI.inc" (
     echo ERROR: TRG-Linux-UI.inc is missing.
+    goto :failed
+)
+if not exist "%ROOT%TRG-Linux-Studio.inc" (
+    echo ERROR: TRG-Linux-Studio.inc is missing.
     goto :failed
 )
 
@@ -73,7 +77,7 @@ echo   trg-linux
 echo   install-linux.sh  (registers .trg file association)
 echo.
 echo Run from WSL/Linux:
-echo   ./trg-linux your-program.trg
+echo   ./trg-linux                  (open TRG Studio)\necho   ./trg-linux edit file.trg    (edit a file)\necho   ./trg-linux your-program.trg
 echo.
 echo Keep libtrg.so beside trg-linux.
 goto :success
