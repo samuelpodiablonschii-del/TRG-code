@@ -1,0 +1,272 @@
+// Linux SDL2 renderer for TRG's shared UI model.
+// This file is included by TRG.cpp after executeBlock has been defined.
+#ifdef __linux__
+
+namespace trg_linux_ui {
+
+struct Color { Uint8 r=255, g=255, b=255, a=255; };
+
+static Color colorFromString(const std::string& value, Uint8 opacity=255) {
+    Color c; c.a=opacity;
+    std::string s=trim(value);
+    if (!s.empty() && s[0]=='#') s.erase(s.begin());
+    if (s.size()==8) {
+        try {
+            unsigned long v=std::stoul(s,nullptr,16);
+            c.r=static_cast<Uint8>((v>>24)&255);
+            c.g=static_cast<Uint8>((v>>16)&255);
+            c.b=static_cast<Uint8>((v>>8)&255);
+            c.a=static_cast<Uint8>(((v&255)*opacity)/255);
+            return c;
+        } catch (...) {}
+    }
+    if (s.size()==6) {
+        try {
+            unsigned long v=std::stoul(s,nullptr,16);
+            c.r=static_cast<Uint8>((v>>16)&255);
+            c.g=static_cast<Uint8>((v>>8)&255);
+            c.b=static_cast<Uint8>(v&255);
+            return c;
+        } catch (...) {}
+    }
+    const std::string name=lower(s);
+    if(name=="purple"){c={139,92,246,opacity};}
+    else if(name=="black"){c={0,0,0,opacity};}
+    else if(name=="white"){c={255,255,255,opacity};}
+    else if(name=="red"){c={239,68,68,opacity};}
+    else if(name=="green"){c={34,197,94,opacity};}
+    else if(name=="blue"){c={59,130,246,opacity};}
+    else if(name=="transparent"){c={0,0,0,0};}
+    return c;
+}
+
+static void setColor(SDL_Renderer* renderer, const Color& c) {
+    SDL_SetRenderDrawColor(renderer,c.r,c.g,c.b,c.a);
+}
+
+static SDL_Rect area(double x,double y,double w,double h,int width,int height) {
+    const double px=(x-viewportX)*width/100.0;
+    const double py=(100.0-(y-viewportY)-h)*height/100.0;
+    return {static_cast<int>(std::lround(px)),static_cast<int>(std::lround(py)),
+            std::max(1,static_cast<int>(std::lround(w*width/100.0))),
+            std::max(1,static_cast<int>(std::lround(h*height/100.0)))};
+}
+
+static void drawText(SDL_Renderer* renderer, TTF_Font* font, const std::string& value,
+                     Color color, int x, int y, int maxWidth, bool centered=false) {
+    if(!font || value.empty()) return;
+    SDL_Color tint{color.r,color.g,color.b,color.a};
+    SDL_Surface* surface=TTF_RenderUTF8_Blended_Wrapped(font,value.c_str(),tint,
+        static_cast<Uint32>(std::max(0,maxWidth)));
+    if(!surface) return;
+    SDL_Texture* texture=SDL_CreateTextureFromSurface(renderer,surface);
+    if(texture) {
+        SDL_Rect target{x,y,surface->w,surface->h};
+        if(centered) target.x-=surface->w/2;
+        SDL_RenderCopy(renderer,texture,nullptr,&target);
+        SDL_DestroyTexture(texture);
+    }
+    SDL_FreeSurface(surface);
+}
+
+static TTF_Font* openFont(int pixelSize, bool bold=false) {
+    const char* candidates[]={
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"
+    };
+    if(const char* custom=std::getenv("TRG_FONT")) {
+        TTF_Font* f=TTF_OpenFont(custom,std::max(8,pixelSize));
+        if(f) { if(bold) TTF_SetFontStyle(f,TTF_STYLE_BOLD); return f; }
+    }
+    const int first=bold?0:1;
+    for(int i=first;i<4;++i) {
+        TTF_Font* f=TTF_OpenFont(candidates[i],std::max(8,pixelSize));
+        if(f) { if(bold) TTF_SetFontStyle(f,TTF_STYLE_BOLD); return f; }
+    }
+    return nullptr;
+}
+
+static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbackFont) {
+    SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer,17,12,27,255);
+    SDL_RenderClear(renderer);
+
+    const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-uiStart).count();
+    std::vector<const UiBlock*> ordered;
+    for(const UiBlock& b:uiBlocks) ordered.push_back(&b);
+    std::stable_sort(ordered.begin(),ordered.end(),[](const UiBlock* a,const UiBlock* b){return a->z<b->z;});
+    for(const UiBlock* block:ordered) {
+        if(!block->visible || !uiGroupIsVisible(block->group)) continue;
+        double x=block->x,y=block->y;
+        for(const UiAnimation& a:uiAnimations) if(a.name==block->name && elapsed>=a.startTime) {
+            const double p=a.duration>0?std::clamp((elapsed-a.startTime)/a.duration,0.0,1.0):1.0;
+            x=a.startX+a.dx*p; y=a.startY+a.dy*p;
+        }
+        SDL_Rect r=area(x,y,block->width,block->height,width,height);
+        Color c=colorFromString(block->color,static_cast<Uint8>(std::clamp(block->opacity,0.0,1.0)*255));
+        setColor(renderer,c);
+        if(lower(block->shape)=="circle") {
+            const int radius=std::max(1,std::min(r.w,r.h)/2);
+            const int cx=r.x+r.w/2,cy=r.y+r.h/2;
+            for(int dy=-radius;dy<=radius;++dy) {
+                const int dx=static_cast<int>(std::sqrt(std::max(0,radius*radius-dy*dy)));
+                SDL_RenderDrawLine(renderer,cx-dx,cy+dy,cx+dx,cy+dy);
+            }
+        } else SDL_RenderFillRect(renderer,&r);
+    }
+
+    for(const UiPixelBuffer& buffer:uiPixelBuffers) {
+        if(!buffer.visible || !uiGroupIsVisible(buffer.group) || buffer.width<=0 || buffer.height<=0 || buffer.pixels.empty()) continue;
+        SDL_Texture* texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,buffer.width,buffer.height);
+        if(texture) {
+            SDL_UpdateTexture(texture,nullptr,buffer.pixels.data(),buffer.width*static_cast<int>(sizeof(std::uint32_t)));
+            SDL_Rect dest=area(buffer.x,buffer.y,buffer.displayWidth,buffer.displayHeight,width,height);
+            SDL_RenderCopy(renderer,texture,nullptr,&dest);
+            SDL_DestroyTexture(texture);
+        }
+    }
+
+    for(const UiSprite& sprite:uiSprites) {
+        if(!sprite.visible || !uiGroupIsVisible(sprite.group) || sprite.path.empty()) continue;
+        std::filesystem::path path=std::filesystem::u8path(sprite.path);
+        if(path.is_relative()) path=projectRoot/path;
+        SDL_Surface* surface=SDL_LoadBMP(path.u8string().c_str());
+        if(!surface) continue;
+        SDL_Texture* texture=SDL_CreateTextureFromSurface(renderer,surface);
+        if(texture) {
+            SDL_Rect dest=area(sprite.x,sprite.y,sprite.width,sprite.height,width,height);
+            SDL_RenderCopy(renderer,texture,nullptr,&dest);
+            SDL_DestroyTexture(texture);
+        }
+        SDL_FreeSurface(surface);
+    }
+
+    for(const UiText& text:uiTexts) {
+        if(!text.visible || !uiGroupIsVisible(text.group)) continue;
+        const int fontSize=std::clamp(static_cast<int>(text.size*height/100.0),8,160);
+        TTF_Font* font=openFont(fontSize,text.bold);
+        if(!font) font=fallbackFont;
+        Color c=colorFromString(text.color,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255));
+        const int x=static_cast<int>((text.x-viewportX)*width/100.0);
+        const int y=static_cast<int>((100.0-(text.y-viewportY))*height/100.0-fontSize);
+        drawText(renderer,font,text.value,c,x,y,width-x,lower(text.align)=="center");
+        if(font && font!=fallbackFont) TTF_CloseFont(font);
+    }
+
+    for(const UiButton& button:uiButtons) {
+        if(!button.visible || !uiGroupIsVisible(button.group)) continue;
+        SDL_Rect r=area(button.x,button.y,button.width,button.height,width,height);
+        Color bg=colorFromString(button.color,static_cast<Uint8>(std::clamp(button.opacity,0.0,1.0)*255));
+        setColor(renderer,bg);
+        SDL_RenderFillRect(renderer,&r);
+        const int fontSize=std::clamp(static_cast<int>(std::max(12.0,r.h*0.38)),8,96);
+        TTF_Font* font=openFont(fontSize,button.textBold);
+        if(!font) font=fallbackFont;
+        Color fg=colorFromString(button.textColor);
+        drawText(renderer,font,button.label,fg,r.x+r.w/2,r.y+(r.h-fontSize)/2,r.w-12,true);
+        if(font && font!=fallbackFont) TTF_CloseFont(font);
+    }
+
+    if(!ui3DObjects.empty()) {
+        TTF_Font* font=fallbackFont;
+        drawText(renderer,font,"3D objects: Linux 3D renderer is not enabled yet",
+                 Color{198,169,242,255},16,12,width-32,false);
+    }
+    SDL_RenderPresent(renderer);
+}
+
+static bool click(double px,double py,int width,int height) {
+    const double x=px*100.0/width+viewportX;
+    const double y=100.0-py*100.0/height+viewportY;
+    uiVariables["pointer_x"]=x;
+    uiVariables["pointer_y"]=y;
+    uiVariables["pointer_down"]="released";
+    uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num"; uiTypes["pointer_down"]="word";
+    for(auto button=uiButtons.rbegin();button!=uiButtons.rend();++button) {
+        if(!button->visible || !uiGroupIsVisible(button->group)) continue;
+        if(x<button->x || x>button->x+button->width || y<button->y || y>button->y+button->height) continue;
+        appendOutput("--- "+button->label+" ---\n");
+        Flow flow;
+        executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
+                     flow,button->manualMode,true,button->blockIndex.get());
+        refreshCollisionWatches(uiVariables,uiTypes);
+        if(flow.stopped) everyTasks.clear();
+        return true;
+    }
+    return false;
+}
+
+} // namespace trg_linux_ui
+
+int runLinuxUi() {
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) {
+        appendOutput(std::string("ERROR: SDL could not initialise: ")+SDL_GetError()+"\n");
+        return 1;
+    }
+    if(TTF_Init()!=0) {
+        appendOutput(std::string("ERROR: SDL_ttf could not initialise: ")+TTF_GetError()+"\n");
+        SDL_Quit();
+        return 1;
+    }
+    SDL_Window* window=SDL_CreateWindow("TRG Application",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+        std::max(640,trgScreenWidth),std::max(480,trgScreenHeight),SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    if(!window) {
+        appendOutput(std::string("ERROR: Could not create the TRG window: ")+SDL_GetError()+"\n");
+        TTF_Quit(); SDL_Quit(); return 1;
+    }
+    SDL_SetWindowMinimumSize(window,420,300);
+    SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+    if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
+    if(!renderer) {
+        appendOutput(std::string("ERROR: Could not create the TRG renderer: ")+SDL_GetError()+"\n");
+        SDL_DestroyWindow(window); TTF_Quit(); SDL_Quit(); return 1;
+    }
+    TTF_Font* fallback=trg_linux_ui::openFont(16,true);
+    if(!fallback) appendOutput("WARNING: No system font found; install fonts-dejavu-core for readable UI text.\n");
+    SDL_SetWindowTitle(window,currentSourcePath.empty()?"TRG Application":("TRG - "+currentSourcePath.filename().u8string()).c_str());
+    bool running=true;
+    auto lastFrame=std::chrono::steady_clock::now();
+    while(running) {
+        SDL_Event event;
+        while(SDL_PollEvent(&event)) {
+            if(event.type==SDL_QUIT) running=false;
+            else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) running=false;
+            else if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
+                int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
+                trg_linux_ui::click(event.button.x,event.button.y,w,h);
+            }
+        }
+        const auto now=std::chrono::steady_clock::now();
+        const double delta=std::chrono::duration<double>(now-lastFrame).count();
+        lastFrame=now;
+        if(!everyTasks.empty()) {
+            for(std::size_t i=0;i<everyTasks.size();) {
+                if(now<everyTasks[i].nextRun) {++i;continue;}
+                EveryTask task=everyTasks[i];
+                everyTasks[i].nextRun=now+task.interval;
+                Flow flow;
+                executeBlock(task.body,0,task.body.size(),uiVariables,uiTypes,uiDefaults,
+                             flow,task.manualMode,task.uiMode,task.blockIndex.get());
+                if(flow.stopped) {everyTasks.clear();break;}
+                ++i;
+            }
+        }
+        if(!physicsBodies.empty()) physicsStep(std::clamp(delta,0.0,0.05),uiVariables,uiTypes);
+        refreshCollisionWatches(uiVariables,uiTypes);
+        int width=1,height=1;
+        SDL_GetRendererOutputSize(renderer,&width,&height);
+        trgScreenWidth=width; trgScreenHeight=height;
+        trg_linux_ui::render(renderer,width,height,fallback);
+        SDL_Delay(1);
+    }
+    if(fallback) TTF_CloseFont(fallback);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    TTF_Quit();
+    SDL_Quit();
+    return 0;
+}
+
+#endif
