@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TRG Studio
+GenericName=TRG IDE
+Comment=Edit and run TRG programs
+Exec=trg-linux --studio
+Terminal=false
+Categories=Development;Education;
+StartupNotify=true
