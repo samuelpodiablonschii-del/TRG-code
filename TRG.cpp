@@ -3500,8 +3500,9 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
+            // Loading UI commands alone does not make a graphical app.
+            // The final mode is selected only when an actual UI display command exists.
             libraries.ui = true;
-            libraries.standaloneUi = true;
         }
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
@@ -11825,76 +11826,22 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         return false;
     }
 
-    // Full-screen TRG apps hide the shared terminal controls. Use the existing
-    // dedicated input dialog in that mode instead of waiting for hidden controls.
+    // UI apps temporarily expose the same inline terminal input used by
+    // console programs. No separate popup/dialog is created for ask.
+    const bool restoreAppMode = standaloneAppMode;
+    const bool restoreTerminalMode = standaloneTerminalMode;
     if (standaloneAppMode) {
-        static const wchar_t* inputClassName = L"TRGInputDialog";
-        WNDCLASSW inputClass = {};
-        inputClass.lpfnWndProc = inputWindowProc;
-        inputClass.hInstance = GetModuleHandleW(nullptr);
-        inputClass.lpszClassName = inputClassName;
-        inputClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-        inputClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-        if (!RegisterClassW(&inputClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            appendOutput("[Input unavailable: could not register the input dialog.]\r\n");
-            return false;
-        }
-
-        inputFinished = false;
-        inputAccepted = false;
-        inputResult.clear();
-        inputPrompt = wideFromUtf8(prompt);
-        inputControl = nullptr;
-
-        RECT ownerRect = {};
-        GetWindowRect(mainWindow, &ownerRect);
-        const int dialogWidth = scaleForDpi(mainWindow, 450);
-        const int dialogHeight = scaleForDpi(mainWindow, 180);
-        const LONG dialogX = ownerRect.left + std::max<LONG>(0, (ownerRect.right - ownerRect.left - dialogWidth) / 2);
-        const LONG dialogY = ownerRect.top + std::max<LONG>(0, (ownerRect.bottom - ownerRect.top - dialogHeight) / 2);
-        HWND inputDialog = CreateWindowExW(
-            WS_EX_DLGMODALFRAME, inputClassName, L"TRG Input",
-            WS_POPUP | WS_CAPTION | WS_SYSMENU,
-            dialogX, dialogY, dialogWidth, dialogHeight,
-            mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!inputDialog) {
-            appendOutput("[Input unavailable: could not create the input dialog.]\r\n");
-            return false;
-        }
-
-        EnableWindow(mainWindow, FALSE);
-        ShowWindow(inputDialog, SW_SHOWNORMAL);
-        SetForegroundWindow(inputDialog);
-        UpdateWindow(inputDialog);
-        if (inputControl) SetFocus(inputControl);
-
-        MSG dialogMessage = {};
-        while (!inputFinished) {
-            const BOOL received = GetMessageW(&dialogMessage, nullptr, 0, 0);
-            if (received <= 0) {
-                inputAccepted = false;
-                inputFinished = true;
-                if (received == 0) PostQuitMessage(static_cast<int>(dialogMessage.wParam));
-                break;
-            }
-            if (!IsDialogMessageW(inputDialog, &dialogMessage)) {
-                TranslateMessage(&dialogMessage);
-                DispatchMessageW(&dialogMessage);
-            }
-        }
-
-        if (IsWindow(inputDialog)) DestroyWindow(inputDialog);
-        inputControl = nullptr;
-        if (mainWindow && IsWindow(mainWindow)) {
-            EnableWindow(mainWindow, TRUE);
-            SetForegroundWindow(mainWindow);
-            SetFocus(mainWindow);
-        }
-        if (inputAccepted) answer = inputResult;
-        return inputAccepted;
+        standaloneAppMode = false;
+        standaloneTerminalMode = true;
+        terminalInputActive = false;
+        layoutOutputControls(mainWindow);
+        InvalidateRect(mainWindow, nullptr, TRUE);
     }
 
     if (!terminalInputControl || !terminalSendButton) {
+        standaloneAppMode = restoreAppMode;
+        standaloneTerminalMode = restoreTerminalMode;
+        layoutOutputControls(mainWindow);
         appendOutput(prompt + "\r\n[Input unavailable: terminal input controls were not created.]\r\n");
         return false;
     }
@@ -11920,7 +11867,10 @@ bool askForInput(const std::string& prompt, std::string& answer) {
         DispatchMessageW(&message);
     }
     terminalInputActive = false;
+    standaloneAppMode = restoreAppMode;
+    standaloneTerminalMode = restoreTerminalMode;
     layoutOutputControls(mainWindow);
+    InvalidateRect(mainWindow, nullptr, TRUE);
     if (mainWindow) SetFocus(mainWindow);
     if (inputAccepted) answer = inputResult;
     return inputAccepted;
@@ -12506,7 +12456,9 @@ int runApplication(int argc, char** argv) {
         standaloneTerminalMode = true;
         previewMode = true;
     }
-    if (!runUi(true, !launchingProgram)) {
+    // Keep program launches hidden until source/library inspection chooses
+    // the final terminal or UI layout. This removes the initial wrong-menu flash.
+    if (!runUi(!launchingProgram, !launchingProgram)) {
         MessageBoxW(nullptr, L"Could not create the TRG window.", L"TRG error", MB_OK | MB_ICONERROR);
         return 1;
     }
