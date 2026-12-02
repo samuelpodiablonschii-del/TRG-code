@@ -5,6 +5,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 for tool in g++ pkg-config; do
     command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 1; }
 done
+[[ -f TRG-Linux-Studio.inc ]] || { echo "Missing TRG-Linux-Studio.inc" >&2; exit 1; }
 pkg-config --exists sdl2 SDL2_ttf || {
     echo "Missing SDL2 development packages." >&2
     echo "Debian/Ubuntu: sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core" >&2
@@ -20,3 +21,4 @@ g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
 chmod +x trg-linux
 
 echo "Build complete: libtrg.so and trg-linux"
+echo "Run ./trg-linux to open TRG Studio, or ./trg-linux edit file.trg."
