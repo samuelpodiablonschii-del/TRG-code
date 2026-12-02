@@ -8,7 +8,9 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 Build on native Linux with `bash build-linux.sh`, or from Windows with `compile-linux.bat` (WSL). Install the SDL2 development packages first: `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.trg`.
 
-Linux graphical programs open a native SDL2 window. The first renderer supports 2D blocks and circles, text, buttons with executable TRG bodies, pixel buffers, BMP sprites, resize handling, pointer variables, repeating tasks, and physics updates. Buttons run their existing TRG code in the interpreter. The Linux renderer is independent of the Win32 renderer. The native TRG Studio code editor and the Linux 3D viewport are not ported yet.
+Linux graphical programs open a native SDL2 window. The renderer supports 2D blocks and circles, text, buttons with executable TRG bodies, pixel buffers, BMP sprites, resize handling, pointer variables, repeating tasks, and physics updates. Buttons run their existing TRG code in the interpreter. The Linux renderer is independent of the Win32 renderer.
+
+Linux now includes a native TRG Studio source editor. Run `./trg-linux` or `./trg-linux --studio` to open it; use `./trg-linux edit path/to/file.trg` to open a source file directly. Studio provides a resizable dark-purple workspace, syntax-coloured source view with line numbers, keyboard editing, automatic indentation, clipboard shortcuts, undo, open/save path prompts, an output panel, and F5 Run. Running code opens its SDL2 application preview; closing the preview returns to the editor. `.trg` files continue to launch as programs when double-clicked. The Linux 3D viewport is still a placeholder and is not feature-complete.
 
 The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`.
 
