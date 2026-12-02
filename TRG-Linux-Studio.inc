@@ -335,7 +335,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
                 else if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
                 else if(hit(x,y,w-244,10,78,34))save(e);
                 else if(hit(x,y,w-158,10,78,34))run(e);
-                else if(hit(x,y,12,96,148,34)){e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.status="New file";}
+                else if(hit(x,y,12,96,148,34)){e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.undo.clear();e.redo.clear();e.status="New file";}
                 else if(hit(x,y,12,138,148,34))openPrompt(e,false);
                 else if(y>=94 && y<h-112 && x>=234){
                     const int row=std::max(0,(y-94)/std::max(17,TTF_FontHeight(font)+5));
