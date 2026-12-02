@@ -12,7 +12,7 @@
 // pointer input, repeating tasks, physics updates, and resizable windows.
 // The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
 // Register .trg double-click launching with bash install-linux.sh.
-// The installer registers .trg to run programs and adds a separate TRG Studio app entry.
+// The installer registers .trg to run programs, adds an Edit in TRG Studio file action,\n// and adds a separate TRG Studio application launcher.
 //
 // LINUX LIBRARY
 //   add (linux)
