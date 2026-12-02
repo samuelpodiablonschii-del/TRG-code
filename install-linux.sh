@@ -36,18 +36,11 @@ cat > "${MIME_DIR}/trg.xml" <<'MIME'
 </mime-info>
 MIME
 
-cat > "${APP_DIR}/trg.desktop" <<'DESKTOP'
-[Desktop Entry]
-Type=Application
-Name=TRG
-GenericName=TRG Program
-Comment=Run a TRG program
-Exec=trg-linux %f
-Terminal=false
-Categories=Development;Education;
-MimeType=application/x-trg;
-StartupNotify=true
-DESKTOP
+{
+    printf '[Desktop Entry]\nType=Application\nName=TRG\nGenericName=TRG Program\nComment=Run a TRG program\n'
+    printf 'Exec=%s/trg-linux %%f\n' "${BIN_DIR}"
+    printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\n'
+} > "${APP_DIR}/trg.desktop"
 
 chmod 644 "${MIME_DIR}/trg.xml" "${APP_DIR}/trg.desktop"
 if command -v update-mime-database >/dev/null 2>&1; then
