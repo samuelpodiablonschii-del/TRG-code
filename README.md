@@ -6,7 +6,7 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Build and run
 
-Build on native Linux with `bash build-linux.sh`, or from Windows with `compile-linux.bat` (WSL). Install the SDL2 development packages first: `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.trg`.
+Build on native Linux with `bash build-linux.sh`, or from Windows with `compile-linux.bat` (WSL). Install the SDL2 development packages first: `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.trg`. For Steam Deck / SteamOS, use [`STEAMOS.md`](STEAMOS.md), run `./build-steamos.sh`, then `./install-steamos.sh` from Desktop Mode. This creates a native x86-64 ELF build and adds TRG Studio to the application menu and Desktop.
 
 Linux graphical programs open a native SDL2 window. The renderer supports 2D blocks and circles, text, buttons with executable TRG bodies, pixel buffers, BMP sprites, resize handling, pointer variables, repeating tasks, and physics updates. Buttons run their existing TRG code in the interpreter. The Linux renderer is independent of the Win32 renderer.
 
