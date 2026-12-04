@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+echo "========================================"
+echo "       TRG - STEAMOS / STEAM DECK"
+echo "========================================"
+
+if [[ "$(uname -m)" != "x86_64" ]]; then
+    echo "ERROR: This build currently targets the x86_64 Steam Deck." >&2
+    exit 1
+fi
+
+if [[ ! -r /etc/os-release ]] || ! grep -qiE 'steamos|steam deck' /etc/os-release; then
+    echo "WARNING: SteamOS was not detected. Continuing with the compatible x86_64 Linux build."
+fi
+
+for file in TRG.cpp EditorSources.h trg-linux-launcher.cpp TRG-Linux-UI.inc TRG-Linux-Studio.inc; do
+    [[ -f "$file" ]] || { echo "ERROR: Missing required source file: $file" >&2; exit 1; }
+done
+
+for tool in g++ pkg-config; do
+    command -v "$tool" >/dev/null 2>&1 || {
+        echo "ERROR: Missing $tool." >&2
+        echo "On SteamOS, install the build tools and SDL2 development packages first." >&2
+        echo "See STEAMOS.md for the safe setup instructions." >&2
+        exit 1
+    }
+done
+
+pkg-config --exists sdl2 SDL2_ttf || {
+    echo "ERROR: SDL2 development packages were not found." >&2
+    echo "See STEAMOS.md for SteamOS package setup or the Distrobox alternative." >&2
+    exit 1
+}
+
+echo "[1/3] Building TRG shared runtime (ELF libtrg.so)..."
+g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED \
+    TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+
+echo "[2/3] Building TRG Studio (native ELF executable)..."
+g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
+    -Wl,-rpath,'$ORIGIN' -o trg-linux
+chmod 755 trg-linux
+
+echo "[3/3] Verifying output formats..."
+file libtrg.so trg-linux
+readelf -h trg-linux >/dev/null
+readelf -h libtrg.so >/dev/null
+
+echo
+echo "BUILD COMPLETE"
+echo "  ./trg-linux              Launch TRG Studio"
+echo "  ./trg-linux edit file.trg Open a TRG source file"
+echo
+echo "Keep libtrg.so beside trg-linux. Run ./install-steamos.sh to add TRG"
+echo "to the Steam Deck application menu and Desktop."
