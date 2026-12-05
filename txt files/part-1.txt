@@ -193,20 +193,9 @@ struct PhysicsBody {
     double launchSpeedLimit = 70.0;
     double dragStartX = 0;
     double dragStartY = 0;
-    std::string triggerKind;
     std::string gravityDirection = "none";
     double speedMultiplier = 1.0;
-    double launchPowerMultiplier = 1.0;
-    double ballSizeMultiplier = 1.0;
     bool midAirLaunch = false;
-    bool immortal = false;
-    int lives = 1;
-    double spawnX = 0;
-    double spawnY = 0;
-    bool triggerStarts = false;
-    bool triggerRepeats = false;
-    bool triggerHasActivated = false;
-    int bounceCount = 0;
 };
 
 struct AiSample { std::vector<double> inputs; double expected = 0; };
