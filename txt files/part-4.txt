@@ -1162,7 +1162,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                     double launchY = pointerY - body.dragStartY;
                     const double magnitude = std::hypot(launchX, launchY);
                     if (magnitude > 0.5) {
-                        const double speed = std::min(body.launchSpeedLimit, magnitude * 4.0 * body.launchPowerMultiplier);
+                        const double speed = std::min(body.launchSpeedLimit, magnitude * 4.0);
                         body.vx = launchX / magnitude * speed;
                         body.vy = launchY / magnitude * speed;
                         body.launched = true;
@@ -1204,8 +1204,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
             contactPairs.insert(name + "\n" + hitX);
             setUiEntityPosition(name, x, y);
             body.vx = -body.vx * body.restitution;
-            ++body.bounceCount;
-            variables["bb_bounces"] = static_cast<double>(body.bounceCount);
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
