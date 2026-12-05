@@ -12,18 +12,10 @@
 // pointer input, repeating tasks, physics updates, and resizable windows.
 // The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
 // Register .trg double-click launching with bash install-linux.sh.
-// The installer registers .trg to run programs, adds an Edit in TRG Studio file action,\n// and adds a separate TRG Studio application launcher.
+// The installer registers .trg to run programs, adds an Edit in TRG Studio file action,
+// and adds a separate TRG Studio application launcher.
 //
 // LINUX LIBRARY
-//   add (linux)
-//   linux info RESULT         Linux system name, kernel release, and CPU architecture
-//   linux home RESULT         User home directory
-//   linux user RESULT         Current account name
-//   linux cwd RESULT          Current working directory
-//   linux temp RESULT         Temporary directory (TMPDIR or /tmp)
-//   linux exists PATH RESULT  Check whether a project-relative or absolute path exists
-//   linux open PATH_OR_URL    Open a file, folder, or URL with xdg-open
-// linux open does not execute the supplied
 //   add (linux)
 //   linux info RESULT         Linux system name, kernel release, and CPU architecture
 //   linux home RESULT         User home directory
@@ -278,6 +270,11 @@
 //   format
 //   studio
 //   ttrim
+// ADDITIONAL TOKENS FOUND IN CURRENT INTERPRETER DISPATCH
+// This supplemental index lists handler tokens and subcommands not already
+// present in the categorized command dictionary. Some are internal subcommands
+// and are not valid as standalone first words.
+// != 3d < <= = == >= abs activate address auth average back base64_decode base64_encode begin body bool bounce box branch c_to_f camera ceil clamp classify clear click clone close columns commit copy cos count crc32 cwd day decode delete diff distance drag drag_launch drop duplicate encode env equal evaluate f_to_c fetch fill floor fnv1a focused freeze from_bin from_hex ft_to_m gravity head home hour identity info init input key_press kg_to_lb km_to_mi lb_to_kg line load log m_to_ft match max maximize mean median mi_to_km milliseconds min minimize minute month mouse_click mouse_move network notifications number open open_file open_folder open_url plane position pr predict present process_exists process_list process_terminate pull quick_settings range read registry_read remote rename reset resize restore rotate round rows save scale search second settings shape shift_left shift_right sin solid spawn sphere sqrt status std step sum summary tables tan temp texture to_bin to_hex train trigger unfreeze unix update user value velocity window window_list write xor year
 // ============================================================================
 // TRG LANGUAGE MANUAL
 // This document is a learning guide followed by the current C++ interpreter source.
@@ -744,7 +741,7 @@
 // - This library does not currently provide plotting, pivot tables, a general
 //   DataFrame expression engine, SQL interoperability, or accelerated matrices.
 //
-//// 17. ERROR HANDLING AND TESTING
+// 17. ERROR HANDLING AND TESTING
 // try ( ... ) catch error ( ... ) handles supported runtime errors.
 // assert and assert_equal check program expectations.
 // test and debug provide testing/diagnostic facilities.
@@ -831,6 +828,150 @@ else (
 )
 
 Security and platform notes: batch run executes the program named in the TRG source with the current user's permissions. It does not request administrator/root access, silently install software, or run commands through a shell except when a Windows .bat/.cmd file explicitly requires cmd.exe. Only run TRG projects you trust. Git and batch commands are disabled unless their libraries are enabled.
+
+// 19. JSON, BINARY DATA, CONVERSION, AND TIME
+// JSON support is enabled with use json. json read (FILE) imports values from a
+// project-local JSON file into TRG variables. json GROUP clean RESULT and
+// json GROUP compressed RESULT serialize variables assigned to GROUP into a
+// JSON text result. Keep file paths inside the project directory.
+// Example:
+// use json
+// json read (settings.json)
+// json settings clean settings_text
+//
+// Binary helpers are enabled with use binary:
+// binary to_bin VALUE RESULT       Convert a non-negative whole number to binary text.
+// binary from_bin TEXT RESULT      Parse binary digits as a number.
+// binary to_hex TEXT RESULT        Encode text as hexadecimal.
+// binary from_hex TEXT RESULT      Decode hexadecimal text.
+// binary base64_encode TEXT RESULT Encode text as Base64.
+// binary base64_decode TEXT RESULT Decode Base64 text.
+// bit and|or|xor A B RESULT        Apply a bitwise operation.
+// bit not A RESULT                 Invert the supported 32-bit value.
+// bit shift_left|shift_right A B RESULT
+//
+// Type conversion is enabled with use convert:
+// convert number VALUE RESULT      Parse a numeric value.
+// convert text VALUE RESULT        Convert a value to text.
+// convert bool VALUE RESULT        Parse true/false, 1/0, yes/no, or on/off.
+//
+// Time queries are enabled with use time:
+// time unix RESULT                 Current Unix timestamp in seconds.
+// time milliseconds RESULT         Current Unix timestamp in milliseconds.
+// time year|month|day|hour|minute|second RESULT
+//
+// Math helpers are enabled with use math:
+// math sin|cos|tan|abs|floor|ceil|round|sqrt VALUE RESULT
+// math min|max A B RESULT
+// math clamp VALUE MIN MAX RESULT
+// math distance X1 Y1 X2 Y2 RESULT
+// Trigonometric inputs are interpreted as radians. math sqrt rejects negative input.
+// List statistics are enabled with use stats:
+// stats sum|average|min|max|median|range LIST RESULT
+// The list must be non-empty and contain numeric values.
+//
+// 20. MACHINE-LEARNING COMMANDS
+// Enable the built-in CPU learning implementation with use ai.
+// This is a small supervised-learning component, not a conversational language
+// model, a general-purpose neural framework, or an autonomous learning brain.
+// It does not browse the web or learn from arbitrary text by itself.
+// Create a single-layer perceptron:
+// ai create MODEL INPUT_COUNT
+// Create a dense network with 2-6 layer sizes (1-64 units per layer), separated
+// by semicolons. The final layer must contain exactly one output:
+// ai network MODEL INPUTS;HIDDEN...;1
+// Add one labelled training example. Inputs are semicolon-separated numbers;
+// EXPECTED is 0 or 1:
+// ai teach MODEL INPUTS EXPECTED
+// Train using stored examples:
+// ai train MODEL EPOCHS [LEARNING_RATE]
+// Produce a numeric probability-like output or a thresholded toggle:
+// ai predict MODEL INPUTS RESULT
+// ai classify MODEL INPUTS RESULT
+// Evaluate against the examples used for training:
+// ai evaluate MODEL ACCURACY_RESULT MSE_RESULT
+// Save and load validated model data in a project-local file:
+// ai save MODEL FILE
+// ai load FILE MODEL
+// Example:
+// use ai
+// ai create gate 2
+// ai teach gate 0;0 0
+// ai teach gate 0;1 0
+// ai teach gate 1;0 0
+// ai teach gate 1;1 1
+// ai train gate 2000 0.1
+// ai predict gate 1;1 confidence
+// ai classify gate 1;1 result
+// ai evaluate gate accuracy mse
+// ai save gate "gate.trgai"
+// Evaluation uses the training examples; it is not a held-out test score.
+// For meaningful evaluation, reserve separate examples for testing outside this
+// built-in evaluator. Model topology and input counts must match each example.
+//
+// 21. WEBASSEMBLY AND WEB PREVIEW
+// Enable WebAssembly support with use web.
+// run_wasm PROJECT_FILE loads an existing .wasm file from inside the project
+// folder. The runtime starts the module in its supported browser preview path;
+// it is not a complete WASI environment and does not promise arbitrary imports.
+// Web UI commands include web_page, web_text, web_heading, web_button,
+// web_color, web_image, and web_show. The preview implementation varies by OS.
+//
+// 22. WINDOWS SYSTEM LIBRARY
+// Enable with use windows. These commands are Windows-only:
+// windows info computer_name|user_name|windows_dir|temp_dir|program_files RESULT
+// windows process_list RESULT
+// windows process_exists IMAGE_NAME RESULT
+// windows process_terminate PID
+// windows window_list RESULT
+// windows window ... and windows input ... provide supported window/input actions.
+// windows registry_read HKCU\\Path VALUE_NAME RESULT reads supported registry
+// string and DWORD values. Registry access can fail because of permissions,
+// missing keys, or unsupported value types.
+// windows open_url URL accepts only http:// and https:// URLs.
+// Windows process/window/input and registry operations are privileged system
+// interfaces: use them only in programs you trust and understand.
+//
+// 23. ANDROID PLATFORM LIBRARY
+// Enable with use android. The android_* commands communicate with the Android
+// host bridge; availability depends on the app build, Android version, and
+// permissions granted by the user. Examples of supported command forms:
+// android_apps
+// android_open PACKAGE_NAME
+// android_installed PACKAGE_NAME RESULT
+// android_notification TITLE MESSAGE
+// android_popup TITLE MESSAGE
+// android_text MESSAGE
+// android_foreground|android_events|android_device|android_battery|android_accessibility_status RESULT
+// android_settings|android_manage|android_terminate|android_uninstall PACKAGE_NAME
+// android_monitor
+// android_install
+// android_tap X Y
+// android_swipe X1 Y1 X2 Y2 DURATION
+// android_accessibility ...
+// The host may show a system confirmation or permission prompt. A command in
+// the dictionary is not proof that the current Android host implements it.
+//
+// 24. LIBRARY AVAILABILITY AND PORTABILITY
+// Library names recognized by the current interpreter include:
+// ui, animation, controls, network, ai, data, git, batch, math, binary,
+// regex, compression, powershell, windows, linux, raspberry, accessibility,
+// time, convert, stats, units, style, android, json, database, web, bouncyballs,
+// manual. Some aliases are accepted (for example github for git, process/build
+// for batch, and datascience/data_science for data).
+// Platform support is not uniform. Windows APIs require Windows; Linux desktop
+// support uses SDL2; Android actions require the Android host bridge; Raspberry
+// Pi commands require their supported host. Always check the target runtime.
+// The command dictionary is a discovery index, not a guarantee of availability.
+//
+// 25. SOURCE AND MANUAL MAINTENANCE
+// manual.txt contains this guide followed by an embedded snapshot of TRG.cpp.
+// When TRG.cpp changes, refresh the embedded source from the exact same commit.
+// Do not edit the embedded snapshot independently. Keep syntax examples aligned
+// with actual interpreter validation and update the command index when handlers
+// or library names are added. If a feature is platform-limited or incomplete,
+// document that limitation rather than presenting it as universal.
+// ============================================================================
 
 // COMPLETE C++ INTERPRETER SOURCE — copied from TRG.cpp
 #include "EditorSources.h"
