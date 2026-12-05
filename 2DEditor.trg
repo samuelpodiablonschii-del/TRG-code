@@ -1,4 +1,4 @@
-// TRG Studio — Bouncy Balls-inspired 2D scene editor
+// TRG Studio — 2D scene editor
 // A canvas-first editor with a compact tool rail and an object inspector.
 add (ui)
 
