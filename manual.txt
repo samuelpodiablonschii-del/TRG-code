@@ -956,7 +956,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // Library names recognized by the current interpreter include:
 // ui, animation, controls, network, ai, data, git, batch, math, binary,
 // regex, compression, powershell, windows, linux, raspberry, accessibility,
-// time, convert, stats, units, style, android, json, database, web, bouncyballs,
+// time, convert, stats, units, style, android, json, database, web,
 // manual. Some aliases are accepted (for example github for git, process/build
 // for batch, and datascience/data_science for data).
 // Platform support is not uniform. Windows APIs require Windows; Linux desktop
@@ -4356,7 +4356,6 @@ struct LibraryState {
     bool style = false;
     bool physics = false;
     bool threeD = false;
-    bool bouncyballs = false;
     bool android = false;
 };
 
@@ -4478,7 +4477,6 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.physics = true;
             libraries.style = true;
             libraries.threeD = true;
-            libraries.bouncyballs = true;
             libraries.android = true;
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
@@ -4487,7 +4485,6 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
         else if (name == "3d") libraries.threeD = true;
-        else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
             // Loading UI commands alone does not make a graphical app.
@@ -10572,7 +10569,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
             setUiEntityPosition(name, x, y);
             body.vx = -body.vx * body.restitution;
             ++body.bounceCount;
-            variables["bb_bounces"] = static_cast<double>(body.bounceCount);
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
@@ -10584,66 +10580,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
             setUiEntityPosition(name, currentX, currentY);
             body.vy = -body.vy * body.restitution;
             ++body.bounceCount;
-            variables["bb_bounces"] = static_cast<double>(body.bounceCount);
-        }
-    }
-    double ballX = 0, ballY = 0, ballW = 0, ballH = 0;
-    if (uiEntityBounds("ball", ballX, ballY, ballW, ballH)) {
-        for (auto& entry : physicsBodies) {
-            PhysicsBody& triggerBody = entry.second;
-            if (!triggerBody.trigger) continue;
-            double tx = 0, ty = 0, tw = 0, th = 0;
-            if (!uiEntityBounds(triggerBody.name, tx, ty, tw, th)) continue;
-            if (ballX < tx + tw && ballX + ballW > tx && ballY < ty + th && ballY + ballH > ty) {
-                if (triggerBody.triggerKind == "finish-line") {
-                    variables["bb_finish_hit"] = true; currentTypes["bb_finish_hit"] = "toggle";
-                    if (physicsBodies.count("ball")) physicsBodies["ball"].frozen = true;
-                } else if (triggerBody.triggerKind == "death-brick") {
-                    auto ballBody = physicsBodies.find("ball");
-                    if (ballBody != physicsBodies.end() && !ballBody->second.immortal) {
-                        if (ballBody->second.lives > 1) {
-                            --ballBody->second.lives;
-                            setUiEntityPosition("ball", ballBody->second.spawnX, ballBody->second.spawnY);
-                            ballBody->second.vx = ballBody->second.vy = 0;
-                            ballBody->second.frozen = false;
-                            ballBody->second.launched = false;
-                            variables["bb_lives"] = static_cast<double>(ballBody->second.lives);
-                            currentTypes["bb_lives"] = "num";
-                        } else {
-                            variables["bb_death_hit"] = true; currentTypes["bb_death_hit"] = "toggle";
-                            ballBody->second.frozen = true;
-                        }
-                    }
-                } else if (triggerBody.triggerKind == "trigger-block" &&
-                           (!triggerBody.triggerHasActivated || triggerBody.triggerRepeats)) {
-                    auto ballBody = physicsBodies.find("ball");
-                    if (ballBody != physicsBodies.end()) {
-                        ballBody->second.gravityDirection = triggerBody.gravityDirection;
-                        ballBody->second.gravity = triggerBody.gravity;
-                        ballBody->second.speedMultiplier = triggerBody.speedMultiplier;
-                        ballBody->second.launchPowerMultiplier = triggerBody.launchPowerMultiplier;
-                        ballBody->second.drag = triggerBody.drag;
-                        ballBody->second.restitution = triggerBody.restitution;
-                        ballBody->second.midAirLaunch = triggerBody.midAirLaunch;
-                        ballBody->second.lives = triggerBody.lives;
-                        triggerBody.triggerHasActivated = true;
-                        if (triggerBody.ballSizeMultiplier > 0) {
-                            double bx=0, by=0, bw=0, bh=0;
-                            if (uiEntityBounds("ball", bx, by, bw, bh)) {
-                                const double cx=bx+bw/2, cy=by+bh/2;
-                                for (UiBlock& ballBlock : uiBlocks) if (ballBlock.name=="ball") {
-                                    ballBlock.width=5*triggerBody.ballSizeMultiplier;
-                                    ballBlock.height=5*triggerBody.ballSizeMultiplier;
-                                    ballBlock.x=cx-ballBlock.width/2; ballBlock.y=cy-ballBlock.height/2;
-                                }
-                            }
-                        }
-                    }
-                } else if (triggerBody.triggerKind == "freeze-pad") {
-                    variables["bb_freeze_hit"] = true; currentTypes["bb_freeze_hit"] = "toggle";
-                    if (physicsBodies.count("ball")) physicsBodies["ball"].frozen = true;
-                }
-            }
         }
     }
     refreshCollisionWatches(variables, currentTypes);
