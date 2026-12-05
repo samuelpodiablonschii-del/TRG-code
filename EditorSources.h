@@ -2,7 +2,7 @@
 
 // Built-in TRG Studio visual editors. Compiled into mobile and desktop builds.
 namespace trg_builtin {
-inline constexpr const char* editor2D = R"TRGEDITOR2D(// TRG Studio — Bouncy Balls-inspired 2D scene editor
+inline constexpr const char* editor2D = R"TRGEDITOR2D(// TRG Studio — 2D scene editor
 // A canvas-first editor with a compact tool rail and an object inspector.
 add (ui)
 
