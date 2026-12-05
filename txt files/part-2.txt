@@ -130,7 +130,6 @@ struct LibraryState {
     bool units = false;
     bool physics = false;
     bool threeD = false;
-    bool bouncyballs = false;
 };
 
 std::string parenContent(const std::string& line) {
@@ -228,7 +227,6 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.stats = libraries.units = true;
             libraries.physics = true;
             libraries.threeD = true;
-            libraries.bouncyballs = true;
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
@@ -236,7 +234,6 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
         else if (name == "3d") libraries.threeD = true;
-        else if (name == "bouncyballs") libraries.bouncyballs = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") libraries.ui = true;
         else if (name == "controls") libraries.controls = true;
