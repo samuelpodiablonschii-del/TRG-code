@@ -404,20 +404,9 @@ struct PhysicsBody {
     double launchSpeedLimit = 70.0;
     double dragStartX = 0;
     double dragStartY = 0;
-    std::string triggerKind;
     std::string gravityDirection = "none";
     double speedMultiplier = 1.0;
-    double launchPowerMultiplier = 1.0;
-    double ballSizeMultiplier = 1.0;
     bool midAirLaunch = false;
-    bool immortal = false;
-    int lives = 1;
-    double spawnX = 0;
-    double spawnY = 0;
-    bool triggerStarts = false;
-    bool triggerRepeats = false;
-    bool triggerHasActivated = false;
-    int bounceCount = 0;
     double angle = 0;
     bool stopsMomentum = false;
     bool noClip = false;
@@ -6586,7 +6575,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 body.frozen = false;
                 body.dragLaunching = false;
                 body.launched = false;
-                body.bounceCount = 0;
                 continue;
             }
             if (action == "drag_launch") {
@@ -9548,7 +9536,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                     double launchY = pointerY - body.dragStartY;
                     const double magnitude = std::hypot(launchX, launchY);
                     if (magnitude > 0.5) {
-                        const double speed = std::min(body.launchSpeedLimit, magnitude * 4.0 * body.launchPowerMultiplier);
+                        const double speed = std::min(body.launchSpeedLimit, magnitude * 4.0);
                         body.vx = launchX / magnitude * speed;
                         body.vy = launchY / magnitude * speed;
                         body.launched = true;
@@ -9592,7 +9580,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
             contactPairs.insert(name + "\n" + hitX);
             setUiEntityPosition(name, x, y);
             body.vx = -body.vx * body.restitution;
-            ++body.bounceCount;
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
@@ -9603,7 +9590,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
             contactPairs.insert(name + "\n" + hitY);
             setUiEntityPosition(name, currentX, currentY);
             body.vy = -body.vy * body.restitution;
-            ++body.bounceCount;
         }
     }
     refreshCollisionWatches(variables, currentTypes);
