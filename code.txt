@@ -12172,7 +12172,7 @@ void executeProgram(const std::vector<std::string>& program) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
         InvalidateRect(mainWindow, nullptr, TRUE);
     }
-#elif defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
     if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty() || !ui3DObjects.empty())
         runLinuxUi();
 #elif !defined(__ANDROID__)
