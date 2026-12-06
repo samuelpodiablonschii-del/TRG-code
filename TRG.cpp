@@ -8049,9 +8049,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::size_t conditionStart = line.find_first_of(" \t");
                 std::string condition = conditionStart == std::string::npos ? "" : trim(line.substr(conditionStart + 1));
                 if (!condition.empty() && condition.back() == '(') condition = trim(condition.substr(0, condition.size() - 1));
-                int guard = 0;
+                // TRG_LOOP_LIMIT controls the per-loop iteration guard.
+                // The default remains 100000; setting it to 0 explicitly disables
+                // the iteration cap for trusted local programs.
+                std::uint64_t loopLimit = 100000;
+                if (const char* configuredLimit = std::getenv("TRG_LOOP_LIMIT")) {
+                    char* end = nullptr;
+                    errno = 0;
+                    const unsigned long long parsedLimit = std::strtoull(configuredLimit, &end, 10);
+                    if (end != configuredLimit && *end == '\\0' && errno != ERANGE)
+                        loopLimit = static_cast<std::uint64_t>(parsedLimit);
+                }
+                std::uint64_t guard = 0;
                 while (conditionIsTrue(condition, variables)) {
-                    if (++guard > 100000) { reportError(i + 1, "loop limit"); break; }
+                    if (loopLimit != 0 && ++guard > loopLimit) {
+                        reportError(i + 1, "loop limit reached (set TRG_LOOP_LIMIT to change it; 0 disables the cap)");
+                        break;
+                    }
                     Flow inner;
                     executeBlock(program, open + 1, close, variables, types, defaults, inner, manualMode, uiMode, blockIndex);
                     if (inner.stopped) { flow.stopped = true; return; }
