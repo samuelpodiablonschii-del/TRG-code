@@ -275,7 +275,9 @@
 // != 3d < <= = == >= abs activate address auth average back base64_decode base64_encode begin body bool bounce box branch c_to_f camera ceil clamp classify clear click clone close columns commit copy cos count crc32 cwd day decode delete diff distance drag drag_launch drop duplicate encode env equal evaluate f_to_c fetch fill floor fnv1a focused freeze from_bin from_hex ft_to_m gravity head home hour identity info init input key_press kg_to_lb km_to_mi lb_to_kg line load log m_to_ft match max maximize mean median mi_to_km milliseconds min minimize minute month mouse_click mouse_move network notifications number open open_file open_folder open_url plane position pr predict present process_exists process_list process_terminate pull quick_settings range read registry_read remote rename reset resize restore rotate round rows save scale search second settings shape shift_left shift_right sin solid spawn sphere sqrt status std step sum summary tables tan temp texture to_bin to_hex train trigger unfreeze unix update user value velocity window window_list write xor year
 // TRGVM PORTABLE BYTECODE RUNTIME
 // Build Windows: build-trgvm.bat (creates TRGVM.exe).
-// Build Linux/SteamOS: ./build-trgvm.sh (creates ./trgvm).
+// Build Linux/SteamOS: bash build-trgvm.sh (creates ./trgvm).
+// Android NDK: the same TRG-VM.cpp is compiled into libtrg.so; Java JNI exposes
+// nativeCompileBytecode(sourcePath, bytecodePath) and nativeRunBytecode(bytecodePath).
 // Compile source: TRGVM compile program.trg [-o program.trgb]
 // Run bytecode:   TRGVM run program.trgb
 // Bytecode files use the versioned TRGBYTE1 format and do not contain native pointers.
