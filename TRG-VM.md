@@ -25,7 +25,7 @@ Implemented:
 - word, num, and var declarations.
 - say, including slash-separated values and unquoted multi-word text.
 - set, increase, and decrease.
-- Arithmetic, comparisons, boolean operators, unary minus, and not.
+- Arithmetic (including right-associative `^` and `sqrt(...)`), comparisons, boolean operators, unary minus, and not.
 - if, else if, else, while, and repeat blocks using TRG parentheses.
 - break and continue inside while/repeat loops.
 - ask prompts with the final token as the destination variable (interactive stdin on the CLI runtime).
