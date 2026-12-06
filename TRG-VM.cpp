@@ -1,0 +1,99 @@
+#include <cctype>
+#include <cstring>
+// TRG Virtual Machine - portable bytecode compiler and runtime.
+// C++17, standard-library only. Bytecode is architecture-neutral and little-endian.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace trgvm {
+using Value = std::variant<double, bool, std::string>;
+enum class Op : std::uint8_t { PushNumber=1, PushString, PushBool, Load, Store, DeclareWord, DeclareNum, DeclareVar, Add, Sub, Mul, Div, Mod, Neg, Not, Eq, Ne, Lt, Le, Gt, Ge, And, Or, Say, Pop, Jump, JumpFalse, Halt };
+struct Instruction { Op op{}; std::uint32_t line=0; std::string text; double number=0; };
+struct Program { std::vector<Instruction> code; };
+struct Token { enum Kind { End, Newline, Identifier, Number, String, Symbol } kind=End; std::string text; std::uint32_t line=1; double number=0; };
+static std::string lower(std::string s){for(char&c:s)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));return s;}
+static std::string valueText(const Value&v){if(auto p=std::get_if<std::string>(&v))return *p;if(auto p=std::get_if<bool>(&v))return *p?"true":"false";std::ostringstream o;o<<std::setprecision(15)<<std::get<double>(v);return o.str();}
+static double number(const Value&v){if(auto p=std::get_if<double>(&v))return *p;if(auto p=std::get_if<bool>(&v))return *p?1.0:0.0;char*e=nullptr;double d=std::strtod(std::get<std::string>(v).c_str(),&e);if(!e||*e)throw std::runtime_error("value is not numeric: "+valueText(v));return d;}
+static bool truth(const Value&v){if(auto p=std::get_if<bool>(&v))return *p;if(auto p=std::get_if<double>(&v))return *p!=0;if(auto p=std::get_if<std::string>(&v))return !p->empty()&&*p!="false"&&*p!="0";return false;}
+
+class Lexer {
+ std::string src; std::size_t p=0; std::uint32_t line=1;
+public: explicit Lexer(std::string s):src(std::move(s)){}
+ Token next(){while(p<src.size()){
+  char c=src[p]; if(c==' '||c=='\t'||c=='\r'){++p;continue;} if(c=='\n'){++p;return {Token::Newline,"\n",line++};}
+  if(c=='/'&&p+1<src.size()&&src[p+1]=='/'){while(p<src.size()&&src[p]!='\n')++p;continue;}
+  if(c=='"'){++p;std::string v;bool closed=false;while(p<src.size()){char q=src[p++];if(q=='"'){closed=true;break;}if(q=='\\'&&p<src.size()){char e=src[p++];switch(e){case 'n':v+='\n';break;case 't':v+='\t';break;case 'r':v+='\r';break;default:v+=e;}}else{if(q=='\n')++line;v+=q;}}if(!closed)throw std::runtime_error("line "+std::to_string(line)+": unterminated string");return {Token::String,v,line};}
+  if(std::isdigit(static_cast<unsigned char>(c))||(c=='.'&&p+1<src.size()&&std::isdigit(static_cast<unsigned char>(src[p+1])))){std::size_t a=p++;while(p<src.size()&&(std::isdigit(static_cast<unsigned char>(src[p]))||src[p]=='.'))++p;std::string n=src.substr(a,p-a);char*e=nullptr;double d=std::strtod(n.c_str(),&e);if(!e||*e)throw std::runtime_error("line "+std::to_string(line)+": invalid number");return {Token::Number,n,line,d};}
+  if(std::isalpha(static_cast<unsigned char>(c))||c=='_'){std::size_t a=p++;while(p<src.size()&&(std::isalnum(static_cast<unsigned char>(src[p]))||src[p]=='_'))++p;return {Token::Identifier,src.substr(a,p-a),line};}
+  ++p;std::string s(1,c);if(p<src.size()){std::string two=s+src[p];if(two=="=="||two=="!="||two=="<="||two==">="){s=two;++p;}}
+  if(std::string("()+-*/%=<>!,").find(c)==std::string::npos) throw std::runtime_error("line "+std::to_string(line)+": unsupported character '"+s+"'");
+  return {Token::Symbol,s,line};
+ }return {Token::End,"",line};}
+};
+
+class Compiler {
+ std::vector<Token> t;std::size_t p=0;Program out;std::vector<std::string> symbols;
+ const Token& cur()const{return t[std::min(p,t.size()-1)];}
+ Token take(){return t[p++];}
+ bool is(const std::string&s)const{return lower(cur().text)==s;}
+ bool accept(const std::string&s){if(cur().text==s||lower(cur().text)==s){++p;return true;}return false;}
+ void need(const std::string&s){if(!accept(s))fail("expected '"+s+"'");}
+ [[noreturn]] void fail(const std::string&m)const{throw std::runtime_error("line "+std::to_string(cur().line)+": "+m);}
+ void emit(Op op,const Token&at,std::string text={},double n=0){out.code.push_back({op,at.line,std::move(text),n});}
+ int precedence(bool allowSlash=true)const{if(is("or"))return 1;if(is("and"))return 2;if(cur().text=="=="||cur().text=="!="||cur().text=="<"||cur().text=="<="||cur().text==">"||cur().text==">=")return 3;if(cur().text=="+"||cur().text=="-")return 4;if(cur().text=="*"||(allowSlash&&cur().text=="/")||cur().text=="%")return 5;return 0;}
+ void expr(int min=1,bool allowSlash=true){Token at=cur();if(accept("!")||accept("not")){expr(6,allowSlash);emit(Op::Not,at);}
+  else if(accept("-")){expr(6,allowSlash);emit(Op::Neg,at);}else if(accept("(")){expr(1,allowSlash);need(")");}
+  else if(cur().kind==Token::Number){auto x=take();emit(Op::PushNumber,x,{},x.number);}else if(cur().kind==Token::String){auto x=take();emit(Op::PushString,x,x.text);}else if(is("true")||is("false")){auto x=take();emit(Op::PushBool,x,lower(x.text));}
+  else if(cur().kind==Token::Identifier){auto x=take();if(std::find(symbols.begin(),symbols.end(),x.text)!=symbols.end())emit(Op::Load,x,x.text);else emit(Op::PushString,x,x.text);}else fail("expected an expression");
+  while(precedence(allowSlash)>=min){Token op=take();int prec=(op.text=="+"||op.text=="-"?4:op.text=="*"||op.text=="/"||op.text=="%"?5:(lower(op.text)=="and"?2:lower(op.text)=="or"?1:3));expr(prec+1,allowSlash);std::string k=lower(op.text);Op code=k=="+"?Op::Add:k=="-"?Op::Sub:k=="*"?Op::Mul:k=="/"?Op::Div:k=="%"?Op::Mod:k=="=="?Op::Eq:k=="!="?Op::Ne:k=="<"?Op::Lt:k=="<="?Op::Le:k==">"?Op::Gt:k==">="?Op::Ge:k=="and"?Op::And:Op::Or;emit(code,op);}
+ }
+ void textSequence(){expr(1,false);while(cur().kind!=Token::Newline&&cur().kind!=Token::End){if(cur().text=="/")take();else if(cur().kind!=Token::Identifier&&cur().kind!=Token::String&&cur().kind!=Token::Number&&cur().text!="("&&cur().text!="-"&&cur().text!="!")fail("expected another value");Token space=cur();emit(Op::PushString,space," ");emit(Op::Add,space);expr(1,false);emit(Op::Add,space);}}
+ void endLine(){if(cur().kind!=Token::Newline&&cur().kind!=Token::End)fail("unexpected token '"+cur().text+"'");if(cur().kind==Token::Newline)++p;}
+ void skipLines(){while(cur().kind==Token::Newline)++p;}
+ void block(){skipLines();while(cur().kind!=Token::End&&!is(")")){statement();skipLines();}need(")");}
+ std::size_t jump(Op op,const Token&at){emit(op,at);return out.code.size()-1;}
+ void ifStatement(const Token&at){expr();auto jf=jump(Op::JumpFalse,at);need("(");block();endLine();skipLines();if(accept("else")){auto done=jump(Op::Jump,at);out.code[jf].text=std::to_string(out.code.size());if(accept("if")){Token nested=t[p-1];ifStatement(nested);}else{need("(");block();endLine();}out.code[done].text=std::to_string(out.code.size());}else out.code[jf].text=std::to_string(out.code.size());}
+ void statement(){Token at=cur();if(cur().kind==Token::End)return;if(accept("(")){block();return;}if(accept(")"))fail("unexpected closing block");
+  if(is("word")||is("num")||is("var")){std::string type=lower(take().text);if(cur().kind!=Token::Identifier)fail("expected variable name");Token name=take();if(std::find(symbols.begin(),symbols.end(),name.text)==symbols.end())symbols.push_back(name.text);if(accept("=")){if(type=="word"||type=="var")textSequence();else expr();}else if(type=="word"||type=="var"){Token empty{Token::String,"",name.line};emit(Op::PushString,empty,"");}else{emit(Op::PushNumber,name,{},0);}emit(type=="word"?Op::DeclareWord:type=="num"?Op::DeclareNum:Op::DeclareVar,name,name.text);endLine();return;}
+  if(accept("say")){if(cur().kind==Token::Newline||cur().kind==Token::End)fail("say needs a value");textSequence();emit(Op::Say,at);endLine();return;}
+  if(accept("set")){if(cur().kind!=Token::Identifier)fail("set needs a variable name");Token n=take();if(std::find(symbols.begin(),symbols.end(),n.text)==symbols.end())symbols.push_back(n.text);if(accept("=")){}if(cur().kind==Token::Identifier&&std::find(symbols.begin(),symbols.end(),cur().text)==symbols.end())textSequence();else expr();emit(Op::Store,n,n.text);endLine();return;}
+  if(is("increase")||is("decrease")){bool inc=is("increase");take();if(cur().kind!=Token::Identifier)fail("expected a numeric variable");Token n=take();emit(Op::Load,n,n.text);if(cur().kind==Token::Newline||cur().kind==Token::End){emit(Op::PushNumber,n,{},1);}else expr();if(!inc)emit(Op::Neg,n);emit(Op::Add,n);emit(Op::Store,n,n.text);endLine();return;}
+  if(accept("if")){ifStatement(at);return;}if(accept("while")){std::size_t conditionStart=out.code.size();expr();auto jf=jump(Op::JumpFalse,at);need("(");block();endLine();emit(Op::Jump,at,std::to_string(conditionStart));out.code[jf].text=std::to_string(out.code.size());return;}
+  if(accept("repeat")){expr();Token counter=at;std::string hidden="__trgvm_repeat_"+std::to_string(out.code.size());emit(Op::DeclareNum,counter,hidden);auto start=out.code.size();emit(Op::Load,counter,hidden);emit(Op::PushNumber,counter,{},0);emit(Op::Gt,counter);auto jf=jump(Op::JumpFalse,counter);need("(");block();emit(Op::Load,counter,hidden);emit(Op::PushNumber,counter,{},1);emit(Op::Sub,counter);emit(Op::Store,counter,hidden);emit(Op::Jump,counter,std::to_string(start));out.code[jf].text=std::to_string(out.code.size());endLine();return;}
+  if(is("stop")||is("exit")){take();emit(Op::Halt,at);endLine();return;}
+  fail("instruction '"+cur().text+"' is not supported by TRGVM yet");
+ }
+public: explicit Compiler(const std::string&s){Lexer l(s);for(;;){Token x=l.next();t.push_back(x);if(x.kind==Token::End)break;}}
+ Program compile(){skipLines();while(cur().kind!=Token::End){statement();skipLines();}emit(Op::Halt,cur());return out;}
+};
+
+static void writeU32(std::ostream&o,std::uint32_t v){for(int i=0;i<4;++i)o.put(static_cast<char>((v>>(i*8))&255));}
+static std::uint32_t readU32(std::istream&i){std::uint32_t v=0;for(int n=0;n<4;++n){int c=i.get();if(c==EOF)throw std::runtime_error("truncated bytecode file");v|=static_cast<std::uint32_t>(static_cast<unsigned char>(c))<<(n*8);}return v;}
+static void writeU64(std::ostream&o,std::uint64_t v){for(int i=0;i<8;++i)o.put(static_cast<char>((v>>(i*8))&255));}
+static std::uint64_t readU64(std::istream&i){std::uint64_t v=0;for(int n=0;n<8;++n){int c=i.get();if(c==EOF)throw std::runtime_error("truncated bytecode file");v|=static_cast<std::uint64_t>(static_cast<unsigned char>(c))<<(n*8);}return v;}
+static void save(const Program&p,const std::string&path){std::ofstream o(path,std::ios::binary);if(!o)throw std::runtime_error("cannot create bytecode file: "+path);o.write("TRGBYTE1",8);writeU32(o,1);writeU32(o,static_cast<std::uint32_t>(p.code.size()));for(const auto&i:p.code){o.put(static_cast<char>(i.op));writeU32(o,i.line);writeU32(o,static_cast<std::uint32_t>(i.text.size()));o.write(i.text.data(),static_cast<std::streamsize>(i.text.size()));std::uint64_t bits=0;static_assert(sizeof(bits)==sizeof(i.number));std::memcpy(&bits,&i.number,8);writeU64(o,bits);}if(!o)throw std::runtime_error("failed writing bytecode file");}
+static Program load(const std::string&path){std::ifstream i(path,std::ios::binary);if(!i)throw std::runtime_error("cannot open bytecode file: "+path);char magic[8];i.read(magic,8);if(!i||std::string(magic,8)!="TRGBYTE1")throw std::runtime_error("not a TRG bytecode file");auto version=readU32(i);if(version!=1)throw std::runtime_error("unsupported TRG bytecode version "+std::to_string(version));auto count=readU32(i);if(count>10000000)throw std::runtime_error("bytecode instruction limit exceeded");Program p;for(std::uint32_t n=0;n<count;++n){int op=i.get();if(op<1||op>static_cast<int>(Op::Halt))throw std::runtime_error("invalid bytecode opcode");Instruction x;x.op=static_cast<Op>(op);x.line=readU32(i);auto len=readU32(i);if(len>16*1024*1024)throw std::runtime_error("bytecode string too large");x.text.resize(len);i.read(x.text.data(),len);if(!i)throw std::runtime_error("truncated bytecode string");auto bits=readU64(i);std::memcpy(&x.number,&bits,8);p.code.push_back(std::move(x));}if(i.peek()!=EOF)throw std::runtime_error("unexpected trailing data in bytecode");return p;}
+
+class VM {
+ Program p;std::vector<Value> stack;std::map<std::string,Value> vars;std::map<std::string,std::string> types;std::size_t pc=0;std::uint64_t steps=0;std::uint64_t limit=100000000;
+ Value pop(){if(stack.empty())throw std::runtime_error("bytecode stack underflow");Value v=std::move(stack.back());stack.pop_back();return v;}
+ void store(const std::string&name,Value v,bool declaration=false){auto t=types.find(name);if(!declaration&&t!=types.end()){if(t->second=="num")v=number(v);else if(t->second=="word")v=valueText(v);}vars[name]=std::move(v);}
+ bool compare(const Value&a,const Value&b,Op op){if(op==Op::Eq)return valueText(a)==valueText(b);if(op==Op::Ne)return valueText(a)!=valueText(b);if(std::holds_alternative<std::string>(a)&&std::holds_alternative<std::string>(b)){auto x=valueText(a),y=valueText(b);if(op==Op::Lt)return x<y;if(op==Op::Le)return x<=y;if(op==Op::Gt)return x>y;if(op==Op::Ge)return x>=y;}double x=number(a),y=number(b);if(op==Op::Lt)return x<y;if(op==Op::Le)return x<=y;if(op==Op::Gt)return x>y;return x>=y;}
+public:explicit VM(Program x):p(std::move(x)){}
+ void run(){while(pc<p.code.size()){if(++steps>limit)throw std::runtime_error("instruction limit exceeded (possible infinite loop)");const auto&i=p.code[pc++];try{switch(i.op){case Op::PushNumber:stack.emplace_back(i.number);break;case Op::PushString:stack.emplace_back(i.text);break;case Op::PushBool:stack.emplace_back(i.text=="true");break;case Op::Load:{auto f=vars.find(i.text);if(f==vars.end())throw std::runtime_error("unknown variable '"+i.text+"'");stack.push_back(f->second);break;}case Op::Store:store(i.text,pop());break;case Op::DeclareWord:case Op::DeclareNum:case Op::DeclareVar:{Value v=pop();std::string ty=i.op==Op::DeclareWord?"word":i.op==Op::DeclareNum?"num":"var";types[i.text]=ty;if(ty=="word")v=valueText(v);if(ty=="num")v=number(v);store(i.text,std::move(v),true);break;}case Op::Add:{Value b=pop(),a=pop();if(std::holds_alternative<std::string>(a)||std::holds_alternative<std::string>(b))stack.emplace_back(valueText(a)+valueText(b));else stack.emplace_back(number(a)+number(b));break;}case Op::Sub:{auto b=number(pop()),a=number(pop());stack.emplace_back(a-b);break;}case Op::Mul:{auto b=number(pop()),a=number(pop());stack.emplace_back(a*b);break;}case Op::Div:{auto b=number(pop()),a=number(pop());if(b==0)throw std::runtime_error("division by zero");stack.emplace_back(a/b);break;}case Op::Mod:{auto b=number(pop()),a=number(pop());if(b==0)throw std::runtime_error("modulo by zero");stack.emplace_back(std::fmod(a,b));break;}case Op::Neg:stack.emplace_back(-number(pop()));break;case Op::Not:stack.emplace_back(!truth(pop()));break;case Op::Eq:case Op::Ne:case Op::Lt:case Op::Le:case Op::Gt:case Op::Ge:{Value b=pop(),a=pop();stack.emplace_back(compare(a,b,i.op));break;}case Op::And:{Value b=pop(),a=pop();stack.emplace_back(truth(a)&&truth(b));break;}case Op::Or:{Value b=pop(),a=pop();stack.emplace_back(truth(a)||truth(b));break;}case Op::Say:std::cout<<valueText(pop())<<'\n';break;case Op::Pop:pop();break;case Op::Jump:{std::size_t target=static_cast<std::size_t>(std::stoull(i.text));if(target>p.code.size())throw std::runtime_error("invalid jump target");pc=target;break;}case Op::JumpFalse:{if(!truth(pop())){std::size_t target=static_cast<std::size_t>(std::stoull(i.text));if(target>p.code.size())throw std::runtime_error("invalid jump target");pc=target;}break;}case Op::Halt:return;}}catch(const std::exception&e){throw std::runtime_error("line "+std::to_string(i.line)+": "+e.what());}}}
+};
+static std::string readSource(const std::string&path){std::ifstream f(path,std::ios::binary);if(!f)throw std::runtime_error("cannot open source file: "+path);std::ostringstream s;s<<f.rdbuf();return s.str();}
+}
+
+int main(int argc,char**argv){try{if(argc<3){std::cerr<<"TRGVM - portable TRG bytecode runtime\nUsage:\n  TRGVM compile input.trg [-o output.trgb]\n  TRGVM run program.trgb\n";return 2;}std::string mode=argv[1];if(mode=="compile"){std::string input=argv[2],output;for(int i=3;i<argc;++i){if(std::string(argv[i])=="-o"&&i+1<argc)output=argv[++i];else throw std::runtime_error("unknown compile option: "+std::string(argv[i]));}if(output.empty()){output=input;auto dot=output.find_last_of('.');if(dot!=std::string::npos)output.resize(dot);output+=".trgb";}trgvm::Compiler c(trgvm::readSource(input));auto p=c.compile();trgvm::save(p,output);std::cout<<"Compiled "<<input<<" -> "<<output<<" ("<<p.code.size()<<" bytecode instructions)\n";return 0;}if(mode=="run"){auto p=trgvm::load(argv[2]);trgvm::VM vm(std::move(p));vm.run();return 0;}throw std::runtime_error("unknown command: "+mode);}catch(const std::exception&e){std::cerr<<"TRGVM error: "<<e.what()<<'\n';return 1;}}
