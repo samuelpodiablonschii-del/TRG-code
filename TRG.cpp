@@ -4310,8 +4310,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "set color needs a valid color", value); continue; }
                     variables[tokens[1]] = value;
-                } else if (type == "list") {
-                    reportError(i + 1, "use push or remove to change list values", tokens[1]);
+                } else if (type == "list" || type == "num_array" || type == "stack" ||
+                           type == "queue" || type == "dictionary" || type == "set") {
+                    reportError(i + 1, "use the collection-specific commands to change this value", tokens[1]);
                     continue;
                 } else variables[tokens[1]] = value;
             }
