@@ -14,7 +14,7 @@ echo       TRG - WINDOWS DESKTOP BUILD
 echo ========================================
 echo.
 
-for %%F in ("TRG.cpp" "TRG-interpreter.cpp" "Checker.cpp" "TRG.rc" "trg.ico") do if not exist "%ROOT%%%~F" (
+for %%F in ("TRG.cpp" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico") do if not exist "%ROOT%%%~F" (
     echo ERROR: Required build file is missing: %%~F
     goto :failed
 )
@@ -74,6 +74,11 @@ echo.
 echo [6/6] Building standalone TRG interpreter (no IDE source assets)...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections "%ROOT%TRG-interpreter.cpp" -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
+
+echo.
+echo [7/7] Building TRGVM bytecode compiler/runtime...
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic "%ROOT%TRG-VM.cpp" -o "%ROOT%TRGVM.exe"
+if errorlevel 1 goto :failed
 goto :check_output
 
 :build_msvc
@@ -119,8 +124,13 @@ echo [6/6] Building standalone TRG interpreter (no IDE source assets)...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT /Gy /Gw "%ROOT%TRG-interpreter.cpp" /link /OPT:REF /SUBSYSTEM:CONSOLE comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
 
+echo.
+echo [7/7] Building TRGVM bytecode compiler/runtime...
+cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-VM.cpp" /link /SUBSYSTEM:CONSOLE /OUT:"%ROOT%TRGVM.exe"
+if errorlevel 1 goto :failed
+
 :check_output
-for %%F in ("%ROOT%TRG-build.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe") do (
+for %%F in ("%ROOT%TRG-build.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe") do (
     if not exist "%%~F" (
         echo ERROR: The build did not produce %%~nxF.
         goto :failed
@@ -139,7 +149,8 @@ echo Created:
 echo   %ROOT%Checker.exe
 echo   %ROOT%UI-app.exe
 echo   %ROOT%Console-app.exe
-echo   %ROOT%TRG-interpreter.exe  (standalone interpreter; no IDE assets)
+echo   %ROOT%TRG-interpreter.exe  (legacy source interpreter; no IDE assets)
+echo   %ROOT%TRGVM.exe  (portable bytecode compiler and VM)
 echo   %ROOT%TRG.exe  (editor)
 echo.
 echo Double-click a .trg file after installing the file handler.
