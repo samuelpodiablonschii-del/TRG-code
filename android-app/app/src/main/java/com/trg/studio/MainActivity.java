@@ -767,7 +767,7 @@ public final class MainActivity extends Activity {
                 + "UI (after add (ui))\n"
                 + "text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]\n"
                 + "button name NAME label LABEL x X y Y w WIDTH h HEIGHT [color COLOR] ( ... )\n"
-                + "button style NAME — style must provide a visible label; style name supplies the button name\n"
+                + "button style NAME [name BUTTON_NAME] — style supplies the label and default name; optional name overrides\n"
                 + "block z Z x X y Y h HEIGHT w WIDTH color COLOR edges round|square name NAME\n"
                 + "sprite NAME FILE x X y Y w WIDTH h HEIGHT  — draw an imported image (image also works)\n"
                 + "NAME x|y|w|h VALUE  — change a named block, button, or sprite; +VALUE moves it\n"
