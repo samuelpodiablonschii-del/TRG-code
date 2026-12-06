@@ -2191,10 +2191,15 @@ bool parseColor(const std::string& color, unsigned& red, unsigned& green, unsign
 
 
 
-bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
-    std::string t = trim(expr);
-    if (t.empty()) return false;
-    // Avoid constructing a temporary operator string for every character.
+static const std::vector<std::string>& cachedExpressionTokens(const std::string& expression) {
+    // Expressions inside loops are usually identical on every iteration.
+    // Keep a small per-thread cache so repeated evaluations skip tokenization
+    // without introducing locks or cross-runtime data races.
+    thread_local std::unordered_map<std::string, std::vector<std::string>> cache;
+    const auto found = cache.find(expression);
+    if (found != cache.end()) return found->second;
+
+    if (cache.size() >= 4096) cache.clear();
     const auto isOperator = [](char c) noexcept {
         switch (c) {
             case '(' : case ')' : case '+' : case '-' : case '*' :
@@ -2203,23 +2208,32 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
         }
     };
     std::vector<std::string> tokens;
-    tokens.reserve(t.size() / 2 + 1);
-    for (std::size_t i = 0; i < t.size();) {
-        if (std::isspace(static_cast<unsigned char>(t[i]))) { ++i; continue; }
-        if (isOperator(t[i])) {
-            tokens.emplace_back(1, t[i++]);
+    tokens.reserve(expression.size() / 2 + 1);
+    for (std::size_t i = 0; i < expression.size();) {
+        if (std::isspace(static_cast<unsigned char>(expression[i]))) { ++i; continue; }
+        if (isOperator(expression[i])) {
+            tokens.emplace_back(1, expression[i++]);
             continue;
         }
         const std::size_t start = i;
-        while (i < t.size() && !std::isspace(static_cast<unsigned char>(t[i])) &&
-               !isOperator(t[i])) ++i;
-        tokens.push_back(t.substr(start, i - start));
+        while (i < expression.size() &&
+               !std::isspace(static_cast<unsigned char>(expression[i])) &&
+               !isOperator(expression[i])) ++i;
+        tokens.push_back(expression.substr(start, i - start));
     }
+    return cache.emplace(expression, std::move(tokens)).first->second;
+}
+
+bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
+    const std::string t = trim(expr);
+    if (t.empty()) return false;
+    const std::vector<std::string>& tokens = cachedExpressionTokens(t);
+    if (tokens.empty()) return false;
     std::size_t position = 0;
     std::function<bool(double&)> parseSum, parseProduct, parseUnary, parsePower, parsePrimary;
     parsePrimary = [&](double& value) {
         if (position >= tokens.size()) return false;
-        const std::string token = tokens[position++];
+        const std::string& token = tokens[position++];
         if (token == "(") {
             if (!parseSum(value) || position >= tokens.size() || tokens[position++] != ")") return false;
             return true;
@@ -3990,6 +4004,40 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         const std::vector<std::string>& tokens = *activeTokenSource;
 
         if (cmd == "set") {
+            // Indexed list replacement is constant-time and preserves the
+            // existing boxed value allocation whenever the slot is populated.
+            if (tokens.size() == 4 && validVariablePath(tokens[1]) &&
+                variables.count(tokens[1]) && types.count(tokens[1]) &&
+                types[tokens[1]] == "list") {
+                auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
+                double parsedIndex = 0;
+                if (!items ||
+                    !parseNumber(valueFor(tokens[2], variables), parsedIndex) ||
+                    parsedIndex < 0 || std::floor(parsedIndex) != parsedIndex ||
+                    parsedIndex >= static_cast<double>(items->size())) {
+                    reportError(i + 1, "set LIST INDEX VALUE needs a valid in-range whole-number index", tokens[2]);
+                    continue;
+                }
+
+                VariableValue replacement;
+                const auto existingValue = variables.find(tokens[3]);
+                if (existingValue != variables.end()) {
+                    replacement = existingValue->second;
+                } else if (lower(tokens[3]) == "true" || lower(tokens[3]) == "false") {
+                    replacement = lower(tokens[3]) == "true";
+                } else {
+                    const std::string rawValue = valueFor(tokens[3], variables);
+                    double numericValue = 0;
+                    if (parseNumber(rawValue, numericValue)) replacement = numericValue;
+                    else replacement = rawValue;
+                }
+
+                const std::size_t index = static_cast<std::size_t>(parsedIndex);
+                if ((*items)[index]) *(*items)[index] = std::move(replacement);
+                else (*items)[index] = std::make_shared<VariableValue>(std::move(replacement));
+                continue;
+            }
+
             if (tokens.size() < 3 || !validVariablePath(tokens[1])) {
                 reportError(i + 1, "use set VARIABLE VALUE", "set");
                 continue;
