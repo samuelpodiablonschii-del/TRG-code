@@ -25,6 +25,7 @@ Implemented:
 - `word`, `num`, and `var` declarations.
 - `say`, including slash-separated values and unquoted multi-word text.
 - `set`, `increase`, and `decrease`.
+- `set` only targets variables declared earlier in the program; undeclared targets fail compilation.
 - Arithmetic, right-associative `^`, `sqrt(...)`, comparisons, and boolean operators.
 - Short-circuit `and` / `or`: the unused expression is not evaluated.
 - `if`, `else if`, `else`, `while`, and `repeat` blocks using TRG parentheses.
