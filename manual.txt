@@ -285,6 +285,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Bytecode v3+ compiles variables to fixed integer slots, so runtime loads/stores
 // avoid hashing or comparing variable-name strings. v1-v2 files remain readable.
 // Bytecode v4 adds short-circuit AND/OR jumps; older bytecode versions remain readable.
+// Bytecode v5 stores control-flow destinations as integer offsets, avoiding
+// decimal-string parsing during hot loops. v1-v4 bytecode remains readable.
 // Implemented in bytecode v4: word/num/var, say, set, increase/decrease, arithmetic,
 // comparisons, exponentiation, sqrt, boolean expressions, if/else-if/else,
 // while/repeat, break/continue, ask (CLI or host callback), stop, and exit.
