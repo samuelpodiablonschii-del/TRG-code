@@ -1015,6 +1015,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // and excludes the bundled EditorSources.h and Linux Studio editor-source assets. Its link step garbage-collects unreachable IDE-only functions and data.
 
 #if !defined(TRG_INTERPRETER_ONLY)
+#if !defined(TRG_INTERPRETER_ONLY)
 #include "EditorSources.h"
 #endif
 #include <iostream>
@@ -1054,7 +1055,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <deque>
 #include <regex>
 #include <cerrno>
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
 #endif
@@ -13526,7 +13527,7 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include "TRG-Linux-UI.inc"
 #if !defined(TRG_INTERPRETER_ONLY)
 #include "TRG-Linux-Studio.inc"
