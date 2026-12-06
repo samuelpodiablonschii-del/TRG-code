@@ -2253,14 +2253,12 @@ static const std::vector<std::string>& cachedExpressionTokens(const std::string&
     return cache.emplace(expression, std::move(tokens)).first->second;
 }
 
-bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
-    const std::string t = trim(expr);
-    if (t.empty()) return false;
-    const std::vector<std::string>& tokens = cachedExpressionTokens(t);
-    if (tokens.empty()) return false;
+struct TrgExpressionParser {
+    const std::vector<std::string>& tokens;
+    Vars& variables;
     std::size_t position = 0;
-    std::function<bool(double&)> parseSum, parseProduct, parseUnary, parsePower, parsePrimary;
-    parsePrimary = [&](double& value) {
+
+    bool parsePrimary(double& value) {
         if (position >= tokens.size()) return false;
         const std::string& token = tokens[position++];
         if (token == "(") {
@@ -2279,8 +2277,9 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
         }
         const auto variable = variables.find(token);
         return parseNumber(variable == variables.end() ? token : static_cast<std::string>(variable->second), value);
-    };
-    parsePower = [&](double& value) {
+    }
+
+    bool parsePower(double& value) {
         if (!parsePrimary(value)) return false;
         if (position < tokens.size() && tokens[position] == "^") {
             ++position;
@@ -2289,8 +2288,9 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
             value = std::pow(value, exponent);
         }
         return std::isfinite(value);
-    };
-    parseUnary = [&](double& value) {
+    }
+
+    bool parseUnary(double& value) {
         if (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
             const bool negative = tokens[position++] == "-";
             if (!parseUnary(value)) return false;
@@ -2298,11 +2298,12 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
             return true;
         }
         return parsePower(value);
-    };
-    parseProduct = [&](double& value) {
+    }
+
+    bool parseProduct(double& value) {
         if (!parseUnary(value)) return false;
         while (position < tokens.size() && (tokens[position] == "*" || tokens[position] == "/" || tokens[position] == "%")) {
-            const std::string op = tokens[position++];
+            const std::string& op = tokens[position++];
             double right = 0;
             if (!parseUnary(right) || ((op == "/" || op == "%") && right == 0)) return false;
             if (op == "*") value *= right;
@@ -2310,18 +2311,27 @@ bool evaluateExpression(const std::string& expr, Vars& variables, double& result
             else value = std::fmod(value, right);
         }
         return std::isfinite(value);
-    };
-    parseSum = [&](double& value) {
+    }
+
+    bool parseSum(double& value) {
         if (!parseProduct(value)) return false;
         while (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
-            const std::string op = tokens[position++];
+            const std::string& op = tokens[position++];
             double right = 0;
             if (!parseProduct(right)) return false;
             value = op == "+" ? value + right : value - right;
         }
         return std::isfinite(value);
-    };
-    return parseSum(result) && position == tokens.size();
+    }
+};
+
+bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
+    const std::string t = trim(expr);
+    if (t.empty()) return false;
+    const std::vector<std::string>& tokens = cachedExpressionTokens(t);
+    if (tokens.empty()) return false;
+    TrgExpressionParser parser{tokens, variables};
+    return parser.parseSum(result) && parser.position == tokens.size();
 }
 
 bool parsePixelBufferColor(const std::string& rawValue, Vars& variables, std::uint32_t& color) {
