@@ -17,6 +17,8 @@ diff -u tests/vm/flow-input.expected "$TMP/flow-input.actual.txt"
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/vm/embed-api.cpp -o "$TMP/embed-api"
 "$TMP/embed-api" tests/vm/core.trg "$TMP/api.trgb" > "$TMP/api.txt"
 diff -u tests/vm/core.expected "$TMP/api.txt"
+"$TMP/embed-api" tests/vm/flow-input.trg "$TMP/flow-api.trgb" --input > "$TMP/flow-api.actual.txt"
+diff -u tests/vm/flow-input.expected "$TMP/flow-api.actual.txt"
 if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/unsupported.log" 2>&1; then
   echo "ERROR: an unsupported command was accepted by the bytecode compiler" >&2
   exit 1
