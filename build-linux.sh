@@ -21,7 +21,7 @@ g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
 chmod +x trg-linux
 
 echo "[3/3] Building standalone TRG interpreter (no bundled IDE editor assets)"
-g++ -std=c++17 -O2 -pipe -pthread TRG-interpreter.cpp -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 echo "Build complete: libtrg.so, trg-linux, and trg-interpreter"
 echo "Run ./trg-linux for Studio or ./trg-interpreter program.trg to run a script."

@@ -46,7 +46,7 @@ g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
 chmod 755 trg-linux
 
 echo "[3/4] Building standalone TRG interpreter (no IDE source assets)..."
-g++ -std=c++17 -O2 -pipe -pthread TRG-interpreter.cpp -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 echo "[4/4] Verifying output formats..."
 file libtrg.so trg-linux trg-interpreter

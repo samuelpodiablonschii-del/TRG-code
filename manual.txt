@@ -1012,7 +1012,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // Windows: run build-interpreter.bat to create TRG-interpreter.exe.
 // Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
 // trg-interpreter. This target runs .trg programs without opening TRG Studio
-// and excludes the bundled EditorSources.h editor-source assets.
+// and excludes the bundled EditorSources.h and Linux Studio editor-source assets. Its link step garbage-collects unreachable IDE-only functions and data.
 
 #include "EditorSources.h"
 #endif

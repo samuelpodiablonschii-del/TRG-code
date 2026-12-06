@@ -72,7 +72,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [6/6] Building standalone TRG interpreter (no IDE source assets)...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole "%ROOT%TRG-interpreter.cpp" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%TRG-interpreter.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections "%ROOT%TRG-interpreter.cpp" -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
 goto :check_output
 
@@ -116,7 +116,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [6/6] Building standalone TRG interpreter (no IDE source assets)...
-cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-interpreter.cpp" /link /SUBSYSTEM:CONSOLE comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%TRG-interpreter.exe"
+cl.exe /nologo /std:c++17 /EHsc /O2 /MT /Gy /Gw "%ROOT%TRG-interpreter.cpp" /link /OPT:REF /SUBSYSTEM:CONSOLE comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
 
 :check_output

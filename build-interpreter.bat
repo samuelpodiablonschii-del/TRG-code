@@ -11,7 +11,7 @@ if errorlevel 1 (
     exit /b 1
 )
 echo Building standalone TRG interpreter (no IDE source assets)...
-g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole TRG-interpreter.cpp -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o TRG-interpreter.exe
+g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o TRG-interpreter.exe
 if errorlevel 1 (
     echo BUILD FAILED
     popd

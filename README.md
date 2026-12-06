@@ -1072,6 +1072,6 @@ Enable use batch to launch native programs without writing .bat syntax or echo c
 
 ## Standalone C++ interpreter
 
-The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` and Linux Studio editor assets and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
+The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` and Linux Studio editor assets, and uses function/data section garbage collection so unreachable IDE-only code is discarded from the interpreter executable and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
 
 Buttons can be declared with no properties or code block. A bare `button` creates an inert white button and uses automatic document-flow placement. Named buttons and executable button bodies remain supported. Reusable styles use `style my-style ( ... )` and are applied with `button style my-style`; the older `style name my-style` spelling remains accepted.
