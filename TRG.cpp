@@ -204,6 +204,10 @@ struct VariableValue;
 struct DictionaryData;
 class ProgramBlockIndex;
 using VariableList = std::vector<std::shared_ptr<VariableValue>>;
+// Queue front offsets avoid erasing vector element zero on every dequeue.
+// The vector is compacted only after a substantial consumed prefix, giving
+// amortized O(1) dequeue while retaining contiguous storage and list semantics.
+static std::unordered_map<const VariableList*, std::size_t> trgQueueHeadOffsets;
 struct VariableValue {
     std::variant<float, double, bool, std::string, std::vector<std::string>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
     VariableValue() = default;
@@ -6831,6 +6835,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             variables[tokens[1]] = VariableList{};
+            if (cmd == "queue") {
+                if (auto* queueItems = std::get_if<VariableList>(&variables[tokens[1]].value))
+                    trgQueueHeadOffsets[queueItems] = 0;
+            }
             types[tokens[1]] = cmd;
             continue;
         }
@@ -6900,14 +6908,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 items->push_back(std::make_shared<VariableValue>(std::move(added)));
             } else {
-                if (items->empty()) { reportError(i + 1, "cannot read an empty collection", tokens[1]); continue; }
+                std::size_t queueHead = 0;
+                if (requiredType == "queue") {
+                    auto& storedHead = trgQueueHeadOffsets[items];
+                    // Reclaim consumed storage only occasionally. This keeps
+                    // each dequeue O(1) on average without sacrificing locality.
+                    if (storedHead >= 64 && storedHead * 2 >= items->size()) {
+                        items->erase(items->begin(), items->begin() + static_cast<std::ptrdiff_t>(storedHead));
+                        storedHead = 0;
+                    }
+                    queueHead = storedHead;
+                }
+                if (queueHead >= items->size()) {
+                    if (requiredType == "queue") trgQueueHeadOffsets[items] = 0;
+                    reportError(i + 1, "cannot read an empty collection", tokens[1]);
+                    continue;
+                }
                 if (!validName(tokens[2])) { reportError(i + 1, "collection read needs a destination variable"); continue; }
-                const std::size_t index = requiredType == "queue" ? 0 : items->size() - 1;
+                const std::size_t index = requiredType == "queue" ? queueHead : items->size() - 1;
                 if (!items->at(index)) { reportError(i + 1, "collection item is invalid"); continue; }
                 variables[tokens[2]] = *items->at(index);
                 types[tokens[2]] = runtimeTypeName(*items->at(index));
-                if (cmd == "stack_pop" || cmd == "queue_dequeue")
-                    items->erase(items->begin() + static_cast<std::ptrdiff_t>(index));
+                if (cmd == "stack_pop") {
+                    items->pop_back();
+                } else if (cmd == "queue_dequeue") {
+                    auto& storedHead = trgQueueHeadOffsets[items];
+                    ++storedHead;
+                    if (storedHead == items->size()) {
+                        items->clear();
+                        storedHead = 0;
+                    }
+                }
             }
             continue;
         }
@@ -7979,7 +8010,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     i = close;
                     continue;
                 }
-                const VariableList items = *sourceItems;
+                VariableList items;
+                if (types[tokens[4]] == "queue") {
+                    const auto head = trgQueueHeadOffsets.find(sourceItems);
+                    const std::size_t first = head == trgQueueHeadOffsets.end() ? 0 : head->second;
+                    if (first < sourceItems->size())
+                        items.assign(sourceItems->begin() + static_cast<std::ptrdiff_t>(first), sourceItems->end());
+                } else {
+                    items = *sourceItems;
+                }
                 const std::string itemName = tokens[2];
                 const auto previousValue = variables.find(itemName);
                 const bool hadPreviousValue = previousValue != variables.end();
