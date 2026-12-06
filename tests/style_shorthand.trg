@@ -9,12 +9,17 @@ style my-style
     width 28
     height 10
     background #7043BE
-    text #FFFFFF
+    font-color #FFFFFF
+    font-size 0.4
+    text-align center
+    text-bold true
 )
 
-button style my-style (
+button style my-style font-color #FFFFFF font-size 0.4 (
     say "clicked"
 )
+
+text caption "Styled" x 5 y 5 size 4 font-color #FFFFFF font-size 4 text-align center text-bold true
 
 if error_count = 0 (
     say "TRG_STYLE_SHORTHAND_PASSED"
