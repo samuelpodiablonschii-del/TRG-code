@@ -1,20 +1,20 @@
 // Beginner syntax regression test.
-let player = "Sam"
-let score = 10
-let ready = true
+var player = "Sam"
+var score = 10
+var ready = true
 
-print "PLAYER=" player
-print "SCORE=" score
-print "READY=" ready
+say "PLAYER=" player
+say "SCORE=" score
+say "READY=" ready
 
 score = score + 5
-print "UPDATED=" score
+say "UPDATED=" score
 
 if ready = true (
-    print "TRG_BEGINNER_TESTS_PASSED"
+    say "TRG_BEGINNER_TESTS_PASSED"
 )
 else (
-    print "TRG_BEGINNER_TESTS_FAILED"
+    say "TRG_BEGINNER_TESTS_FAILED"
 )
 
 
