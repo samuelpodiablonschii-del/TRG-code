@@ -33,3 +33,6 @@ Thumbs.db
 
 # TRG JSON smoke-test output
 test_output.json
+
+# TRG compiled bytecode output
+*.trgb
