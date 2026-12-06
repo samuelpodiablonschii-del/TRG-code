@@ -48,8 +48,12 @@ chmod 755 trg-linux
 echo "[3/4] Building standalone TRG interpreter (no IDE source assets)..."
 g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
-echo "[4/4] Verifying output formats..."
-file libtrg.so trg-linux trg-interpreter
+echo "[4/5] Building portable TRGVM bytecode runtime..."
+g++ -std=c++17 -O2 -pipe -Wall -Wextra -pedantic TRG-VM.cpp -o trgvm
+chmod 755 trgvm
+
+echo "[5/5] Verifying output formats..."
+file libtrg.so trg-linux trg-interpreter trgvm
 readelf -h trg-linux >/dev/null
 readelf -h libtrg.so >/dev/null
 readelf -h trg-interpreter >/dev/null
@@ -57,7 +61,9 @@ readelf -h trg-interpreter >/dev/null
 echo
 echo "BUILD COMPLETE"
 echo "  ./trg-linux              Launch TRG Studio"
-echo "  ./trg-interpreter file.trg Run a TRG program without Studio"
+echo "  ./trg-interpreter file.trg Run a legacy TRG source program"
+echo "  ./trgvm compile file.trg  Compile bytecode"
+echo "  ./trgvm run file.trgb    Run portable bytecode"
 echo "  ./trg-linux edit file.trg Open a TRG source file"
 echo
 echo "Keep libtrg.so beside trg-linux. Run ./install-steamos.sh to add TRG"
