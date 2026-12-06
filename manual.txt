@@ -1012,6 +1012,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 
 
 #if !defined(TRG_INTERPRETER_ONLY)
+#if !defined(TRG_INTERPRETER_ONLY)
 #include "EditorSources.h"
 #endif
 #include <iostream>
@@ -10188,8 +10189,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             button.manualMode = manualMode;
             button.color = "#FFFFFF";
             button.textColor = "#202020";
+            // The opening parenthesis belongs to the block syntax, not to
+            // the button's key/value property list.
+            const std::size_t buttonHeaderEnd =
+                !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
+                    ? tokens.size() - 1 : tokens.size();
             std::string referencedStyle;
-            for (std::size_t a = 1; a + 1 < tokens.size(); ++a)
+            for (std::size_t a = 1; a + 1 < buttonHeaderEnd; ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
@@ -10211,10 +10217,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasBold) button.textBold = style.bold;
                 }
             }
-            for (std::size_t a = 1; validButton && a < tokens.size();) {
+            for (std::size_t a = 1; validButton && a < buttonHeaderEnd;) {
                 const std::string key = lower(tokens[a]);
                 if (key == "style") { a += 2; continue; }
-                if (a + 1 >= tokens.size()) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
+                if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 const std::string property = valueFor(tokens[a + 1], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
