@@ -8057,7 +8057,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     char* end = nullptr;
                     errno = 0;
                     const unsigned long long parsedLimit = std::strtoull(configuredLimit, &end, 10);
-                    if (end != configuredLimit && *end == '\\0' && errno != ERANGE)
+                    if (end != configuredLimit && *end == '\0' && errno != ERANGE)
                         loopLimit = static_cast<std::uint64_t>(parsedLimit);
                 }
                 std::uint64_t guard = 0;
