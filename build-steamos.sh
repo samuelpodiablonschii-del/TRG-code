@@ -17,7 +17,7 @@ if [[ ! -r /etc/os-release ]] || ! grep -qiE 'steamos|steam deck' /etc/os-releas
     echo "WARNING: SteamOS was not detected. Continuing with the compatible x86_64 Linux build."
 fi
 
-for file in TRG.cpp EditorSources.h trg-linux-launcher.cpp TRG-Linux-UI.inc TRG-Linux-Studio.inc; do
+for file in TRG.cpp TRG-interpreter.cpp EditorSources.h trg-linux-launcher.cpp TRG-Linux-UI.inc TRG-Linux-Studio.inc; do
     [[ -f "$file" ]] || { echo "ERROR: Missing required source file: $file" >&2; exit 1; }
 done
 
@@ -36,11 +36,11 @@ pkg-config --exists sdl2 SDL2_ttf || {
     exit 1
 }
 
-echo "[1/3] Building TRG shared runtime (ELF libtrg.so)..."
+echo "[1/4] Building TRG shared runtime (ELF libtrg.so)..."
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED \
     TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
-echo "[2/3] Building TRG Studio (native ELF executable)..."
+echo "[2/4] Building TRG Studio (native ELF executable)..."
 g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
     -Wl,-rpath,'$ORIGIN' -o trg-linux
 chmod 755 trg-linux

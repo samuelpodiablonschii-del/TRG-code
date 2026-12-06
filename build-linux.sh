@@ -12,7 +12,7 @@ pkg-config --exists sdl2 SDL2_ttf || {
     exit 1
 }
 
-echo "[1/2] Building libtrg.so"
+echo "[1/3] Building libtrg.so"
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 echo "[2/3] Building trg-linux"

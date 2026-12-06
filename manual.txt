@@ -975,6 +975,45 @@ Security and platform notes: batch run executes the program named in the TRG sou
 
 // COMPLETE C++ INTERPRETER SOURCE — copied from TRG.cpp
 #if !defined(TRG_INTERPRETER_ONLY)
+//
+// BUTTONS AND REUSABLE STYLES
+// Enable both libraries before declaring UI controls:
+//   add (ui)
+//   add (style)
+//
+// A button can be completely empty. It creates a white, inert button and
+// receives an automatic document-flow position (left-to-right, then wraps):
+//   button
+//
+// Buttons can still have names, labels, properties, and executable bodies:
+//   button name save_button label "Save" (
+//       say "Saved."
+//   )
+//
+// Define reusable styles with a direct style name. Hyphens are allowed:
+//   style my-style
+//   (
+//       label "Continue"
+//       x 7
+//       width 28
+//       height 10
+//       background "#FFFFFF"
+//       text "#202020"
+//   )
+// Apply one while creating a button:
+//   button style my-style
+//
+// The older spelling "style name my-style" remains supported. Style properties
+// include label, x, y, width, height, background/color, text/text_color, font,
+// size, bold, radius, and opacity. Explicit button properties override the
+// matching values supplied by a style.
+//
+// STANDALONE INTERPRETER
+// Windows: run build-interpreter.bat to create TRG-interpreter.exe.
+// Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
+// trg-interpreter. This target runs .trg programs without opening TRG Studio
+// and excludes the bundled EditorSources.h editor-source assets.
+
 #include "EditorSources.h"
 #endif
 #include <iostream>
