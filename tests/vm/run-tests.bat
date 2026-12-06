@@ -14,8 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .trgvm-test\unsupported.log 2>&1
+if not errorlevel 1 goto :failed
+findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
+if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core test passed.
+echo TRGVM core and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
