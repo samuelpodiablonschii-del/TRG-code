@@ -1,0 +1,22 @@
+// Core TRGVM smoke test: values, arithmetic, conditions, and loops.
+word title = Portable TRG VM
+num count = 2
+say Starting / title
+increase count
+say count
+if count == 3 (
+    say if branch
+)
+else if count == 4 (
+    say else-if branch
+)
+else (
+    say else branch
+)
+repeat 3 (
+    say tick
+)
+while count > 0 (
+    decrease count
+)
+say finished
