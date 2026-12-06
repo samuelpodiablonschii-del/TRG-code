@@ -266,7 +266,7 @@ struct VariableValue {
 };
 bool isNumericValue(const VariableValue& value) {
     return std::holds_alternative<float>(value.value) ||
-           isNumericValue(value);
+           std::holds_alternative<double>(value.value);
 }
 
 double numericValue(const VariableValue& value) {
