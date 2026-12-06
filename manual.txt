@@ -451,6 +451,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // The runtime stores a num as float only when conversion to float and back to
 // double is exact; values needing more precision remain double. TRG still exposes
 // one stable num type, and arithmetic remains double-precision.
+// Repeated arithmetic expressions reuse cached lexical tokens. The parser is a
+// direct recursive-descent object rather than per-call std::function closures,
+// avoiding repeated tokenization and parser callback allocations inside loops.
 // word: text. Default: none.
 // toggle: true/false. Default: false.
 // color: colour value. Default: #FFFFFFFF (opaque white).
