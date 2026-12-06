@@ -7435,7 +7435,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const auto variable = variables.find(tokens[1]);
                 const auto* listValue = variable == variables.end() ? nullptr : std::get_if<VariableList>(&variable->second.value);
                 const auto* numericArray = variable == variables.end() ? nullptr : std::get_if<std::vector<double>>(&variable->second.value);
-                result = std::to_string(listValue ? listValue->size() : (numericArray ? numericArray->size() : source.size()));
+                const auto* queueValue = variable == variables.end() ? nullptr : std::get_if<std::shared_ptr<QueueData>>(&variable->second.value);
+                const std::size_t queueLength = queueValue && *queueValue && (*queueValue)->head < (*queueValue)->items.size()
+                    ? (*queueValue)->items.size() - (*queueValue)->head : 0;
+                result = std::to_string(listValue ? listValue->size() :
+                    (numericArray ? numericArray->size() : (queueValue ? queueLength : source.size())));
             } else if (cmd == "contains") result = source.find(valueFor(tokens[2], variables)) == std::string::npos ? "false" : "true";
             else {
                 const std::string search = valueFor(tokens[2], variables);
@@ -7450,7 +7454,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else result = source;
             }
             if (cmd == "contains") { variables[tokens.back()] = result == "true"; types[tokens.back()] = "toggle"; }
-            else if (cmd == "length" && !(variables.count(tokens[1]) && (types[tokens[1]] == "list" || types[tokens[1]] == "num_array"))) {
+            else if (cmd == "length" && !(variables.count(tokens[1]) && (types[tokens[1]] == "list" || types[tokens[1]] == "num_array" || types[tokens[1]] == "queue"))) {
                 double numeric = 0; parseNumber(result, numeric); variables[tokens.back()] = numeric; types[tokens.back()] = "num";
             } else if (cmd == "length") { double numeric = 0; parseNumber(result, numeric); variables[tokens.back()] = numeric; types[tokens.back()] = "num"; }
             else { variables[tokens.back()] = result; if (!types.count(tokens.back())) types[tokens.back()] = "word"; }
