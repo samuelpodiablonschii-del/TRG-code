@@ -459,6 +459,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Repeated arithmetic expressions compile once into cached stack bytecode.
 // Each loop iteration executes the compact program and resolves current variable
 // values at runtime, avoiding repeated tokenization and expression parsing.
+// Boolean conditions are likewise compiled into cached condition trees with
+// short-circuit evaluation; changing variable values does not require reparsing.
 // word: text. Default: none.
 // toggle: true/false. Default: false.
 // color: colour value. Default: #FFFFFFFF (opaque white).
