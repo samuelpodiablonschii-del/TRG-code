@@ -28,3 +28,10 @@ while count > 0 (
     decrease count
 )
 say finished
+// Boolean operators must skip the unused side.
+if false and (1 / 0 = 0) (
+    say short-circuit-failed-and
+)
+if true or (1 / 0 = 0) (
+    say short-circuit-ok
+)
