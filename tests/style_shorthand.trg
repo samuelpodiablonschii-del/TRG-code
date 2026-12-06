@@ -12,7 +12,9 @@ style my-style
     text #FFFFFF
 )
 
-button style my-style
+button style my-style (
+    say "clicked"
+)
 
 if error_count = 0 (
     say "TRG_STYLE_SHORTHAND_PASSED"
