@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <utility>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <variant>
 #include <vector>
@@ -99,4 +100,21 @@ public:explicit VM(Program x):p(std::move(x)){}
 static std::string readSource(const std::string&path){std::ifstream f(path,std::ios::binary);if(!f)throw std::runtime_error("cannot open source file: "+path);f.seekg(0,std::ios::end);auto size=f.tellg();if(size<0||size>static_cast<std::streamoff>(64)*1024*1024)throw std::runtime_error("source file exceeds the 64-MiB compiler limit");f.seekg(0);std::ostringstream s;s<<f.rdbuf();return s.str();}
 }
 
+namespace {
+void copyApiText(const std::string&text,char*buffer,std::size_t capacity){if(!buffer||capacity==0)return;const std::size_t count=std::min(text.size(),capacity-1);std::memcpy(buffer,text.data(),count);buffer[count]='\0';}
+}
+
+extern "C" int trgvm_compile_file(const char*sourcePath,const char*bytecodePath,char*error,std::size_t errorCapacity){
+ try{if(!sourcePath||!bytecodePath)throw std::runtime_error("source and bytecode paths are required");trgvm::Compiler compiler(trgvm::readSource(sourcePath));auto program=compiler.compile();trgvm::save(program,bytecodePath);copyApiText({},error,errorCapacity);return 0;}
+ catch(const std::exception&e){copyApiText(e.what(),error,errorCapacity);return 1;}
+}
+
+extern "C" int trgvm_run_file(const char*bytecodePath,char*output,std::size_t outputCapacity,char*error,std::size_t errorCapacity){
+ static std::mutex outputMutex;std::lock_guard<std::mutex> lock(outputMutex);std::ostringstream captured;std::streambuf* previous=std::cout.rdbuf(captured.rdbuf());
+ try{if(!bytecodePath)throw std::runtime_error("bytecode path is required");auto program=trgvm::load(bytecodePath);trgvm::VM vm(std::move(program));vm.run();std::cout.rdbuf(previous);copyApiText(captured.str(),output,outputCapacity);copyApiText({},error,errorCapacity);return 0;}
+ catch(const std::exception&e){std::cout.rdbuf(previous);copyApiText(captured.str(),output,outputCapacity);copyApiText(e.what(),error,errorCapacity);return 1;}
+}
+
+#ifndef TRGVM_EMBEDDED
 int main(int argc,char**argv){try{if(argc<3){std::cerr<<"TRGVM - portable TRG bytecode runtime\nUsage:\n  TRGVM compile input.trg [-o output.trgb]\n  TRGVM run program.trgb\n";return 2;}std::string mode=argv[1];if(mode=="compile"){std::string input=argv[2],output;for(int i=3;i<argc;++i){if(std::string(argv[i])=="-o"&&i+1<argc)output=argv[++i];else throw std::runtime_error("unknown compile option: "+std::string(argv[i]));}if(output.empty()){output=input;auto dot=output.find_last_of('.');if(dot!=std::string::npos)output.resize(dot);output+=".trgb";}trgvm::Compiler c(trgvm::readSource(input));auto p=c.compile();trgvm::save(p,output);std::cout<<"Compiled "<<input<<" -> "<<output<<" ("<<p.code.size()<<" bytecode instructions)\n";return 0;}if(mode=="run"){auto p=trgvm::load(argv[2]);trgvm::VM vm(std::move(p));vm.run();return 0;}throw std::runtime_error("unknown command: "+mode);}catch(const std::exception&e){std::cerr<<"TRGVM error: "<<e.what()<<'\n';return 1;}}
+#endif
