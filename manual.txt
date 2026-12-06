@@ -281,8 +281,9 @@
 // Compile source: TRGVM compile program.trg [-o program.trgb]
 // Run bytecode:   TRGVM run program.trgb
 // Bytecode files use the versioned TRGBYTE1 format and do not contain native pointers.
-// Implemented in bytecode v1: word/num/var, say, set, increase/decrease, arithmetic,
-// comparisons, boolean expressions, if/else-if/else, while, repeat, stop, and exit.
+// Implemented in bytecode v2: word/num/var, say, set, increase/decrease, arithmetic,
+// comparisons, boolean expressions, if/else-if/else, while/repeat, break/continue,
+// ask (CLI stdin), stop, and exit.
 // Unsupported commands fail compilation instead of falling back to line execution.
 // The legacy interpreter remains the compatibility path for libraries and UI commands.
 // Full coverage and migration status: see TRG-VM.md.
