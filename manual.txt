@@ -447,6 +447,9 @@
 // 2. VARIABLES — PREFER TYPED DECLARATIONS
 // Use a type that describes the data. These are preferred over var/let.
 // num: numeric values and calculations. Default: 0.
+// The runtime stores a num as float only when conversion to float and back to
+// double is exact; values needing more precision remain double. TRG still exposes
+// one stable num type, and arithmetic remains double-precision.
 // word: text. Default: none.
 // toggle: true/false. Default: false.
 // color: colour value. Default: #FFFFFFFF (opaque white).
