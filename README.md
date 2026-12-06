@@ -76,7 +76,7 @@ The status returned by `http_result` is `pending`, `complete`, `error`, or `unkn
 
 ## TRGVM portable bytecode runtime
 
-TRG now includes a separate C++17 bytecode compiler and virtual machine. Build it with build-trgvm.bat on Windows or bash build-trgvm.sh on Linux/SteamOS. Compile source with TRGVM compile program.trg, then run the architecture-neutral .trgb file with TRGVM run program.trgb. The VM executes compiled instructions and does not tokenize or interpret source lines during execution. The initial bytecode language subset covers declarations, expressions, output, assignment, conditionals, and loops. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, and build/test instructions.
+TRG now includes a separate C++17 bytecode compiler and virtual machine. Build it with build-trgvm.bat on Windows or bash build-trgvm.sh on Linux/SteamOS. Compile source with TRGVM compile program.trg, then run the architecture-neutral .trgb file with TRGVM run program.trgb. The VM executes compiled instructions and does not tokenize or interpret source lines during execution. The initial bytecode language subset covers declarations, expressions, output, assignment, conditionals, and loops. The Android native library includes the same VM and exposes JNI compile/run methods. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, and build/test instructions.
 
 ## Android app
 
