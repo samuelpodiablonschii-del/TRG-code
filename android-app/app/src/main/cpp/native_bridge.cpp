@@ -4,6 +4,7 @@
 #include "../../../../../EditorSources.h"
 
 #include <atomic>
+#include <cstring>
 #include <iomanip>
 
 JavaVM* trgJavaVm = nullptr;
@@ -234,6 +235,16 @@ std::string trgAskAndroid(const std::string& prompt, bool& accepted) {
     const std::string result = fromJavaString(env, answer);
     env->DeleteLocalRef(answer);
     return result;
+}
+
+static int trgvmAndroidInputCallback(const char* prompt, char* answer, std::size_t capacity, void*) {
+    bool accepted = false;
+    const std::string value = trgAskAndroid(prompt ? prompt : "", accepted);
+    if (!accepted) return 1;
+    if (!answer || capacity == 0 || value.size() >= capacity) return 2;
+    std::memcpy(answer, value.data(), value.size());
+    answer[value.size()] = '\0';
+    return 0;
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
@@ -528,7 +539,9 @@ Java_com_trg_studio_MainActivity_nativeRunBytecode(JNIEnv* env, jclass, jstring 
     const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
     std::string output(65536, '\0');
     char error[2048] = {};
+    trgvm_set_input_callback(trgvmAndroidInputCallback, nullptr);
     const int result = trgvm_run_file(bytecodePath.c_str(), output.data(), output.size(), error, sizeof(error));
+    trgvm_set_input_callback(nullptr, nullptr);
     output.resize(std::char_traits<char>::length(output.c_str()));
     if (result != 0) output += (output.empty() ? "" : "\\n") + std::string("TRGVM error: ") + error;
     return toJavaString(env, output);
