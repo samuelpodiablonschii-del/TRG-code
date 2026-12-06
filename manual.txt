@@ -588,6 +588,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //     say score
 // )
 //
+// `set VARIABLE VALUE` only assigns an existing variable. Declare it first with
+// `num`, `word`, or `var`; this prevents spelling mistakes from silently creating
+// variables. For legacy scripts, set TRG_ALLOW_IMPLICIT_SET=1 to restore old behavior.
 // Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
 // pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
 // existing element in place; it does not shift the remaining list elements.
