@@ -4457,6 +4457,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (argumentType != callerTypes.end()) localTypes[parameter] = argumentType->second;
                     else if (isNumericValue(localVariables[parameter])) localTypes[parameter] = "num";
                     else if (std::holds_alternative<bool>(localVariables[parameter].value)) localTypes[parameter] = "toggle";
+                    else if (std::holds_alternative<std::vector<double>>(localVariables[parameter].value)) localTypes[parameter] = "num_array";
                     else if (std::holds_alternative<VariableList>(localVariables[parameter].value)) localTypes[parameter] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(localVariables[parameter].value)) localTypes[parameter] = "dictionary";
                     else localTypes[parameter] = "word";
@@ -4533,6 +4534,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 variables[resultName] = inner.returnValue;
                 if (isNumericValue(inner.returnValue)) types[resultName] = "num";
                 else if (std::holds_alternative<bool>(inner.returnValue.value)) types[resultName] = "toggle";
+                else if (std::holds_alternative<std::vector<double>>(inner.returnValue.value)) types[resultName] = "num_array";
                 else if (std::holds_alternative<std::vector<std::string>>(inner.returnValue.value) ||
                          std::holds_alternative<VariableList>(inner.returnValue.value)) types[resultName] = "list";
                 else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(inner.returnValue.value)) types[resultName] = "dictionary";
@@ -8071,19 +8073,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() != 6 || lower(tokens[1]) != "each" ||
                     !validName(tokens[2]) || lower(tokens[3]) != "in" ||
                     !variables.count(tokens[4]) || !types.count(tokens[4]) ||
-                    (types[tokens[4]] != "list" && types[tokens[4]] != "stack" && types[tokens[4]] != "queue")) {
+                    (types[tokens[4]] != "list" && types[tokens[4]] != "stack" && types[tokens[4]] != "queue" && types[tokens[4]] != "num_array")) {
                     reportError(i + 1, "use for each ITEM in LIST ( ... )");
                     i = close;
                     continue;
                 }
                 const auto* sourceItems = std::get_if<VariableList>(&variables[tokens[4]].value);
-                if (!sourceItems) {
-                    reportError(i + 1, "for each needs a list of values", tokens[4]);
+                const auto* numericSource = std::get_if<std::vector<double>>(&variables[tokens[4]].value);
+                if (!sourceItems && !numericSource) {
+                    reportError(i + 1, "for each needs a list or numeric array", tokens[4]);
                     i = close;
                     continue;
                 }
                 VariableList items;
-                if (types[tokens[4]] == "queue") {
+                if (numericSource) {
+                    items.reserve(numericSource->size());
+                    for (double value : *numericSource) items.push_back(std::make_shared<VariableValue>(value));
+                } else if (types[tokens[4]] == "queue") {
                     const auto head = trgQueueHeadOffsets.find(sourceItems);
                     const std::size_t first = head == trgQueueHeadOffsets.end() ? 0 : head->second;
                     if (first < sourceItems->size())
@@ -8104,6 +8110,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     variables[itemName] = *item;
                     if (isNumericValue(*item)) types[itemName] = "num";
                     else if (std::holds_alternative<bool>(item->value)) types[itemName] = "toggle";
+                    else if (std::holds_alternative<std::vector<double>>(item->value)) types[itemName] = "num_array";
                     else if (std::holds_alternative<VariableList>(item->value)) types[itemName] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(item->value)) types[itemName] = "dictionary";
                     else types[itemName] = "word";
