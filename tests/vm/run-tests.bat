@@ -35,7 +35,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core and unsupported-feature tests passed.
+echo TRGVM core, flow-control, input, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
