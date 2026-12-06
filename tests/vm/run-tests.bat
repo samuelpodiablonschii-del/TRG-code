@@ -14,6 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\flow-input.trg -o .trgvm-test\flow-input.trgb
+if errorlevel 1 goto :failed
+(echo Ada) | TRGVM.exe run .trgvm-test\flow-input.trgb > .trgvm-test\flow-input.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\flow-input.expected .trgvm-test\flow-input.actual.txt
+if errorlevel 1 goto :failed
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\vm\embed-api.cpp -o .trgvm-test\embed-api.exe
 if errorlevel 1 goto :failed
 .trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\api.trgb > .trgvm-test\api.txt
