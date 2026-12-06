@@ -11,4 +11,9 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
-echo "TRGVM core test passed."
+if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/unsupported.log" 2>&1; then
+  echo "ERROR: an unsupported command was accepted by the bytecode compiler" >&2
+  exit 1
+fi
+grep -q "not supported by TRGVM yet" "$TMP/unsupported.log"
+echo "TRGVM core and unsupported-feature tests passed."
