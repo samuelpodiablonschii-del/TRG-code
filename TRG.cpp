@@ -6550,6 +6550,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             else if (action == "range") result = *std::max_element(values.begin(), values.end()) - *std::min_element(values.begin(), values.end());
             else if (action == "median") { std::sort(values.begin(), values.end()); const std::size_t middle = values.size() / 2; result = values.size() % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2.0; }
             else { reportError(i + 1, "unknown stats operation", action); continue; }
+            if (!std::isfinite(result)) { reportError(i + 1, "statistics result is outside the finite numeric range"); continue; }
             variables[tokens[3]] = result; types[tokens[3]] = "num"; continue;
         }
 
@@ -7019,6 +7020,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!validName(tokens[2])) { reportError(i + 1, "numeric array operation needs a result variable", tokens[2]); continue; }
                 double result = static_cast<double>(values->size());
                 if (cmd == "num_array_sum") result = std::accumulate(values->begin(), values->end(), 0.0);
+                if (!std::isfinite(result)) { reportError(i + 1, "numeric array sum is outside the finite numeric range"); continue; }
                 variables[tokens[2]] = result;
                 types[tokens[2]] = "num";
             }
@@ -7201,6 +7203,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!(*items)[index]) { reportError(i + 1, "list item is invalid", tokens[2]); continue; }
                     variables[tokens[3]] = *(*items)[index];
                     if (isNumericValue(*(*items)[index])) types[tokens[3]] = "num";
+                    else if (std::holds_alternative<std::vector<double>>((*items)[index]->value)) types[tokens[3]] = "num_array";
                     else if (std::holds_alternative<bool>((*items)[index]->value)) types[tokens[3]] = "toggle";
                     else if (std::holds_alternative<VariableList>((*items)[index]->value) ||
                              std::holds_alternative<std::vector<std::string>>((*items)[index]->value)) types[tokens[3]] = "list";
@@ -7232,6 +7235,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!items->back()) { reportError(i + 1, "list item is invalid", tokens[1]); continue; }
                     variables[tokens[2]] = *items->back();
                     if (isNumericValue(*items->back())) types[tokens[2]] = "num";
+                    else if (std::holds_alternative<std::vector<double>>(items->back()->value)) types[tokens[2]] = "num_array";
                     else if (std::holds_alternative<bool>(items->back()->value)) types[tokens[2]] = "toggle";
                     else if (std::holds_alternative<VariableList>(items->back()->value)) types[tokens[2]] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(items->back()->value)) types[tokens[2]] = "dictionary";
