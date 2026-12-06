@@ -205,12 +205,19 @@ struct DictionaryData;
 class ProgramBlockIndex;
 using VariableList = std::vector<std::shared_ptr<VariableValue>>;
 struct VariableValue {
-    std::variant<double, bool, std::string, std::vector<std::string>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
+    std::variant<float, double, bool, std::string, std::vector<std::string>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
     VariableValue() = default;
     VariableValue(const std::string& text) : value(text) {}
     VariableValue(std::string&& text) : value(std::move(text)) {}
     VariableValue(const char* text) : value(std::string(text)) {}
-    VariableValue(double number) : value(number) {}
+    // Store values as float only when conversion is exactly reversible.
+    // Values requiring any additional precision remain binary64 doubles.
+    VariableValue(double number) {
+        if (std::isfinite(number) && static_cast<double>(static_cast<float>(number)) == number)
+            value = static_cast<float>(number);
+        else
+            value = number;
+    }
     VariableValue(bool flag) : value(flag) {}
     VariableValue(const std::vector<std::string>& items) : value(items) {}
     VariableValue(std::vector<std::string>&& items) : value(std::move(items)) {}
@@ -222,12 +229,19 @@ struct VariableValue {
     VariableValue& operator=(const std::string& text) { value = text; return *this; }
     VariableValue& operator=(std::string&& text) { value = std::move(text); return *this; }
     VariableValue& operator=(const char* text) { value = std::string(text); return *this; }
-    VariableValue& operator=(double number) { value = number; return *this; }
+    VariableValue& operator=(double number) {
+        if (std::isfinite(number) && static_cast<double>(static_cast<float>(number)) == number)
+            value = static_cast<float>(number);
+        else
+            value = number;
+        return *this;
+    }
     VariableValue& operator=(bool flag) { value = flag; return *this; }
     VariableValue& operator=(const std::vector<std::string>& items) { value = items; return *this; }
     VariableValue& operator=(std::vector<std::string>&& items) { value = std::move(items); return *this; }
     operator std::string() const {
         if (const auto* text = std::get_if<std::string>(&value)) return *text;
+        if (const auto* number = std::get_if<float>(&value)) { std::ostringstream out; out << std::setprecision(std::numeric_limits<float>::max_digits10) << *number; return out.str(); }
         if (const auto* number = std::get_if<double>(&value)) { std::ostringstream out; out << std::setprecision(15) << *number; return out.str(); }
         if (const auto* flag = std::get_if<bool>(&value)) return *flag ? "true" : "false";
         if (const auto* items = std::get_if<std::vector<std::string>>(&value)) {
@@ -250,6 +264,17 @@ struct VariableValue {
     }
     void clear() { value = std::string(); }
 };
+bool isNumericValue(const VariableValue& value) {
+    return std::holds_alternative<float>(value.value) ||
+           isNumericValue(value);
+}
+
+double numericValue(const VariableValue& value) {
+    if (const auto* number = std::get_if<float>(&value.value)) return static_cast<double>(*number);
+    if (const auto* number = std::get_if<double>(&value.value)) return *number;
+    throw std::runtime_error("value is not numeric");
+}
+
 struct DictionaryData {
     std::unordered_map<std::string, VariableValue> values;
 };
@@ -2066,7 +2091,7 @@ std::string valueFor(const std::string& word, const Vars& variables) {
 }
 
 std::string runtimeTypeName(const VariableValue& value) {
-    if (std::holds_alternative<double>(value.value)) return "num";
+    if (isNumericValue(value)) return "num";
     if (std::holds_alternative<bool>(value.value)) return "toggle";
     if (std::holds_alternative<VariableList>(value.value) ||
         std::holds_alternative<std::vector<std::string>>(value.value)) return "list";
@@ -2573,6 +2598,8 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
         const auto variable = variables.find(expression);
         if (variable != variables.end()) {
             if (const auto* flag = std::get_if<bool>(&variable->second.value)) return *flag;
+            if (const auto* number = std::get_if<float>(&variable->second.value))
+                return std::isfinite(*number) && *number != 0.0;
             if (const auto* number = std::get_if<double>(&variable->second.value))
                 return std::isfinite(*number) && *number != 0.0;
             expression = static_cast<std::string>(variable->second);
@@ -2925,6 +2952,7 @@ std::string jsonNodeCompact(const JsonNode& node) {
 }
 
 std::string jsonValueText(const VariableValue& value) {
+    if (const auto* number = std::get_if<float>(&value.value)) return numberString(static_cast<double>(*number));
     if (const auto* number = std::get_if<double>(&value.value)) return numberString(*number);
     if (const auto* flag = std::get_if<bool>(&value.value)) return *flag ? "true" : "false";
     if (const auto* text = std::get_if<std::string>(&value.value)) return "\"" + jsonEscape(*text) + "\"";
@@ -4410,7 +4438,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     localVariables[parameter] = callerVariables.at(argument);
                     const auto argumentType = callerTypes.find(argument);
                     if (argumentType != callerTypes.end()) localTypes[parameter] = argumentType->second;
-                    else if (std::holds_alternative<double>(localVariables[parameter].value)) localTypes[parameter] = "num";
+                    else if (isNumericValue(localVariables[parameter])) localTypes[parameter] = "num";
                     else if (std::holds_alternative<bool>(localVariables[parameter].value)) localTypes[parameter] = "toggle";
                     else if (std::holds_alternative<VariableList>(localVariables[parameter].value)) localTypes[parameter] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(localVariables[parameter].value)) localTypes[parameter] = "dictionary";
@@ -4486,7 +4514,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     trgFunctionScopes.back().localNames.insert(resultName);
                 }
                 variables[resultName] = inner.returnValue;
-                if (std::holds_alternative<double>(inner.returnValue.value)) types[resultName] = "num";
+                if (isNumericValue(inner.returnValue)) types[resultName] = "num";
                 else if (std::holds_alternative<bool>(inner.returnValue.value)) types[resultName] = "toggle";
                 else if (std::holds_alternative<std::vector<std::string>>(inner.returnValue.value) ||
                          std::holds_alternative<VariableList>(inner.returnValue.value)) types[resultName] = "list";
@@ -6934,13 +6962,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else {
                 const bool descending = tokens.size() == 3 && lower(tokens[2]) == "desc";
                 const bool numeric = std::all_of(items->begin(), items->end(), [](const auto& item) {
-                    return item && std::holds_alternative<double>(item->value);
+                    return item && isNumericValue(*item);
                 });
                 std::stable_sort(items->begin(), items->end(), [&](const auto& left, const auto& right) {
                     if (!left || !right) return static_cast<bool>(left);
                     if (numeric) {
-                        const double first = std::get<double>(left->value);
-                        const double second = std::get<double>(right->value);
+                        const double first = numericValue(*left);
+                        const double second = numericValue(*right);
                         return descending ? first > second : first < second;
                     }
                     const std::string first = lower(static_cast<std::string>(*left));
@@ -7059,7 +7087,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!validName(tokens[3])) { reportError(i + 1, "get needs a valid destination variable", tokens[3]); continue; }
                     if (!(*items)[index]) { reportError(i + 1, "list item is invalid", tokens[2]); continue; }
                     variables[tokens[3]] = *(*items)[index];
-                    if (std::holds_alternative<double>((*items)[index]->value)) types[tokens[3]] = "num";
+                    if (isNumericValue(*(*items)[index])) types[tokens[3]] = "num";
                     else if (std::holds_alternative<bool>((*items)[index]->value)) types[tokens[3]] = "toggle";
                     else if (std::holds_alternative<VariableList>((*items)[index]->value) ||
                              std::holds_alternative<std::vector<std::string>>((*items)[index]->value)) types[tokens[3]] = "list";
@@ -7090,7 +7118,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (items->empty()) { reportError(i + 1, "cannot pop an empty list", tokens[1]); continue; }
                     if (!items->back()) { reportError(i + 1, "list item is invalid", tokens[1]); continue; }
                     variables[tokens[2]] = *items->back();
-                    if (std::holds_alternative<double>(items->back()->value)) types[tokens[2]] = "num";
+                    if (isNumericValue(*items->back())) types[tokens[2]] = "num";
                     else if (std::holds_alternative<bool>(items->back()->value)) types[tokens[2]] = "toggle";
                     else if (std::holds_alternative<VariableList>(items->back()->value)) types[tokens[2]] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(items->back()->value)) types[tokens[2]] = "dictionary";
@@ -7963,7 +7991,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const auto& item : items) {
                     if (!item) continue;
                     variables[itemName] = *item;
-                    if (std::holds_alternative<double>(item->value)) types[itemName] = "num";
+                    if (isNumericValue(*item)) types[itemName] = "num";
                     else if (std::holds_alternative<bool>(item->value)) types[itemName] = "toggle";
                     else if (std::holds_alternative<VariableList>(item->value)) types[itemName] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(item->value)) types[itemName] = "dictionary";
