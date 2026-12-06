@@ -2625,7 +2625,11 @@ static TrgConditionOperand compileConditionOperand(const std::string& source) {
 
 static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::string& source) {
     const std::string expression = stripOuterConditionParentheses(source);
-    if (expression.empty()) return {};
+    if (expression.empty()) {
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::Value;
+        return node;
+    }
 
     std::size_t operatorPosition = 0;
     std::string operation;
@@ -2647,15 +2651,14 @@ static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::s
     }
 
     const std::string lowered = lower(expression);
-    if (lowered.size() > 3 && lowered.compare(0, 3, "not") == 0 &&
+    if (lowered.size() > 4 && lowered.compare(0, 3, "not") == 0 &&
         !isConditionWordCharacter(static_cast<unsigned char>(expression[3]))) {
         auto node = std::make_shared<TrgConditionNode>();
         node->kind = TrgConditionNode::Kind::Not;
         node->left = compileConditionNode(expression.substr(4));
         return node->left ? node : std::shared_ptr<const TrgConditionNode>{};
     }
-    if (expression.front() == '!' &&
-        (expression.size() == 1 || expression[1] != '=')) {
+    if (expression.size() > 1 && expression.front() == '!' && expression[1] != '=') {
         auto node = std::make_shared<TrgConditionNode>();
         node->kind = TrgConditionNode::Kind::Not;
         node->left = compileConditionNode(expression.substr(1));
