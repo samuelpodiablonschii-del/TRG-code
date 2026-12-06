@@ -2584,6 +2584,170 @@ bool findTopLevelConditionOperator(const std::string& expression,
     return found;
 }
 
+struct TrgConditionOperand {
+    enum class Kind { RawText, SingleToken, QuotedLiteral };
+    Kind kind = Kind::RawText;
+    std::string text;
+};
+
+struct TrgConditionNode {
+    enum class Kind { Value, Not, And, Or, Compare };
+    Kind kind = Kind::Value;
+    std::string value;
+    std::string operation;
+    std::string leftText;
+    std::string rightText;
+    TrgConditionOperand leftOperand;
+    TrgConditionOperand rightOperand;
+    std::shared_ptr<const TrgConditionNode> left;
+    std::shared_ptr<const TrgConditionNode> right;
+};
+
+static TrgConditionOperand compileConditionOperand(const std::string& source) {
+    TrgConditionOperand operand;
+    const std::string raw = trim(source);
+    const bool quoted = raw.size() >= 2 &&
+        ((raw.front() == '"' && raw.back() == '"') ||
+         (raw.front() == '\'' && raw.back() == '\''));
+    const std::vector<std::string> parts = tokenize(raw);
+    if (quoted) {
+        operand.kind = TrgConditionOperand::Kind::QuotedLiteral;
+        operand.text = parts.empty() ? std::string() : parts.front();
+    } else if (parts.size() == 1) {
+        operand.kind = TrgConditionOperand::Kind::SingleToken;
+        operand.text = parts.front();
+    } else {
+        operand.kind = TrgConditionOperand::Kind::RawText;
+        operand.text = raw;
+    }
+    return operand;
+}
+
+static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::string& source) {
+    const std::string expression = stripOuterConditionParentheses(source);
+    if (expression.empty()) return {};
+
+    std::size_t operatorPosition = 0;
+    std::string operation;
+    if (findTopLevelConditionOperator(expression, {"||", "or"}, true,
+                                      operatorPosition, operation)) {
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::Or;
+        node->left = compileConditionNode(expression.substr(0, operatorPosition));
+        node->right = compileConditionNode(expression.substr(operatorPosition + operation.size()));
+        return node->left && node->right ? node : std::shared_ptr<const TrgConditionNode>{};
+    }
+    if (findTopLevelConditionOperator(expression, {"&&", "and"}, true,
+                                      operatorPosition, operation)) {
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::And;
+        node->left = compileConditionNode(expression.substr(0, operatorPosition));
+        node->right = compileConditionNode(expression.substr(operatorPosition + operation.size()));
+        return node->left && node->right ? node : std::shared_ptr<const TrgConditionNode>{};
+    }
+
+    const std::string lowered = lower(expression);
+    if (lowered.size() > 3 && lowered.compare(0, 3, "not") == 0 &&
+        !isConditionWordCharacter(static_cast<unsigned char>(expression[3]))) {
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::Not;
+        node->left = compileConditionNode(expression.substr(4));
+        return node->left ? node : std::shared_ptr<const TrgConditionNode>{};
+    }
+    if (expression.front() == '!' &&
+        (expression.size() == 1 || expression[1] != '=')) {
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::Not;
+        node->left = compileConditionNode(expression.substr(1));
+        return node->left ? node : std::shared_ptr<const TrgConditionNode>{};
+    }
+
+    if (findTopLevelConditionOperator(expression,
+            {"==", "!=", ">=", "<=", "=", ">", "<"}, false,
+            operatorPosition, operation)) {
+        const std::string left = trim(expression.substr(0, operatorPosition));
+        const std::string right = trim(expression.substr(operatorPosition + operation.size()));
+        if (left.empty() || right.empty()) return {};
+        auto node = std::make_shared<TrgConditionNode>();
+        node->kind = TrgConditionNode::Kind::Compare;
+        node->operation = operation;
+        node->leftText = left;
+        node->rightText = right;
+        node->leftOperand = compileConditionOperand(left);
+        node->rightOperand = compileConditionOperand(right);
+        return node;
+    }
+
+    auto node = std::make_shared<TrgConditionNode>();
+    node->kind = TrgConditionNode::Kind::Value;
+    node->value = expression;
+    return node;
+}
+
+static const std::shared_ptr<const TrgConditionNode>& cachedConditionProgram(const std::string& condition) {
+    thread_local std::unordered_map<std::string, std::shared_ptr<const TrgConditionNode>> cache;
+    const auto found = cache.find(condition);
+    if (found != cache.end()) return found->second;
+    if (cache.size() >= 4096) cache.clear();
+    return cache.emplace(condition, compileConditionNode(condition)).first->second;
+}
+
+static std::string resolveConditionOperand(const TrgConditionOperand& operand, const Vars& variables) {
+    if (operand.kind == TrgConditionOperand::Kind::QuotedLiteral) return operand.text;
+    if (operand.kind == TrgConditionOperand::Kind::SingleToken) return valueFor(operand.text, variables);
+    return operand.text;
+}
+
+static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
+                                  Vars& variables) {
+    if (!node) return false;
+    switch (node->kind) {
+        case TrgConditionNode::Kind::And:
+            return evaluateConditionNode(node->left, variables) &&
+                   evaluateConditionNode(node->right, variables);
+        case TrgConditionNode::Kind::Or:
+            return evaluateConditionNode(node->left, variables) ||
+                   evaluateConditionNode(node->right, variables);
+        case TrgConditionNode::Kind::Not:
+            return !evaluateConditionNode(node->left, variables);
+        case TrgConditionNode::Kind::Compare: {
+            double leftNumber = 0.0, rightNumber = 0.0;
+            if (evaluateExpression(node->leftText, variables, leftNumber) &&
+                evaluateExpression(node->rightText, variables, rightNumber)) {
+                if (node->operation == "==" || node->operation == "=") return leftNumber == rightNumber;
+                if (node->operation == "!=") return leftNumber != rightNumber;
+                if (node->operation == "<=") return leftNumber <= rightNumber;
+                if (node->operation == ">=") return leftNumber >= rightNumber;
+                if (node->operation == "<") return leftNumber < rightNumber;
+                return leftNumber > rightNumber;
+            }
+            if (node->operation != "==" && node->operation != "=" && node->operation != "!=")
+                return false;
+            const std::string left = resolveConditionOperand(node->leftOperand, variables);
+            const std::string right = resolveConditionOperand(node->rightOperand, variables);
+            return node->operation == "!=" ? left != right : left == right;
+        }
+        case TrgConditionNode::Kind::Value: {
+            std::string expression = node->value;
+            const auto variable = variables.find(expression);
+            if (variable != variables.end()) {
+                if (const auto* flag = std::get_if<bool>(&variable->second.value)) return *flag;
+                if (const auto* number = std::get_if<float>(&variable->second.value))
+                    return std::isfinite(*number) && *number != 0.0;
+                if (const auto* number = std::get_if<double>(&variable->second.value))
+                    return std::isfinite(*number) && *number != 0.0;
+                expression = static_cast<std::string>(variable->second);
+            }
+            const std::string value = lower(trim(expression));
+            if (value == "true") return true;
+            if (value == "false") return false;
+            double numeric = 0.0;
+            return parseNumber(expression, numeric) && std::isfinite(numeric) && numeric != 0.0;
+        }
+    }
+    return false;
+}
+
 bool conditionIsTrue(const std::string& cond, Vars& variables) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (controlsEnabled) {
@@ -2646,96 +2810,7 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
         }
     }
 #endif
-
-    std::function<bool(const std::string&)> evaluateCondition;
-    evaluateCondition = [&](const std::string& rawExpression) -> bool {
-        std::string expression = stripOuterConditionParentheses(rawExpression);
-        if (expression.empty()) return false;
-
-        std::size_t operatorPosition = 0;
-        std::string operation;
-
-        // OR has the lowest precedence. Splitting from the right preserves
-        // left-associative evaluation while allowing nested parentheses.
-        if (findTopLevelConditionOperator(expression, {"||", "or"}, true,
-                                          operatorPosition, operation)) {
-            const std::string left = expression.substr(0, operatorPosition);
-            const std::string right = expression.substr(operatorPosition + operation.size());
-            return evaluateCondition(left) || evaluateCondition(right);
-        }
-
-        if (findTopLevelConditionOperator(expression, {"&&", "and"}, true,
-                                          operatorPosition, operation)) {
-            const std::string left = expression.substr(0, operatorPosition);
-            const std::string right = expression.substr(operatorPosition + operation.size());
-            return evaluateCondition(left) && evaluateCondition(right);
-        }
-
-        const std::string lowered = lower(expression);
-        if (lowered.size() > 4 && lowered.compare(0, 3, "not") == 0 &&
-            !isConditionWordCharacter(static_cast<unsigned char>(expression[3]))) {
-            return !evaluateCondition(expression.substr(4));
-        }
-        if (expression.front() == '!' &&
-            (expression.size() == 1 || expression[1] != '=')) {
-            return expression.size() > 1 && !evaluateCondition(expression.substr(1));
-        }
-
-        if (findTopLevelConditionOperator(expression,
-                {"==", "!=", ">=", "<=", "=", ">", "<"}, false,
-                operatorPosition, operation)) {
-            const std::string leftText = trim(expression.substr(0, operatorPosition));
-            const std::string rightText = trim(expression.substr(operatorPosition + operation.size()));
-            if (leftText.empty() || rightText.empty()) return false;
-
-            double leftNumber = 0;
-            double rightNumber = 0;
-            if (evaluateExpression(leftText, variables, leftNumber) &&
-                evaluateExpression(rightText, variables, rightNumber)) {
-                if (operation == "==" || operation == "=") return leftNumber == rightNumber;
-                if (operation == "!=") return leftNumber != rightNumber;
-                if (operation == "<=") return leftNumber <= rightNumber;
-                if (operation == ">=") return leftNumber >= rightNumber;
-                if (operation == "<") return leftNumber < rightNumber;
-                return leftNumber > rightNumber;
-            }
-
-            // Only equality comparisons are defined for text. Quoted strings
-            // are decoded as literals, so operators inside them stay ordinary text.
-            if (operation != "==" && operation != "=" && operation != "!=") return false;
-            const auto resolveConditionValue = [&](const std::string& valueText) {
-                const std::string raw = trim(valueText);
-                const bool quotedLiteral = raw.size() >= 2 &&
-                    ((raw.front() == '"' && raw.back() == '"') ||
-                     (raw.front() == '\'' && raw.back() == '\''));
-                const std::vector<std::string> parts = tokenize(raw);
-                if (quotedLiteral) return parts.empty() ? std::string() : parts.front();
-                if (parts.size() == 1) return valueFor(parts.front(), variables);
-                return raw;
-            };
-            const std::string leftValue = resolveConditionValue(leftText);
-            const std::string rightValue = resolveConditionValue(rightText);
-            return operation == "!=" ? leftValue != rightValue : leftValue == rightValue;
-        }
-
-        const auto variable = variables.find(expression);
-        if (variable != variables.end()) {
-            if (const auto* flag = std::get_if<bool>(&variable->second.value)) return *flag;
-            if (const auto* number = std::get_if<float>(&variable->second.value))
-                return std::isfinite(*number) && *number != 0.0;
-            if (const auto* number = std::get_if<double>(&variable->second.value))
-                return std::isfinite(*number) && *number != 0.0;
-            expression = static_cast<std::string>(variable->second);
-        }
-
-        const std::string value = lower(trim(expression));
-        if (value == "true") return true;
-        if (value == "false") return false;
-        double numeric = 0;
-        return parseNumber(expression, numeric) && std::isfinite(numeric) && numeric != 0.0;
-    };
-
-    return evaluateCondition(cond);
+    return evaluateConditionNode(cachedConditionProgram(trim(cond)), variables);
 }
 
 bool askForInput(const std::string& prompt, std::string& answer);
