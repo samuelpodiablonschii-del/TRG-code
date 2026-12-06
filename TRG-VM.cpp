@@ -10,7 +10,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <map>
+#include <unordered_map>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -101,7 +101,7 @@ static Program load(const std::string&path){std::ifstream i(path,std::ios::binar
  return p;}
 
 class VM {
- Program p;InputCallback vmInputCallback=nullptr;void* vmInputContext=nullptr;std::vector<Value> stack;std::map<std::string,Value> vars;std::map<std::string,std::string> types;std::size_t pc=0;std::uint64_t steps=0;std::uint64_t limit=100000000;
+ Program p;InputCallback vmInputCallback=nullptr;void* vmInputContext=nullptr;std::vector<Value> stack;std::unordered_map<std::string,Value> vars;std::unordered_map<std::string,std::string> types;std::size_t pc=0;std::uint64_t steps=0;std::uint64_t limit=100000000;
  void push(Value v){if(stack.size()>=1000000)throw std::runtime_error("operand stack limit exceeded");stack.emplace_back(std::move(v));}
  Value pop(){if(stack.empty())throw std::runtime_error("bytecode stack underflow");Value v=std::move(stack.back());stack.pop_back();return v;}
  void store(const std::string&name,Value v,bool declaration=false){auto t=types.find(name);if(!declaration&&t!=types.end()){if(t->second=="num")v=number(v);else if(t->second=="word")v=valueText(v);}vars[name]=std::move(v);}
