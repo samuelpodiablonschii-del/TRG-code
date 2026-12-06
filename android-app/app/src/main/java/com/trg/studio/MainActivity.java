@@ -71,6 +71,7 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
@@ -523,6 +524,12 @@ public final class MainActivity extends Activity {
             case "run":
                 runSource();
                 break;
+            case "vm_compile":
+                runBytecode(false);
+                break;
+            case "vm_run":
+                runBytecode(true);
+                break;
             case "code":
                 showCodeScreen();
                 break;
@@ -574,6 +581,41 @@ public final class MainActivity extends Activity {
                 else showError("Unknown TRG Studio action", new IllegalArgumentException(action));
                 break;
         }
+    }
+
+    private void runBytecode(boolean execute) {
+        final String source = editor != null ? editor.getText().toString() : sourceText;
+        if (editor != null) {
+            sourceText = source;
+            openDocuments.put(currentDocumentName, source);
+        }
+        final File sourceFile = new File(getCacheDir(), "trgvm-current.trg");
+        final File bytecodeFile = new File(getCacheDir(), "trgvm-current.trgb");
+        status.setText(execute ? "Compiling and running bytecode..." : "Compiling bytecode...");
+        executor.execute(() -> {
+            String result;
+            try {
+                try (OutputStream stream = new FileOutputStream(sourceFile)) {
+                    stream.write(source.getBytes(StandardCharsets.UTF_8));
+                }
+                result = nativeCompileBytecode(sourceFile.getAbsolutePath(), bytecodeFile.getAbsolutePath());
+                if (execute && result.startsWith("Compiled TRG bytecode:")) {
+                    result += "\n\n" + nativeRunBytecode(bytecodeFile.getAbsolutePath());
+                }
+            } catch (Exception error) {
+                result = "TRGVM error: " + error.getMessage();
+            }
+            final String displayed = result;
+            runOnUiThread(() -> {
+                cancelEverySchedules();
+                showingOutput = true;
+                editorScreen.setVisibility(View.GONE);
+                outputScreen.setVisibility(View.VISIBLE);
+                output.setText(displayed);
+                status.setText(execute ? "TRGVM bytecode run  |  " + currentDocumentName
+                        : "TRGVM bytecode compiled  |  " + currentDocumentName);
+            });
+        });
     }
 
     private void showStudioMenu() {
