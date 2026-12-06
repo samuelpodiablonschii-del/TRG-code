@@ -4276,6 +4276,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "use set VARIABLE VALUE", "set");
                 continue;
             }
+            if (!variables.count(tokens[1])) {
+                const char* compatibilitySetting = std::getenv("TRG_ALLOW_IMPLICIT_SET");
+                const std::string compatibility = compatibilitySetting ? lower(trim(compatibilitySetting)) : "";
+                if (compatibility != "1" && compatibility != "true" && compatibility != "yes") {
+                    reportError(i + 1, "set target is not declared; declare it first, or set TRG_ALLOW_IMPLICIT_SET=1 for legacy behavior", tokens[1]);
+                    continue;
+                }
+            }
             const std::size_t namePosition = positionAfterArgument(line, tokens[1]);
             if (namePosition == std::string::npos) { reportError(i + 1, "set needs a valid variable", tokens[1]); continue; }
             std::string raw = trim(line.substr(namePosition));
