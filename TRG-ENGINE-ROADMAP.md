@@ -122,7 +122,7 @@ Unexported names such as `math.helper` are rejected by callers outside the modul
 - **Debugger:** assertions and `debug VARIABLE` are available, but source breakpoints, stepping, variable watches, and stack-frame inspection UI are not.
 - **AI:** dense networks and model save/load persistence are implemented and covered by regression tests. Multiple output targets, optimisers beyond basic gradient descent, batching, GPU acceleration, and larger-model tooling remain future work.
 - **3D and media:** the existing 3D scene/editor and scene-file round-trip remain available. A full hierarchical scene graph, skeletal animation, and native cross-platform audio mixer/video pipeline are still separate projects; shell playback is not an in-engine media engine.
-- **Performance:** no speedup is claimed from these feature additions. The token cache and function metadata caching remain the measured/benchmarkable foundation; a bytecode VM and repeatable benchmarks are still required before claiming compiled execution.
+- **Performance:** TRGVM bytecode v1 now provides a separate compiler and instruction-dispatch runtime for declarations, expressions, output, assignment, conditionals, and loops. It does not tokenize source while executing .trgb files. The legacy interpreter remains the compatibility path for functions and libraries not yet migrated. No speedup is claimed until repeatable benchmarks compare equivalent programs and workloads.
 
 The regression suite covers the new language constructs. Platform builds must still be checked independently before claiming every backend works.
 
