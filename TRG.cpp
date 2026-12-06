@@ -209,7 +209,7 @@ using VariableList = std::vector<std::shared_ptr<VariableValue>>;
 // amortized O(1) dequeue while retaining contiguous storage and list semantics.
 static std::unordered_map<const VariableList*, std::size_t> trgQueueHeadOffsets;
 struct VariableValue {
-    std::variant<float, double, bool, std::string, std::vector<std::string>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
+    std::variant<float, double, bool, std::string, std::vector<std::string>, std::vector<double>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
     VariableValue() = default;
     VariableValue(const std::string& text) : value(text) {}
     VariableValue(std::string&& text) : value(std::move(text)) {}
@@ -248,6 +248,7 @@ struct VariableValue {
         if (const auto* number = std::get_if<float>(&value)) { std::ostringstream out; out << std::setprecision(std::numeric_limits<float>::max_digits10) << *number; return out.str(); }
         if (const auto* number = std::get_if<double>(&value)) { std::ostringstream out; out << std::setprecision(15) << *number; return out.str(); }
         if (const auto* flag = std::get_if<bool>(&value)) return *flag ? "true" : "false";
+        if (const auto* numbers = std::get_if<std::vector<double>>(&value)) { std::string joined; for (double item : *numbers) { if (!joined.empty()) joined += ", "; std::ostringstream out; out << std::setprecision(15) << item; joined += out.str(); } return joined; }
         if (const auto* items = std::get_if<std::vector<std::string>>(&value)) {
             std::string joined;
             for (const auto& item : *items) {
@@ -2097,6 +2098,7 @@ std::string valueFor(const std::string& word, const Vars& variables) {
 std::string runtimeTypeName(const VariableValue& value) {
     if (isNumericValue(value)) return "num";
     if (std::holds_alternative<bool>(value.value)) return "toggle";
+    if (std::holds_alternative<std::vector<double>>(value.value)) return "num_array";
     if (std::holds_alternative<VariableList>(value.value) ||
         std::holds_alternative<std::vector<std::string>>(value.value)) return "list";
     if (std::holds_alternative<std::shared_ptr<DictionaryData>>(value.value)) return "dictionary";
@@ -2970,6 +2972,7 @@ std::string jsonValueText(const VariableValue& value) {
     if (const auto* number = std::get_if<double>(&value.value)) return numberString(*number);
     if (const auto* flag = std::get_if<bool>(&value.value)) return *flag ? "true" : "false";
     if (const auto* text = std::get_if<std::string>(&value.value)) return "\"" + jsonEscape(*text) + "\"";
+    if (const auto* numbers = std::get_if<std::vector<double>>(&value.value)) { std::string result = "["; for (std::size_t index = 0; index < numbers->size(); ++index) { if (index) result += ","; result += numberString((*numbers)[index]); } return result + "]"; }
     const auto& items = std::get<std::vector<std::string>>(value.value);
     std::string out = "[";
     for (std::size_t i = 0; i < items.size(); ++i) {
@@ -6949,6 +6952,65 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         storedHead = 0;
                     }
                 }
+            }
+            continue;
+        }
+
+        if (cmd == "num_array" || cmd == "num_array_push" || cmd == "num_array_get" ||
+            cmd == "num_array_set" || cmd == "num_array_length" || cmd == "num_array_sum") {
+            if (cmd == "num_array") {
+                if (tokens.size() != 2 || !validName(tokens[1])) {
+                    reportError(i + 1, "use num_array NAME");
+                    continue;
+                }
+                variables[tokens[1]].value = std::vector<double>{};
+                types[tokens[1]] = "num_array";
+                continue;
+            }
+            const std::size_t expected = cmd == "num_array_push" || cmd == "num_array_set" ? 3 :
+                (cmd == "num_array_get" ? 4 : 3);
+            if (tokens.size() != expected || !variables.count(tokens[1]) ||
+                !types.count(tokens[1]) || types[tokens[1]] != "num_array") {
+                reportError(i + 1, "use num_array_push NAME VALUE, num_array_get NAME INDEX RESULT, num_array_set NAME INDEX VALUE, num_array_length NAME RESULT, or num_array_sum NAME RESULT");
+                continue;
+            }
+            auto* values = std::get_if<std::vector<double>>(&variables[tokens[1]].value);
+            if (!values) { reportError(i + 1, "numeric array storage is invalid", tokens[1]); continue; }
+            if (cmd == "num_array_push") {
+                double number = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), number) || !std::isfinite(number)) {
+                    reportError(i + 1, "numeric array values must be finite numbers", tokens[2]);
+                    continue;
+                }
+                values->push_back(number);
+            } else if (cmd == "num_array_get" || cmd == "num_array_set") {
+                double parsedIndex = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), parsedIndex) ||
+                    !std::isfinite(parsedIndex) || parsedIndex < 0 ||
+                    std::floor(parsedIndex) != parsedIndex ||
+                    parsedIndex >= static_cast<double>(values->size())) {
+                    reportError(i + 1, "numeric array index is out of range", tokens[2]);
+                    continue;
+                }
+                const std::size_t index = static_cast<std::size_t>(parsedIndex);
+                if (cmd == "num_array_get") {
+                    if (!validName(tokens[3])) { reportError(i + 1, "numeric array get needs a result variable", tokens[3]); continue; }
+                    variables[tokens[3]] = (*values)[index];
+                    types[tokens[3]] = "num";
+                } else {
+                    double number = 0;
+                    if (!parseNumber(valueFor(tokens[3], variables), number) || !std::isfinite(number)) {
+                        reportError(i + 1, "numeric array values must be finite numbers", tokens[3]);
+                        continue;
+                    }
+                    (*values)[index] = number;
+                }
+            } else {
+                if (!validName(tokens[2])) { reportError(i + 1, "numeric array operation needs a result variable", tokens[2]); continue; }
+                double result = static_cast<double>(values->size());
+                if (cmd == "num_array_sum") result = std::accumulate(values->begin(), values->end(), 0.0);
+                variables[tokens[2]] = result;
+                types[tokens[2]] = "num";
             }
             continue;
         }
