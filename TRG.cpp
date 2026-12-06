@@ -1846,8 +1846,8 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         msg += "\n  at " + frame->functionName + " (called from line " +
                std::to_string(frame->callLine) + ")";
     }
-    if (trgTryDepth > 0) throw TrgScriptException(msg);
     ++errorCount;
+    if (trgTryDepth > 0) throw TrgScriptException(msg);
     appendOutput("ERROR " + msg + "\r\n");
 }
 
@@ -3919,7 +3919,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
-        
+
+        // Expose the interpreter's cumulative diagnostics count to TRG code.
+        variables["error_count"] = static_cast<double>(errorCount);
+        types["error_count"] = "num";
         const std::string& sourceLine = blockIndex->trimmedLine(i);
         if (sourceLine.empty() || sourceLine == "(" || sourceLine == ")") continue;
         if (sourceLine == "{" || sourceLine == "}") {
@@ -8718,6 +8721,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
+                    if (style.hasX) item.x = style.x;
+                    if (style.hasY) item.y = style.y;
+                    if (style.hasWidth) item.width = style.width;
+                    if (style.hasHeight) item.height = style.height;
                     targetFound = true; break;
                 }
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
@@ -8739,6 +8746,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiText& item : uiTexts) if (item.name == targetName) {
                     if (style.hasText) item.color = style.text;
                     if (style.hasOpacity) item.opacity = style.opacity;
+                    if (style.hasX) item.x = style.x;
+                    if (style.hasY) item.y = style.y;
                     if (style.hasFont) item.font = style.font;
                     if (style.hasSize) item.size = style.size;
                     if (style.hasBold) item.bold = style.bold;
@@ -8785,7 +8794,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (property == "text" && parts.size() == 2) {
                     style.text = getValue(1); validStyle = parseColor(style.text, red, green, blue); style.hasText = validStyle;
                 } else if (property == "label" && parts.size() == 2) {
-                    style.label = getValue(1); style.hasLabel = true;
+                    style.label = getValue(1); validStyle = !style.label.empty(); style.hasLabel = validStyle;
                 } else if ((property == "x" || property == "y" || property == "width" || property == "height") && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), number);
                     if (validStyle && property == "x") { style.x = number; style.hasX = true; }
@@ -9164,8 +9173,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UiButton button;
             button.group = currentUiGroup;
             button.manualMode = manualMode;
-            button.color = "#FFFFFF";
-            button.textColor = "#202020";
+            button.color = "#7043BE";
+            button.textColor = "#FFFFFF";
             std::string referencedStyle;
             for (std::size_t a = 1; a + 1 < tokens.size(); ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
@@ -9241,11 +9250,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
                 a += 2;
             }
-            if (button.name.empty()) {
-                do { button.name = "button_" + std::to_string(uiAutoNameCounter++); }
-                while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; }));
+            if (button.name.empty() && !referencedStyle.empty()) {
+                // A style-backed button gets a stable name derived from its style.
+                button.name = referencedStyle;
+                std::replace(button.name.begin(), button.name.end(), '-', '_');
             }
-            if (!validName(button.name)) { reportError(i + 1, "button name must be a valid identifier", button.name); validButton = false; }
+            if (button.name.empty()) {
+                reportError(i + 1, "button needs name NAME or a named style");
+                validButton = false;
+            } else if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
+                validButton = false;
+            }
+            if (button.label.empty()) {
+                reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
+                validButton = false;
+            }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
             }
@@ -9254,7 +9274,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
             if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
-            button.autoLayout = !(hasX && hasY);
+            button.autoLayout = !(hasX || hasY);
             if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
                 reportError(i + 1, "duplicate button name", button.name);
                 if (hasBody) i = close;
