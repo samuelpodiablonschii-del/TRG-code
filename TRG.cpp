@@ -9173,8 +9173,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UiButton button;
             button.group = currentUiGroup;
             button.manualMode = manualMode;
-            button.color = "#7043BE";
-            button.textColor = "#FFFFFF";
+            button.color = "#FFFFFF";
+            button.textColor = "#202020";
             std::string referencedStyle;
             for (std::size_t a = 1; a + 1 < tokens.size(); ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
@@ -9251,19 +9251,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 a += 2;
             }
             if (button.name.empty() && !referencedStyle.empty()) {
-                // A style-backed button gets a stable name derived from its style.
+                // Keep style-backed buttons easy to address without requiring a name.
                 button.name = referencedStyle;
                 std::replace(button.name.begin(), button.name.end(), '-', '_');
             }
             if (button.name.empty()) {
-                reportError(i + 1, "button needs name NAME or a named style");
-                validButton = false;
-            } else if (!validName(button.name)) {
-                reportError(i + 1, "button name must be a valid identifier", button.name);
-                validButton = false;
+                do { button.name = "button_" + std::to_string(uiAutoNameCounter++); }
+                while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; }));
             }
-            if (button.label.empty()) {
-                reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
+            if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
                 validButton = false;
             }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
@@ -9274,7 +9271,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
             if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
-            button.autoLayout = !(hasX || hasY);
+            button.autoLayout = !(hasX && hasY);
             if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
                 reportError(i + 1, "duplicate button name", button.name);
                 if (hasBody) i = close;
