@@ -547,7 +547,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // 6. LOOPS
 // loop CONDITION ( ... ) repeats while the condition remains true.
-// for each NAME in LIST ( ... ) visits each list item.
+// for each NAME in LIST_OR_NUM_ARRAY ( ... ) visits each remaining item.
 // every INTERVAL ( ... ) schedules repeated work while the program remains active.
 // The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
 // non-negative integer; set it to 0 to disable the iteration cap for trusted programs.
@@ -911,7 +911,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // math distance X1 Y1 X2 Y2 RESULT
 // Trigonometric inputs are interpreted as radians. math sqrt rejects negative input.
 // List statistics are enabled with use stats:
-// stats sum|average|min|max|median|range LIST RESULT
+// stats sum|average|min|max|median|range LIST_OR_NUM_ARRAY RESULT
 // The list must be non-empty and contain numeric values.
 //
 // 20. MACHINE-LEARNING COMMANDS
