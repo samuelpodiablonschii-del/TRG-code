@@ -36,7 +36,7 @@ std::string jsonString(const std::string& value) {
             case '\\': result << "\\\\"; break;
             case '\b': result << "\\b"; break;
             case '\f': result << "\\f"; break;
-            case '\n': result << "\\n"; break;
+            case '\n': result << "\n"; break;
             case '\r': result << "\\r"; break;
             case '\t': result << "\\t"; break;
             default:
@@ -526,7 +526,7 @@ Java_com_trg_studio_MainActivity_nativeCompileBytecode(JNIEnv* env, jclass, jstr
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRunBytecode(JNIEnv* env, jclass, jstring bytecodePathValue) {
     const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
-    std::string output(65536, '\\0');
+    std::string output(65536, '\0');
     char error[2048] = {};
     const int result = trgvm_run_file(bytecodePath.c_str(), output.data(), output.size(), error, sizeof(error));
     output.resize(std::char_traits<char>::length(output.c_str()));
