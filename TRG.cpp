@@ -2670,7 +2670,11 @@ static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::s
             operatorPosition, operation)) {
         const std::string left = trim(expression.substr(0, operatorPosition));
         const std::string right = trim(expression.substr(operatorPosition + operation.size()));
-        if (left.empty() || right.empty()) return {};
+        if (left.empty() || right.empty()) {
+            auto invalid = std::make_shared<TrgConditionNode>();
+            invalid->kind = TrgConditionNode::Kind::Value;
+            return invalid;
+        }
         auto node = std::make_shared<TrgConditionNode>();
         node->kind = TrgConditionNode::Kind::Compare;
         node->operation = operation;
