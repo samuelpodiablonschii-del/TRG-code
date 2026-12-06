@@ -24,4 +24,4 @@ if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/un
   exit 1
 fi
 grep -q "not supported by TRGVM yet" "$TMP/unsupported.log"
-echo "TRGVM core and unsupported-feature tests passed."
+echo "TRGVM core, flow-control, input, and unsupported-feature tests passed."
