@@ -1014,6 +1014,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #if !defined(TRG_INTERPRETER_ONLY)
 #if !defined(TRG_INTERPRETER_ONLY)
 #if !defined(TRG_INTERPRETER_ONLY)
+#if !defined(TRG_INTERPRETER_ONLY)
 #include "EditorSources.h"
 #endif
 #include <iostream>
