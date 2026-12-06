@@ -14,6 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\vm\embed-api.cpp -o .trgvm-test\embed-api.exe
+if errorlevel 1 goto :failed
+.trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\api.trgb > .trgvm-test\api.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\core.expected .trgvm-test\api.txt
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .trgvm-test\unsupported.log 2>&1
 if not errorlevel 1 goto :failed
 findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
