@@ -111,6 +111,7 @@
 //   stack_peek
 //   queue
 //   queue_enqueue
+Queue storage uses a contiguous backing vector with a head offset. `queue_dequeue` advances the head in amortized O(1) time; consumed prefixes are compacted only occasionally. `for each` iterates only queued (not already-dequeued) items.
 //   queue_dequeue
 //   queue_peek
 //   map
