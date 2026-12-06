@@ -977,7 +977,7 @@ button name greet label "Say hello" x 10 y 10 w 30 h 12 color #7043BE opacity 0.
 )
 ```
 
-Every UI button requires both a unique `NAME` and a visible `LABEL` in the `button name NAME label LABEL ...` declaration. Buttons and text support simple style words rather than CSS syntax:
+Direct button declarations require both a unique `NAME` and a visible `LABEL` in the `button name NAME label LABEL ...` form. Style-backed buttons use the style's label and derive their name from the style unless an explicit name overrides it. Buttons and text support simple properties with CSS-like aliases:
 
 ```trg
 add (ui)
