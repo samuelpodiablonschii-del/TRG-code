@@ -8782,7 +8782,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (parts.empty()) continue;
                 std::string property = lower(parts[0]);
                 if (property == "color") property = "background";
-                if (property == "text_color" || property == "font_color") property = "text";
+                if (property == "text_color" || property == "font_color" || property == "font-color") property = "text";
+                if (property == "font-size") property = "size";
+                if (property == "text-align") property = "align";
+                if (property == "text-bold") property = "bold";
                 if (property == "w") property = "width";
                 if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
@@ -8849,10 +8852,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool validText = true;
             for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
                 std::string key = lower(tokens[part]);
-                if (key == "font_color") key = "color";
-                if (key == "font_size") key = "size";
-                if (key == "text_align") key = "align";
-                if (key == "text_bold") key = "bold";
+                if (key == "font_color" || key == "font-color") key = "color";
+                if (key == "font_size" || key == "font-size") key = "size";
+                if (key == "text_align" || key == "text-align") key = "align";
+                if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
@@ -9210,8 +9213,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string property = valueFor(tokens[a + 1], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
-                if (k == "font_color") k = "text_color";
-                if (k == "font_size") k = "text_size";
+                if (k == "font_color" || k == "font-color") k = "text_color";
+                if (k == "font_size" || k == "font-size") k = "text_size";
+                if (k == "text-bold") k = "bold";
                 if (k == "rounding") k = "edges";
                 if (k == "text_bold") k = "bold";
                 double number = 0;
