@@ -134,8 +134,8 @@ public final class MainActivity extends Activity {
 
     private static native void nativeInitialize(MainActivity activity);
     private static native String nativeRun(String source);
-    private static native String nativeCompileBytecode(String sourcePath, String bytecodePath);
-    private static native String nativeRunBytecode(String bytecodePath);
+    public static native String nativeCompileBytecode(String sourcePath, String bytecodePath);
+    public static native String nativeRunBytecode(String bytecodePath);
     private static native String nativeGetEditorSource(boolean threeD);
     private static native String nativeRunEvery(int index);
     private static native String nativeClickButton(int index);
