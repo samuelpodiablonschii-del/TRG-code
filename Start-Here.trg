@@ -1,20 +1,20 @@
 // Your first TRG program.
 // Lines starting with // are notes for you.
 
-let name = "friend"
-let score = 0
+var name = "friend"
+var score = 0
 
-print "Hello!" name
+say "Hello!" name
 ask "What is your name?" name
 
-print "Nice to meet you," name
+say "Nice to meet you," name
 
 score = score + 10
-print "You earned" score "points!"
+say "You earned" score "points!"
 
 if score > 5 (
-    print "Great work!"
+    say "Great work!"
 )
 else (
-    print "Keep going!"
+    say "Keep going!"
 )
