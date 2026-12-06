@@ -7210,13 +7210,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!validName(tokens[3])) { reportError(i + 1, "get needs a valid destination variable", tokens[3]); continue; }
                     if (!(*items)[index]) { reportError(i + 1, "list item is invalid", tokens[2]); continue; }
                     variables[tokens[3]] = *(*items)[index];
-                    if (isNumericValue(*(*items)[index])) types[tokens[3]] = "num";
-                    else if (std::holds_alternative<std::vector<double>>((*items)[index]->value)) types[tokens[3]] = "num_array";
-                    else if (std::holds_alternative<bool>((*items)[index]->value)) types[tokens[3]] = "toggle";
-                    else if (std::holds_alternative<VariableList>((*items)[index]->value) ||
-                             std::holds_alternative<std::vector<std::string>>((*items)[index]->value)) types[tokens[3]] = "list";
-                    else if (std::holds_alternative<std::shared_ptr<DictionaryData>>((*items)[index]->value)) types[tokens[3]] = "dictionary";
-                    else types[tokens[3]] = "word";
+                    types[tokens[3]] = runtimeTypeName(*(*items)[index]);
                 } else items->erase(items->begin() + static_cast<std::ptrdiff_t>(index));
             }
             continue;
@@ -7242,12 +7236,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (items->empty()) { reportError(i + 1, "cannot pop an empty list", tokens[1]); continue; }
                     if (!items->back()) { reportError(i + 1, "list item is invalid", tokens[1]); continue; }
                     variables[tokens[2]] = *items->back();
-                    if (isNumericValue(*items->back())) types[tokens[2]] = "num";
-                    else if (std::holds_alternative<std::vector<double>>(items->back()->value)) types[tokens[2]] = "num_array";
-                    else if (std::holds_alternative<bool>(items->back()->value)) types[tokens[2]] = "toggle";
-                    else if (std::holds_alternative<VariableList>(items->back()->value)) types[tokens[2]] = "list";
-                    else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(items->back()->value)) types[tokens[2]] = "dictionary";
-                    else types[tokens[2]] = "word";
+                    types[tokens[2]] = runtimeTypeName(*items->back());
                     items->pop_back();
                 } else if (cmd == "insert") {
                     double parsedIndex = 0;
@@ -8130,12 +8119,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const auto& item : items) {
                     if (!item) continue;
                     variables[itemName] = *item;
-                    if (isNumericValue(*item)) types[itemName] = "num";
-                    else if (std::holds_alternative<bool>(item->value)) types[itemName] = "toggle";
-                    else if (std::holds_alternative<std::vector<double>>(item->value)) types[itemName] = "num_array";
-                    else if (std::holds_alternative<VariableList>(item->value)) types[itemName] = "list";
-                    else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(item->value)) types[itemName] = "dictionary";
-                    else types[itemName] = "word";
+                    types[itemName] = runtimeTypeName(*item);
                     Flow iteration;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  iteration, manualMode, uiMode, blockIndex);
