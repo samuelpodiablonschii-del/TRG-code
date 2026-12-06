@@ -195,7 +195,7 @@ Build the catalogue incrementally: finish a small end-to-end group of widgets be
 Priority order:
 1. Static diagnostics for unknown names, invalid arguments, incompatible types, and source locations.
 2. A stable test runner with assertions, test grouping, and clear pass/fail summaries.
-3. A real instruction/bytecode representation so loops do not repeatedly tokenize source.
+3. Expand the separate TRGVM bytecode v1 compiler/runtime to cover functions, libraries, modules, and platform host services; keep the legacy interpreter until bytecode regression parity is complete.
 4. Consistent module boundaries, imports, exports, and package metadata.
 5. Debugger support: breakpoints, step, variable inspection, call stack, and watch expressions.
 6. Profiler output for command time, function calls, memory estimates, and hot loops.
