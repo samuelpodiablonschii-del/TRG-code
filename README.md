@@ -834,29 +834,39 @@ The first version resolves axis-aligned rectangle collisions against registered 
 
 ### Reusable UI styles
 
-`add (style)` enables named, reusable visual styles for UI blocks, buttons, and text. Define a style with `style name NAME ( ... )` and apply it with `style apply OBJECT NAME`. The property commands are deliberately simpler than CSS:
+`add (style)` enables named, reusable visual styles for UI blocks, buttons, and text. Define a style with the short form `style NAME ( ... )`; the older `style name NAME ( ... )` spelling remains supported. Apply a style to an existing object with `style apply OBJECT NAME`, or create a style-backed button with `button style NAME`.
 
-```text
+```trg
 add (ui)
 add (style)
 
-style name glow (
-    background #171329
-    text #F8F7FF
-    glow #A88AFF 0.8
-    radius 12
-    opacity 0.9
+style action-style
+(
+    label "Run"
+    x 10
+    y 10
+    width 35
+    height 12
+    background #7043BE
+    text #FFFFFF
+    radius 7
+    opacity 1
     font sans
-    size 0.6
+    size 0.4
     bold true
-    align center
 )
 
-block name panel x 10 y 10 w 40 h 20 color #FFFFFF
-style apply panel glow
+button style action-style (
+    say "Started"
+)
+
+block name panel x 10 y 30 w 40 h 20 color #FFFFFF
+style apply panel action-style
 ```
 
-Supported style properties are `background`, `text`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`, `bold`, and `align`. Blocks use background, glow, radius, and opacity. Buttons also support text colour, font, text size, and bold. Text labels support text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
+A style-backed button takes its visible label and appearance from the style. Its stable name is derived from the style name (hyphens become underscores); an explicit `name NAME` property can override it. A style used to create a button must contain a non-empty `label`. Explicit button properties override the matching style properties.
+
+Supported style properties are `label`, `x`, `y`, `width`/`height`, `background`/`color`, `text`/`text_color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`, `bold`, and `align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
 
 ### Editing 2D UI objects
 
