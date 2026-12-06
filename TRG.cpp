@@ -6528,12 +6528,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
         if (cmd == "stats") {
             if (!statsEnabled) { reportError(i + 1, "stats commands need add (stats)"); continue; }
-            if (tokens.size() != 4 || !validName(tokens[3]) || !variables.count(tokens[2]) || types[tokens[2]] != "list") { reportError(i + 1, "use stats sum|average|min|max|median|range LIST RESULT"); continue; }
-            const auto* items = std::get_if<std::vector<std::string>>(&variables[tokens[2]].value);
-            if (!items || items->empty()) { reportError(i + 1, "stats needs a non-empty list"); continue; }
-            std::vector<double> values; values.reserve(items->size());
-            for (const auto& item : *items) { double number = 0; if (!parseNumber(valueFor(item, variables), number)) { reportError(i + 1, "stats list must contain only numbers", item); values.clear(); break; } values.push_back(number); }
-            if (values.empty()) continue;
+            if (tokens.size() != 4 || !validName(tokens[3]) || !variables.count(tokens[2]) ||
+                (types[tokens[2]] != "list" && types[tokens[2]] != "num_array")) { reportError(i + 1, "use stats sum|average|min|max|median|range LIST RESULT"); continue; }
+            std::vector<double> values;
+            if (const auto* numericArray = std::get_if<std::vector<double>>(&variables[tokens[2]].value)) {
+                values = *numericArray;
+            } else if (const auto* items = std::get_if<std::vector<std::string>>(&variables[tokens[2]].value)) {
+                values.reserve(items->size());
+                for (const auto& item : *items) { double number = 0; if (!parseNumber(valueFor(item, variables), number) || !std::isfinite(number)) { reportError(i + 1, "stats list must contain only finite numbers", item); values.clear(); break; } values.push_back(number); }
+            }
+            if (values.empty()) { reportError(i + 1, "stats needs a non-empty numeric collection"); continue; }
             const std::string action = lower(tokens[1]); double result = 0;
             if (action == "sum") result = std::accumulate(values.begin(), values.end(), 0.0);
             else if (action == "average") result = std::accumulate(values.begin(), values.end(), 0.0) / static_cast<double>(values.size());
