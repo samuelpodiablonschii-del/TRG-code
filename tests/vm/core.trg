@@ -3,6 +3,10 @@ word title = Portable TRG VM
 num count = 2
 num computed = 2 + 3 * 4
 say computed
+num powered = 2 ^ 3 ^ 2
+num rooted = sqrt(81)
+say powered
+say rooted
 set computed = computed - 4
 say computed
 say Starting / title
