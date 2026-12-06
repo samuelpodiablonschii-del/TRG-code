@@ -19,37 +19,42 @@ TRGVM run output.trgb
 
 If -o is omitted, the compiler replaces the source extension with .trgb. A compiled program can be copied to another supported platform and run by that platform's native TRGVM build.
 
-## Language coverage in bytecode v2
+## Language coverage in bytecode v5
 
 Implemented:
-- word, num, and var declarations.
-- say, including slash-separated values and unquoted multi-word text.
-- set, increase, and decrease.
-- Arithmetic (including right-associative `^` and `sqrt(...)`), comparisons, boolean operators, unary minus, and not.
-- if, else if, else, while, and repeat blocks using TRG parentheses.
-- break and continue inside while/repeat loops.
-- ask prompts with the final token as the destination variable (interactive stdin on the CLI runtime).
-- stop and exit.
-- Source-line metadata in every instruction and runtime diagnostics.
-- Versioned bytecode validation, bounds checks, and an instruction execution limit.
+- `word`, `num`, and `var` declarations.
+- `say`, including slash-separated values and unquoted multi-word text.
+- `set`, `increase`, and `decrease`.
+- Arithmetic, right-associative `^`, `sqrt(...)`, comparisons, and boolean operators.
+- Short-circuit `and` / `or`: the unused expression is not evaluated.
+- `if`, `else if`, `else`, `while`, and `repeat` blocks using TRG parentheses.
+- `break` and `continue` inside `while` / `repeat` loops.
+- `ask` prompts with the final token as the destination variable (CLI stdin or host callback).
+- `stop` and `exit`.
+- Source-line metadata, runtime diagnostics, bytecode validation, bounds checks, and an instruction execution limit.
 
-Not yet implemented in bytecode v2:
+Performance architecture:
+- The compiler assigns every variable a fixed integer slot. The runtime stores values and declared types in contiguous vectors, so variable loads/stores do not hash or compare variable-name strings.
+- Control-flow destinations are stored as integer instruction offsets, so hot loops do not parse jump-target strings.
+- The bytecode loader accepts versions 1 through 5. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets. Older files are upgraded in memory when loaded.
+
+Not yet implemented in bytecode:
 - User-defined functions, return values, closures, and local call frames.
-- User-defined functions (`define`), return values, closures, and local call frames.
+- Generic lists, numeric arrays, dictionaries, sets, stacks, and queues.
 - File/network/database/process libraries, UI/graphics, and platform-specific APIs.
 - Project connect/module loading, async tasks, and debugger breakpoints.
 
-Unsupported instructions fail during compilation with a source-line diagnostic. They are never silently translated back into source-line execution. The existing TRG interpreter remains available for programs that use features outside bytecode v1.
+Unsupported instructions fail during compilation with a source-line diagnostic. They are never silently translated back into source-line execution. The existing TRG interpreter remains the compatibility path for programs that use features outside bytecode.
 
 ## Bytecode format
 
-The file begins with the eight-byte TRGBYTE1 signature, followed by a little-endian format version and instruction count. Version 2 adds the input opcode; the loader continues to accept version 1 bytecode. Each instruction stores an opcode, original source line, length-prefixed UTF-8 operand, and IEEE-754 64-bit numeric field. The reader validates the signature, version, instruction count, opcode range, operand lengths, truncation, and trailing data.
+The file begins with the eight-byte `TRGBYTE1` signature, followed by a little-endian format version and instruction count. Version 3 added the variable-slot table and a slot index per variable instruction. Version 4 added short-circuit jump opcodes. Version 5 added a numeric jump destination per instruction. Each instruction retains its opcode, source line, length-prefixed UTF-8 operand, and IEEE-754 64-bit numeric field. The reader validates the signature, version, instruction count, opcode range, slot indices, jump destinations, operand lengths, truncation, and trailing data.
 
-The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API through JNI. Android Studio now has **Compile Bytecode** and **Run Bytecode** actions in both its desktop-style and mobile menus. These actions compile the current editor buffer to a cache-local `.trgb` file and execute it through the native VM. The Android JNI runtime supplies the VM input callback through Studio's native prompt dialog, so `ask` works in both the CLI and Android Studio. Native UI/graphics and other host libraries are still outside this VM subset.
+The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API through JNI. Android Studio's Compile Bytecode and Run Bytecode actions compile the current editor buffer to a cache-local `.trgb` file and execute it through the native VM. The Android JNI runtime supplies the VM input callback through Studio's native prompt dialog, so `ask` works in both the CLI and Android Studio. Native UI/graphics and other host libraries remain outside this VM subset.
 
 ## Tests
 
 - Windows: build-trgvm.bat, then tests/vm/run-tests.bat.
 - Linux: bash build-trgvm.sh, then bash tests/vm/run-tests.sh.
 
-Bytecode v2 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. The C API exposes a callback hook so other hosts can supply input without relying on standard input. Do not remove the legacy interpreter until the full regression suite passes against the VM.
+Bytecode v5 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. The C API exposes a callback hook so other hosts can supply input without relying on standard input. Do not remove the legacy interpreter until the full regression suite passes against the VM.
