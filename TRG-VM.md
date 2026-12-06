@@ -5,7 +5,7 @@ TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and v
 ## Build
 
 - Windows: run build-trgvm.bat to create TRGVM.exe.
-- Linux / SteamOS: run ./build-trgvm.sh to create ./trgvm.
+- Linux / SteamOS: run bash build-trgvm.sh to create ./trgvm.
 - The runtime uses only the C++ standard library. No Qt, Python, Java, or external VM is required.
 
 ## Use
@@ -46,6 +46,6 @@ The format contains no native pointers, compiler-specific object layouts, or pla
 ## Tests
 
 - Windows: build-trgvm.bat, then tests/vm/run-tests.bat.
-- Linux: ./build-trgvm.sh, then ./tests/vm/run-tests.sh.
+- Linux: bash build-trgvm.sh, then bash tests/vm/run-tests.sh.
 
 Bytecode v1 is the initial executable language subset, not a claim that every existing TRG library has already been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. Do not remove the legacy interpreter until the full regression suite passes against the VM.
