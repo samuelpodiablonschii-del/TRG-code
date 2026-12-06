@@ -38,7 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
 #endif
@@ -12510,7 +12510,7 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include "TRG-Linux-UI.inc"
 #if !defined(TRG_INTERPRETER_ONLY)
 #include "TRG-Linux-Studio.inc"
