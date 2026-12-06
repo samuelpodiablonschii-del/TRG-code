@@ -743,7 +743,7 @@ public final class MainActivity extends Activity {
                 + "button — create a plain white, inert button in automatic flow; name and label are optional\n"
                 + "button style NAME — create a button using a reusable style; properties can be overridden\n"
                 + "style apply OBJECT NAME — apply a style to an existing UI object\n"
-                + "Style properties: label, x, y, width, height, background, text, radius, opacity, font, size, bold, align\n"
+                + "Style properties: label, x, y, width, height, background, text/font-color, radius, opacity, font, size/font-size, bold/text-bold, align/text-align\n"
                 + "error_count — current number of interpreter errors, including caught errors\n"
                 + "add (all)  — enable all built-in libraries (including json and 3d)\n"
                 + "add (plugin.trg)  — load another TRG file from the project folder\n"
