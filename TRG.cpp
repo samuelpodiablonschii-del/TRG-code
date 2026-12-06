@@ -2976,6 +2976,7 @@ std::string jsonValueText(const VariableValue& value) {
     if (const auto* number = std::get_if<double>(&value.value)) return numberString(*number);
     if (const auto* flag = std::get_if<bool>(&value.value)) return *flag ? "true" : "false";
     if (const auto* text = std::get_if<std::string>(&value.value)) return "\"" + jsonEscape(*text) + "\"";
+    if (const auto* queue = std::get_if<std::shared_ptr<QueueData>>(&value.value)) { std::string result = "["; if (*queue) for (std::size_t index = (*queue)->head; index < (*queue)->items.size(); ++index) { if (index > (*queue)->head) result += ","; if ((*queue)->items[index]) result += jsonValueText(*(*queue)->items[index]); else result += "null"; } return result + "]"; }
     if (const auto* numbers = std::get_if<std::vector<double>>(&value.value)) { std::string result = "["; for (std::size_t index = 0; index < numbers->size(); ++index) { if (index) result += ","; result += numberString((*numbers)[index]); } return result + "]"; }
     const auto& items = std::get<std::vector<std::string>>(value.value);
     std::string out = "[";
@@ -4464,6 +4465,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else if (std::holds_alternative<std::vector<double>>(localVariables[parameter].value)) localTypes[parameter] = "num_array";
                     else if (std::holds_alternative<VariableList>(localVariables[parameter].value)) localTypes[parameter] = "list";
                     else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(localVariables[parameter].value)) localTypes[parameter] = "dictionary";
+                    else if (std::holds_alternative<std::shared_ptr<QueueData>>(localVariables[parameter].value)) localTypes[parameter] = "queue";
                     else localTypes[parameter] = "word";
                 } else {
                     const std::string raw = valueFor(argument, callerVariables);
@@ -4542,6 +4544,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (std::holds_alternative<std::vector<std::string>>(inner.returnValue.value) ||
                          std::holds_alternative<VariableList>(inner.returnValue.value)) types[resultName] = "list";
                 else if (std::holds_alternative<std::shared_ptr<DictionaryData>>(inner.returnValue.value)) types[resultName] = "dictionary";
+                else if (std::holds_alternative<std::shared_ptr<QueueData>>(inner.returnValue.value)) types[resultName] = "queue";
                 else types[resultName] = "word";
             }
             continue;
