@@ -1,4 +1,5 @@
 #define TRG_ANDROID_BRIDGE
+#include "../../../../../TRG-VM.h"
 #include "../../../../../TRG.cpp"
 #include "../../../../../EditorSources.h"
 
@@ -508,4 +509,27 @@ Java_com_trg_studio_MainActivity_nativeScaleEditorObject(JNIEnv* env, jclass, js
 extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeStop(JNIEnv*, jclass) {
     androidStopRequested.store(true);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_trg_studio_MainActivity_nativeCompileBytecode(JNIEnv* env, jclass, jstring sourcePathValue,
+                                                        jstring bytecodePathValue) {
+    const std::string sourcePath = fromJavaString(env, sourcePathValue);
+    const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
+    char error[2048] = {};
+    const int result = trgvm_compile_file(sourcePath.c_str(), bytecodePath.c_str(), error, sizeof(error));
+    return toJavaString(env, result == 0
+        ? "Compiled TRG bytecode: " + bytecodePath
+        : "TRGVM compile error: " + std::string(error));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_trg_studio_MainActivity_nativeRunBytecode(JNIEnv* env, jclass, jstring bytecodePathValue) {
+    const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
+    std::string output(65536, '\\0');
+    char error[2048] = {};
+    const int result = trgvm_run_file(bytecodePath.c_str(), output.data(), output.size(), error, sizeof(error));
+    output.resize(std::char_traits<char>::length(output.c_str()));
+    if (result != 0) output += (output.empty() ? "" : "\\n") + std::string("TRGVM error: ") + error;
+    return toJavaString(env, output);
 }
