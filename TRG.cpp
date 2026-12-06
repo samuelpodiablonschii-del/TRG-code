@@ -207,7 +207,7 @@ using VariableList = std::vector<std::shared_ptr<VariableValue>>;
 // Queue front offsets avoid erasing vector element zero on every dequeue.
 // The vector is compacted only after a substantial consumed prefix, giving
 // amortized O(1) dequeue while retaining contiguous storage and list semantics.
-static std::unordered_map<const VariableList*, std::size_t> trgQueueHeadOffsets;
+static thread_local std::unordered_map<const VariableList*, std::size_t> trgQueueHeadOffsets;
 struct VariableValue {
     std::variant<float, double, bool, std::string, std::vector<std::string>, std::vector<double>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
     VariableValue() = default;
