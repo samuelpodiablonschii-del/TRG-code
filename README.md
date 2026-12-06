@@ -158,7 +158,7 @@ say "New score:" score
 
 That's the basics:
 - `var` creates a variable. Numbers, text, and true/false values are detected automatically. The older `let` spelling remains supported.
-- `say` displays something. It is the easy-to-remember version of `say`.
+- `say` writes text and values to the output panel.
 - `ask` asks the user a question and stores their answer.
 - `if` checks something; `else` runs when it is not true.
 - `loop` repeats code while a condition is true.
