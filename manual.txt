@@ -13507,7 +13507,9 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 #ifdef __linux__
 #include "TRG-Linux-UI.inc"
+#if !defined(TRG_INTERPRETER_ONLY)
 #include "TRG-Linux-Studio.inc"
+#endif
 #endif
 
 #ifndef TRG_ANDROID_BRIDGE
