@@ -1377,16 +1377,15 @@ void showDesktopDictionary(HWND owner) {
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
         L"OUTPUT AND INPUT\r\n"
         L"  say VALUE...              Join values; use / to insert a space\r\n"
-        L"  print VALUE...            Alias for say\r\n"
-        L"  show VALUE...             Alias for say\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  var NAME = VALUE          Declare a value\r\n"
         L"  num NAME = EXPRESSION     Number\r\n"
-        L"  word NAME = TEXT          String\r\n"
+        L"  word NAME = TEXT          Text\r\n"
         L"  code NAME = COMMAND       Store an executable TRG command\r\n"
         L"  toggle NAME = true|false  Boolean\r\n"
-        L"  color NAME = #RRGGBB      Color value\r\n"
+        L"  color NAME = #RRGGBB      Color value (default #FFFFFFFF)\r\n"
+        L"  error_count               Number of interpreter errors, including caught errors\r\n"
         L"  list NAME                 Create a list\r\n"
         L"  set NAME VALUE            Update a variable\r\n"
         L"  increase NAME [AMOUNT]    Add to a number\r\n"
@@ -1401,6 +1400,7 @@ void showDesktopDictionary(HWND owner) {
         L"                            clamp, distance, and related math helpers\r\n\r\n"
         L"FLOW CONTROL\r\n"
         L"  if CONDITION ( ... )\r\n"
+        L"  else if CONDITION ( ... )\r\n"
         L"  else ( ... )\r\n"
         L"  loop CONDITION ( ... )\r\n"
         L"  break | continue | stop\r\n"
@@ -1452,6 +1452,7 @@ void showDesktopDictionary(HWND owner) {
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
         L"  button name NAME label LABEL x X y Y w W h H color COLOR ( ... )\r\n"
+        L"  button style NAME           Create from a style's label and properties\r\n"
         L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
         L"  ui create block NAME x X y Y w W h H color COLOR shape SHAPE\r\n"
@@ -1460,10 +1461,12 @@ void showDesktopDictionary(HWND owner) {
         L"  ui color NAME COLOR | ui shape NAME SHAPE\r\n"
         L"  animate NAME x DX y DY fps FPS time SECONDS\r\n\r\n"
         L"REUSABLE STYLES  (add (style))\r\n"
-        L"  style name NAME ( ... )       Define a reusable visual style\r\n"
+        L"  style NAME ( ... )            Define a reusable visual style\r\n"
+        L"  style name NAME ( ... )       Legacy spelling for style definition\r\n"
         L"  style apply OBJECT NAME       Apply a style to a UI object\r\n"
-        L"  Properties: background, text, glow COLOR [INTENSITY], radius, opacity\r\n"
-        L"  Text properties: font sans|serif|mono, size, bold, align left|center|right\r\n\r\n"
+        L"  Properties: label, x, y, width, height, background, text, radius, opacity\r\n"
+        L"  CSS aliases: font-color, font-size, text-bold, text-align\r\n"
+        L"  button style NAME uses the style label and a name derived from NAME\r\n\r\n"
         L"3D SCENES  (add (3d))\r\n"
         L"  3d box NAME x X y Y z Z w W h H d D color COLOR\r\n"
         L"  3d sphere NAME x X y Y z Z size SIZE color COLOR\r\n"
@@ -8782,7 +8785,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (parts.empty()) continue;
                 std::string property = lower(parts[0]);
                 if (property == "color") property = "background";
-                if (property == "text_color" || property == "font_color") property = "text";
+                if (property == "text_color" || property == "font_color" || property == "font-color") property = "text";
+                if (property == "font-size") property = "size";
+                if (property == "text-align") property = "align";
+                if (property == "text-bold") property = "bold";
                 if (property == "w") property = "width";
                 if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
@@ -8849,10 +8855,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool validText = true;
             for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
                 std::string key = lower(tokens[part]);
-                if (key == "font_color") key = "color";
-                if (key == "font_size") key = "size";
-                if (key == "text_align") key = "align";
-                if (key == "text_bold") key = "bold";
+                if (key == "font_color" || key == "font-color") key = "color";
+                if (key == "font_size" || key == "font-size") key = "size";
+                if (key == "text_align" || key == "text-align") key = "align";
+                if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
@@ -9175,8 +9181,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             button.manualMode = manualMode;
             button.color = "#FFFFFF";
             button.textColor = "#202020";
+            // The opening parenthesis belongs to the block syntax, not to
+            // the button's key/value property list.
+            const std::size_t buttonHeaderEnd =
+                !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
+                    ? tokens.size() - 1 : tokens.size();
             std::string referencedStyle;
-            for (std::size_t a = 1; a + 1 < tokens.size(); ++a)
+            for (std::size_t a = 1; a + 1 < buttonHeaderEnd; ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
@@ -9198,15 +9209,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasBold) button.textBold = style.bold;
                 }
             }
-            for (std::size_t a = 1; validButton && a < tokens.size();) {
+            for (std::size_t a = 1; validButton && a < buttonHeaderEnd;) {
                 const std::string key = lower(tokens[a]);
                 if (key == "style") { a += 2; continue; }
-                if (a + 1 >= tokens.size()) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
+                if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 const std::string property = valueFor(tokens[a + 1], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
-                if (k == "font_color") k = "text_color";
-                if (k == "font_size") k = "text_size";
+                if (k == "font_color" || k == "font-color") k = "text_color";
+                if (k == "font_size" || k == "font-size") k = "text_size";
+                if (k == "text-bold") k = "bold";
                 if (k == "rounding") k = "edges";
                 if (k == "text_bold") k = "bold";
                 double number = 0;
