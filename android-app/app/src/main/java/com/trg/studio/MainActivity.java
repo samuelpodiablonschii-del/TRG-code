@@ -699,7 +699,7 @@ public final class MainActivity extends Activity {
     private void showCommandDictionary() {
         String guide = "TRG COMMAND DICTIONARY\n\n"
                 + "OUTPUT AND INPUT\n"
-                + "say VALUE...  — print text and values\n"
+                + "say VALUE...  — write text and values to output\n"
                 + "ask PROMPT_WORDS... DESTINATION_VARIABLE  — final word receives the answer\n"
                 + "Example: ask variable / variable1 test\n\n"
                 + "VARIABLES\n"
