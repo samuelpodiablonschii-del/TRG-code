@@ -10297,16 +10297,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 button.name = referencedStyle;
                 std::replace(button.name.begin(), button.name.end(), '-', '_');
             }
-            if (button.name.empty()) {
-                reportError(i + 1, "button needs name NAME or a named style");
+            if (button.name.empty() && button.label.empty()) {
+                reportError(i + 1, "button needs name NAME and a visible label, or a named style with a label");
                 validButton = false;
-            } else if (!validName(button.name)) {
-                reportError(i + 1, "button name must be a valid identifier", button.name);
-                validButton = false;
-            }
-            if (button.label.empty()) {
-                reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
-                validButton = false;
+            } else {
+                if (button.name.empty()) {
+                    reportError(i + 1, "button needs name NAME or a named style");
+                    validButton = false;
+                } else if (!validName(button.name)) {
+                    reportError(i + 1, "button name must be a valid identifier", button.name);
+                    validButton = false;
+                }
+                if (button.label.empty()) {
+                    reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
+                    validButton = false;
+                }
             }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
