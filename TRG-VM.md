@@ -7,7 +7,7 @@ TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and v
 - Windows: run build-trgvm.bat to create TRGVM.exe.
 - Linux / SteamOS: run bash build-trgvm.sh to create ./trgvm.
 - Android: the Android NDK CMake target compiles the same source into libtrg.so. The JNI bridge exposes nativeCompileBytecode(sourcePath, bytecodePath) and nativeRunBytecode(bytecodePath) for app-side integration.
-- The runtime uses only the C++ standard library. No Qt, Python, Java, or external VM is required.
+- The runtime uses only the C++ standard library. No Qt, Python, or external VM is required. Java is only the Android host bridge.
 
 ## Use
 
@@ -42,7 +42,7 @@ Unsupported instructions fail during compilation with a source-line diagnostic. 
 
 The file begins with the eight-byte TRGBYTE1 signature, followed by a little-endian format version and instruction count. Each instruction stores an opcode, original source line, length-prefixed UTF-8 operand, and IEEE-754 64-bit numeric field. The reader validates the signature, version, instruction count, opcode range, operand lengths, truncation, and trailing data.
 
-The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API to Java through JNI; the current Studio screens do not yet provide a bytecode compile/run menu.
+The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API to Java through JNI; the current Studio screens do not yet provide a bytecode compile/run menu. The JNI entry points are native APIs for app-side integration, not a finished editor workflow.
 
 ## Tests
 
