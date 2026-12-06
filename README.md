@@ -141,7 +141,7 @@ Omitted block and button coordinates retain their default automatic positions an
 
 ## Learn TRG the easy way
 
-You can start coding without learning variable types first. TRG infers the value type when you use `var` (`let` remains accepted as a legacy alias).
+You can start coding without learning variable types first. TRG infers the value type when you use `var`. The older `let` spelling remains accepted for existing programs, but new TRG examples use `var`.
 
 Your first program:
 
