@@ -1,6 +1,10 @@
 // Core TRGVM smoke test: values, arithmetic, conditions, and loops.
 word title = Portable TRG VM
 num count = 2
+num computed = 2 + 3 * 4
+say computed
+set computed = computed - 4
+say computed
 say Starting / title
 increase count
 say count
