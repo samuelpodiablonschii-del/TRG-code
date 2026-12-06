@@ -11,6 +11,7 @@ BINARY = BUILD_DIR / ("trg-tests.exe" if os.name == "nt" else "trg-tests")
 TESTS = [
     ("beginner_syntax.trg", "TRG_BEGINNER_TESTS_PASSED"),
     ("language_design.trg", "TRG_LANGUAGE_DESIGN_PASSED"),
+    ("code_type.trg", "TRG_CODE_TEST_PASSED"),
     ("assignment_direction.trg", ["unknown command", "TRG_ASSIGNMENT_DIRECTION_TEST_REACHED"], True),
     ("database.trg", "TRG_DATABASE_ROW_NAMESPACE_PASSED"),
     ("else_if.trg", "TRG_ELSE_IF_TEST_PASSED"),
