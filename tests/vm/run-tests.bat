@@ -34,6 +34,10 @@ TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .tr
 if not errorlevel 1 goto :failed
 findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\undeclared-set.trg -o .trgvm-test\undeclared-set.trgb > .trgvm-test\undeclared-set.log 2>&1
+if not errorlevel 1 goto :failed
+findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
+if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
 echo TRGVM core, flow-control, input, and unsupported-feature tests passed.
 popd
