@@ -13,13 +13,15 @@ The current performance update adds two pieces of reusable program metadata:
 
 These are interpreter optimizations, not native compilation. The next performance step is a real instruction representation and compiled expression evaluator.
 
-## Runtime feedback implementation status — 29 November 2026
+## Runtime feedback implementation status — 6 December 2026
 
 The following language/runtime improvements have now been added to the C++ interpreter and mirrored in `code.txt`:
 
 | Area | Implemented capability | Status / limits |
 |---|---|---|
 | Error recovery | `try (...)`, `catch error_name (...)`, and `throw`; runtime `reportError` failures inside a try block unwind into the catch handler | Implemented; uncaught errors still reach the normal error report |
+| Runtime diagnostics | `error_count` exposes the cumulative interpreter error count, including errors caught by `try/catch` | Implemented and regression tested |
+| Reusable UI styles | `style NAME ( ... )`, `button style NAME`, style application, and CSS-style hyphenated property aliases | Implemented; style-backed buttons require a label and derive a stable name from the style name |
 | Callable values | `lambda NAME PARAMS (...)`, `function ALIAS = NAME`, captured lexical values, and persistent captured assignments | Implemented for named lambdas and aliases; anonymous inline expressions and general function-valued parameters remain future work |
 | Collections | Sets, stacks, queues, `sort`, `reverse`, `unique`, `map`, and `filter`; for-each accepts lists, stacks, and queues | Implemented; collections remain dynamically typed |
 | Nested data | Dotted dictionary paths such as `dict_set settings display.theme "purple"` | Implemented for dictionaries; this does not yet provide general nested record/class field mutation |
@@ -118,7 +120,7 @@ Unexported names such as `math.helper` are rejected by callers outside the modul
 
 - **Modules:** v1 is now implemented through `import "file.trg" as alias` and `export NAME`. A module executes with its own variable/type map and temporary function registry; only exported variables are placed in the alias dictionary, and only exported functions can be called as `alias.function`. Private module helper functions remain callable from functions in the same module. Cyclic imports are detected. Existing `add global`, `add connect`, and `run` retain their backward-compatible shared-program behavior. Follow-up work: module reload/versioning, richer package resolution, and per-module library/UI resource isolation.
 - **Debugger:** assertions and `debug VARIABLE` are available, but source breakpoints, stepping, variable watches, and stack-frame inspection UI are not.
-- **AI:** dense networks are now supported, but model persistence, multiple output targets, optimisers beyond basic gradient descent, batching, GPU acceleration, and larger-model tooling are not.
+- **AI:** dense networks and model save/load persistence are implemented and covered by regression tests. Multiple output targets, optimisers beyond basic gradient descent, batching, GPU acceleration, and larger-model tooling remain future work.
 - **3D and media:** the existing 3D scene/editor and scene-file round-trip remain available. A full hierarchical scene graph, skeletal animation, and native cross-platform audio mixer/video pipeline are still separate projects; shell playback is not an in-engine media engine.
 - **Performance:** no speedup is claimed from these feature additions. The token cache and function metadata caching remain the measured/benchmarkable foundation; a bytecode VM and repeatable benchmarks are still required before claiming compiled execution.
 
