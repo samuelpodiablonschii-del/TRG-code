@@ -2259,85 +2259,187 @@ static const std::vector<std::string>& cachedExpressionTokens(const std::string&
     return cache.emplace(expression, std::move(tokens)).first->second;
 }
 
-struct TrgExpressionParser {
-    const std::vector<std::string>& tokens;
-    Vars& variables;
-    std::size_t position = 0;
+enum class TrgExpressionOp : std::uint8_t {
+    PushNumber, LoadVariable, Add, Subtract, Multiply, Divide, Modulo,
+    Power, Negate, SquareRoot
+};
 
-    bool parsePrimary(double& value) {
+struct TrgExpressionInstruction {
+    TrgExpressionOp op = TrgExpressionOp::PushNumber;
+    double number = 0.0;
+    std::string variable;
+};
+
+struct TrgExpressionProgram {
+    std::vector<TrgExpressionInstruction> code;
+    bool valid = false;
+};
+
+class TrgExpressionCompiler {
+    const std::vector<std::string>& tokens;
+    std::size_t position = 0;
+    std::vector<TrgExpressionInstruction> code;
+
+    void emit(TrgExpressionOp op, double number = 0.0, std::string variable = {}) {
+        code.push_back({op, number, std::move(variable)});
+    }
+
+    bool parsePrimary() {
         if (position >= tokens.size()) return false;
         const std::string& token = tokens[position++];
         if (token == "(") {
-            if (!parseSum(value) || position >= tokens.size() || tokens[position++] != ")") return false;
+            if (!parseSum() || position >= tokens.size() || tokens[position++] != ")") return false;
             return true;
         }
         if (lower(token) == "sqrt") {
             const bool parenthesized = position < tokens.size() && tokens[position] == "(";
             if (parenthesized) {
                 ++position;
-                if (!parseSum(value) || position >= tokens.size() || tokens[position++] != ")") return false;
-            } else if (!parseUnary(value)) return false;
-            if (value < 0) return false;
-            value = std::sqrt(value);
+                if (!parseSum() || position >= tokens.size() || tokens[position++] != ")") return false;
+            } else if (!parseUnary()) return false;
+            emit(TrgExpressionOp::SquareRoot);
             return true;
         }
-        const auto variable = variables.find(token);
-        return parseNumber(variable == variables.end() ? token : static_cast<std::string>(variable->second), value);
+        double literal = 0.0;
+        if (parseNumber(token, literal)) emit(TrgExpressionOp::PushNumber, literal);
+        else emit(TrgExpressionOp::LoadVariable, 0.0, token);
+        return true;
     }
 
-    bool parsePower(double& value) {
-        if (!parsePrimary(value)) return false;
+    bool parsePower() {
+        if (!parsePrimary()) return false;
         if (position < tokens.size() && tokens[position] == "^") {
             ++position;
-            double exponent = 0;
-            if (!parseUnary(exponent)) return false;
-            value = std::pow(value, exponent);
+            if (!parseUnary()) return false;
+            emit(TrgExpressionOp::Power);
         }
-        return std::isfinite(value);
+        return true;
     }
 
-    bool parseUnary(double& value) {
+    bool parseUnary() {
         if (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
             const bool negative = tokens[position++] == "-";
-            if (!parseUnary(value)) return false;
-            if (negative) value = -value;
+            if (!parseUnary()) return false;
+            if (negative) emit(TrgExpressionOp::Negate);
             return true;
         }
-        return parsePower(value);
+        return parsePower();
     }
 
-    bool parseProduct(double& value) {
-        if (!parseUnary(value)) return false;
-        while (position < tokens.size() && (tokens[position] == "*" || tokens[position] == "/" || tokens[position] == "%")) {
-            const std::string& op = tokens[position++];
-            double right = 0;
-            if (!parseUnary(right) || ((op == "/" || op == "%") && right == 0)) return false;
-            if (op == "*") value *= right;
-            else if (op == "/") value /= right;
-            else value = std::fmod(value, right);
+    bool parseProduct() {
+        if (!parseUnary()) return false;
+        while (position < tokens.size() &&
+               (tokens[position] == "*" || tokens[position] == "/" || tokens[position] == "%")) {
+            const std::string op = tokens[position++];
+            if (!parseUnary()) return false;
+            emit(op == "*" ? TrgExpressionOp::Multiply :
+                 op == "/" ? TrgExpressionOp::Divide : TrgExpressionOp::Modulo);
         }
-        return std::isfinite(value);
+        return true;
     }
 
-    bool parseSum(double& value) {
-        if (!parseProduct(value)) return false;
+    bool parseSum() {
+        if (!parseProduct()) return false;
         while (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
-            const std::string& op = tokens[position++];
-            double right = 0;
-            if (!parseProduct(right)) return false;
-            value = op == "+" ? value + right : value - right;
+            const bool addition = tokens[position++] == "+";
+            if (!parseProduct()) return false;
+            emit(addition ? TrgExpressionOp::Add : TrgExpressionOp::Subtract);
         }
-        return std::isfinite(value);
+        return true;
+    }
+
+public:
+    explicit TrgExpressionCompiler(const std::vector<std::string>& input) : tokens(input) {}
+
+    TrgExpressionProgram compile() {
+        TrgExpressionProgram program;
+        if (!tokens.empty() && parseSum() && position == tokens.size()) {
+            program.code = std::move(code);
+            program.valid = true;
+        }
+        return program;
     }
 };
 
+static const TrgExpressionProgram& cachedExpressionProgram(const std::string& expression) {
+    // Compile each distinct expression once per thread. Loops then execute a
+    // compact stack program rather than tokenizing and reparsing source text.
+    thread_local std::unordered_map<std::string, TrgExpressionProgram> cache;
+    const auto found = cache.find(expression);
+    if (found != cache.end()) return found->second;
+    if (cache.size() >= 4096) cache.clear();
+    const auto& tokens = cachedExpressionTokens(expression);
+    TrgExpressionCompiler compiler(tokens);
+    return cache.emplace(expression, compiler.compile()).first->second;
+}
+
+static bool executeExpressionProgram(const TrgExpressionProgram& program,
+                                     const Vars& variables, double& result) {
+    if (!program.valid) return false;
+    std::vector<double> stack;
+    stack.reserve(program.code.size());
+    const auto pop = [&stack](double& value) {
+        if (stack.empty()) return false;
+        value = stack.back();
+        stack.pop_back();
+        return true;
+    };
+    for (const auto& instruction : program.code) {
+        if (instruction.op == TrgExpressionOp::PushNumber) {
+            stack.push_back(instruction.number);
+            continue;
+        }
+        if (instruction.op == TrgExpressionOp::LoadVariable) {
+            const auto variable = variables.find(instruction.variable);
+            if (variable == variables.end()) return false;
+            double value = 0.0;
+            if (!parseNumber(static_cast<std::string>(variable->second), value) || !std::isfinite(value))
+                return false;
+            stack.push_back(value);
+            continue;
+        }
+        if (instruction.op == TrgExpressionOp::Negate ||
+            instruction.op == TrgExpressionOp::SquareRoot) {
+            double value = 0.0;
+            if (!pop(value)) return false;
+            if (instruction.op == TrgExpressionOp::Negate) value = -value;
+            else {
+                if (value < 0.0) return false;
+                value = std::sqrt(value);
+            }
+            if (!std::isfinite(value)) return false;
+            stack.push_back(value);
+            continue;
+        }
+        double right = 0.0, left = 0.0;
+        if (!pop(right) || !pop(left)) return false;
+        switch (instruction.op) {
+            case TrgExpressionOp::Add: left += right; break;
+            case TrgExpressionOp::Subtract: left -= right; break;
+            case TrgExpressionOp::Multiply: left *= right; break;
+            case TrgExpressionOp::Divide:
+                if (right == 0.0) return false;
+                left /= right;
+                break;
+            case TrgExpressionOp::Modulo:
+                if (right == 0.0) return false;
+                left = std::fmod(left, right);
+                break;
+            case TrgExpressionOp::Power: left = std::pow(left, right); break;
+            default: return false;
+        }
+        if (!std::isfinite(left)) return false;
+        stack.push_back(left);
+    }
+    if (stack.size() != 1 || !std::isfinite(stack.back())) return false;
+    result = stack.back();
+    return true;
+}
+
 bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
-    const std::string t = trim(expr);
-    if (t.empty()) return false;
-    const std::vector<std::string>& tokens = cachedExpressionTokens(t);
-    if (tokens.empty()) return false;
-    TrgExpressionParser parser{tokens, variables};
-    return parser.parseSum(result) && parser.position == tokens.size();
+    const std::string expression = trim(expr);
+    if (expression.empty()) return false;
+    return executeExpressionProgram(cachedExpressionProgram(expression), variables, result);
 }
 
 bool parsePixelBufferColor(const std::string& rawValue, Vars& variables, std::uint32_t& color) {
