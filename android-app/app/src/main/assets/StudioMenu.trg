@@ -44,6 +44,12 @@ button name settings label "EDITOR SETTINGS" x 5 y 20.5 w 43 h 8.5 color #30243F
 button name debug label "EXPLAIN LAST ERROR" x 52 y 20.5 w 43 h 8.5 color #30243F text_size 0.22 (
     studio debug
 )
-button name closemenu label "CLOSE MENU" x 5 y 4 w 90 h 7 color #4A294F text_size 0.26 (
+button name vm_compile label "COMPILE BYTECODE" x 5 y 10.5 w 43 h 7.5 color #30243F text_size 0.22 (
+    studio vm_compile
+)
+button name vm_run label "RUN BYTECODE" x 52 y 10.5 w 43 h 7.5 color #6B46A8 text_size 0.22 (
+    studio vm_run
+)
+button name closemenu label "CLOSE MENU" x 5 y 2 w 90 h 6 color #4A294F text_size 0.26 (
     studio closemenu
 )
