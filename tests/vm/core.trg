@@ -4,10 +4,10 @@ num count = 2
 say Starting / title
 increase count
 say count
-if count == 3 (
+if count = 3 (
     say if branch
 )
-else if count == 4 (
+else if count = 4 (
     say else-if branch
 )
 else (
