@@ -866,7 +866,7 @@ style apply panel action-style
 
 A style-backed button takes its visible label and appearance from the style. Its stable name is derived from the style name (hyphens become underscores); an explicit `name NAME` property can override it. A style used to create a button must contain a non-empty `label`. Explicit button properties override the matching style properties.
 
-Supported style properties are `label`, `x`, `y`, `width`/`height`, `background`/`color`, `text`/`text_color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`, `bold`, and `align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
+Supported style properties are `label`, `x`, `y`, `width`/`height`, `background`/`color`, `text`/`text_color`/`font-color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`/`font-size`, `bold`/`text-bold`, and `align`/`text-align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
 
 ### Editing 2D UI objects
 
