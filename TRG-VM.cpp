@@ -1,5 +1,6 @@
 #include <cctype>
 #include <cstring>
+#include "TRG-VM.h"
 // TRG Virtual Machine - portable bytecode compiler and runtime.
 // C++17, standard-library only. Bytecode is architecture-neutral and little-endian.
 #include <algorithm>
