@@ -45,14 +45,19 @@ g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
     -Wl,-rpath,'$ORIGIN' -o trg-linux
 chmod 755 trg-linux
 
-echo "[3/3] Verifying output formats..."
-file libtrg.so trg-linux
+echo "[3/4] Building standalone TRG interpreter (no IDE source assets)..."
+g++ -std=c++17 -O2 -pipe -pthread TRG-interpreter.cpp -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+
+echo "[4/4] Verifying output formats..."
+file libtrg.so trg-linux trg-interpreter
 readelf -h trg-linux >/dev/null
 readelf -h libtrg.so >/dev/null
+readelf -h trg-interpreter >/dev/null
 
 echo
 echo "BUILD COMPLETE"
 echo "  ./trg-linux              Launch TRG Studio"
+echo "  ./trg-interpreter file.trg Run a TRG program without Studio"
 echo "  ./trg-linux edit file.trg Open a TRG source file"
 echo
 echo "Keep libtrg.so beside trg-linux. Run ./install-steamos.sh to add TRG"

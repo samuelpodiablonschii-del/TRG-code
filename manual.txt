@@ -974,7 +974,9 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // ============================================================================
 
 // COMPLETE C++ INTERPRETER SOURCE — copied from TRG.cpp
+#if !defined(TRG_INTERPRETER_ONLY)
 #include "EditorSources.h"
+#endif
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -1574,7 +1576,8 @@ struct UiButton {
     double y = 0;
     double width = 20;
     double height = 10;
-    std::string color = "#7043BE";
+    bool autoLayout = true;
+    std::string color = "#FFFFFF";
     std::string textColor = "#FFFFFF";
     std::string font = "sans";
     double opacity = 1.0;
@@ -1612,8 +1615,18 @@ struct UiStyle {
     bool hasSize = false;
     bool hasBold = false;
     bool hasAlign = false;
+    bool hasLabel = false;
+    bool hasX = false;
+    bool hasY = false;
+    bool hasWidth = false;
+    bool hasHeight = false;
     std::string background;
     std::string text;
+    std::string label;
+    double x = 0;
+    double y = 0;
+    double width = 20;
+    double height = 10;
     std::string glow;
     double glowIntensity = 0.5;
     double radius = 0;
@@ -9671,8 +9684,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "style") {
             if (!styleEnabled) { reportError(i + 1, "style needs add (style)"); continue; }
             if (tokens.size() >= 4 && lower(tokens[1]) == "apply") {
-                const std::string targetName = tokens[2];
-                const std::string styleName = lower(tokens[3]);
+                const std::string targetName = tokens[2], styleName = lower(tokens[3]);
                 const auto styleIt = uiStyles.find(styleName);
                 if (styleIt == uiStyles.end()) { reportError(i + 1, "unknown style", styleName); continue; }
                 const UiStyle& style = styleIt->second;
@@ -9687,6 +9699,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasText) item.textColor = style.text;
+                    if (style.hasLabel) item.label = style.label;
+                    if (style.hasX) { item.x = style.x; item.autoLayout = false; }
+                    if (style.hasY) { item.y = style.y; item.autoLayout = false; }
+                    if (style.hasWidth) item.width = style.width;
+                    if (style.hasHeight) item.height = style.height;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasFont) item.font = style.font;
@@ -9709,13 +9726,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) reportError(i + 1, "unknown UI object for style", targetName);
                 continue;
             }
-            if (tokens.size() < 3 || lower(tokens[1]) != "name" || !validName(tokens[2])) {
-                reportError(i + 1, "use style name NAME ( ... ) or style apply OBJECT NAME");
+            const std::size_t nameIndex = tokens.size() > 1 && lower(tokens[1]) == "name" ? 2 : 1;
+            const auto validStyleName = [](const std::string& value) {
+                if (value.empty() || !(std::isalpha(static_cast<unsigned char>(value[0])) || value[0] == '_')) return false;
+                return std::all_of(value.begin(), value.end(), [](unsigned char ch) {
+                    return std::isalnum(ch) || ch == '_' || ch == '-';
+                });
+            };
+            if (nameIndex >= tokens.size() || !validStyleName(tokens[nameIndex])) {
+                reportError(i + 1, "use style NAME ( ... ), style name NAME ( ... ), or style apply OBJECT NAME");
                 continue;
             }
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) {
-                reportError(i + 1, "style definition needs a ( ... ) block", tokens[2]);
+                reportError(i + 1, "style definition needs a ( ... ) block", tokens[nameIndex]);
                 continue;
             }
             UiStyle style;
@@ -9723,56 +9747,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             for (std::size_t row = open + 1; row < close; ++row) {
                 const auto parts = tokenize(trim(program[row]));
                 if (parts.empty()) continue;
-                const std::string property = lower(parts[0]);
+                std::string property = lower(parts[0]);
+                if (property == "color") property = "background";
+                if (property == "text_color" || property == "font_color") property = "text";
+                if (property == "w") property = "width";
+                if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
-                double number = 0;
-                unsigned red = 0, green = 0, blue = 0;
+                double number = 0; unsigned red = 0, green = 0, blue = 0;
                 if (property == "background" && parts.size() == 2) {
-                    style.background = getValue(1);
-                    validStyle = parseColor(style.background, red, green, blue);
-                    style.hasBackground = validStyle;
+                    style.background = getValue(1); validStyle = parseColor(style.background, red, green, blue); style.hasBackground = validStyle;
                 } else if (property == "text" && parts.size() == 2) {
-                    style.text = getValue(1);
-                    validStyle = parseColor(style.text, red, green, blue);
-                    style.hasText = validStyle;
+                    style.text = getValue(1); validStyle = parseColor(style.text, red, green, blue); style.hasText = validStyle;
+                } else if (property == "label" && parts.size() == 2) {
+                    style.label = getValue(1); style.hasLabel = true;
+                } else if ((property == "x" || property == "y" || property == "width" || property == "height") && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), number);
+                    if (validStyle && property == "x") { style.x = number; style.hasX = true; }
+                    else if (validStyle && property == "y") { style.y = number; style.hasY = true; }
+                    else if (validStyle && property == "width") { validStyle = number > 0; style.width = number; style.hasWidth = validStyle; }
+                    else if (validStyle && property == "height") { validStyle = number > 0; style.height = number; style.hasHeight = validStyle; }
                 } else if (property == "glow" && (parts.size() == 2 || parts.size() == 3)) {
-                    style.glow = getValue(1);
-                    validStyle = parseColor(style.glow, red, green, blue);
-                    if (validStyle && parts.size() == 3)
-                        validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
+                    style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
+                    if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
                     style.hasGlow = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
-                    validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0;
-                    style.hasRadius = validStyle;
+                    validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
-                    validStyle = parseNumber(getValue(1), style.opacity) && style.opacity >= 0 && style.opacity <= 1;
-                    style.hasOpacity = validStyle;
+                    validStyle = parseNumber(getValue(1), style.opacity) && style.opacity >= 0 && style.opacity <= 1; style.hasOpacity = validStyle;
                 } else if (property == "font" && parts.size() == 2) {
-                    style.font = lower(getValue(1));
-                    if (style.font == "monospace") style.font = "mono";
-                    validStyle = style.font == "sans" || style.font == "serif" || style.font == "mono";
-                    style.hasFont = validStyle;
+                    style.font = lower(getValue(1)); if (style.font == "monospace") style.font = "mono";
+                    validStyle = style.font == "sans" || style.font == "serif" || style.font == "mono"; style.hasFont = validStyle;
                 } else if (property == "size" && parts.size() == 2) {
-                    validStyle = parseNumber(getValue(1), style.size) && style.size > 0;
-                    style.hasSize = validStyle;
+                    validStyle = parseNumber(getValue(1), style.size) && style.size > 0; style.hasSize = validStyle;
                 } else if (property == "bold" && parts.size() == 2) {
-                    const std::string flag = lower(getValue(1));
-                    validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
-                    style.bold = flag == "true" || flag == "1";
-                    style.hasBold = validStyle;
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    style.bold = flag == "true" || flag == "1"; style.hasBold = validStyle;
                 } else if (property == "align" && parts.size() == 2) {
-                    style.align = lower(getValue(1));
-                    validStyle = style.align == "left" || style.align == "center" || style.align == "right";
-                    style.hasAlign = validStyle;
+                    style.align = lower(getValue(1)); validStyle = style.align == "left" || style.align == "center" || style.align == "right"; style.hasAlign = validStyle;
                 } else validStyle = false;
-                if (!validStyle) {
-                    reportError(row + 1, "invalid style property or value", property);
-                    break;
-                }
+                if (!validStyle) { reportError(row + 1, "invalid style property or value", property); break; }
             }
-            if (validStyle) uiStyles[lower(tokens[2])] = style;
+            if (validStyle) uiStyles[lower(tokens[nameIndex])] = style;
             i = close;
             continue;
         }
@@ -10106,107 +10123,128 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "button") {
-            if (!uiMode) {
-                reportError(i + 1, "button needs add (ui)");
-                continue;
+            if (!uiMode) { reportError(i + 1, "button needs add (ui)"); continue; }
+            std::size_t open = i, close = i;
+            bool headerHasBlock = false;
+            const std::string buttonHeader = trim(program[i]);
+            if (!buttonHeader.empty() && (buttonHeader.back() == '(' || buttonHeader.back() == '{')) headerHasBlock = true;
+            if (!headerHasBlock) {
+                for (std::size_t next = i + 1; next < end; ++next) {
+                    const std::string candidate = trim(program[next]);
+                    if (candidate.empty() || candidate.rfind("//", 0) == 0) continue;
+                    headerHasBlock = !candidate.empty() && (candidate[0] == '(' || candidate[0] == '{');
+                    break;
+                }
             }
-            std::size_t open = 0, close = 0;
-            if (!findBlock(program, i, end, open, close, blockIndex)) {
-                reportError(i + 1, "button needs a code block");
-                continue;
-            }
+            const bool hasBody = headerHasBlock && findBlock(program, i, end, open, close, blockIndex);
             UiButton button;
             button.group = currentUiGroup;
             button.manualMode = manualMode;
-
-            // Every button must declare both its stable NAME and visible LABEL.
-            if (tokens.size() < 5 || lower(tokens[1]) != "name" || lower(tokens[3]) != "label") {
-                reportError(i + 1, "button syntax: button name NAME label LABEL ( ... )");
-                i = close;
-                continue;
+            button.color = "#FFFFFF";
+            button.textColor = "#202020";
+            std::string referencedStyle;
+            for (std::size_t a = 1; a + 1 < tokens.size(); ++a)
+                if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
+            bool validButton = true, hasX = false, hasY = false;
+            if (!referencedStyle.empty()) {
+                const auto styleIt = uiStyles.find(referencedStyle);
+                if (styleIt == uiStyles.end()) { reportError(i + 1, "unknown button style", referencedStyle); validButton = false; }
+                else {
+                    const UiStyle& style = styleIt->second;
+                    if (style.hasBackground) button.color = style.background;
+                    if (style.hasText) button.textColor = style.text;
+                    if (style.hasLabel) button.label = style.label;
+                    if (style.hasX) { button.x = style.x; hasX = true; }
+                    if (style.hasY) { button.y = style.y; hasY = true; }
+                    if (style.hasWidth) button.width = style.width;
+                    if (style.hasHeight) button.height = style.height;
+                    if (style.hasRadius) button.cornerRadius = style.radius;
+                    if (style.hasOpacity) button.opacity = style.opacity;
+                    if (style.hasFont) button.font = style.font;
+                    if (style.hasSize) button.textSize = std::clamp(style.size, 0.05, 1.0);
+                    if (style.hasBold) button.textBold = style.bold;
+                }
             }
-            button.name = tokens[2];
-            button.label = valueFor(tokens[4], variables);
-            std::size_t propertyStart = 5;
-            bool validButton = validName(button.name) && !button.label.empty();
-            if (!validName(button.name)) {
-                reportError(i + 1, "button name must be a valid identifier", button.name);
-            } else if (button.label.empty()) {
-                reportError(i + 1, "button label cannot be empty", button.name);
-            }
-            for (std::size_t a = propertyStart; validButton && a + 1 < tokens.size(); a += 2) {
-                std::string key = lower(tokens[a]);
-                if (key == "background") key = "color";
-                if (key == "font_color") key = "text_color";
-                if (key == "font_size") key = "text_size";
-                if (key == "rounding") key = "edges";
-                if (key == "text_bold") key = "bold";
-                double number = 0;
+            for (std::size_t a = 1; validButton && a < tokens.size();) {
+                const std::string key = lower(tokens[a]);
+                if (key == "style") { a += 2; continue; }
+                if (a + 1 >= tokens.size()) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 const std::string property = valueFor(tokens[a + 1], variables);
-                if (key == "label") {
-                    button.label = property;
-                } else if (key == "color") {
+                std::string k = key;
+                if (k == "background") k = "color";
+                if (k == "font_color") k = "text_color";
+                if (k == "font_size") k = "text_size";
+                if (k == "rounding") k = "edges";
+                if (k == "text_bold") k = "bold";
+                double number = 0;
+                if (k == "name") button.name = property;
+                else if (k == "label") button.label = property;
+                else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button color must be #RRGGBB or 0xRRGGBB", property); validButton = false; }
                     else button.color = property;
-                } else if (key == "text_color") {
+                } else if (k == "text_color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button text_color must be a color", property); validButton = false; }
                     else button.textColor = property;
-                } else if (key == "font") {
-                    button.font = lower(property);
-                    if (button.font == "monospace") button.font = "mono";
+                } else if (k == "font") {
+                    button.font = lower(property); if (button.font == "monospace") button.font = "mono";
                     if (button.font != "sans" && button.font != "serif" && button.font != "mono") validButton = false;
-                } else if (key == "bold") {
-                    button.textBold = lower(property) == "true" || property == "1";
-                } else if (key == "text_size") {
-                    if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false;
-                    else button.textSize = number;
-                } else if (key == "opacity") {
-                    if (!parseNumber(property, number) || number < 0 || number > 1) validButton = false;
-                    else button.opacity = number;
-                } else if (key == "edges" || key == "shape") {
+                } else if (k == "bold") {
+                    const std::string flag = lower(property);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
+                    else button.textBold = flag == "true" || flag == "1";
+                } else if (k == "text_size") {
+                    if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false; else button.textSize = number;
+                } else if (k == "opacity") {
+                    if (!parseNumber(property, number) || number < 0 || number > 1) validButton = false; else button.opacity = number;
+                } else if (k == "edges" || k == "shape") {
                     const std::string edge = lower(property);
                     if (edge == "round" || edge == "rounded") button.cornerRadius = 7;
                     else if (edge == "square") button.cornerRadius = 0;
                     else { reportError(i + 1, "button edges must be round or square", property); validButton = false; }
-                } else if (key == "radius") {
+                } else if (k == "radius") {
                     if (!parseNumber(property, number) || number < 0) { reportError(i + 1, "button radius must be zero or more", property); validButton = false; }
                     else button.cornerRadius = number;
-                } else if ((key == "x" || key == "y" || key == "w" || key == "h" ||
-                            key == "width" || key == "height") && lower(property) == "auto") {
-                    // Missing and auto properties use the button's intrinsic defaults.
-                } else if (!parseNumber(property, number)) {
-                    reportError(i + 1, "invalid button coordinate", tokens[a + 1]);
-                    validButton = false;
-                } else if (key == "x") button.x = number;
-                else if (key == "y") button.y = number;
-                else if (key == "w" || key == "width") button.width = number;
-                else if (key == "h" || key == "height") button.height = number;
-                else if (key == "opacity") button.opacity = number;
-                else {
-                    reportError(i + 1, "unknown button property", key);
-                    validButton = false;
-                }
+                } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
+                    if (lower(property) != "auto") {
+                        if (!parseNumber(property, number)) { reportError(i + 1, "invalid button coordinate", tokens[a + 1]); validButton = false; }
+                        else if (k == "x") { button.x = number; hasX = true; }
+                        else if (k == "y") { button.y = number; hasY = true; }
+                        else if (k == "w" || k == "width") button.width = number;
+                        else button.height = number;
+                    }
+                } else { reportError(i + 1, "unknown button property", k); validButton = false; }
+                a += 2;
             }
-            if (!validButton || button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
-                if (validButton && (button.width <= 0 || button.height <= 0)) reportError(i + 1, "button size must be positive", button.name);
-                else if (validButton) reportError(i + 1, "button opacity must be between 0 and 1", button.name);
-                i = close;
-                continue;
+            if (button.name.empty()) {
+                do { button.name = "button_" + std::to_string(uiAutoNameCounter++); }
+                while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; }));
             }
-            if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& existing) { return existing.name == button.name; })) {
+            if (!validName(button.name)) { reportError(i + 1, "button name must be a valid identifier", button.name); validButton = false; }
+            if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
+                reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
+            }
+            if (!validButton) { if (hasBody) i = close; continue; }
+            const std::size_t flowIndex = static_cast<std::size_t>(std::count_if(
+                uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
+            if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
+            if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
+            button.autoLayout = !(hasX && hasY);
+            if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
                 reportError(i + 1, "duplicate button name", button.name);
-                i = close;
+                if (hasBody) i = close;
                 continue;
             }
-            button.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
-                               program.begin() + static_cast<std::ptrdiff_t>(close));
-            button.blockIndex = std::make_shared<ProgramBlockIndex>(button.body);
+            if (hasBody) {
+                button.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1), program.begin() + static_cast<std::ptrdiff_t>(close));
+                button.blockIndex = std::make_shared<ProgramBlockIndex>(button.body);
+            }
             uiButtons.push_back(std::move(button));
-            i = close;
+            if (hasBody) i = close;
             continue;
         }
+        
         if (cmd == "block") {
             if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
             UiBlock block;

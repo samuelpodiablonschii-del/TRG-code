@@ -15,10 +15,13 @@ pkg-config --exists sdl2 SDL2_ttf || {
 echo "[1/2] Building libtrg.so"
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
-echo "[2/2] Building trg-linux"
+echo "[2/3] Building trg-linux"
 g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
     -Wl,-rpath,'$ORIGIN' -o trg-linux
 chmod +x trg-linux
 
-echo "Build complete: libtrg.so and trg-linux"
-echo "Run ./trg-linux to open TRG Studio, or ./trg-linux edit file.trg."
+echo "[3/3] Building standalone TRG interpreter (no bundled IDE editor assets)"
+g++ -std=c++17 -O2 -pipe -pthread TRG-interpreter.cpp -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+
+echo "Build complete: libtrg.so, trg-linux, and trg-interpreter"
+echo "Run ./trg-linux for Studio or ./trg-interpreter program.trg to run a script."

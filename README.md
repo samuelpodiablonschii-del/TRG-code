@@ -1069,3 +1069,9 @@ Enable use git in a TRG program to run real Git operations in the project direct
 ## Batch-style build automation
 
 Enable use batch to launch native programs without writing .bat syntax or echo commands. For example, TRG can invoke MinGW, Gradle, CMake, or an existing Windows .bat/.cmd script. Output is captured in batch_output, and batch_exit_code can be checked with normal TRG if blocks. batch cwd selects a working directory and batch reset returns to the project directory. Child processes run with the current user's permissions. Windows batch scripts are Windows-only; other targets use their native process APIs and installed tools.
+
+## Standalone C++ interpreter
+
+The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` editor assets and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
+
+Buttons can be declared with no properties or code block. A bare `button` creates an inert white button and uses automatic document-flow placement. Named buttons and executable button bodies remain supported. Reusable styles use `style my-style ( ... )` and are applied with `button style my-style`; the older `style name my-style` spelling remains accepted.
