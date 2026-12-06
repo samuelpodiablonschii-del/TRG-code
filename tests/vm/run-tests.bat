@@ -26,6 +26,10 @@ if errorlevel 1 goto :failed
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\api.txt
 if errorlevel 1 goto :failed
+.trgvm-test\embed-api.exe tests\vm\flow-input.trg .trgvm-test\flow-api.trgb --input > .trgvm-test\flow-api.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\flow-input.expected .trgvm-test\flow-api.actual.txt
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .trgvm-test\unsupported.log 2>&1
 if not errorlevel 1 goto :failed
 findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
