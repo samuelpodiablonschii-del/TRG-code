@@ -38,7 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
-#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
 #endif
@@ -713,7 +713,7 @@ Types uiTypes;
 Defaults uiDefaults;
 int trgScreenWidth = 1280;
 int trgScreenHeight = 720;
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 int runLinuxUi();
 int runLinuxStudio(const std::filesystem::path& initial={});
 #endif
@@ -12519,7 +12519,7 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
-#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include "TRG-Linux-UI.inc"
 #if !defined(TRG_INTERPRETER_ONLY)
 #include "TRG-Linux-Studio.inc"
@@ -12528,7 +12528,7 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 #ifndef TRG_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
-#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
     if (argc == 1 || (argc > 1 && lower(argv[1]) == "--studio"))
         return runLinuxStudio();
     if (argc > 1 && lower(argv[1]) == "edit") {
