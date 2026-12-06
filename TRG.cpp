@@ -2376,8 +2376,9 @@ static const TrgExpressionProgram& cachedExpressionProgram(const std::string& ex
 static bool executeExpressionProgram(const TrgExpressionProgram& program,
                                      const Vars& variables, double& result) {
     if (!program.valid) return false;
-    std::vector<double> stack;
-    stack.reserve(program.code.size());
+    thread_local std::vector<double> stack;
+    stack.clear();
+    if (stack.capacity() < program.code.size()) stack.reserve(program.code.size());
     const auto pop = [&stack](double& value) {
         if (stack.empty()) return false;
         value = stack.back();
