@@ -202,14 +202,12 @@ TRG_BLUETOOTH_DLL_EXPORT std::vector<std::string> bluetoothDevices;
 
 struct VariableValue;
 struct DictionaryData;
+struct QueueData;
 class ProgramBlockIndex;
 using VariableList = std::vector<std::shared_ptr<VariableValue>>;
-// Queue front offsets avoid erasing vector element zero on every dequeue.
-// The vector is compacted only after a substantial consumed prefix, giving
-// amortized O(1) dequeue while retaining contiguous storage and list semantics.
-static thread_local std::unordered_map<const VariableList*, std::size_t> trgQueueHeadOffsets;
+struct QueueData { VariableList items; std::size_t head = 0; };
 struct VariableValue {
-    std::variant<float, double, bool, std::string, std::vector<std::string>, std::vector<double>, std::shared_ptr<DictionaryData>, VariableList> value = std::string();
+    std::variant<float, double, bool, std::string, std::vector<std::string>, std::vector<double>, std::shared_ptr<DictionaryData>, std::shared_ptr<QueueData>, VariableList> value = std::string();
     VariableValue() = default;
     VariableValue(const std::string& text) : value(text) {}
     VariableValue(std::string&& text) : value(std::move(text)) {}
@@ -257,6 +255,7 @@ struct VariableValue {
             }
             return joined;
         }
+        if (const auto* queue = std::get_if<std::shared_ptr<QueueData>>(&value)) { std::string joined; if (*queue) for (std::size_t index = (*queue)->head; index < (*queue)->items.size(); ++index) { const auto& item = (*queue)->items[index]; if (!joined.empty()) joined += ", "; if (item) joined += static_cast<std::string>(*item); } return joined; }
         if (const auto* list = std::get_if<VariableList>(&value)) {
             std::string joined;
             for (const auto& item : *list) {
@@ -2106,6 +2105,7 @@ std::string runtimeTypeName(const VariableValue& value) {
     if (std::holds_alternative<VariableList>(value.value) ||
         std::holds_alternative<std::vector<std::string>>(value.value)) return "list";
     if (std::holds_alternative<std::shared_ptr<DictionaryData>>(value.value)) return "dictionary";
+    if (std::holds_alternative<std::shared_ptr<QueueData>>(value.value)) return "queue";
     return "word";
 }
 
@@ -6858,11 +6858,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "use stack NAME or queue NAME");
                 continue;
             }
-            variables[tokens[1]] = VariableList{};
-            if (cmd == "queue") {
-                if (auto* queueItems = std::get_if<VariableList>(&variables[tokens[1]].value))
-                    trgQueueHeadOffsets[queueItems] = 0;
-            }
+            if (cmd == "queue") variables[tokens[1]].value = std::make_shared<QueueData>();
+            else variables[tokens[1]].value = VariableList{};
             types[tokens[1]] = cmd;
             continue;
         }
@@ -6917,8 +6914,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "collection operation needs a matching stack or queue");
                 continue;
             }
-            auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
-            if (!items) { reportError(i + 1, "collection storage is invalid", tokens[1]); continue; }
+            VariableList* items = std::get_if<VariableList>(&variables[tokens[1]].value);
+            std::shared_ptr<QueueData>* queueStorage = nullptr;
+            if (requiredType == "queue") {
+                queueStorage = std::get_if<std::shared_ptr<QueueData>>(&variables[tokens[1]].value);
+                if (queueStorage && *queueStorage) items = &(*queueStorage)->items;
+            }
+            if (!items || (requiredType == "queue" && (!queueStorage || !*queueStorage))) {
+                reportError(i + 1, "collection storage is invalid", tokens[1]);
+                continue;
+            }
             if (adding) {
                 VariableValue added;
                 const auto existing = variables.find(tokens[2]);
@@ -6933,8 +6938,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 items->push_back(std::make_shared<VariableValue>(std::move(added)));
             } else {
                 std::size_t queueHead = 0;
-                if (requiredType == "queue") {
-                    auto& storedHead = trgQueueHeadOffsets[items];
+                if (queueStorage) {
+                    auto& storedHead = (*queueStorage)->head;
                     // Reclaim consumed storage only occasionally. This keeps
                     // each dequeue O(1) on average without sacrificing locality.
                     if (storedHead >= 64 && storedHead * 2 >= items->size()) {
@@ -6944,7 +6949,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     queueHead = storedHead;
                 }
                 if (queueHead >= items->size()) {
-                    if (requiredType == "queue") trgQueueHeadOffsets[items] = 0;
+                    if (queueStorage) (*queueStorage)->head = 0;
                     reportError(i + 1, "cannot read an empty collection", tokens[1]);
                     continue;
                 }
@@ -6956,7 +6961,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (cmd == "stack_pop") {
                     items->pop_back();
                 } else if (cmd == "queue_dequeue") {
-                    auto& storedHead = trgQueueHeadOffsets[items];
+                    auto& storedHead = (*queueStorage)->head;
                     ++storedHead;
                     if (storedHead == items->size()) {
                         items->clear();
@@ -8093,8 +8098,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 const auto* sourceItems = std::get_if<VariableList>(&variables[tokens[4]].value);
                 const auto* numericSource = std::get_if<std::vector<double>>(&variables[tokens[4]].value);
-                if (!sourceItems && !numericSource) {
-                    reportError(i + 1, "for each needs a list or numeric array", tokens[4]);
+                const auto* queueSource = std::get_if<std::shared_ptr<QueueData>>(&variables[tokens[4]].value);
+                if (!sourceItems && !numericSource && (!queueSource || !*queueSource)) {
+                    reportError(i + 1, "for each needs a list, stack, queue, or numeric array", tokens[4]);
                     i = close;
                     continue;
                 }
@@ -8102,11 +8108,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (numericSource) {
                     items.reserve(numericSource->size());
                     for (double value : *numericSource) items.push_back(std::make_shared<VariableValue>(value));
-                } else if (types[tokens[4]] == "queue") {
-                    const auto head = trgQueueHeadOffsets.find(sourceItems);
-                    const std::size_t first = head == trgQueueHeadOffsets.end() ? 0 : head->second;
-                    if (first < sourceItems->size())
-                        items.assign(sourceItems->begin() + static_cast<std::ptrdiff_t>(first), sourceItems->end());
+                } else if (queueSource && *queueSource) {
+                    const std::size_t first = (*queueSource)->head;
+                    const auto& queueItems = (*queueSource)->items;
+                    if (first < queueItems.size())
+                        items.assign(queueItems.begin() + static_cast<std::ptrdiff_t>(first), queueItems.end());
                 } else {
                     items = *sourceItems;
                 }
