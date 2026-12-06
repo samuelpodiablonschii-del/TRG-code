@@ -24,4 +24,9 @@ if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/un
   exit 1
 fi
 grep -q "not supported by TRGVM yet" "$TMP/unsupported.log"
+if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$TMP/undeclared-set.log" 2>&1; then
+  echo "ERROR: assignment to an undeclared variable was accepted" >&2
+  exit 1
+fi
+grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
 echo "TRGVM core, flow-control, input, and unsupported-feature tests passed."
