@@ -2775,9 +2775,8 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
         using GetControllerState = unsigned long (WINAPI*)(unsigned long, ControllerState*);
         static HMODULE controllerModule = nullptr;
         static GetControllerState getControllerState = nullptr;
-        static bool controllerLookupDone = false;
-        if (!controllerLookupDone) {
-            controllerLookupDone = true;
+        static std::once_flag controllerLookupOnce;
+        std::call_once(controllerLookupOnce, [&]() {
             const wchar_t* modules[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
             for (const wchar_t* module : modules) {
                 controllerModule = LoadLibraryW(module);
@@ -2790,7 +2789,7 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
                     controllerModule = nullptr;
                 }
             }
-        }
+        });
         ControllerState state = {};
         const bool connected = getControllerState && getControllerState(0, &state) == 0;
         for (const auto& control : controllerControls) {
