@@ -35,3 +35,9 @@ if false and (1 / 0 = 0) (
 if true or (1 / 0 = 0) (
     say short-circuit-ok
 )
+if true and (2 + 2 = 4) (
+    say short-circuit-and
+)
+if false or (2 + 2 = 4) (
+    say short-circuit-or
+)
