@@ -46,7 +46,7 @@ Open `TRG-Example.trg` from your Desktop for a clickable tour. Each button expla
 
 ## Interpreter performance and asynchronous networking
 
-TRG precomputes matching block boundaries for each source body before execution. The same index now caches trimmed source lines and tokenized instructions, so normal execution reuses parsed tokens instead of tokenizing a line again every time a loop reaches it. Dynamic code variables are still expanded and tokenized at runtime. Function-local names, parameters, and for-each iterator names are also collected when a function is registered rather than rescanned on each call. These are interpreter optimizations, not native compilation; the next performance stage is a bytecode instruction stream and compiled expression evaluator.
+TRG precomputes matching block boundaries for each source body before execution. The same index now caches trimmed source lines and tokenized instructions, so normal execution reuses parsed tokens instead of tokenizing a line again every time a loop reaches it. Dynamic code variables are still expanded and tokenized at runtime. Function-local names, parameters, and for-each iterator names are also collected when a function is registered rather than rescanned on each call. These are optimizations to the legacy source interpreter, not native compilation. A separate TRGVM bytecode compiler/runtime is now available for the initial language subset; see TRG-VM.md for its coverage and limitations.
 
 The larger runtime work is tracked in [TRG-ENGINE-ROADMAP.md](TRG-ENGINE-ROADMAP.md). It covers modules and namespaces, opt-in static type checking, contiguous numeric arrays, portable asynchronous networking, SQLite, platform abstraction, and a consistent Studio design system.
 
@@ -72,6 +72,11 @@ http_forget request
 ```
 
 The status returned by `http_result` is `pending`, `complete`, `error`, or `unknown`. Completed request entries can be released with `http_forget`.
+
+
+## TRGVM portable bytecode runtime
+
+TRG now includes a separate C++17 bytecode compiler and virtual machine. Build it with build-trgvm.bat on Windows or ./build-trgvm.sh on Linux/SteamOS. Compile source with TRGVM compile program.trg, then run the architecture-neutral .trgb file with TRGVM run program.trgb. The VM executes compiled instructions and does not tokenize or interpret source lines during execution. The initial bytecode language subset covers declarations, expressions, output, assignment, conditionals, and loops. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, and build/test instructions.
 
 ## Android app
 
