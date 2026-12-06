@@ -537,6 +537,8 @@
 // loop CONDITION ( ... ) repeats while the condition remains true.
 // for each NAME in LIST ( ... ) visits each list item.
 // every INTERVAL ( ... ) schedules repeated work while the program remains active.
+// The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
+// non-negative integer; set it to 0 to disable the iteration cap for trusted programs.
 // Use break to leave a loop and continue to skip to its next iteration.
 // wait 250ms pauses briefly; wait 2s pauses for two seconds.
 // Example:
@@ -572,8 +574,10 @@
 //     say score
 // )
 //
-// Common list operations include push, get, insert, remove, pop, sort, reverse,
-// split, join, length, map, and filter. Check the command dictionary and examples
+// Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
+// pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
+// existing element in place; it does not shift the remaining list elements.
+// Check the command dictionary and examples
 // below for the exact form accepted by each operation.
 //
 // 9. DICTIONARIES AND SETS
