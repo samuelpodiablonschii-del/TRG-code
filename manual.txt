@@ -282,7 +282,10 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Compile source: TRGVM compile program.trg [-o program.trgb]
 // Run bytecode:   TRGVM run program.trgb
 // Bytecode files use the versioned TRGBYTE1 format and do not contain native pointers.
-// Implemented in bytecode v2: word/num/var, say, set, increase/decrease, arithmetic,
+// Bytecode v3+ compiles variables to fixed integer slots, so runtime loads/stores
+// avoid hashing or comparing variable-name strings. v1-v2 files remain readable.
+// Bytecode v4 adds short-circuit AND/OR jumps; older bytecode versions remain readable.
+// Implemented in bytecode v4: word/num/var, say, set, increase/decrease, arithmetic,
 // comparisons, exponentiation, sqrt, boolean expressions, if/else-if/else,
 // while/repeat, break/continue, ask (CLI or host callback), stop, and exit.
 // Unsupported commands fail compilation instead of falling back to line execution.
