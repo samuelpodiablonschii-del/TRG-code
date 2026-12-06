@@ -12,7 +12,7 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
 "$BIN" compile tests/vm/flow-input.trg -o "$TMP/flow-input.trgb"
-printf 'Ada\\n' | "$BIN" run "$TMP/flow-input.trgb" > "$TMP/flow-input.actual.txt"
+printf 'Ada\n' | "$BIN" run "$TMP/flow-input.trgb" > "$TMP/flow-input.actual.txt"
 diff -u tests/vm/flow-input.expected "$TMP/flow-input.actual.txt"
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/vm/embed-api.cpp -o "$TMP/embed-api"
 "$TMP/embed-api" tests/vm/core.trg "$TMP/api.trgb" > "$TMP/api.txt"
