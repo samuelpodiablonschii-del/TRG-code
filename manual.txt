@@ -590,7 +590,20 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Check the command dictionary and examples
 // below for the exact form accepted by each operation.
 //
-// 9. DICTIONARIES AND SETS
+// Numeric arrays are available for large numeric workloads. They use contiguous
+// std::vector<double> storage rather than allocating a VariableValue object for
+// each element. Generic lists remain the choice for mixed types and nested data.
+// Example:
+// num_array samples
+// num_array_push samples 2.5
+// num_array_push samples 7
+// num_array_set samples 0 3.25
+// num_array_get samples 1 result
+// num_array_length samples count
+// num_array_sum samples total
+// Numeric-array indices are zero-based whole numbers. Values must be finite.
+//
+// // 9. DICTIONARIES AND SETS
 // Dictionaries store typed values using text keys.
 // Example:
 // dictionary player
