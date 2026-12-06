@@ -18,7 +18,15 @@ if errorlevel 1 (
     endlocal
     exit /b 1
 )
-echo Built TRG-interpreter.exe
+echo Building standalone TRGVM bytecode runtime...
+g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic TRG-VM.cpp -o TRGVM.exe
+if errorlevel 1 (
+    echo TRGVM BUILD FAILED
+    popd
+    endlocal
+    exit /b 1
+)
+echo Built TRG-interpreter.exe and TRGVM.exe
 popd
 endlocal
 exit /b 0
