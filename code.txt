@@ -38,7 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
 #endif
@@ -1846,8 +1846,8 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         msg += "\n  at " + frame->functionName + " (called from line " +
                std::to_string(frame->callLine) + ")";
     }
-    if (trgTryDepth > 0) throw TrgScriptException(msg);
     ++errorCount;
+    if (trgTryDepth > 0) throw TrgScriptException(msg);
     appendOutput("ERROR " + msg + "\r\n");
 }
 
@@ -3919,7 +3919,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
-        
+
+        // Expose the interpreter's cumulative diagnostics count to TRG code.
+        variables["error_count"] = static_cast<double>(errorCount);
+        types["error_count"] = "num";
         const std::string& sourceLine = blockIndex->trimmedLine(i);
         if (sourceLine.empty() || sourceLine == "(" || sourceLine == ")") continue;
         if (sourceLine == "{" || sourceLine == "}") {
@@ -8718,6 +8721,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
+                    if (style.hasX) item.x = style.x;
+                    if (style.hasY) item.y = style.y;
+                    if (style.hasWidth) item.width = style.width;
+                    if (style.hasHeight) item.height = style.height;
                     targetFound = true; break;
                 }
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
@@ -8739,6 +8746,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiText& item : uiTexts) if (item.name == targetName) {
                     if (style.hasText) item.color = style.text;
                     if (style.hasOpacity) item.opacity = style.opacity;
+                    if (style.hasX) item.x = style.x;
+                    if (style.hasY) item.y = style.y;
                     if (style.hasFont) item.font = style.font;
                     if (style.hasSize) item.size = style.size;
                     if (style.hasBold) item.bold = style.bold;
@@ -8785,7 +8794,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (property == "text" && parts.size() == 2) {
                     style.text = getValue(1); validStyle = parseColor(style.text, red, green, blue); style.hasText = validStyle;
                 } else if (property == "label" && parts.size() == 2) {
-                    style.label = getValue(1); style.hasLabel = true;
+                    style.label = getValue(1); validStyle = !style.label.empty(); style.hasLabel = validStyle;
                 } else if ((property == "x" || property == "y" || property == "width" || property == "height") && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), number);
                     if (validStyle && property == "x") { style.x = number; style.hasX = true; }
@@ -9241,11 +9250,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
                 a += 2;
             }
+            if (button.name.empty() && !referencedStyle.empty()) {
+                // Keep style-backed buttons easy to address without requiring a name.
+                button.name = referencedStyle;
+                std::replace(button.name.begin(), button.name.end(), '-', '_');
+            }
             if (button.name.empty()) {
                 do { button.name = "button_" + std::to_string(uiAutoNameCounter++); }
                 while (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; }));
             }
-            if (!validName(button.name)) { reportError(i + 1, "button name must be a valid identifier", button.name); validButton = false; }
+            if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
+                validButton = false;
+            }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
             }
@@ -12490,7 +12507,7 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(TRG_TEST_CONSOLE)
 #include "TRG-Linux-UI.inc"
 #if !defined(TRG_INTERPRETER_ONLY)
 #include "TRG-Linux-Studio.inc"
