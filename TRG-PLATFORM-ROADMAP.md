@@ -216,3 +216,27 @@ Every word after `ask`, except the final word, forms the prompt. The final word 
 ## Completion standard
 
 A feature is complete only when its syntax is documented, the C++ runtime implements it, Windows and Android behavior is verified where relevant, regression tests cover normal and invalid inputs, and the manual, README, and command dictionary agree with the code.
+
+
+## Portability correction — main branch
+
+The portable console path is now explicitly separated from the graphical Linux build:
+
+- `TRG-VM.cpp` remains a C++17 standard-library-only compiler/runtime. It does not link SDL, Win32, WinHTTP, GDI+, or other operating-system libraries.
+- `build-portable-vm.bat` builds `TRGVM.exe` with MinGW and runs the VM regression suite.
+- `build-portable-vm.sh` builds `trgvm` with g++ and runs the same VM regression suite.
+- `build-linux.sh` now builds and tests the portable VM before checking for SDL2. If SDL2/SDL2_ttf are absent, it still leaves a usable console bytecode runtime and exits successfully; graphical Studio/runtime builds remain optional.
+- The portable artifact is architecture-neutral bytecode (`.trgb`), not a claim that one native executable runs unchanged on every OS or CPU.
+
+### Remaining portability work
+
+This is a first isolation milestone, not a completed cross-platform interpreter. TRGVM v1 currently supports a subset of TRG syntax; functions, full library interfaces, and the complete legacy language are not yet migrated. The legacy `TRG-interpreter.cpp` includes `TRG.cpp` and still inherits platform-specific dependencies. The next milestones are:
+
+1. Define a platform-neutral host API for console I/O, files, clocks, paths, and environment capabilities.
+2. Move VM input/output and filesystem access behind injectable host callbacks while keeping a standard-library default host.
+3. Expand bytecode coverage with functions, call frames, modules, and portable library imports.
+4. Add Linux, Windows, and Android VM conformance tests using identical `.trgb` fixtures.
+5. Keep GUI backends optional and separate: SDL/native Linux, Win32 Windows, and JNI/Android.
+6. Only claim full interpreter portability after the same language conformance suite passes on each target.
+
+No SDL-free claim is made for the legacy interpreter or GUI. The SDL-free guarantee applies to the isolated TRGVM console build only.
