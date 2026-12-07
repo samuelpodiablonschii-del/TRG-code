@@ -16,3 +16,19 @@ set_has names "Grace" has_grace
 set_count names names_count
 say has_grace
 say names_count
+
+stack history
+stack_push history "first"
+stack_push history "second"
+stack_peek history latest
+stack_pop history removed
+say latest
+say removed
+
+queue tasks
+queue_enqueue tasks "one"
+queue_enqueue tasks "two"
+queue_peek tasks next_task
+queue_dequeue tasks completed
+say next_task
+say completed
