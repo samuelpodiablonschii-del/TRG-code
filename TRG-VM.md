@@ -20,10 +20,11 @@ TRGVM run output.trgb
 
 If -o is omitted, the compiler replaces the source extension with .trgb. A compiled program can be copied to another supported platform and run by that platform's native TRGVM build.
 
-## Language coverage in bytecode v7
+## Language coverage in bytecode v8
 
 Implemented:
-- `word`, `num`, `var`, `toggle`, and `color` declarations, including TRG defaults and `#RRGGBB` / `#RRGGBBAA` color literals.
+- `word`, `num`, `var`, `toggle`, `color`, and `list` declarations, including TRG defaults and `#RRGGBB` / `#RRGGBBAA` color literals.
+- List construction, indexing, insertion, append, pop, and length operations; lists can be passed to functions.
 - `say`, including slash-separated values and unquoted multi-word text.
 - `set`, `increase`, and `decrease`.
 - `set` only targets variables declared earlier in the program; undeclared targets fail compilation.
@@ -39,10 +40,11 @@ Implemented:
 Performance architecture:
 - The compiler assigns every variable a fixed integer slot. The runtime stores values and declared types in contiguous vectors, so variable loads/stores do not hash or compare variable-name strings.
 - Control-flow destinations are stored as integer instruction offsets, so hot loops do not parse jump-target strings.
-- The bytecode loader accepts versions 1 through 7. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets; version 6 adds toggle/color declarations; version 7 adds function metadata, call instructions, and return instructions. Older files are upgraded in memory when loaded.
+- The bytecode loader accepts versions 1 through 7. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets; version 6 adds toggle/color declarations; version 7 adds function metadata, call instructions, and return instructions; version 8 adds list values and list manipulation instructions. Older files are upgraded in memory when loaded.
 
 Not yet implemented in bytecode:
 - Closures, function aliases, anonymous function values, and functions used directly as expression operands.
+- Dictionaries, sets, stacks, queues, sorting/filtering/map operations, modules, and the full standard-library command surface.
 - Generic lists, numeric arrays, dictionaries, sets, stacks, and queues.
 - File/network/database/process libraries, UI/graphics, and platform-specific APIs.
 - Project connect/module loading, async tasks, and debugger breakpoints.
@@ -60,6 +62,6 @@ Version 7 stores function entry points, parameter slots, and local-frame slots. 
 - Windows: build-trgvm.bat, then tests/vm/run-tests.bat.
 - Linux: `bash build-portable-vm.sh` (builds and runs `tests/vm/run-tests.sh`).
 - Windows: `build-portable-vm.bat` (builds and runs `tests/vm/run-tests.bat`).
-- The suite covers C11 header compatibility, typed declarations, direct assignment, core expressions, control flow, recursive function frames, input/output callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
+- The suite covers C11 header compatibility, typed declarations, direct assignment, core expressions, control flow, recursive function frames, list operations, input/output callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
 
-Bytecode v7 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are closure capture and function aliases, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, input callbacks, and output callbacks. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Output callbacks receive a UTF-8 byte pointer and explicit length, so GUI hosts do not need to redirect global standard output. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
+Bytecode v8 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are closure capture and function aliases, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, input callbacks, and output callbacks. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Output callbacks receive a UTF-8 byte pointer and explicit length, so GUI hosts do not need to redirect global standard output. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
