@@ -14,6 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\strings.trg -o .trgvm-test\strings.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\strings.trgb > .trgvm-test\strings.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\strings.expected .trgvm-test\strings.actual.txt
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\lists.trg -o .trgvm-test\lists.trgb
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\lists.trgb > .trgvm-test\lists.actual.txt
@@ -63,7 +69,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, lists, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+echo TRGVM core, lists, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
