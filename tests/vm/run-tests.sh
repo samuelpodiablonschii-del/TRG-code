@@ -11,6 +11,19 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
+"$BIN" compile tests/vm/stack-trace.trg -o "$TMP/stack-trace.trgb"
+if "$BIN" run "$TMP/stack-trace.trgb" > "$TMP/stack-trace.out" 2> "$TMP/stack-trace.err"; then
+  echo "ERROR: expected stack-trace fixture to fail" >&2
+  exit 1
+fi
+grep -q "at inner_task" "$TMP/stack-trace.err"
+grep -q "at outer_task" "$TMP/stack-trace.err"
+"$BIN" compile tests/vm/recursion-guard.trg -o "$TMP/recursion-guard.trgb"
+if "$BIN" run "$TMP/recursion-guard.trgb" > "$TMP/recursion-guard.out" 2> "$TMP/recursion-guard.err"; then
+  echo "ERROR: expected recursion guard fixture to fail" >&2
+  exit 1
+fi
+grep -q "maximum function call depth exceeded" "$TMP/recursion-guard.err"
 "$BIN" compile tests/vm/error-count.trg -o "$TMP/error-count.trgb"
 "$BIN" run "$TMP/error-count.trgb" > "$TMP/error-count.actual.txt" 2> "$TMP/error-count.err"
 diff -u tests/vm/error-count.expected "$TMP/error-count.actual.txt"
@@ -57,4 +70,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, lists, dictionaries/sets, exceptions, error_count, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
+echo "TRGVM core, lists, dictionaries/sets, exceptions, error_count, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
