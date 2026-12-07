@@ -8,7 +8,7 @@ echo "Building dependency-free TRGVM console runtime..."
 g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic TRG-VM.cpp -o trgvm
 chmod +x trgvm
 echo "Running TRGVM regression tests..."
-./tests/vm/run-tests.sh
+bash ./tests/vm/run-tests.sh
 echo "Portable TRGVM build and tests passed."
 echo "Usage: ./trgvm compile program.trg -o program.trgb"
 echo "       ./trgvm run program.trgb"
