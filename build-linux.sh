@@ -11,7 +11,7 @@ g++ -std=c++17 -O2 -pipe -Wall -Wextra -Wpedantic TRG-VM.cpp -o trgvm
 chmod +x trgvm
 
 echo "[2/3] Running portable VM regression tests"
-./tests/vm/run-tests.sh
+bash ./tests/vm/run-tests.sh
 
 echo "[3/3] Checking optional Linux graphical dependencies"
 if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_ttf; then
