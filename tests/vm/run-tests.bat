@@ -14,6 +14,20 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\stack-trace.trg -o .trgvm-test\stack-trace.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\stack-trace.trgb > .trgvm-test\stack-trace.out 2> .trgvm-test\stack-trace.err
+if not errorlevel 1 goto :failed
+findstr /c:"at inner_task" .trgvm-test\stack-trace.err >nul
+if errorlevel 1 goto :failed
+findstr /c:"at outer_task" .trgvm-test\stack-trace.err >nul
+if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\recursion-guard.trg -o .trgvm-test\recursion-guard.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\recursion-guard.trgb > .trgvm-test\recursion-guard.out 2> .trgvm-test\recursion-guard.err
+if not errorlevel 1 goto :failed
+findstr /c:"maximum function call depth exceeded" .trgvm-test\recursion-guard.err >nul
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\error-count.trg -o .trgvm-test\error-count.trgb
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\error-count.trgb > .trgvm-test\error-count.actual.txt 2> .trgvm-test\error-count.err
@@ -89,7 +103,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, lists, dictionaries/sets, exceptions, error_count, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+echo TRGVM core, lists, dictionaries/sets, exceptions, error_count, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
