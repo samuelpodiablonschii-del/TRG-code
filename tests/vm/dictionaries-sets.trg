@@ -4,6 +4,14 @@ dict_set player score 10
 dict_get player score score_value
 dict_has player score has_score
 dict_count player entries
+dict_set player address.city "Dublin"
+dict_set player address.country "Ireland"
+dict_get player address.city player_city
+dict_has player address.country has_country
+dict_remove player address.country
+dict_has player address.country country_removed
+say player_city
+say country_removed
 say score_value
 say has_score
 say entries
