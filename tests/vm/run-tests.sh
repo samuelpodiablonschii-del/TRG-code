@@ -20,6 +20,12 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/vm/embed-api.cpp -o "$TMP/embed
 diff -u tests/vm/core.expected "$TMP/api.txt"
 "$TMP/embed-api" tests/vm/flow-input.trg "$TMP/flow-api.trgb" --input > "$TMP/flow-api.actual.txt"
 diff -u tests/vm/flow-input.expected "$TMP/flow-api.actual.txt"
+"$BIN" compile tests/vm/nonfinite-number.trg -o "$TMP/nonfinite.trgb"
+if "$BIN" run "$TMP/nonfinite.trgb" > "$TMP/nonfinite.log" 2>&1; then
+  echo "ERROR: a non-finite numeric value was accepted" >&2
+  exit 1
+fi
+grep -q "numeric value must be finite" "$TMP/nonfinite.log"
 if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/unsupported.log" 2>&1; then
   echo "ERROR: an unsupported command was accepted by the bytecode compiler" >&2
   exit 1
