@@ -33,3 +33,20 @@ get values 0 highest
 length values unique_count
 say highest
 say unique_count
+
+define double_value item (
+    return item * 2
+)
+map values double_value doubled
+join doubled "," doubled_text
+say doubled_text
+
+define is_large item (
+    if item > 3 (
+        return true
+    )
+    return false
+)
+filter values is_large large_values
+length large_values large_count
+say large_count
