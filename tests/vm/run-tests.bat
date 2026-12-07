@@ -20,6 +20,8 @@ if errorlevel 1 goto :failed
 if errorlevel 1 goto :failed
 fc /b tests\vm\flow-input.expected .trgvm-test\flow-input.actual.txt
 if errorlevel 1 goto :failed
+gcc -std=c11 -Wall -Wextra -Wpedantic -c tests\vm\c-api-header.c -o .trgvm-test\c-api-header.o
+if errorlevel 1 goto :failed
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\vm\embed-api.cpp -o .trgvm-test\embed-api.exe
 if errorlevel 1 goto :failed
 .trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\api.trgb > .trgvm-test\api.txt
@@ -39,7 +41,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, flow-control, input, and unsupported-feature tests passed.
+echo TRGVM core, flow-control, input, C API header, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
