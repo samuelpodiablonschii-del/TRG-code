@@ -18,6 +18,8 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -c tests/vm/c-api-header.c -o "$TMP/c-api-
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/vm/embed-api.cpp -o "$TMP/embed-api"
 "$TMP/embed-api" tests/vm/core.trg "$TMP/api.trgb" > "$TMP/api.txt"
 diff -u tests/vm/core.expected "$TMP/api.txt"
+"$TMP/embed-api" tests/vm/core.trg "$TMP/output-callback.trgb" --output > "$TMP/output-callback.txt"
+diff -u tests/vm/core.expected "$TMP/output-callback.txt"
 "$TMP/embed-api" tests/vm/flow-input.trg "$TMP/flow-api.trgb" --input > "$TMP/flow-api.actual.txt"
 diff -u tests/vm/flow-input.expected "$TMP/flow-api.actual.txt"
 "$BIN" compile tests/vm/nonfinite-number.trg -o "$TMP/nonfinite.trgb"
@@ -36,4 +38,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, flow-control, input, C API header, and unsupported-feature tests passed."
+echo "TRGVM core, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
