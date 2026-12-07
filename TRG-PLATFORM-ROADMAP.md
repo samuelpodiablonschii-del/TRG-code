@@ -226,7 +226,10 @@ The portable console path is now explicitly separated from the graphical Linux b
 - `build-portable-vm.bat` builds `TRGVM.exe` with MinGW and runs the VM regression suite.
 - `build-portable-vm.sh` builds `trgvm` with g++ and runs the same VM regression suite.
 - `build-linux.sh` now builds and tests the portable VM before checking for SDL2. If SDL2/SDL2_ttf are absent, it still leaves a usable console bytecode runtime and exits successfully; graphical Studio/runtime builds remain optional.
-- The portable artifact is architecture-neutral bytecode (`.trgb`), not a claim that one native executable runs unchanged on every OS or CPU.
+- 
+- `build-steamos.sh` now follows the same order: it builds and tests the dependency-free TRGVM first, then skips optional graphical builds cleanly when SDL2 development packages are unavailable.
+
+The portable artifact is architecture-neutral bytecode (`.trgb`), not a claim that one native executable runs unchanged on every OS or CPU.
 
 ### Remaining portability work
 
