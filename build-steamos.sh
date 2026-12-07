@@ -20,7 +20,7 @@ fi
 for tool in g++ gcc; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "ERROR: Missing $tool." >&2
-        echo "On SteamOS, install the build tools and SDL2 development packages first." >&2
+        echo "Install the C and C++ build tools first. SDL2 is only needed for the optional graphical build." >&2
         echo "See STEAMOS.md for the safe setup instructions." >&2
         exit 1
     }
