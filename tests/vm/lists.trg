@@ -23,3 +23,13 @@ for each item in values (
     increase total item
 )
 say total
+
+append values 2
+append values 2
+unique values
+sort values asc
+reverse values
+get values 0 highest
+length values unique_count
+say highest
+say unique_count
