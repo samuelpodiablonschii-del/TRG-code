@@ -15,3 +15,7 @@ short-circuit-or
 symbolic-or-ok
 symbolic-and-ok
 symbolic-fallback-ok
+toggle-default-false
+toggle-explicit-true
+#FFFFFFFF
+#ABCDEF
