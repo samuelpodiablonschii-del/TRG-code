@@ -54,3 +54,16 @@ if true && (3 * 3 = 9) (
 if false || (3 * 3 = 9) (
     say symbolic-fallback-ok
 )
+
+toggle ready
+color default_color
+color accent = #ABCDEF
+toggle enabled = true
+if ready = false (
+    say "toggle-default-false"
+)
+if enabled = true (
+    say "toggle-explicit-true"
+)
+say default_color
+say accent
