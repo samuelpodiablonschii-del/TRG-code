@@ -28,6 +28,10 @@ if errorlevel 1 goto :failed
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\api.txt
 if errorlevel 1 goto :failed
+.trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\output-callback.trgb --output > .trgvm-test\output-callback.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\core.expected .trgvm-test\output-callback.txt
+if errorlevel 1 goto :failed
 .trgvm-test\embed-api.exe tests\vm\flow-input.trg .trgvm-test\flow-api.trgb --input > .trgvm-test\flow-api.actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\flow-input.expected .trgvm-test\flow-api.actual.txt
@@ -47,7 +51,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, flow-control, input, C API header, and unsupported-feature tests passed.
+echo TRGVM core, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
