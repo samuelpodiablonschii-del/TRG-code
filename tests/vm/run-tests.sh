@@ -24,6 +24,12 @@ if "$BIN" run "$TMP/recursion-guard.trgb" > "$TMP/recursion-guard.out" 2> "$TMP/
   exit 1
 fi
 grep -q "maximum function call depth exceeded" "$TMP/recursion-guard.err"
+rm -f tests/vm/high-scores-output.csv
+"$BIN" compile tests/vm/dataframe.trg -o "$TMP/dataframe.trgb"
+"$BIN" run "$TMP/dataframe.trgb" > "$TMP/dataframe.actual.txt"
+diff -u tests/vm/dataframe.expected "$TMP/dataframe.actual.txt"
+diff -u tests/vm/dataframe-saved.expected.csv tests/vm/high-scores-output.csv
+rm -f tests/vm/high-scores-output.csv
 "$BIN" compile tests/vm/modules.trg -o "$TMP/modules.trgb"
 "$BIN" run "$TMP/modules.trgb" > "$TMP/modules.actual.txt"
 diff -u tests/vm/modules.expected "$TMP/modules.actual.txt"
@@ -76,4 +82,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, lists, dictionaries/sets, exceptions, error_count, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
+echo "TRGVM core, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
