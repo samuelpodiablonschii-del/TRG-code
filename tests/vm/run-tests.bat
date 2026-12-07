@@ -28,6 +28,16 @@ TRGVM.exe run .trgvm-test\recursion-guard.trgb > .trgvm-test\recursion-guard.out
 if not errorlevel 1 goto :failed
 findstr /c:"maximum function call depth exceeded" .trgvm-test\recursion-guard.err >nul
 if errorlevel 1 goto :failed
+del /q tests\vm\high-scores-output.csv 2>nul
+TRGVM.exe compile tests\vm\dataframe.trg -o .trgvm-test\dataframe.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\dataframe.trgb > .trgvm-test\dataframe.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\dataframe.expected .trgvm-test\dataframe.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\dataframe-saved.expected.csv tests\vm\high-scores-output.csv
+if errorlevel 1 goto :failed
+del /q tests\vm\high-scores-output.csv 2>nul
 TRGVM.exe compile tests\vm\modules.trg -o .trgvm-test\modules.trgb
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\modules.trgb > .trgvm-test\modules.actual.txt
@@ -115,7 +125,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, lists, dictionaries/sets, exceptions, error_count, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+echo TRGVM core, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
