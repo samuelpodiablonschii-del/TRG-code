@@ -1,0 +1,40 @@
+name: TRG portable VM tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "TRG-VM.cpp"
+      - "TRG-VM.h"
+      - "TRG-VM.md"
+      - "tests/vm/**"
+      - "build-portable-vm.sh"
+      - "build-linux.sh"
+      - "build-steamos.sh"
+      - ".github/workflows/trg-vm.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "TRG-VM.cpp"
+      - "TRG-VM.h"
+      - "tests/vm/**"
+      - "build-portable-vm.sh"
+      - ".github/workflows/trg-vm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-vm:
+    name: Portable TRGVM (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C and C++ compilers
+        run: sudo apt-get update && sudo apt-get install -y gcc g++
+      - name: Build and run VM regression tests
+        run: bash build-portable-vm.sh
+      - name: Verify C embedding header
+        run: gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -c tests/vm/c-api-header.c -o /tmp/trgvm-c-api.o
