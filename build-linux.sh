@@ -2,30 +2,35 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-for tool in g++ pkg-config; do
+for tool in g++; do
     command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 1; }
 done
-[[ -f TRG-Linux-Studio.inc ]] || { echo "Missing TRG-Linux-Studio.inc" >&2; exit 1; }
-pkg-config --exists sdl2 SDL2_ttf || {
-    echo "Missing SDL2 development packages." >&2
-    echo "Debian/Ubuntu: sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core" >&2
-    exit 1
-}
 
-echo "[1/3] Building libtrg.so"
-g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
-
-echo "[2/3] Building trg-linux"
-g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
-    -Wl,-rpath,'$ORIGIN' -o trg-linux
-chmod +x trg-linux
-
-echo "[3/3] Building standalone TRG interpreter (no bundled IDE editor assets)"
-g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
-
-echo "[4/4] Building portable TRGVM bytecode runtime"
-g++ -std=c++17 -O2 -pipe -Wall -Wextra -pedantic TRG-VM.cpp -o trgvm
+echo "[1/3] Building dependency-free TRGVM console runtime"
+g++ -std=c++17 -O2 -pipe -Wall -Wextra -Wpedantic TRG-VM.cpp -o trgvm
 chmod +x trgvm
 
-echo "Build complete: libtrg.so, trg-linux, trg-interpreter, and trgvm"
-echo "Run ./trg-linux for Studio, ./trg-interpreter program.trg for legacy source, or ./trgvm run program.trgb for bytecode."
+echo "[2/3] Running portable VM regression tests"
+./tests/vm/run-tests.sh
+
+echo "[3/3] Checking optional Linux graphical dependencies"
+if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_ttf; then
+    echo "SDL2 development packages are unavailable."
+    echo "The portable console runtime is ready: ./trgvm compile file.trg -o file.trgb"
+    echo "Run bytecode with: ./trgvm run file.trgb"
+    echo "Install SDL2 + SDL2_ttf development packages to build the optional Linux Studio."
+    exit 0
+fi
+
+[[ -f TRG-Linux-Studio.inc ]] || { echo "Missing TRG-Linux-Studio.inc" >&2; exit 1; }
+
+echo "[optional] Building libtrg.so and graphical Studio"
+g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg -Wl,-rpath,'$ORIGIN' -o trg-linux
+chmod +x trg-linux
+
+echo "[optional] Building legacy source interpreter"
+g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
+
+echo "Build complete: dependency-free trgvm plus optional SDL Studio/runtime."
+echo "Run ./trg-linux for Studio, ./trg-interpreter file.trg for legacy source, or ./trgvm run file.trgb for portable bytecode."
