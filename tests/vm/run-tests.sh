@@ -11,6 +11,9 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
+"$BIN" compile tests/vm/exceptions.trg -o "$TMP/exceptions.trgb"
+"$BIN" run "$TMP/exceptions.trgb" > "$TMP/exceptions.actual.txt"
+diff -u tests/vm/exceptions.expected "$TMP/exceptions.actual.txt"
 "$BIN" compile tests/vm/dictionaries-sets.trg -o "$TMP/dictionaries-sets.trgb"
 "$BIN" run "$TMP/dictionaries-sets.trgb" > "$TMP/dictionaries-sets.actual.txt"
 diff -u tests/vm/dictionaries-sets.expected "$TMP/dictionaries-sets.actual.txt"
@@ -50,4 +53,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, lists, dictionaries/sets, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
+echo "TRGVM core, lists, dictionaries/sets, exceptions, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
