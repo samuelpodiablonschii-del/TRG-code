@@ -1,4 +1,2 @@
-// User-defined functions are deliberately not in bytecode v2 yet.
-define helper value (
-    return value
-)
+// UI libraries are not yet part of the portable VM host API.
+add (ui)
