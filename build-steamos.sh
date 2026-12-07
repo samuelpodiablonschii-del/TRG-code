@@ -21,7 +21,7 @@ for file in TRG.cpp TRG-interpreter.cpp EditorSources.h trg-linux-launcher.cpp T
     [[ -f "$file" ]] || { echo "ERROR: Missing required source file: $file" >&2; exit 1; }
 done
 
-for tool in g++ pkg-config; do
+for tool in g++ gcc pkg-config; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "ERROR: Missing $tool." >&2
         echo "On SteamOS, install the build tools and SDL2 development packages first." >&2
@@ -30,10 +30,10 @@ for tool in g++ pkg-config; do
     }
 done
 
-echo "[1/5] Building dependency-free TRGVM console runtime..."
+echo "[1/6] Building dependency-free TRGVM console runtime..."
 g++ -std=c++17 -O2 -pipe -Wall -Wextra -Wpedantic TRG-VM.cpp -o trgvm
 chmod 755 trgvm
-echo "[2/5] Running portable VM regression tests..."
+echo "[2/6] Running portable VM regression tests..."
 ./tests/vm/run-tests.sh
 
 pkg-config --exists sdl2 SDL2_ttf || {
@@ -43,16 +43,16 @@ pkg-config --exists sdl2 SDL2_ttf || {
     exit 0
 }
 
-echo "[3/5] Building TRG shared runtime (ELF libtrg.so)..."
+echo "[3/6] Building TRG shared runtime (ELF libtrg.so)..."
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED \
     TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
-echo "[4/5] Building TRG Studio (native ELF executable)..."
+echo "[4/6] Building TRG Studio (native ELF executable)..."
 g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg \
     -Wl,-rpath,'$ORIGIN' -o trg-linux
 chmod 755 trg-linux
 
-echo "[5/5] Building standalone TRG interpreter (legacy source runtime)..."
+echo "[5/6] Building standalone TRG interpreter (legacy source runtime)..."
 g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 echo "[6/6] Verifying output formats..."
