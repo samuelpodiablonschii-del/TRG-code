@@ -17,3 +17,9 @@ define first_item input (
 )
 first_item values -> function_item
 say function_item
+
+num total = 0
+for each item in values (
+    increase total item
+)
+say total
