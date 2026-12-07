@@ -1,3 +1,10 @@
+forward_add 5 -> forward_result
+say forward_result
+
+define forward_add value (
+    return value + 2
+)
+
 // Function frames, nested calls, return values, and recursive calls.
 num private_value = 7
 
