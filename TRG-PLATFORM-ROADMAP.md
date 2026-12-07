@@ -225,8 +225,10 @@ The portable console path is now explicitly separated from the graphical Linux b
 - `TRG-VM.cpp` remains a C++17 standard-library-only compiler/runtime. It does not link SDL, Win32, WinHTTP, GDI+, or other operating-system libraries.
 - `build-portable-vm.bat` builds `TRGVM.exe` with MinGW and runs the VM regression suite.
 - `build-portable-vm.sh` builds `trgvm` with g++ and runs the same VM regression suite.
+- `TRG-VM.h` is now valid C11 and C++: it uses `<stddef.h>` and `size_t`, while retaining C linkage for embedding from either language.
+- The VM regression runners compile a small C11 translation unit against the public header, catching accidental C++-only API declarations.
+- Numeric conversion rejects non-finite values (including textual `nan`/`inf`), input callbacks receive a bounded writable capacity with a guaranteed terminator, and multiline string diagnostics retain the string start line.
 - `build-linux.sh` now builds and tests the portable VM before checking for SDL2. If SDL2/SDL2_ttf are absent, it still leaves a usable console bytecode runtime and exits successfully; graphical Studio/runtime builds remain optional.
-- 
 - `build-steamos.sh` now follows the same order: it builds and tests the dependency-free TRGVM first, then skips optional graphical builds cleanly when SDL2 development packages are unavailable.
 
 The portable artifact is architecture-neutral bytecode (`.trgb`), not a claim that one native executable runs unchanged on every OS or CPU.
