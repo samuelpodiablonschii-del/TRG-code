@@ -14,6 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\function-calls.trg -o .trgvm-test\functions.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\functions.trgb > .trgvm-test\functions.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\function-calls.expected .trgvm-test\functions.actual.txt
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\flow-input.trg -o .trgvm-test\flow-input.trgb
 if errorlevel 1 goto :failed
 (echo Ada) | TRGVM.exe run .trgvm-test\flow-input.trgb > .trgvm-test\flow-input.actual.txt
@@ -51,7 +57,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+echo TRGVM core, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
