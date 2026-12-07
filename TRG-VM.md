@@ -20,10 +20,10 @@ TRGVM run output.trgb
 
 If -o is omitted, the compiler replaces the source extension with .trgb. A compiled program can be copied to another supported platform and run by that platform's native TRGVM build.
 
-## Language coverage in bytecode v5
+## Language coverage in bytecode v7
 
 Implemented:
-- `word`, `num`, and `var` declarations.
+- `word`, `num`, `var`, `toggle`, and `color` declarations, including TRG defaults and `#RRGGBB` / `#RRGGBBAA` color literals.
 - `say`, including slash-separated values and unquoted multi-word text.
 - `set`, `increase`, and `decrease`.
 - `set` only targets variables declared earlier in the program; undeclared targets fail compilation.
@@ -31,6 +31,7 @@ Implemented:
 - Short-circuit `and` / `or`: the unused expression is not evaluated.
 - `if`, `else if`, `else`, `while`, and `repeat` blocks using TRG parentheses.
 - `break` and `continue` inside `while` / `repeat` loops.
+- Named `define` and `lambda` functions, positional parameters, `return`, nested calls, recursion, local variable frames, and `->` result assignment.
 - `ask` prompts with the final token as the destination variable (CLI stdin or host callback).
 - `stop` and `exit`.
 - Source-line metadata, runtime diagnostics, bytecode validation, bounds checks, and an instruction execution limit.
@@ -38,10 +39,10 @@ Implemented:
 Performance architecture:
 - The compiler assigns every variable a fixed integer slot. The runtime stores values and declared types in contiguous vectors, so variable loads/stores do not hash or compare variable-name strings.
 - Control-flow destinations are stored as integer instruction offsets, so hot loops do not parse jump-target strings.
-- The bytecode loader accepts versions 1 through 5. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets. Older files are upgraded in memory when loaded.
+- The bytecode loader accepts versions 1 through 7. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets; version 6 adds toggle/color declarations; version 7 adds function metadata, call instructions, and return instructions. Older files are upgraded in memory when loaded.
 
 Not yet implemented in bytecode:
-- User-defined functions, return values, closures, and local call frames.
+- Closures, function aliases, anonymous function values, and functions used directly as expression operands.
 - Generic lists, numeric arrays, dictionaries, sets, stacks, and queues.
 - File/network/database/process libraries, UI/graphics, and platform-specific APIs.
 - Project connect/module loading, async tasks, and debugger breakpoints.
@@ -52,13 +53,13 @@ Unsupported instructions fail during compilation with a source-line diagnostic. 
 
 The file begins with the eight-byte `TRGBYTE1` signature, followed by a little-endian format version and instruction count. Version 3 added the variable-slot table and a slot index per variable instruction. Version 4 added short-circuit jump opcodes. Version 5 added a numeric jump destination per instruction. Each instruction retains its opcode, source line, length-prefixed UTF-8 operand, and IEEE-754 64-bit numeric field. The reader validates the signature, version, instruction count, opcode range, slot indices, jump destinations, operand lengths, truncation, and trailing data.
 
-The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API through JNI. Android Studio's Compile Bytecode and Run Bytecode actions compile the current editor buffer to a cache-local `.trgb` file and execute it through the native VM. The Android JNI runtime supplies the VM input callback through Studio's native prompt dialog, so `ask` works in both the CLI and Android Studio. Native UI/graphics and other host libraries remain outside this VM subset.
+Version 7 stores function entry points, parameter slots, and local-frame slots. The format contains no native pointers, compiler-specific object layouts, or platform API handles. The same bytecode is intended to run on any platform with a compatible TRGVM implementation. The Android native library builds that same VM source and exposes its C API through JNI. Android Studio's Compile Bytecode and Run Bytecode actions compile the current editor buffer to a cache-local `.trgb` file and execute it through the native VM. The Android JNI runtime supplies the VM input callback through Studio's native prompt dialog, so `ask` works in both the CLI and Android Studio. Native UI/graphics and other host libraries remain outside this VM subset.
 
 ## Tests
 
 - Windows: build-trgvm.bat, then tests/vm/run-tests.bat.
 - Linux: `bash build-portable-vm.sh` (builds and runs `tests/vm/run-tests.sh`).
 - Windows: `build-portable-vm.bat` (builds and runs `tests/vm/run-tests.bat`).
-- The suite covers C11 header compatibility, core expressions, control flow, input callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
+- The suite covers C11 header compatibility, typed declarations, direct assignment, core expressions, control flow, recursive function frames, input/output callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
 
-Bytecode v5 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, and an input callback. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
+Bytecode v7 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are closure capture and function aliases, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, input callbacks, and output callbacks. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Output callbacks receive a UTF-8 byte pointer and explicit length, so GUI hosts do not need to redirect global standard output. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
