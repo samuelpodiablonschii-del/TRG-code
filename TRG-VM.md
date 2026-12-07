@@ -4,8 +4,9 @@ TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and v
 
 ## Build
 
-- Windows: run build-trgvm.bat to create TRGVM.exe.
-- Linux / SteamOS: run bash build-trgvm.sh to create ./trgvm.
+- Windows: run `build-portable-vm.bat` to build `TRGVM.exe` and execute the VM regression suite.
+- Linux / SteamOS: run `bash build-portable-vm.sh` to build `./trgvm` and execute the same regression suite.
+- The portable build requires both a C++17 compiler (`g++`) and a C compiler (`gcc`) because the suite verifies that the public embedding header is valid C11.
 - Android: the Android NDK CMake target compiles the same source into libtrg.so. The JNI bridge exposes nativeCompileBytecode(sourcePath, bytecodePath) and nativeRunBytecode(bytecodePath) for app-side integration.
 - The runtime uses only the C++ standard library. No Qt, Python, or external VM is required. Java is only the Android host bridge.
 
@@ -56,6 +57,8 @@ The format contains no native pointers, compiler-specific object layouts, or pla
 ## Tests
 
 - Windows: build-trgvm.bat, then tests/vm/run-tests.bat.
-- Linux: bash build-trgvm.sh, then bash tests/vm/run-tests.sh.
+- Linux: `bash build-portable-vm.sh` (builds and runs `tests/vm/run-tests.sh`).
+- Windows: `build-portable-vm.bat` (builds and runs `tests/vm/run-tests.bat`).
+- The suite covers C11 header compatibility, core expressions, control flow, input callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
 
-Bytecode v5 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. The C API exposes a callback hook so other hosts can supply input without relying on standard input. Do not remove the legacy interpreter until the full regression suite passes against the VM.
+Bytecode v5 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are function frames and return semantics, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, and an input callback. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
