@@ -14,6 +14,7 @@ diff -u tests/vm/core.expected "$TMP/actual.txt"
 "$BIN" compile tests/vm/flow-input.trg -o "$TMP/flow-input.trgb"
 printf 'Ada\n' | "$BIN" run "$TMP/flow-input.trgb" > "$TMP/flow-input.actual.txt"
 diff -u tests/vm/flow-input.expected "$TMP/flow-input.actual.txt"
+gcc -std=c11 -Wall -Wextra -Wpedantic -c tests/vm/c-api-header.c -o "$TMP/c-api-header.o"
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/vm/embed-api.cpp -o "$TMP/embed-api"
 "$TMP/embed-api" tests/vm/core.trg "$TMP/api.trgb" > "$TMP/api.txt"
 diff -u tests/vm/core.expected "$TMP/api.txt"
@@ -29,4 +30,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, flow-control, input, and unsupported-feature tests passed."
+echo "TRGVM core, flow-control, input, C API header, and unsupported-feature tests passed."
