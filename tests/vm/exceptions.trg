@@ -22,3 +22,8 @@ exists value value_exists
 exists missing missing_exists
 say value_exists
 say missing_exists
+
+test begin "portable VM assertions"
+test assert value = 1
+test equal value 1
+test summary
