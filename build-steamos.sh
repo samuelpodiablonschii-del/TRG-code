@@ -17,11 +17,7 @@ if [[ ! -r /etc/os-release ]] || ! grep -qiE 'steamos|steam deck' /etc/os-releas
     echo "WARNING: SteamOS was not detected. Continuing with the compatible x86_64 Linux build."
 fi
 
-for file in TRG.cpp TRG-interpreter.cpp EditorSources.h trg-linux-launcher.cpp TRG-Linux-UI.inc TRG-Linux-Studio.inc; do
-    [[ -f "$file" ]] || { echo "ERROR: Missing required source file: $file" >&2; exit 1; }
-done
-
-for tool in g++ gcc pkg-config; do
+for tool in g++ gcc; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "ERROR: Missing $tool." >&2
         echo "On SteamOS, install the build tools and SDL2 development packages first." >&2
@@ -36,12 +32,16 @@ chmod 755 trgvm
 echo "[2/6] Running portable VM regression tests..."
 ./tests/vm/run-tests.sh
 
-pkg-config --exists sdl2 SDL2_ttf || {
+if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_ttf; then
     echo "SDL2 development packages were not found; skipping optional graphical builds."
     echo "Portable console runtime is ready: ./trgvm compile file.trg -o file.trgb"
     echo "Run bytecode with: ./trgvm run file.trgb"
     exit 0
-}
+fi
+
+for file in TRG.cpp TRG-interpreter.cpp EditorSources.h trg-linux-launcher.cpp TRG-Linux-UI.inc TRG-Linux-Studio.inc; do
+    [[ -f "$file" ]] || { echo "ERROR: Missing graphical source file: $file" >&2; exit 1; }
+done
 
 echo "[3/6] Building TRG shared runtime (ELF libtrg.so)..."
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED \
