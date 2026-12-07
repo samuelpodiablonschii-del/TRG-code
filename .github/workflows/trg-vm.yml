@@ -35,6 +35,12 @@ jobs:
       - name: Install C and C++ compilers
         run: sudo apt-get update && sudo apt-get install -y gcc g++
       - name: Build and run VM regression tests
-        run: bash build-portable-vm.sh
+        run: set -o pipefail; bash build-portable-vm.sh 2>&1 | tee /tmp/trgvm-ci.log
+      - name: Upload VM test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trgvm-ci-log
+          path: /tmp/trgvm-ci.log
       - name: Verify C embedding header
         run: gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -c tests/vm/c-api-header.c -o /tmp/trgvm-c-api.o
