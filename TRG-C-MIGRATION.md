@@ -1,0 +1,71 @@
+# TRG-C migration status
+
+## Goal
+
+Move the TRG language implementation to portable C without changing the language's established syntax or silently dropping features. The existing C++ interpreter remains available as the compatibility reference while the C implementation is built and validated. Production cutover happens only after feature parity and regression testing.
+
+## Phase tracking
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Repository audit and migration specification | Planned / ongoing |
+| 2 | C runtime foundation | In progress |
+| 3 | Lexer and parser | Not started |
+| 4 | Bytecode compiler and TRGVM | Not started |
+| 5 | Complete language implementation | Not started |
+| 6 | Standard libraries | Not started |
+| 7 | UI and platform backends | Not started |
+| 8 | Toolchain and compilation | Not started |
+| 9 | Compatibility and regression testing | Not started |
+| 10 | Final migration and C++ production removal | Not started |
+
+The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
+
+## Phase 2 implementation
+
+The new C11 runtime is under trg-c/runtime:
+
+- include/trg_runtime.h: public C ABI and shared runtime types.
+- src/trg_memory.c: allocator callbacks, checked size arithmetic, aligned resettable arena.
+- src/trg_string.c: owned length-aware strings with allocator-aware growth.
+- src/trg_value.c: tagged values for nil, boolean, number, word, and RGBA color.
+- src/trg_diagnostic.c: structured errors with source locations.
+- src/trg_platform.c: portable binary file I/O and path separator helper.
+- tests/runtime_smoke.c: foundation-level assertions.
+- CMakeLists.txt: standalone C11 static library and CTest target.
+- build-trg-c-runtime.sh and build-trg-c-runtime.bat: direct local build/test entry points.
+
+## Build commands
+
+Linux / SteamOS: bash build-trg-c-runtime.sh
+
+Windows with MinGW-w64: build-trg-c-runtime.bat
+
+CMake:
+cmake -S trg-c/runtime -B build/trg-c-runtime-cmake
+cmake --build build/trg-c-runtime-cmake
+ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
+
+## Phase 2 exit criteria
+
+- [x] Public C11 header and CMake target.
+- [x] Pluggable allocation interface and checked size arithmetic.
+- [x] Arena allocator with explicit alignment.
+- [x] Owned strings with explicit byte lengths and allocator-aware growth.
+- [x] Tagged base values and explicit copy/destruction operations.
+- [x] Structured diagnostics and source locations.
+- [x] Portable binary file helpers.
+- [x] Standalone C smoke-test source and Windows/Linux build scripts.
+- [ ] Execute the C build and smoke tests on Windows and Linux; record actual compiler versions and results.
+- [ ] Integrate the runtime foundation into the next C frontend/runtime layers.
+
+A checked box records implementation in the repository, not a claim that the code has been compiled or tested. No build/test success is claimed until the scripts are actually run.
+
+## Engineering constraints
+
+- Keep TRG language spelling and semantics (word, num, var, say, ask, and add) intact.
+- Use explicit ownership rules. Strings and string values own their buffers; arena allocations live until reset/destroy.
+- Keep the runtime independent of SDL, Qt, Python, Java, and platform UI frameworks.
+- Keep OS-specific services behind platform interfaces.
+- Never remove the existing interpreter until C feature parity is demonstrated by automated differential tests.
+- Work directly on main; do not create migration branches.
