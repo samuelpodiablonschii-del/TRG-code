@@ -30,29 +30,29 @@ while count > 0 (
 say finished
 // Boolean operators must skip the unused side.
 if false and (1 / 0 = 0) (
-    say short-circuit-failed-and
+    say "short-circuit-failed-and"
 )
 if true or (1 / 0 = 0) (
-    say short-circuit-ok
+    say "short-circuit-ok"
 )
 if true and (2 + 2 = 4) (
-    say short-circuit-and
+    say "short-circuit-and"
 )
 if false or (2 + 2 = 4) (
-    say short-circuit-or
+    say "short-circuit-or"
 )
 
 if false && (1 / 0 = 0) (
-    say symbolic-short-circuit-failed
+    say "symbolic-short-circuit-failed"
 )
 if true || (1 / 0 = 0) (
-    say symbolic-or-ok
+    say "symbolic-or-ok"
 )
 if true && (3 * 3 = 9) (
-    say symbolic-and-ok
+    say "symbolic-and-ok"
 )
 if false || (3 * 3 = 9) (
-    say symbolic-fallback-ok
+    say "symbolic-fallback-ok"
 )
 
 toggle ready
