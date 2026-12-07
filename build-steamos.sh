@@ -30,7 +30,7 @@ echo "[1/6] Building dependency-free TRGVM console runtime..."
 g++ -std=c++17 -O2 -pipe -Wall -Wextra -Wpedantic TRG-VM.cpp -o trgvm
 chmod 755 trgvm
 echo "[2/6] Running portable VM regression tests..."
-./tests/vm/run-tests.sh
+bash ./tests/vm/run-tests.sh
 
 if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_ttf; then
     echo "SDL2 development packages were not found; skipping optional graphical builds."
