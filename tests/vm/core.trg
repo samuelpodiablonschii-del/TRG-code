@@ -67,3 +67,12 @@ if enabled = true (
 )
 say default_color
 say accent
+
+num direct_score = 10
+direct_score = direct_score + 2
+word direct_title = "old"
+direct_title = "new title"
+enabled = false
+say direct_score
+say direct_title
+say enabled
