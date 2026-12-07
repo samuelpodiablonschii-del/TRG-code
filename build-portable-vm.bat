@@ -7,6 +7,12 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
+where gcc.exe >nul 2>nul
+if errorlevel 1 (
+    echo ERROR: MinGW gcc.exe is required by the C API header tests.
+    popd
+    exit /b 1
+)
 echo Building dependency-free TRGVM console runtime...
 g++.exe -std=c++17 -O2 -Wall -Wextra -Wpedantic TRG-VM.cpp -o TRGVM.exe
 if errorlevel 1 (
