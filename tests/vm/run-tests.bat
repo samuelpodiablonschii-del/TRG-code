@@ -32,6 +32,12 @@ if errorlevel 1 goto :failed
 if errorlevel 1 goto :failed
 fc /b tests\vm\flow-input.expected .trgvm-test\flow-api.actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\nonfinite-number.trg -o .trgvm-test\nonfinite.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\nonfinite.trgb > .trgvm-test\nonfinite.log 2>&1
+if not errorlevel 1 goto :failed
+findstr /c:"numeric value must be finite" .trgvm-test\nonfinite.log >nul
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .trgvm-test\unsupported.log 2>&1
 if not errorlevel 1 goto :failed
 findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
