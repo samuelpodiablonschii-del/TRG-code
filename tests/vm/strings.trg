@@ -15,3 +15,13 @@ say position
 say replaced
 say joined
 say color_count
+
+word player = "Ada"
+num score = 98.7654
+say "hello ${player}, score=${score}"
+format "player=${player}" player_label
+format_number score 2 rounded_score
+type_of colors colors_type
+say player_label
+say rounded_score
+say colors_type
