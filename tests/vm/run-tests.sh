@@ -11,6 +11,9 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
+"$BIN" compile tests/vm/function-calls.trg -o "$TMP/functions.trgb"
+"$BIN" run "$TMP/functions.trgb" > "$TMP/functions.actual.txt"
+diff -u tests/vm/function-calls.expected "$TMP/functions.actual.txt"
 "$BIN" compile tests/vm/flow-input.trg -o "$TMP/flow-input.trgb"
 printf 'Ada\n' | "$BIN" run "$TMP/flow-input.trgb" > "$TMP/flow-input.actual.txt"
 diff -u tests/vm/flow-input.expected "$TMP/flow-input.actual.txt"
@@ -38,4 +41,4 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
+echo "TRGVM core, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
