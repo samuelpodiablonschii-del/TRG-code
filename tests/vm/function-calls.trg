@@ -40,3 +40,23 @@ define factorial n (
 
 factorial 5 -> factorial_result
 say factorial_result
+
+num closure_offset = 7
+lambda add_offset value (
+    return value + closure_offset
+)
+add_offset 5 -> closure_result
+function add_offset_alias = add_offset
+add_offset_alias 3 -> alias_result
+say closure_result
+say alias_result
+
+num closure_counter = 0
+lambda increment_counter amount (
+    closure_counter = closure_counter + amount
+    return closure_counter
+)
+increment_counter 2 -> first_count
+increment_counter 3 -> second_count
+say first_count
+say second_count
