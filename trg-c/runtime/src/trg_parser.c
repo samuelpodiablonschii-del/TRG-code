@@ -165,15 +165,15 @@ static trg_stmt *new_stmt(trg_parser *p,size_t first,size_t count,trg_stmt_kind 
 }
 static bool parse_expression_range(trg_parser *p,trg_stmt *statement,size_t begin,size_t end){
     if(begin>=end)return true;
-    size_t count=end-begin,bytes;
-    if(!trg_size_multiply(count+1,sizeof(trg_token),&bytes))return parser_error(p,"expression token range is too large");
+    size_t count=end-begin,token_count,bytes;
+    if(!trg_size_add(count,1,&token_count)||!trg_size_multiply(token_count,sizeof(trg_token),&bytes))return parser_error(p,"expression token range is too large");
     trg_token *slice=(trg_token *)trg_arena_alloc(p->arena,bytes,_Alignof(trg_token));
     if(!slice)return parser_error(p,"out of memory preparing statement expression");
     memcpy(slice,p->tokens+begin,count*sizeof(trg_token));
     const trg_token *last=&p->tokens[end-1];
     slice[count]=(trg_token){TRG_TOKEN_EOF,last->offset+last->length,0,last->line,last->column+last->length};
     trg_parser expression_parser;
-    if(!trg_parser_init(&expression_parser,p->source,slice,count+1,p->arena,p->source_name,p->diagnostic))return false;
+    if(!trg_parser_init(&expression_parser,p->source,slice,token_count,p->arena,p->source_name,p->diagnostic))return false;
     if(!trg_parse_expression(&expression_parser,&statement->expression))return false;
     if(!current(&expression_parser)||current(&expression_parser)->kind!=TRG_TOKEN_EOF)
         return parser_error(p,"unexpected token after statement expression");
@@ -186,10 +186,12 @@ static bool parse_expression_sequence(trg_parser *p,trg_stmt *statement,size_t b
         else if(p->tokens[i].kind==TRG_TOKEN_RIGHT_PAREN)depth--;
         else if(p->tokens[i].kind==TRG_TOKEN_COMMA&&depth==0){
             if(items>=127)return parser_error(p,"list initializer has too many elements");
+            if(start==i)return parser_error(p,"list initializer contains an empty element");
             starts[items]=start;ends[items++]=i;start=i+1;
         }
     }
     if(items==0)return parse_expression_range(p,statement,begin,end);
+    if(start==end)return parser_error(p,"list initializer contains an empty final element");
     starts[items]=start;ends[items++]=end;
     trg_expr *sequence=new_expr(p,TRG_EXPR_SEQUENCE,&p->tokens[begin]);
     if(!sequence)return false;
@@ -281,6 +283,7 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
         if(t->kind==TRG_TOKEN_LEFT_PAREN){
             if(!head)return parser_error(p,"a standalone block opener must follow a statement");
             trg_stmt *last=head;while(last->next)last=last->next;
+            while(last->alternate)last=last->alternate;
             if(last->has_body)return parser_error(p,"statement already has a code block");
             p->current++;last->has_body=true;
             if(!parse_statement_list(p,&last->body,true))return false;
@@ -309,7 +312,7 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
     *out=head;return true;
 }
 bool trg_parse_program(trg_parser *p,trg_stmt **statements){
-    if(!p||!statements)return false;*statements=NULL;
+    if(!p||!statements)return false;*statements=NULL;p->current=0;
     trg_diagnostic_clear(p->diagnostic);
     if(!parse_statement_list(p,statements,false))return false;
     if(!current(p)||current(p)->kind!=TRG_TOKEN_EOF)return parser_error(p,"unexpected trailing tokens");
