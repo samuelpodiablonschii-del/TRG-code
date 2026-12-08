@@ -61,13 +61,6 @@ static bool parse_precedence(trg_parser *p, int minimum, trg_expr **out);
 static bool parse_primary(trg_parser *p, trg_expr **out) {
     const trg_token *t=current(p);
     if (!t) return parser_error(p,"unexpected end of token stream");
-    if (t->kind==TRG_TOKEN_NUMBER || t->kind==TRG_TOKEN_STRING ||
-        t->kind==TRG_TOKEN_IDENTIFIER) {
-        p->current++;
-        *out=node(p,t->kind==TRG_TOKEN_NUMBER?TRG_EXPR_NUMBER:
-            t->kind==TRG_TOKEN_STRING?TRG_EXPR_STRING:TRG_EXPR_IDENTIFIER,t);
-        return *out!=NULL;
-    }
     if (match(p,TRG_TOKEN_MINUS) || match(p,TRG_TOKEN_BANG) ||
         (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not") && (p->current++,true))) {
         trg_token op=p->tokens[p->current-1];
@@ -77,6 +70,13 @@ static bool parse_primary(trg_parser *p, trg_expr **out) {
         *out=node(p,TRG_EXPR_UNARY,&op);
         if (!*out) return false;
         (*out)->operation=op.kind; (*out)->right=right; return true;
+    }
+    if (t->kind==TRG_TOKEN_NUMBER || t->kind==TRG_TOKEN_STRING ||
+        t->kind==TRG_TOKEN_IDENTIFIER) {
+        p->current++;
+        *out=node(p,t->kind==TRG_TOKEN_NUMBER?TRG_EXPR_NUMBER:
+            t->kind==TRG_TOKEN_STRING?TRG_EXPR_STRING:TRG_EXPR_IDENTIFIER,t);
+        return *out!=NULL;
     }
     if (match(p,TRG_TOKEN_LEFT_PAREN)) {
         if (!parse_precedence(p,1,out)) return false;
