@@ -1,5 +1,4 @@
 #include "trg_parser.h"
-#include <stdlib.h>
 
 static const trg_token *current(const trg_parser *p) {
     return p->current < p->token_count ? &p->tokens[p->current] : NULL;
