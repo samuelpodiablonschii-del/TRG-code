@@ -230,8 +230,15 @@ static bool parse_one_statement(trg_parser *p,trg_stmt **out){
     trg_stmt_kind kind=classify(p,first,count);
     trg_stmt *s=new_stmt(p,first,count,kind);if(!s)return false;
     if(!validate_statement_header(p,s))return false;
+    bool separate_block=false;
+    if(!opens_block){
+        size_t look=p->current;
+        while(look<p->token_count&&p->tokens[look].kind==TRG_TOKEN_NEWLINE)look++;
+        separate_block=look<p->token_count&&p->tokens[look].kind==TRG_TOKEN_LEFT_PAREN;
+    }
     if((kind==TRG_STMT_IF||kind==TRG_STMT_LOOP||kind==TRG_STMT_FUNCTION||
-        kind==TRG_STMT_TRY||kind==TRG_STMT_CATCH||word_at(p,&p->tokens[first],"else"))&&!opens_block)
+        kind==TRG_STMT_TRY||kind==TRG_STMT_CATCH||word_at(p,&p->tokens[first],"else"))&&
+        !opens_block&&!separate_block)
         return parser_error(p,"this TRG statement requires a parenthesized code block");
     if(opens_block){
         s->has_body=true;
@@ -262,16 +269,16 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
         if((s->kind==TRG_STMT_BLOCK||s->kind==TRG_STMT_CATCH||
             (s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else")))&&head){
             trg_stmt *last=head;while(last->next)last=last->next;
-            if(last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else")){
+            if(last->kind==TRG_STMT_IF&&
+               ((s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else"))||s->kind==TRG_STMT_BLOCK)){
                 trg_stmt *target=last;
                 while(target->alternate&&target->alternate->kind==TRG_STMT_IF)
                     target=target->alternate;
                 if(target->alternate)return parser_error(p,"duplicate else clause");
                 target->alternate=s;continue;
             }
-            if((last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_BLOCK)||
-               (last->kind==TRG_STMT_TRY&&s->kind==TRG_STMT_CATCH)){
-                if(last->alternate)return parser_error(p,"duplicate else/catch clause");
+            if(last->kind==TRG_STMT_TRY&&s->kind==TRG_STMT_CATCH){
+                if(last->alternate)return parser_error(p,"duplicate catch clause");
                 last->alternate=s;continue;
             }
         }
