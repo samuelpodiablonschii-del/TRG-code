@@ -179,6 +179,32 @@ static bool parse_expression_range(trg_parser *p,trg_stmt *statement,size_t begi
         return parser_error(p,"unexpected token after statement expression");
     return true;
 }
+static bool parse_expression_sequence(trg_parser *p,trg_stmt *statement,size_t begin,size_t end){
+    size_t starts[128],ends[128],items=0,start=begin;int depth=0;
+    for(size_t i=begin;i<end;i++){
+        if(p->tokens[i].kind==TRG_TOKEN_LEFT_PAREN)depth++;
+        else if(p->tokens[i].kind==TRG_TOKEN_RIGHT_PAREN)depth--;
+        else if(p->tokens[i].kind==TRG_TOKEN_COMMA&&depth==0){
+            if(items>=127)return parser_error(p,"list initializer has too many elements");
+            starts[items]=start;ends[items++]=i;start=i+1;
+        }
+    }
+    if(items==0)return parse_expression_range(p,statement,begin,end);
+    starts[items]=start;ends[items++]=end;
+    trg_expr *sequence=new_expr(p,TRG_EXPR_SEQUENCE,&p->tokens[begin]);
+    if(!sequence)return false;
+    size_t bytes;
+    if(!trg_size_multiply(items,sizeof(trg_expr *),&bytes))return parser_error(p,"list initializer is too large");
+    sequence->arguments=(trg_expr **)trg_arena_alloc(p->arena,bytes,_Alignof(trg_expr *));
+    if(!sequence->arguments)return parser_error(p,"out of memory building list initializer");
+    sequence->argument_count=items;
+    for(size_t i=0;i<items;i++){
+        trg_stmt temporary=*statement;temporary.expression=NULL;
+        if(!parse_expression_range(p,&temporary,starts[i],ends[i]))return false;
+        sequence->arguments[i]=temporary.expression;
+    }
+    statement->expression=sequence;return true;
+}
 static bool validate_statement_header(trg_parser *p,trg_stmt *s){
     size_t first=s->first_token,end=first+s->token_count;
     if((s->kind==TRG_STMT_IF||s->kind==TRG_STMT_LOOP)&&
@@ -196,7 +222,7 @@ static bool validate_statement_header(trg_parser *p,trg_stmt *s){
     if(s->kind==TRG_STMT_DECLARATION){
         if(s->token_count<2)return parser_error(p,"declaration requires a name");
         for(size_t i=first+1;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
-            return parse_expression_range(p,s,i+1,end);
+            return word_at(p,&p->tokens[first],"list") ? parse_expression_sequence(p,s,i+1,end) : parse_expression_range(p,s,i+1,end);
     }
     if(s->kind==TRG_STMT_ASSIGNMENT){
         for(size_t i=first;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
@@ -297,7 +323,7 @@ bool trg_parse_program(trg_parser *p,trg_stmt **statements){
     return true;
 }
 const char *trg_expr_kind_name(trg_expr_kind k){
-    static const char *n[]={"number","string","identifier","unary","binary","group","call","member"};
+    static const char *n[]={"number","string","identifier","unary","binary","group","call","member","sequence"};
     return (unsigned)k<sizeof(n)/sizeof(n[0])?n[k]:"invalid";
 }
 const char *trg_stmt_kind_name(trg_stmt_kind k){
