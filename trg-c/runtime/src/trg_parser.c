@@ -343,6 +343,12 @@ bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
         while(match(p,TRG_TOKEN_NEWLINE)){}
         const trg_token *t=current(p);
         if(!t||t->kind==TRG_TOKEN_EOF)break;
+        if(t->kind==TRG_TOKEN_RIGHT_PAREN){
+            trg_diagnostic_set(p->diagnostic,TRG_ERROR_SYNTAX,p->source_name,
+                t->line,t->column,"unexpected ')' outside a code block");
+            if(*diagnostic_count<capacity)diagnostics[*diagnostic_count]=*p->diagnostic;
+            (*diagnostic_count)++;p->current++;continue;
+        }
         size_t start=p->current;
         trg_stmt *statement=NULL;
         if(parse_one_statement(p,&statement)){
