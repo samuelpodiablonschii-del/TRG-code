@@ -10,7 +10,7 @@ Move the TRG language implementation to portable C without changing the language
 |---|---|---|
 | 1 | Repository audit and migration specification | Planned / ongoing |
 | 2 | C runtime foundation | Implemented; validation pending |
-| 3 | Lexer and parser | In progress |
+| 3 | Lexer and parser | Implemented; validation pending |
 | 4 | Bytecode compiler and TRGVM | Not started |
 | 5 | Complete language implementation | Not started |
 | 6 | Standard libraries | Not started |
@@ -21,7 +21,7 @@ Move the TRG language implementation to portable C without changing the language
 
 The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
 
-## Phase 3 implementation (in progress)
+## Phase 3 implementation (implemented; validation pending)
 
 The first C frontend layer is under trg-c/runtime:
 
@@ -57,7 +57,7 @@ cmake -S trg-c/runtime -B build/trg-c-runtime-cmake
 cmake --build build/trg-c-runtime-cmake
 ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 
-## Phase 3 exit criteria (not yet complete)
+## Phase 3 exit criteria (implementation complete; validation pending)
 
 - [x] C lexer with source offsets and line/column tracking.
 - [x] Quoted string, numeric, identifier, comment, newline, punctuation, and operator tokenization.
