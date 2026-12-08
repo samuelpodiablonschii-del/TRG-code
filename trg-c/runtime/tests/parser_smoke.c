@@ -87,7 +87,7 @@ int main(void) {
         trg_arena_destroy(&bad_arena);
     }
     {
-        const char expr_source[]="math.multiply(3, 4) + 2 ^ 3 ^ 2\n";
+        const char expr_source[]="math.multiply(3, 4) + 2 * 3 ^ 2 ^ 2\n";
         trg_token expr_tokens[64];size_t count=0;trg_diagnostic expr_d;trg_arena expr_arena;trg_parser expr_parser;trg_expr *expr=NULL;
         assert(trg_lex(expr_source,strlen(expr_source),expr_tokens,64,&count,"expr.trg",&expr_d));
         assert(trg_arena_init(&expr_arena,2048,NULL));
@@ -96,9 +96,22 @@ int main(void) {
         assert(expr->kind==TRG_EXPR_BINARY && expr->operation==TRG_TOKEN_PLUS);
         assert(expr->left->kind==TRG_EXPR_CALL);
         assert(expr->left->left->kind==TRG_EXPR_MEMBER);
-        assert(expr->right->kind==TRG_EXPR_BINARY && expr->right->operation==TRG_TOKEN_CARET);
-        assert(expr->right->right->kind==TRG_EXPR_BINARY);
+        assert(expr->right->kind==TRG_EXPR_BINARY && expr->right->operation==TRG_TOKEN_STAR);
+        assert(expr->right->right->kind==TRG_EXPR_BINARY && expr->right->right->operation==TRG_TOKEN_CARET);
+        assert(expr->right->right->right->kind==TRG_EXPR_BINARY);
         trg_arena_destroy(&expr_arena);
+    }
+    {
+        const char logical_source[]="NOT false AND true OR false\\n";
+        trg_token logical_tokens[32];size_t count=0;trg_diagnostic logical_d;trg_arena logical_arena;trg_parser logical_parser;trg_expr *logical=NULL;
+        assert(trg_lex(logical_source,strlen(logical_source),logical_tokens,32,&count,"logical.trg",&logical_d));
+        assert(trg_arena_init(&logical_arena,1024,NULL));
+        assert(trg_parser_init(&logical_parser,logical_source,logical_tokens,count,&logical_arena,"logical.trg",&logical_d));
+        assert(trg_parse_expression(&logical_parser,&logical));
+        assert(logical->kind==TRG_EXPR_BINARY&&logical->operation==TRG_TOKEN_OR);
+        assert(logical->left->kind==TRG_EXPR_BINARY&&logical->left->operation==TRG_TOKEN_AND);
+        assert(logical->left->left->kind==TRG_EXPR_UNARY&&logical->left->left->operation==TRG_TOKEN_BANG);
+        trg_arena_destroy(&logical_arena);
     }
     {
         const char recover_source[]=
