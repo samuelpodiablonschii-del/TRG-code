@@ -1,116 +1,229 @@
 #include "trg_parser.h"
+#include <string.h>
 
 static const trg_token *current(const trg_parser *p) {
     return p->current < p->token_count ? &p->tokens[p->current] : NULL;
 }
 static bool match(trg_parser *p, trg_token_kind kind) {
-    const trg_token *t = current(p);
-    if (!t || t->kind != kind) return false;
-    p->current++;
-    return true;
+    const trg_token *t=current(p);
+    if (!t || t->kind!=kind) return false;
+    p->current++; return true;
 }
-static bool parser_error(trg_parser *p, const char *message) {
-    const trg_token *t = current(p);
-    trg_diagnostic_set(p->diagnostic, TRG_ERROR_SYNTAX, p->source_name,
-                       t ? t->line : 1, t ? t->column : 1, message);
+static bool parser_error(trg_parser *p,const char *message) {
+    const trg_token *t=current(p);
+    trg_diagnostic_set(p->diagnostic,TRG_ERROR_SYNTAX,p->source_name,
+        t?t->line:1,t?t->column:1,message);
     return false;
 }
-bool trg_parser_init(trg_parser *p, const char *source,
-                     const trg_token *tokens, size_t token_count,
-                     trg_arena *arena, const char *source_name,
+bool trg_parser_init(trg_parser *p,const char *source,const trg_token *tokens,
+                     size_t token_count,trg_arena *arena,const char *source_name,
                      trg_diagnostic *diagnostic) {
-    if (!p || !source || !tokens || !token_count || !arena)
-        return false;
-    p->source=source; p->tokens=tokens; p->token_count=token_count;
-    p->current=0; p->arena=arena; p->source_name=source_name;
-    p->diagnostic=diagnostic;
+    if (!p || !source || !tokens || !token_count || !arena) return false;
+    p->source=source;p->tokens=tokens;p->token_count=token_count;p->current=0;
+    p->arena=arena;p->source_name=source_name;p->diagnostic=diagnostic;
     return true;
 }
-static trg_expr *node(trg_parser *p, trg_expr_kind kind, const trg_token *token) {
+static trg_expr *new_expr(trg_parser *p,trg_expr_kind kind,const trg_token *token) {
     trg_expr *n=(trg_expr *)trg_arena_alloc(p->arena,sizeof(*n),_Alignof(trg_expr));
-    if (!n) { trg_diagnostic_set(p->diagnostic,TRG_ERROR_OUT_OF_MEMORY,
-        p->source_name,token?token->line:1,token?token->column:1,
-        "unable to allocate expression node"); return NULL; }
-    n->kind=kind; n->operation=TRG_TOKEN_EOF;
-    n->token=token?*token:(trg_token){TRG_TOKEN_EOF,0,0,1,1};
-    n->left=NULL; n->right=NULL; return n;
+    if(!n){trg_diagnostic_set(p->diagnostic,TRG_ERROR_OUT_OF_MEMORY,p->source_name,
+        token?token->line:1,token?token->column:1,"unable to allocate expression node");return NULL;}
+    memset(n,0,sizeof(*n));n->kind=kind;n->operation=TRG_TOKEN_EOF;
+    if(token)n->token=*token;else n->token=(trg_token){TRG_TOKEN_EOF,0,0,1,1};
+    return n;
 }
-static trg_token_kind operator_kind(const trg_parser *p, const trg_token *t) {
-    if (!t) return TRG_TOKEN_EOF;
-    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"and")) return TRG_TOKEN_AND;
-    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"or")) return TRG_TOKEN_OR;
-    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not")) return TRG_TOKEN_BANG;
+static trg_token_kind operator_kind(const trg_parser *p,const trg_token *t) {
+    if(!t)return TRG_TOKEN_EOF;
+    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"and"))return TRG_TOKEN_AND;
+    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"or"))return TRG_TOKEN_OR;
+    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not"))return TRG_TOKEN_BANG;
     return t->kind;
 }
 static int precedence(trg_token_kind k) {
-    switch(k) {
-        case TRG_TOKEN_OR: return 1;
-        case TRG_TOKEN_AND: return 2;
-        case TRG_TOKEN_EQUAL: case TRG_TOKEN_EQUAL_EQUAL:
-        case TRG_TOKEN_BANG_EQUAL: case TRG_TOKEN_LESS:
-        case TRG_TOKEN_LESS_EQUAL: case TRG_TOKEN_GREATER:
-        case TRG_TOKEN_GREATER_EQUAL: return 3;
-        case TRG_TOKEN_PLUS: case TRG_TOKEN_MINUS: return 4;
-        case TRG_TOKEN_STAR: case TRG_TOKEN_SLASH: case TRG_TOKEN_PERCENT: return 5;
-        case TRG_TOKEN_CARET: return 6;
-        default: return 0;
+    switch(k){
+    case TRG_TOKEN_OR:return 1; case TRG_TOKEN_AND:return 2;
+    case TRG_TOKEN_EQUAL:case TRG_TOKEN_EQUAL_EQUAL:case TRG_TOKEN_BANG_EQUAL:
+    case TRG_TOKEN_LESS:case TRG_TOKEN_LESS_EQUAL:case TRG_TOKEN_GREATER:
+    case TRG_TOKEN_GREATER_EQUAL:return 3;
+    case TRG_TOKEN_PLUS:case TRG_TOKEN_MINUS:return 4;
+    case TRG_TOKEN_STAR:case TRG_TOKEN_SLASH:case TRG_TOKEN_PERCENT:return 5;
+    case TRG_TOKEN_CARET:return 6; default:return 0;
     }
 }
-static bool parse_precedence(trg_parser *p, int minimum, trg_expr **out);
-static bool parse_primary(trg_parser *p, trg_expr **out) {
+static bool parse_precedence(trg_parser *,int,trg_expr **);
+static bool parse_primary(trg_parser *p,trg_expr **out) {
     const trg_token *t=current(p);
-    if (!t) return parser_error(p,"unexpected end of token stream");
-    if (match(p,TRG_TOKEN_MINUS) || match(p,TRG_TOKEN_BANG) ||
-        (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not") && (p->current++,true))) {
+    if(!t)return parser_error(p,"unexpected end of token stream");
+    if(match(p,TRG_TOKEN_MINUS)||match(p,TRG_TOKEN_BANG)||
+       (t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(p->source,t,"not")&&(p->current++,true))){
         trg_token op=p->tokens[p->current-1];
-        if (trg_token_text_equals(p->source,&op,"not")) op.kind=TRG_TOKEN_BANG;
-        trg_expr *right=NULL;
-        if (!parse_precedence(p,7,&right)) return false;
-        *out=node(p,TRG_EXPR_UNARY,&op);
-        if (!*out) return false;
-        (*out)->operation=op.kind; (*out)->right=right; return true;
+        if(trg_token_text_equals(p->source,&op,"not"))op.kind=TRG_TOKEN_BANG;
+        trg_expr *right=NULL;if(!parse_precedence(p,7,&right))return false;
+        *out=new_expr(p,TRG_EXPR_UNARY,&op);if(!*out)return false;
+        (*out)->operation=op.kind;(*out)->right=right;return true;
     }
-    if (t->kind==TRG_TOKEN_NUMBER || t->kind==TRG_TOKEN_STRING ||
-        t->kind==TRG_TOKEN_IDENTIFIER) {
-        p->current++;
-        *out=node(p,t->kind==TRG_TOKEN_NUMBER?TRG_EXPR_NUMBER:
+    if(t->kind==TRG_TOKEN_NUMBER||t->kind==TRG_TOKEN_STRING||t->kind==TRG_TOKEN_IDENTIFIER){
+        p->current++;*out=new_expr(p,t->kind==TRG_TOKEN_NUMBER?TRG_EXPR_NUMBER:
             t->kind==TRG_TOKEN_STRING?TRG_EXPR_STRING:TRG_EXPR_IDENTIFIER,t);
         return *out!=NULL;
     }
-    if (match(p,TRG_TOKEN_LEFT_PAREN)) {
-        if (!parse_precedence(p,1,out)) return false;
-        if (!match(p,TRG_TOKEN_RIGHT_PAREN))
-            return parser_error(p,"expected ')' after grouped expression");
-        return true;
+    if(match(p,TRG_TOKEN_LEFT_PAREN)){
+        trg_expr *inside=NULL;if(!parse_precedence(p,1,&inside))return false;
+        if(!match(p,TRG_TOKEN_RIGHT_PAREN))return parser_error(p,"expected ')' after grouped expression");
+        *out=new_expr(p,TRG_EXPR_GROUP,t);if(!*out)return false;(*out)->left=inside;return true;
     }
     return parser_error(p,"expected expression");
 }
-static bool parse_precedence(trg_parser *p, int minimum, trg_expr **out) {
-    trg_expr *left=NULL;
-    if (!parse_primary(p,&left)) return false;
-    for (;;) {
-        const trg_token *op=current(p);
-        trg_token_kind op_kind=operator_kind(p,op);
-        int prec=precedence(op_kind);
-        if (prec<minimum) break;
-        trg_token operation=*op; operation.kind=op_kind; p->current++;
-        trg_expr *right=NULL;
-        /* Exponentiation is right-associative; other binary operators are left-associative. */
-        if (!parse_precedence(p,prec+(operation.kind==TRG_TOKEN_CARET?0:1),&right))
-            return false;
-        trg_expr *combined=node(p,TRG_EXPR_BINARY,&operation);
-        if (!combined) return false;
-        combined->operation=operation.kind;
-        combined->left=left; combined->right=right; left=combined;
+static bool parse_postfix(trg_parser *p,trg_expr **value) {
+    for(;;){
+        if(match(p,TRG_TOKEN_DOT)){
+            const trg_token *member=current(p);
+            if(!member||member->kind!=TRG_TOKEN_IDENTIFIER)return parser_error(p,"expected member name after '.'");
+            p->current++;trg_expr *m=new_expr(p,TRG_EXPR_MEMBER,member);if(!m)return false;
+            m->left=*value;*value=m;continue;
+        }
+        if(match(p,TRG_TOKEN_LEFT_PAREN)){
+            trg_expr *call=new_expr(p,TRG_EXPR_CALL,&(*value)->token);if(!call)return false;
+            call->left=*value;
+            size_t cap=0;
+            if(!match(p,TRG_TOKEN_RIGHT_PAREN)){
+                do{
+                    trg_expr *arg=NULL;if(!parse_precedence(p,1,&arg))return false;
+                    if(call->argument_count==cap){
+                        size_t next=cap?cap*2:4,bytes;
+                        if(next<cap||!trg_size_multiply(next,sizeof(trg_expr *),&bytes))
+                            return parser_error(p,"too many function arguments");
+                        trg_expr **a=(trg_expr **)trg_arena_alloc(p->arena,bytes,_Alignof(trg_expr *));
+                        if(!a)return parser_error(p,"out of memory growing argument list");
+                        if(call->argument_count)memcpy(a,call->arguments,call->argument_count*sizeof(trg_expr *));
+                        call->arguments=a;cap=next;
+                    }
+                    call->arguments[call->argument_count++]=arg;
+                }while(match(p,TRG_TOKEN_COMMA));
+                if(!match(p,TRG_TOKEN_RIGHT_PAREN))return parser_error(p,"expected ')' after function arguments");
+            }
+            *value=call;continue;
+        }
+        break;
     }
-    *out=left; return true;
+    return true;
 }
-bool trg_parse_expression(trg_parser *p, trg_expr **expression) {
-    if (!p || !expression) return false;
-    *expression=NULL;
-    return parse_precedence(p,1,expression);
+static bool parse_precedence(trg_parser *p,int minimum,trg_expr **out) {
+    trg_expr *left=NULL;if(!parse_primary(p,&left)||!parse_postfix(p,&left))return false;
+    for(;;){
+        const trg_token *op=current(p);trg_token_kind k=operator_kind(p,op);
+        int prec=precedence(k);if(prec<minimum)break;
+        trg_token operation=*op;operation.kind=k;p->current++;
+        trg_expr *right=NULL;
+        if(!parse_precedence(p,prec+(k==TRG_TOKEN_CARET?0:1),&right))return false;
+        trg_expr *combined=new_expr(p,TRG_EXPR_BINARY,&operation);if(!combined)return false;
+        combined->operation=k;combined->left=left;combined->right=right;left=combined;
+    }
+    *out=left;return true;
 }
-const char *trg_expr_kind_name(trg_expr_kind kind) {
-    static const char *names[]={"number","string","identifier","unary","binary"};
-    return (unsigned)kind<sizeof(names)/sizeof(names[0])?names[kind]:"invalid";
+bool trg_parse_expression(trg_parser *p,trg_expr **expression){
+    if(!p||!expression)return false;*expression=NULL;return parse_precedence(p,1,expression);
+}
+static bool word_at(const trg_parser *p,const trg_token *t,const char *word){
+    return t&&t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(p->source,t,word);
+}
+static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
+    const trg_token *t=&p->tokens[first];
+    if(word_at(p,t,"var")||word_at(p,t,"word")||word_at(p,t,"num")||
+       word_at(p,t,"toggle")||word_at(p,t,"list")||word_at(p,t,"dictionary")||
+       word_at(p,t,"stack")||word_at(p,t,"queue")||word_at(p,t,"set")||
+       word_at(p,t,"function"))return TRG_STMT_DECLARATION;
+    if(word_at(p,t,"if"))return TRG_STMT_IF;
+    if(word_at(p,t,"while")||word_at(p,t,"for")||word_at(p,t,"repeat")||
+       word_at(p,t,"loop"))return TRG_STMT_LOOP;
+    if(word_at(p,t,"define")||word_at(p,t,"lambda"))return TRG_STMT_FUNCTION;
+    if(word_at(p,t,"return"))return TRG_STMT_RETURN;
+    if(word_at(p,t,"import")||word_at(p,t,"add"))return TRG_STMT_IMPORT;
+    if(word_at(p,t,"try"))return TRG_STMT_TRY;
+    if(word_at(p,t,"catch"))return TRG_STMT_CATCH;
+    if(word_at(p,t,"else"))return TRG_STMT_BLOCK;
+    if(word_at(p,t,"say")||word_at(p,t,"ask")||word_at(p,t,"increase")||
+       word_at(p,t,"decrease")||word_at(p,t,"assert")||word_at(p,t,"assert_equal")||
+       word_at(p,t,"test"))return TRG_STMT_COMMAND;
+    for(size_t i=0;i<count;i++)if(p->tokens[first+i].kind==TRG_TOKEN_EQUAL)
+        return TRG_STMT_ASSIGNMENT;
+    return TRG_STMT_GENERIC;
+}
+static trg_stmt *new_stmt(trg_parser *p,size_t first,size_t count,trg_stmt_kind kind){
+    trg_stmt *s=(trg_stmt *)trg_arena_alloc(p->arena,sizeof(*s),_Alignof(trg_stmt));
+    if(!s){trg_diagnostic_set(p->diagnostic,TRG_ERROR_OUT_OF_MEMORY,p->source_name,
+        p->tokens[first].line,p->tokens[first].column,"unable to allocate statement node");return NULL;}
+    memset(s,0,sizeof(*s));s->kind=kind;s->first_token=first;s->token_count=count;
+    s->keyword=p->tokens[first];return s;
+}
+static void attach_clause(trg_stmt **head,trg_stmt *clause){
+    trg_stmt *last=*head;if(!last)return;
+    while(last->next)last=last->next;
+    if(last->kind==TRG_STMT_IF&&clause->kind==TRG_STMT_BLOCK)last->alternate=clause;
+    else if(last->kind==TRG_STMT_TRY&&clause->kind==TRG_STMT_CATCH)last->alternate=clause;
+    else last->next=clause;
+}
+static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block);
+static bool parse_one_statement(trg_parser *p,trg_stmt **out){
+    while(match(p,TRG_TOKEN_NEWLINE)){}
+    const trg_token *t=current(p);if(!t||t->kind==TRG_TOKEN_EOF||t->kind==TRG_TOKEN_RIGHT_PAREN){*out=NULL;return true;}
+    if(t->kind!=TRG_TOKEN_IDENTIFIER)return parser_error(p,"a statement must begin with a TRG keyword or identifier");
+    size_t first=p->current, end=first;int parens=0;
+    while((t=current(p))&&t->kind!=TRG_TOKEN_EOF&&t->kind!=TRG_TOKEN_NEWLINE){
+        if(t->kind==TRG_TOKEN_LEFT_PAREN)parens++;
+        else if(t->kind==TRG_TOKEN_RIGHT_PAREN){if(parens==0)break;parens--;}
+        end=p->current;p->current++;
+    }
+    size_t count=end-first+1;
+    bool opens_block=count>0&&p->tokens[end].kind==TRG_TOKEN_LEFT_PAREN;
+    if(opens_block)count--;
+    trg_stmt_kind kind=classify(p,first,count);
+    trg_stmt *s=new_stmt(p,first,count,kind);if(!s)return false;
+    if(opens_block){
+        s->has_body=true;
+        if(!parse_statement_list(p,&s->body,true))return false;
+        if(!match(p,TRG_TOKEN_RIGHT_PAREN))return parser_error(p,"expected ')' to close statement block");
+    }
+    if(match(p,TRG_TOKEN_NEWLINE)){}
+    *out=s;return true;
+}
+static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
+    trg_stmt *head=NULL,**tail=&head;
+    for(;;){
+        while(match(p,TRG_TOKEN_NEWLINE)){}
+        const trg_token *t=current(p);
+        if(!t){if(in_block)return parser_error(p,"unexpected end of file inside block");break;}
+        if(t->kind==TRG_TOKEN_EOF){if(in_block)return parser_error(p,"missing ')' before end of file");break;}
+        if(t->kind==TRG_TOKEN_RIGHT_PAREN){if(!in_block)return parser_error(p,"unexpected ')' outside a block");break;}
+        trg_stmt *s=NULL;if(!parse_one_statement(p,&s))return false;if(!s)break;
+        if((s->kind==TRG_STMT_BLOCK||s->kind==TRG_STMT_CATCH)&&head){
+            trg_stmt *last=head;while(last->next)last=last->next;
+            if((last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_BLOCK)||
+               (last->kind==TRG_STMT_TRY&&s->kind==TRG_STMT_CATCH)){
+                if(last->alternate)return parser_error(p,"duplicate else/catch clause");
+                last->alternate=s;continue;
+            }
+        }
+        *tail=s;tail=&s->next;
+    }
+    *out=head;return true;
+}
+bool trg_parse_program(trg_parser *p,trg_stmt **statements){
+    if(!p||!statements)return false;*statements=NULL;
+    trg_diagnostic_clear(p->diagnostic);
+    if(!parse_statement_list(p,statements,false))return false;
+    if(!current(p)||current(p)->kind!=TRG_TOKEN_EOF)return parser_error(p,"unexpected trailing tokens");
+    return true;
+}
+const char *trg_expr_kind_name(trg_expr_kind k){
+    static const char *n[]={"number","string","identifier","unary","binary","group","call","member"};
+    return (unsigned)k<sizeof(n)/sizeof(n[0])?n[k]:"invalid";
+}
+const char *trg_stmt_kind_name(trg_stmt_kind k){
+    static const char *n[]={"generic","declaration","assignment","command","if","loop","function","return","import","try","catch","block"};
+    return (unsigned)k<sizeof(n)/sizeof(n[0])?n[k]:"invalid";
+}
+const char *trg_stmt_keyword(const trg_parser *p,const trg_stmt *s,char *buffer,size_t size){
+    if(!p||!s||!buffer||!size)return NULL;
+    size_t n=s->keyword.length;if(n>=size)n=size-1;
+    memcpy(buffer,p->source+s->keyword.offset,n);buffer[n]='\0';return buffer;
 }
