@@ -12,6 +12,12 @@ fi
 cc "${flags[@]}" -Itrg-c/runtime/include \
   trg-c/runtime/src/trg_memory.c trg-c/runtime/src/trg_string.c \
   trg-c/runtime/src/trg_value.c trg-c/runtime/src/trg_diagnostic.c \
-  trg-c/runtime/src/trg_platform.c trg-c/runtime/tests/runtime_smoke.c \
-  -o build/trg-c-runtime/runtime-smoke
+  trg-c/runtime/src/trg_platform.c trg-c/runtime/src/trg_lexer.c \
+  trg-c/runtime/tests/runtime_smoke.c -o build/trg-c-runtime/runtime-smoke
 ./build/trg-c-runtime/runtime-smoke
+cc "${flags[@]}" -Itrg-c/runtime/include \
+  trg-c/runtime/src/trg_memory.c trg-c/runtime/src/trg_string.c \
+  trg-c/runtime/src/trg_value.c trg-c/runtime/src/trg_diagnostic.c \
+  trg-c/runtime/src/trg_platform.c trg-c/runtime/src/trg_lexer.c \
+  trg-c/runtime/tests/lexer_smoke.c -o build/trg-c-runtime/lexer-smoke
+./build/trg-c-runtime/lexer-smoke
