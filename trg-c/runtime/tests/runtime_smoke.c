@@ -4,25 +4,104 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static void *plain_alloc(void *context,size_t n){(void)context;return malloc(n);}
-static void plain_free(void *context,void *p){(void)context;free(p);}
-int main(void){
-    size_t n=0;assert(trg_size_add(12,30,&n)&&n==42);assert(!trg_size_add(SIZE_MAX,1,&n));
-    assert(trg_size_multiply(7,6,&n)&&n==42);assert(!trg_size_multiply(SIZE_MAX,2,&n));
-    trg_arena arena;assert(trg_arena_init(&arena,1024,NULL));void*a=trg_arena_alloc(&arena,17,16);void*b=trg_arena_alloc(&arena,64,64);
-    assert(a&&b&&((uintptr_t)a%16)==0&&((uintptr_t)b%64)==0);assert(arena.bytes_used>=81);trg_arena_reset(&arena);assert(arena.bytes_used==0);trg_arena_destroy(&arena);
-    trg_string s;assert(trg_string_from_cstr(&s,"TRG",NULL));assert(trg_string_append(&s," runtime"));assert(trg_string_append_n(&s,"!",1));assert(trg_string_equals_cstr(&s,"TRG runtime!"));
-    trg_string c;assert(trg_string_clone(&c,&s));trg_string_clear(&s);assert(trg_string_equals_cstr(&c,"TRG runtime!"));
-    trg_allocator no_realloc={plain_alloc,NULL,plain_free,NULL};trg_string custom;assert(trg_string_init(&custom,&no_realloc));
-    assert(trg_string_append(&custom,"custom allocator remains supported without realloc callbacks"));
-    assert(trg_string_append(&custom,"; growth uses allocate-copy-free"));
-    assert(custom.length>16);trg_string_destroy(&custom);
-    trg_value v;assert(trg_value_make_string(&v,"owned word",NULL));trg_value cp;assert(trg_value_copy(&cp,&v));trg_value_destroy(&v);
-    assert(cp.type==TRG_VALUE_STRING&&trg_string_equals_cstr(&cp.as.string,"owned word"));assert(strcmp(trg_value_type_name(cp.type),"word")==0);
-    trg_value_destroy(&cp);trg_string_destroy(&c);trg_string_destroy(&s);
-    trg_diagnostic d;trg_diagnostic_set(&d,TRG_ERROR_SYNTAX,"example.trg",8,3,"unexpected token");
-    assert(d.code==TRG_ERROR_SYNTAX&&d.line==8&&d.column==3);assert(strcmp(d.source,"example.trg")==0);assert(strcmp(trg_error_code_name(d.code),"syntax")==0);
-    trg_diagnostic_clear(&d);assert(d.code==TRG_ERROR_NONE);
-    assert(trg_platform_path_separator()=='/'||trg_platform_path_separator()=='\\');
-    puts("TRG C runtime foundation tests passed.");return 0;
+
+static void *plain_alloc(void *context, size_t size) {
+    (void)context;
+    return malloc(size);
+}
+static void plain_free(void *context, void *memory) {
+    (void)context;
+    free(memory);
+}
+
+int main(void) {
+    size_t n = 0;
+    assert(trg_size_add(12, 30, &n) && n == 42);
+    assert(!trg_size_add(SIZE_MAX, 1, &n));
+    assert(trg_size_multiply(7, 6, &n) && n == 42);
+    assert(!trg_size_multiply(SIZE_MAX, 2, &n));
+
+    trg_arena arena;
+    assert(trg_arena_init(&arena, 1024, NULL));
+    void *a = trg_arena_alloc(&arena, 17, 16);
+    void *b = trg_arena_alloc(&arena, 64, 64);
+    assert(a != NULL && b != NULL);
+    assert(((uintptr_t)a % 16) == 0 && ((uintptr_t)b % 64) == 0);
+    assert(arena.bytes_used >= 81);
+    assert(trg_arena_alloc(&arena, 8, 3) == NULL);
+    trg_arena_reset(&arena);
+    assert(arena.bytes_used == 0);
+    trg_arena_destroy(&arena);
+
+    trg_string string;
+    assert(trg_string_from_cstr(&string, "TRG", NULL));
+    assert(trg_string_append(&string, " runtime"));
+    assert(trg_string_append_n(&string, "!", 1));
+    assert(trg_string_equals_cstr(&string, "TRG runtime!"));
+
+    /* Appending from the string's own storage must survive a buffer move. */
+    trg_string self;
+    assert(trg_string_from_cstr(&self, "0123456789abcdef", NULL));
+    assert(trg_string_append(&self, self.data));
+    assert(trg_string_equals_cstr(&self, "0123456789abcdef0123456789abcdef"));
+    assert(trg_string_append_n(&self, self.data + 4, 4));
+    assert(trg_string_equals_cstr(&self, "0123456789abcdef0123456789abcdef4567"));
+    assert(!trg_string_append_n(&self, self.data + 2, self.length));
+    trg_string_destroy(&self);
+
+    trg_string clone;
+    assert(trg_string_clone(&clone, &string));
+    trg_string_clear(&string);
+    assert(trg_string_equals_cstr(&clone, "TRG runtime!"));
+
+    trg_allocator no_realloc = { plain_alloc, NULL, plain_free, NULL };
+    trg_string custom;
+    assert(trg_string_init(&custom, &no_realloc));
+    assert(trg_string_append(&custom, "custom allocator remains supported without realloc callbacks"));
+    assert(trg_string_append(&custom, "; growth uses allocate-copy-free"));
+    assert(custom.length > 16);
+    trg_string_destroy(&custom);
+
+    trg_value value;
+    assert(trg_value_make_string(&value, "owned word", NULL));
+    trg_value duplicate;
+    assert(trg_value_copy(&duplicate, &value));
+    trg_value_destroy(&value);
+    assert(duplicate.type == TRG_VALUE_STRING);
+    assert(trg_string_equals_cstr(&duplicate.as.string, "owned word"));
+    assert(strcmp(trg_value_type_name(duplicate.type), "word") == 0);
+    trg_value_destroy(&duplicate);
+    trg_string_destroy(&clone);
+    trg_string_destroy(&string);
+
+    trg_diagnostic diagnostic;
+    trg_diagnostic_set(&diagnostic, TRG_ERROR_SYNTAX, "example.trg", 8, 3,
+                       "unexpected token");
+    assert(diagnostic.code == TRG_ERROR_SYNTAX);
+    assert(diagnostic.line == 8 && diagnostic.column == 3);
+    assert(strcmp(diagnostic.source, "example.trg") == 0);
+    assert(strcmp(trg_error_code_name(diagnostic.code), "syntax") == 0);
+    trg_diagnostic_clear(&diagnostic);
+    assert(diagnostic.code == TRG_ERROR_NONE);
+
+    /* Exercise binary file helpers, including embedded zero bytes. */
+    {
+        static const char path[] = "trg-runtime-smoke.tmp";
+        static const unsigned char expected[] = { 'T', 'R', 'G', 0, 'C', 0xff };
+        trg_string file_data;
+        assert(trg_platform_write_file(path, expected, sizeof(expected), &diagnostic));
+        assert(trg_platform_read_file(path, &file_data, NULL, &diagnostic));
+        assert(file_data.length == sizeof(expected));
+        assert(memcmp(file_data.data, expected, sizeof(expected)) == 0);
+        trg_string_destroy(&file_data);
+        assert(remove(path) == 0);
+        assert(!trg_platform_read_file("trg-runtime-file-that-does-not-exist.tmp",
+                                       &file_data, NULL, &diagnostic));
+        assert(diagnostic.code == TRG_ERROR_IO);
+    }
+
+    assert(trg_platform_path_separator() == '/' ||
+           trg_platform_path_separator() == '\\');
+    puts("TRG C runtime foundation tests passed.");
+    return 0;
 }
