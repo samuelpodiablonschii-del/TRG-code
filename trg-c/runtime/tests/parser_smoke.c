@@ -44,5 +44,23 @@ int main(void){
       assert(trg_arena_init(&a,512,NULL));assert(trg_parser_init(&p,bad,tokens,count,&a,"bad.trg",&d));
       assert(!trg_parse_program(&p,&s));assert(d.code==TRG_ERROR_SYNTAX);trg_arena_destroy(&a);
     }
+    {
+      const char source[]="num total = 2 + 3 * 4\nif total >= 14 and not false (\n say total\n)\n";
+      trg_token tokens[128];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *stmts=NULL;
+      assert(trg_lex(source,strlen(source),tokens,128,&count,"expr-stmt.trg",&d));
+      assert(trg_arena_init(&a,2048,NULL));assert(trg_parser_init(&p,source,tokens,count,&a,"expr-stmt.trg",&d));
+      assert(trg_parse_program(&p,&stmts));assert(stmts&&stmts->kind==TRG_STMT_DECLARATION);
+      assert(stmts->expression&&stmts->expression->kind==TRG_EXPR_BINARY);
+      assert(stmts->next&&stmts->next->kind==TRG_STMT_IF&&stmts->next->expression);
+      assert(stmts->next->body&&stmts->next->body->kind==TRG_STMT_COMMAND);
+      trg_arena_destroy(&a);
+    }
+    {
+      const char bad[]="if (\n say \"missing condition\"\n)\n";
+      trg_token tokens[64];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *stmts=NULL;
+      assert(trg_lex(bad,strlen(bad),tokens,64,&count,"bad-condition.trg",&d));
+      assert(trg_arena_init(&a,512,NULL));assert(trg_parser_init(&p,bad,tokens,count,&a,"bad-condition.trg",&d));
+      assert(!trg_parse_program(&p,&stmts));assert(d.code==TRG_ERROR_SYNTAX);trg_arena_destroy(&a);
+    }
     puts("TRG C statement parser tests passed.");return 0;
 }
