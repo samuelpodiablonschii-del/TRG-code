@@ -3,46 +3,149 @@
 #include <stdint.h>
 #include <string.h>
 
-static void *default_allocate(void *c,size_t n){(void)c;return malloc(n);}
-static void *default_reallocate(void *c,void *p,size_t n){(void)c;return realloc(p,n);}
-static void default_deallocate(void *c,void *p){(void)c;free(p);}
-static const trg_allocator default_a={default_allocate,default_reallocate,default_deallocate,NULL};
-const trg_allocator *trg_default_allocator(void){return &default_a;}
-static const trg_allocator *valid_allocator(const trg_allocator *a){if(!a)return &default_a;if(!a->allocate||!a->deallocate)return NULL;return a;}
-void *trg_alloc(const trg_allocator *a,size_t n){a=valid_allocator(a);return (!a||!n)?NULL:a->allocate(a->context,n);}
-void *trg_realloc(const trg_allocator *a,void *p,size_t n){
-    a=valid_allocator(a);if(!a)return NULL;
-    if(!p)return n?a->allocate(a->context,n):NULL;
-    if(!n){a->deallocate(a->context,p);return NULL;}
-    if(a->reallocate)return a->reallocate(a->context,p,n);
-    return NULL; /* Without the old allocation size, a safe realloc fallback is impossible. */
+static void *default_allocate(void *context, size_t size) {
+    (void)context;
+    return malloc(size);
 }
-void trg_free(const trg_allocator *a,void *p){a=valid_allocator(a);if(a&&p)a->deallocate(a->context,p);}
-bool trg_size_add(size_t a,size_t b,size_t *r){if(!r||b>SIZE_MAX-a)return false;*r=a+b;return true;}
-bool trg_size_multiply(size_t a,size_t b,size_t *r){if(!r||(a&&b>SIZE_MAX/a))return false;*r=a*b;return true;}
+static void *default_reallocate(void *context, void *memory, size_t size) {
+    (void)context;
+    return realloc(memory, size);
+}
+static void default_deallocate(void *context, void *memory) {
+    (void)context;
+    free(memory);
+}
+static const trg_allocator default_a = {
+    default_allocate, default_reallocate, default_deallocate, NULL
+};
 
-struct trg_arena_block { struct trg_arena_block *next; size_t capacity,used; unsigned char data[]; };
-bool trg_arena_init(trg_arena *a,size_t block_size,const trg_allocator *allocator){
-    if(!a)return false;memset(a,0,sizeof(*a));allocator=valid_allocator(allocator);if(!allocator)return false;
-    a->allocator=*allocator;a->default_block_size=block_size<1024?4096:block_size;return true;
+const trg_allocator *trg_default_allocator(void) {
+    return &default_a;
 }
-void *trg_arena_alloc(trg_arena *a,size_t size,size_t alignment){
-    if(!a||!size)return NULL;if(!alignment)alignment=1;
-    if((alignment&(alignment-1))!=0)return NULL;
-    for(trg_arena_block *b=a->first;b;b=b->next){
-        uintptr_t cur=(uintptr_t)b->data+b->used;
-        uintptr_t aligned=(cur+(alignment-1))&~(uintptr_t)(alignment-1);
-        size_t padding=(size_t)(aligned-cur),needed;
-        if(trg_size_add(b->used,padding,&needed)&&trg_size_add(needed,size,&needed)&&needed<=b->capacity){
-            b->used=needed;a->bytes_used+=padding+size;return (void*)aligned;
+
+static const trg_allocator *valid_allocator(const trg_allocator *allocator) {
+    if (allocator == NULL) return &default_a;
+    if (allocator->allocate == NULL || allocator->deallocate == NULL) return NULL;
+    return allocator;
+}
+
+void *trg_alloc(const trg_allocator *allocator, size_t size) {
+    allocator = valid_allocator(allocator);
+    if (allocator == NULL || size == 0) return NULL;
+    return allocator->allocate(allocator->context, size);
+}
+
+void *trg_realloc(const trg_allocator *allocator, void *memory, size_t size) {
+    allocator = valid_allocator(allocator);
+    if (allocator == NULL) return NULL;
+    if (memory == NULL) return size == 0 ? NULL : allocator->allocate(allocator->context, size);
+    if (size == 0) {
+        allocator->deallocate(allocator->context, memory);
+        return NULL;
+    }
+    /* A custom allocator without realloc cannot safely grow an unknown-size block. */
+    if (allocator->reallocate == NULL) return NULL;
+    return allocator->reallocate(allocator->context, memory, size);
+}
+
+void trg_free(const trg_allocator *allocator, void *memory) {
+    allocator = valid_allocator(allocator);
+    if (allocator != NULL && memory != NULL)
+        allocator->deallocate(allocator->context, memory);
+}
+
+bool trg_size_add(size_t left, size_t right, size_t *result) {
+    if (result == NULL || right > SIZE_MAX - left) return false;
+    *result = left + right;
+    return true;
+}
+
+bool trg_size_multiply(size_t left, size_t right, size_t *result) {
+    if (result == NULL || (left != 0 && right > SIZE_MAX / left)) return false;
+    *result = left * right;
+    return true;
+}
+
+struct trg_arena_block {
+    struct trg_arena_block *next;
+    size_t capacity;
+    size_t used;
+    unsigned char data[];
+};
+
+bool trg_arena_init(trg_arena *arena, size_t block_size,
+                    const trg_allocator *allocator) {
+    if (arena == NULL) return false;
+    memset(arena, 0, sizeof(*arena));
+    allocator = valid_allocator(allocator);
+    if (allocator == NULL) return false;
+    arena->allocator = *allocator;
+    arena->default_block_size = block_size < 1024 ? 4096 : block_size;
+    return true;
+}
+
+void *trg_arena_alloc(trg_arena *arena, size_t size, size_t alignment) {
+    if (arena == NULL || size == 0) return NULL;
+    if (alignment == 0) alignment = 1;
+    if ((alignment & (alignment - 1)) != 0) return NULL;
+
+    for (trg_arena_block *block = arena->first;
+         block != NULL; block = block->next) {
+        uintptr_t current = (uintptr_t)(void *)block->data;
+        if (block->used > UINTPTR_MAX - current) return NULL;
+        current += block->used;
+        if (current > UINTPTR_MAX - (alignment - 1)) return NULL;
+        uintptr_t aligned = (current + (alignment - 1)) &
+                            ~(uintptr_t)(alignment - 1);
+        size_t padding = (size_t)(aligned - current);
+        size_t needed;
+        if (trg_size_add(block->used, padding, &needed) &&
+            trg_size_add(needed, size, &needed) &&
+            needed <= block->capacity) {
+            size_t consumed;
+            if (!trg_size_add(padding, size, &consumed) ||
+                arena->bytes_used > SIZE_MAX - consumed) return NULL;
+            block->used = needed;
+            arena->bytes_used += consumed;
+            return (void *)aligned;
         }
     }
-    size_t capacity=a->default_block_size,minimum,total;
-    if(!trg_size_add(size,alignment-1,&minimum))return NULL;if(capacity<minimum)capacity=minimum;
-    if(!trg_size_add(sizeof(trg_arena_block),capacity,&total))return NULL;
-    trg_arena_block *b=(trg_arena_block*)trg_alloc(&a->allocator,total);if(!b)return NULL;
-    b->next=a->first;b->capacity=capacity;b->used=0;a->first=b;a->bytes_reserved+=capacity;
-    return trg_arena_alloc(a,size,alignment);
+
+    size_t capacity = arena->default_block_size;
+    size_t minimum;
+    size_t allocation_size;
+    if (!trg_size_add(size, alignment - 1, &minimum)) return NULL;
+    if (capacity < minimum) capacity = minimum;
+    if (!trg_size_add(sizeof(trg_arena_block), capacity, &allocation_size))
+        return NULL;
+    if (arena->bytes_reserved > SIZE_MAX - capacity) return NULL;
+
+    trg_arena_block *block =
+        (trg_arena_block *)trg_alloc(&arena->allocator, allocation_size);
+    if (block == NULL) return NULL;
+    block->next = arena->first;
+    block->capacity = capacity;
+    block->used = 0;
+    arena->first = block;
+    arena->bytes_reserved += capacity;
+    return trg_arena_alloc(arena, size, alignment);
 }
-void trg_arena_reset(trg_arena *a){if(!a)return;for(trg_arena_block*b=a->first;b;b=b->next)b->used=0;a->bytes_used=0;}
-void trg_arena_destroy(trg_arena *a){if(!a)return;trg_arena_block*b=a->first;while(b){trg_arena_block*n=b->next;trg_free(&a->allocator,b);b=n;}memset(a,0,sizeof(*a));}
+
+void trg_arena_reset(trg_arena *arena) {
+    if (arena == NULL) return;
+    for (trg_arena_block *block = arena->first;
+         block != NULL; block = block->next)
+        block->used = 0;
+    arena->bytes_used = 0;
+}
+
+void trg_arena_destroy(trg_arena *arena) {
+    if (arena == NULL) return;
+    trg_arena_block *block = arena->first;
+    while (block != NULL) {
+        trg_arena_block *next = block->next;
+        trg_free(&arena->allocator, block);
+        block = next;
+    }
+    memset(arena, 0, sizeof(*arena));
+}
