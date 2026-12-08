@@ -102,7 +102,7 @@ int main(void) {
         trg_arena_destroy(&expr_arena);
     }
     {
-        const char logical_source[]="NOT false AND true OR false\\n";
+        const char logical_source[]="NOT false AND true OR false\n";
         trg_token logical_tokens[32];size_t count=0;trg_diagnostic logical_d;trg_arena logical_arena;trg_parser logical_parser;trg_expr *logical=NULL;
         assert(trg_lex(logical_source,strlen(logical_source),logical_tokens,32,&count,"logical.trg",&logical_d));
         assert(trg_arena_init(&logical_arena,1024,NULL));
