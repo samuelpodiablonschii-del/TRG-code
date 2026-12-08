@@ -336,7 +336,7 @@ static void append_recovered_statement(trg_parser *p,trg_stmt **head,
 bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
                                trg_diagnostic *diagnostics,size_t capacity,
                                size_t *diagnostic_count){
-    if(!p||!statements||!diagnostic_count||(capacity&&!diagnostics))return false;
+    if(!p||!p->diagnostic||!statements||!diagnostic_count||(capacity&&!diagnostics))return false;
     *statements=NULL;*diagnostic_count=0;p->current=0;trg_diagnostic_clear(p->diagnostic);
     trg_stmt **tail=statements;
     for(;;){
