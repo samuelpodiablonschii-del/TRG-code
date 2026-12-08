@@ -40,7 +40,7 @@ int main(void){
       "else if true (\n say \"second\"\n)\n"
       "else (\n say \"third\"\n)\n"
       "style my-style\n(\n label \"hello\"\n x 7\n)\n"
-      "DEFINE mixed_case (\n NUM local_value = 41\n RETURN local_value\n)\n";
+      "DEFINE mixed_case (\n NUM local_value = 41\n RETURN local_value\n)\n"\n      "if true\n(\n say \"multiline opener\"\n)\n";
     parse_ok(program);
     {
       const char bad[]="if true (\n say \"missing close\"\n";
