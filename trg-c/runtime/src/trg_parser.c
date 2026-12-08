@@ -64,7 +64,7 @@ static bool parse_primary(trg_parser *p,trg_expr **out) {
     if(match(p,TRG_TOKEN_MINUS)||match(p,TRG_TOKEN_BANG)||
        (token_word_ci(p,t,"not")&&(p->current++,true))){
         trg_token op=p->tokens[p->current-1];
-        if(trg_token_text_equals(p->source,&op,"not"))op.kind=TRG_TOKEN_BANG;
+        if(token_word_ci(p,&op,"not"))op.kind=TRG_TOKEN_BANG;
         trg_expr *right=NULL;if(!parse_precedence(p,7,&right))return false;
         *out=new_expr(p,TRG_EXPR_UNARY,&op);if(!*out)return false;
         (*out)->operation=op.kind;(*out)->right=right;return true;
