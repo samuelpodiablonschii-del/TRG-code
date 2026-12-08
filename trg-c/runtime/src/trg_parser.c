@@ -386,9 +386,12 @@ bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
                 p->current++;skip_recovered_region(p,opener);continue;
             }
             p->current++;target->has_body=true;
-            if(parse_statement_list(p,&target->body,true)&&match(p,TRG_TOKEN_RIGHT_PAREN)){
-                while(match(p,TRG_TOKEN_NEWLINE)){}
-                continue;
+            if(parse_statement_list(p,&target->body,true)){
+                if(match(p,TRG_TOKEN_RIGHT_PAREN)){
+                    while(match(p,TRG_TOKEN_NEWLINE)){}
+                    continue;
+                }
+                parser_error(p,"expected ')' to close statement block");
             }
             record_recovery_error(p,diagnostics,capacity,diagnostic_count);
             skip_recovered_region(p,opener);continue;
