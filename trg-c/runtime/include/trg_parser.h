@@ -35,6 +35,7 @@ struct trg_stmt {
     size_t first_token;
     size_t token_count;
     trg_token keyword;
+    trg_expr *expression; /* Parsed condition/value where the statement has one. */
     trg_stmt *body;
     trg_stmt *alternate;
     trg_stmt *next;
