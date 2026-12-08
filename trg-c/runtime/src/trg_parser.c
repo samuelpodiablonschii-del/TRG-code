@@ -1,5 +1,6 @@
 #include "trg_parser.h"
 #include <string.h>
+#include <ctype.h>
 
 static const trg_token *current(const trg_parser *p) {
     return p->current < p->token_count ? &p->tokens[p->current] : NULL;
@@ -124,7 +125,11 @@ bool trg_parse_expression(trg_parser *p,trg_expr **expression){
     if(!p||!expression)return false;*expression=NULL;return parse_precedence(p,1,expression);
 }
 static bool word_at(const trg_parser *p,const trg_token *t,const char *word){
-    return t&&t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(p->source,t,word);
+    if(!p||!t||t->kind!=TRG_TOKEN_IDENTIFIER||!word)return false;
+    size_t n=strlen(word);if(t->length!=n)return false;
+    for(size_t i=0;i<n;i++)
+        if(tolower((unsigned char)p->source[t->offset+i])!=tolower((unsigned char)word[i]))return false;
+    return true;
 }
 static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
     const trg_token *t=&p->tokens[first];
@@ -132,7 +137,7 @@ static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
        word_at(p,t,"toggle")||word_at(p,t,"list")||word_at(p,t,"dictionary")||
        word_at(p,t,"stack")||word_at(p,t,"queue")||word_at(p,t,"set")||
        word_at(p,t,"function"))return TRG_STMT_DECLARATION;
-    if(word_at(p,t,"if"))return TRG_STMT_IF;
+    if(word_at(p,t,"if")||(word_at(p,t,"else")&&count>1&&word_at(p,&p->tokens[first+1],"if")))return TRG_STMT_IF;
     if(word_at(p,t,"while")||word_at(p,t,"for")||word_at(p,t,"repeat")||
        word_at(p,t,"loop"))return TRG_STMT_LOOP;
     if(word_at(p,t,"define")||word_at(p,t,"lambda"))return TRG_STMT_FUNCTION;
@@ -141,7 +146,7 @@ static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
     if(word_at(p,t,"try"))return TRG_STMT_TRY;
     if(word_at(p,t,"catch"))return TRG_STMT_CATCH;
     if(word_at(p,t,"else"))return TRG_STMT_BLOCK;
-    if(word_at(p,t,"say")||word_at(p,t,"ask")||word_at(p,t,"increase")||
+    if(word_at(p,t,"say")||word_at(p,t,"ask")||word_at(p,t,"style")||word_at(p,t,"increase")||
        word_at(p,t,"decrease")||word_at(p,t,"assert")||word_at(p,t,"assert_equal")||
        word_at(p,t,"test"))return TRG_STMT_COMMAND;
     for(size_t i=0;i<count;i++)if(p->tokens[first+i].kind==TRG_TOKEN_EQUAL)
@@ -176,8 +181,10 @@ static bool validate_statement_header(trg_parser *p,trg_stmt *s){
     if((s->kind==TRG_STMT_IF||s->kind==TRG_STMT_LOOP)&&
        (s->kind==TRG_STMT_IF||word_at(p,&p->tokens[first],"while")||
         word_at(p,&p->tokens[first],"repeat"))){
-        if(s->token_count<2)return parser_error(p,"control statement requires a condition");
-        return parse_expression_range(p,s,first+1,end);
+        size_t condition_start=first+1;
+        if(word_at(p,&p->tokens[first],"else"))condition_start++;
+        if(condition_start>=end)return parser_error(p,"control statement requires a condition");
+        return parse_expression_range(p,s,condition_start,end);
     }
     if(s->kind==TRG_STMT_RETURN){
         if(s->token_count>1)return parse_expression_range(p,s,first+1,end);
@@ -242,9 +249,25 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
         if(!t){if(in_block)return parser_error(p,"unexpected end of file inside block");break;}
         if(t->kind==TRG_TOKEN_EOF){if(in_block)return parser_error(p,"missing ')' before end of file");break;}
         if(t->kind==TRG_TOKEN_RIGHT_PAREN){if(!in_block)return parser_error(p,"unexpected ')' outside a block");break;}
+        if(t->kind==TRG_TOKEN_LEFT_PAREN){
+            if(!head)return parser_error(p,"a standalone block opener must follow a statement");
+            trg_stmt *last=head;while(last->next)last=last->next;
+            if(last->has_body)return parser_error(p,"statement already has a code block");
+            p->current++;last->has_body=true;
+            if(!parse_statement_list(p,&last->body,true))return false;
+            if(!match(p,TRG_TOKEN_RIGHT_PAREN))return parser_error(p,"expected ')' to close statement block");
+            continue;
+        }
         trg_stmt *s=NULL;if(!parse_one_statement(p,&s))return false;if(!s)break;
         if((s->kind==TRG_STMT_BLOCK||s->kind==TRG_STMT_CATCH)&&head){
             trg_stmt *last=head;while(last->next)last=last->next;
+            if(last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else")){
+                trg_stmt *target=last;
+                while(target->alternate&&target->alternate->kind==TRG_STMT_IF)
+                    target=target->alternate;
+                if(target->alternate)return parser_error(p,"duplicate else clause");
+                target->alternate=s;continue;
+            }
             if((last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_BLOCK)||
                (last->kind==TRG_STMT_TRY&&s->kind==TRG_STMT_CATCH)){
                 if(last->alternate)return parser_error(p,"duplicate else/catch clause");
