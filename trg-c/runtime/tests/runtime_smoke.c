@@ -13,6 +13,21 @@ static void plain_free(void *context, void *memory) {
     (void)context;
     free(memory);
 }
+typedef struct failing_allocator_state {
+    size_t calls;
+    size_t fail_on_call;
+} failing_allocator_state;
+static void *controlled_alloc(void *context, size_t size) {
+    failing_allocator_state *state = (failing_allocator_state *)context;
+    state->calls++;
+    if (state->fail_on_call != 0 && state->calls == state->fail_on_call)
+        return NULL;
+    return malloc(size);
+}
+static void controlled_free(void *context, void *memory) {
+    (void)context;
+    free(memory);
+}
 
 int main(void) {
     size_t n = 0;
@@ -61,6 +76,31 @@ int main(void) {
     assert(trg_string_append(&custom, "; growth uses allocate-copy-free"));
     assert(custom.length > 16);
     trg_string_destroy(&custom);
+
+    /* Allocation failure must leave the existing string valid and unchanged. */
+    {
+        failing_allocator_state state = { 0, 2 };
+        trg_allocator failing = { controlled_alloc, NULL, controlled_free, &state };
+        trg_string guarded;
+        assert(trg_string_init(&guarded, &failing));
+        assert(trg_string_append(&guarded, "kept"));
+        assert(!trg_string_append(&guarded,
+                                  " this append must fail while growing the allocation"));
+        assert(trg_string_equals_cstr(&guarded, "kept"));
+        trg_string_destroy(&guarded);
+    }
+
+    /* Arena allocation failure must return NULL without corrupting the arena. */
+    {
+        failing_allocator_state state = { 0, 1 };
+        trg_allocator failing = { controlled_alloc, NULL, controlled_free, &state };
+        trg_arena failing_arena;
+        assert(trg_arena_init(&failing_arena, 1024, &failing));
+        assert(trg_arena_alloc(&failing_arena, 32, 8) == NULL);
+        assert(failing_arena.first == NULL);
+        assert(failing_arena.bytes_reserved == 0);
+        trg_arena_destroy(&failing_arena);
+    }
 
     trg_value value;
     assert(trg_value_make_string(&value, "owned word", NULL));
