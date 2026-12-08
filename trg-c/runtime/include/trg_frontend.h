@@ -33,7 +33,7 @@ typedef struct trg_token {
 
 /*
  * Lexes a UTF-8 source buffer without copying token text. Tokens refer to
- * byte ranges in source. Newlines are retained; comments beginning with //
+ * byte ranges in UTF-8 source (line/column positions count bytes). Newlines are retained; comments beginning with //
  * are skipped. The caller supplies token storage and capacity. On success,
  * token_count includes the final EOF token. On failure, diagnostic is set.
  */
