@@ -223,12 +223,16 @@ static bool validate_statement_header(trg_parser *p,trg_stmt *s){
     }
     if(s->kind==TRG_STMT_DECLARATION){
         if(s->token_count<2)return parser_error(p,"declaration requires a name");
-        for(size_t i=first+1;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
+        for(size_t i=first+1;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL){
+            if(i+1>=end)return parser_error(p,"declaration initializer is missing an expression");
             return word_at(p,&p->tokens[first],"list") ? parse_expression_sequence(p,s,i+1,end) : parse_expression_range(p,s,i+1,end);
+        }
     }
     if(s->kind==TRG_STMT_ASSIGNMENT){
-        for(size_t i=first;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
+        for(size_t i=first;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL){
+            if(i+1>=end)return parser_error(p,"assignment is missing a value");
             return parse_expression_range(p,s,i+1,end);
+        }
         return parser_error(p,"assignment is missing '='");
     }
     if(s->kind==TRG_STMT_FUNCTION&&s->token_count<2)
