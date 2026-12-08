@@ -259,7 +259,8 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
             continue;
         }
         trg_stmt *s=NULL;if(!parse_one_statement(p,&s))return false;if(!s)break;
-        if((s->kind==TRG_STMT_BLOCK||s->kind==TRG_STMT_CATCH)&&head){
+        if((s->kind==TRG_STMT_BLOCK||s->kind==TRG_STMT_CATCH||
+            (s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else")))&&head){
             trg_stmt *last=head;while(last->next)last=last->next;
             if(last->kind==TRG_STMT_IF&&s->kind==TRG_STMT_IF&&word_at(p,&s->keyword,"else")){
                 trg_stmt *target=last;
