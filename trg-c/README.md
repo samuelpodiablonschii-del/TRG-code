@@ -49,7 +49,7 @@ Enable CMake sanitizers with `-DTRG_ENABLE_SANITIZERS=ON` on supported GCC/Clang
 
 ## Test coverage
 
-The smoke test checks size-overflow helpers, arena alignment and invalid alignment rejection, string growth and self-aliasing, custom allocators without realloc callbacks, deep-copy ownership of string values, diagnostic fields, and binary file round-tripping including embedded zero bytes.
+The smoke test checks size-overflow helpers, arena alignment and invalid alignment rejection, allocation-failure handling, string growth and self-aliasing, custom allocators without realloc callbacks, deep-copy ownership of string values, diagnostic fields, and binary file round-tripping including embedded zero bytes.
 
 The repository changes have been committed, but the build and smoke test have not yet been executed in this environment. Do not treat source-level test additions as a passing test result.
 
