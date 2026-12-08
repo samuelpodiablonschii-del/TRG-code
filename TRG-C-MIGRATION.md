@@ -23,14 +23,19 @@ The existing C++ TRGVM is not the C implementation. Its C-compatible embedding h
 
 ## Phase 3 implementation (implemented; validation pending)
 
-The first C frontend layer is under trg-c/runtime:
+The C frontend lives under `trg-c/runtime`:
 
-- include/trg_frontend.h: token kinds and source-span token API.
-- src/trg_lexer.c: source lexer for identifiers, numeric literals, quoted strings, comments, newlines, punctuation, and operators.
-- include/trg_parser.h and src/trg_parser.c: arena-owned expression AST and Pratt parser with arithmetic, comparison, logical, unary, and grouped expressions.
-- tests/lexer_smoke.c and tests/parser_smoke.c: source-level regression cases for tokenization, errors, capacity limits, and operator precedence.
+- `include/trg_frontend.h` and `src/trg_lexer.c`: UTF-8 byte-span tokenization, line/column tracking, comments, quoted strings, decimal/scientific numbers, identifiers, punctuation, and symbolic operators.
+- `include/trg_parser.h` and `src/trg_parser.c`: arena-owned expression and statement ASTs.
+- Expression grammar: literals, identifiers, unary operators, grouped expressions, arithmetic, comparisons, logical operators, right-associative exponentiation, member access, function calls, and comma-separated list initializer sequences.
+- Statement grammar: declarations, assignments, generic commands, conditionals, else-if/else, loops/for-each, function/lambda definitions, returns, imports/add statements, and try/catch.
+- Parenthesized blocks can open on the statement line or the following line. The parser preserves original header token ranges for command-specific syntax and future compiler lowering.
+- Fail-fast diagnostics and a recovery API that records multiple errors and skips malformed balanced blocks.
+- Regression tests cover the above syntax, expression precedence, list initializers, nested blocks, missing delimiters, and recovery after errors.
 
-Current limitation: this is the lexer and expression-parser foundation, not the complete statement/block parser. TRG declarations, commands, function definitions, imports, and parenthesized code blocks still need statement grammar and AST nodes before Phase 3 can be marked complete.
+Unknown library/UI command names are retained as generic statements rather than rejected. This keeps the frontend extensible; semantic command validation and bytecode generation belong to later phases. The C++ interpreter remains untouched as the compatibility reference.
+
+The Windows and Linux build scripts and CMake/CTest include runtime, lexer, and parser smoke-test targets. Test execution is pending and no successful build is claimed.
 
 ## Phase 2 implementation
 
@@ -60,14 +65,16 @@ ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 ## Phase 3 exit criteria (implementation complete; validation pending)
 
 - [x] C lexer with source offsets and line/column tracking.
-- [x] Quoted string, numeric, identifier, comment, newline, punctuation, and operator tokenization.
-- [x] Expression AST allocated from the runtime arena.
-- [x] Pratt parser with operator precedence and right-associative exponentiation.
-- [x] Word logical operators (`and`, `or`, `not`) recognized by the expression parser.
-- [ ] Complete statement and block parser for established TRG syntax.
-- [ ] Parse declarations, assignments, `say`, `ask`, conditionals, loops, functions, and imports.
-- [ ] Parser diagnostics and recovery across multiple statements.
-- [ ] Run frontend tests against the existing TRG regression corpus.
+- [x] Quoted strings, numeric literals, identifiers, comments, newlines, punctuation, and operators.
+- [x] Expression AST and precedence-aware parser.
+- [x] Unary/grouped expressions, member access, function calls, logical operators, and list initializer sequences.
+- [x] Statement and nested block AST for declarations, assignments, commands, conditionals, loops, functions, returns, imports, and try/catch.
+- [x] Same-line and separate-line parenthesized code blocks.
+- [x] Else-if/else and catch clause attachment.
+- [x] Source-preserving generic command statements for extensible libraries/UI commands.
+- [x] Fail-fast diagnostics and multi-error recovery across balanced blocks.
+- [x] Frontend regression tests authored for representative existing TRG syntax.
+- [ ] Execute C build and frontend tests; compare parsing against the existing TRG regression corpus.
 
 ## Phase 2 exit criteria
 
