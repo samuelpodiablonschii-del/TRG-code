@@ -36,6 +36,13 @@ static trg_expr *node(trg_parser *p, trg_expr_kind kind, const trg_token *token)
     n->token=token?*token:(trg_token){TRG_TOKEN_EOF,0,0,1,1};
     n->left=NULL; n->right=NULL; return n;
 }
+static trg_token_kind operator_kind(const trg_parser *p, const trg_token *t) {
+    if (!t) return TRG_TOKEN_EOF;
+    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"and")) return TRG_TOKEN_AND;
+    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"or")) return TRG_TOKEN_OR;
+    if (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not")) return TRG_TOKEN_BANG;
+    return t->kind;
+}
 static int precedence(trg_token_kind k) {
     switch(k) {
         case TRG_TOKEN_OR: return 1;
@@ -61,8 +68,10 @@ static bool parse_primary(trg_parser *p, trg_expr **out) {
             t->kind==TRG_TOKEN_STRING?TRG_EXPR_STRING:TRG_EXPR_IDENTIFIER,t);
         return *out!=NULL;
     }
-    if (match(p,TRG_TOKEN_MINUS) || match(p,TRG_TOKEN_BANG)) {
+    if (match(p,TRG_TOKEN_MINUS) || match(p,TRG_TOKEN_BANG) ||
+        (t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not") && (p->current++,true))) {
         trg_token op=p->tokens[p->current-1];
+        if (trg_token_text_equals(p->source,&op,"not")) op.kind=TRG_TOKEN_BANG;
         trg_expr *right=NULL;
         if (!parse_precedence(p,7,&right)) return false;
         *out=node(p,TRG_EXPR_UNARY,&op);
@@ -82,9 +91,10 @@ static bool parse_precedence(trg_parser *p, int minimum, trg_expr **out) {
     if (!parse_primary(p,&left)) return false;
     for (;;) {
         const trg_token *op=current(p);
-        int prec=op?precedence(op->kind):0;
+        trg_token_kind op_kind=operator_kind(p,op);
+        int prec=precedence(op_kind);
         if (prec<minimum) break;
-        trg_token operation=*op; p->current++;
+        trg_token operation=*op; operation.kind=op_kind; p->current++;
         trg_expr *right=NULL;
         /* Exponentiation is right-associative; other binary operators are left-associative. */
         if (!parse_precedence(p,prec+(operation.kind==TRG_TOKEN_CARET?0:1),&right))
