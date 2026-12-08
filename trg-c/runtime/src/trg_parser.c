@@ -155,6 +155,50 @@ static trg_stmt *new_stmt(trg_parser *p,size_t first,size_t count,trg_stmt_kind 
     memset(s,0,sizeof(*s));s->kind=kind;s->first_token=first;s->token_count=count;
     s->keyword=p->tokens[first];return s;
 }
+static bool parse_expression_range(trg_parser *p,trg_stmt *statement,size_t begin,size_t end){
+    if(begin>=end)return true;
+    size_t count=end-begin,bytes;
+    if(!trg_size_multiply(count+1,sizeof(trg_token),&bytes))return parser_error(p,"expression token range is too large");
+    trg_token *slice=(trg_token *)trg_arena_alloc(p->arena,bytes,_Alignof(trg_token));
+    if(!slice)return parser_error(p,"out of memory preparing statement expression");
+    memcpy(slice,p->tokens+begin,count*sizeof(trg_token));
+    const trg_token *last=&p->tokens[end-1];
+    slice[count]=(trg_token){TRG_TOKEN_EOF,last->offset+last->length,0,last->line,last->column+last->length};
+    trg_parser expression_parser;
+    if(!trg_parser_init(&expression_parser,p->source,slice,count+1,p->arena,p->source_name,p->diagnostic))return false;
+    if(!trg_parse_expression(&expression_parser,&statement->expression))return false;
+    if(!current(&expression_parser)||current(&expression_parser)->kind!=TRG_TOKEN_EOF)
+        return parser_error(p,"unexpected token after statement expression");
+    return true;
+}
+static bool validate_statement_header(trg_parser *p,trg_stmt *s){
+    size_t first=s->first_token,end=first+s->token_count;
+    if((s->kind==TRG_STMT_IF||s->kind==TRG_STMT_LOOP)&&
+       (s->kind==TRG_STMT_IF||word_at(p,&p->tokens[first],"while")||
+        word_at(p,&p->tokens[first],"repeat"))){
+        if(s->token_count<2)return parser_error(p,"control statement requires a condition");
+        return parse_expression_range(p,s,first+1,end);
+    }
+    if(s->kind==TRG_STMT_RETURN){
+        if(s->token_count>1)return parse_expression_range(p,s,first+1,end);
+        return true;
+    }
+    if(s->kind==TRG_STMT_DECLARATION){
+        if(s->token_count<2)return parser_error(p,"declaration requires a name");
+        for(size_t i=first+1;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
+            return parse_expression_range(p,s,i+1,end);
+    }
+    if(s->kind==TRG_STMT_ASSIGNMENT){
+        for(size_t i=first;i<end;i++)if(p->tokens[i].kind==TRG_TOKEN_EQUAL)
+            return parse_expression_range(p,s,i+1,end);
+        return parser_error(p,"assignment is missing '='");
+    }
+    if(s->kind==TRG_STMT_FUNCTION&&s->token_count<2)
+        return parser_error(p,"function declaration requires a name");
+    if(s->kind==TRG_STMT_IMPORT&&s->token_count<2)
+        return parser_error(p,"import requires a module or path");
+    return true;
+}
 static void attach_clause(trg_stmt **head,trg_stmt *clause){
     trg_stmt *last=*head;if(!last)return;
     while(last->next)last=last->next;
@@ -178,6 +222,10 @@ static bool parse_one_statement(trg_parser *p,trg_stmt **out){
     if(opens_block)count--;
     trg_stmt_kind kind=classify(p,first,count);
     trg_stmt *s=new_stmt(p,first,count,kind);if(!s)return false;
+    if(!validate_statement_header(p,s))return false;
+    if((kind==TRG_STMT_IF||kind==TRG_STMT_LOOP||kind==TRG_STMT_FUNCTION||
+        kind==TRG_STMT_TRY||kind==TRG_STMT_CATCH||word_at(p,&p->tokens[first],"else"))&&!opens_block)
+        return parser_error(p,"this TRG statement requires a parenthesized code block");
     if(opens_block){
         s->has_body=true;
         if(!parse_statement_list(p,&s->body,true))return false;
