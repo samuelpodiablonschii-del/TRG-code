@@ -97,6 +97,26 @@ int main(void) {
         assert(expr->right->right->kind==TRG_EXPR_BINARY);
         trg_arena_destroy(&expr_arena);
     }
+    {
+        const char recover_source[]=
+          "num broken =\n"
+          "num good = 5\n"
+          "if true (\n"
+          "  num also_broken =\n"
+          ")\n"
+          "say \"recovered\"\n";
+        trg_token recover_tokens[128];trg_diagnostic primary,recovered[8];
+        trg_arena recover_arena;trg_parser recover_parser;trg_stmt *recovered_program=NULL;
+        size_t recovered_count=0,count=0;
+        assert(trg_lex(recover_source,strlen(recover_source),recover_tokens,128,&count,"recover.trg",&primary));
+        assert(trg_arena_init(&recover_arena,4096,NULL));
+        assert(trg_parser_init(&recover_parser,recover_source,recover_tokens,count,&recover_arena,"recover.trg",&primary));
+        assert(trg_parse_program_recover(&recover_parser,&recovered_program,recovered,8,&recovered_count));
+        assert(recovered_count==2);
+        assert(recovered_program&&recovered_program->kind==TRG_STMT_DECLARATION);
+        assert(recovered_program->next&&recovered_program->next->kind==TRG_STMT_COMMAND);
+        trg_arena_destroy(&recover_arena);
+    }
     trg_arena_destroy(&arena);
     puts("TRG C statement and expression parser tests passed.");
     return 0;
