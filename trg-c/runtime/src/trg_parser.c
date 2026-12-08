@@ -315,6 +315,64 @@ static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block){
     }
     *out=head;return true;
 }
+static void append_recovered_statement(trg_parser *p,trg_stmt **head,
+                                          trg_stmt ***tail,trg_stmt *statement){
+    if((*head)&&statement){
+        trg_stmt *last=*head;while(last->next)last=last->next;
+        if(last->kind==TRG_STMT_IF&&
+           ((statement->kind==TRG_STMT_IF&&word_at(p,&statement->keyword,"else"))||
+            statement->kind==TRG_STMT_BLOCK)){
+            trg_stmt *target=last;
+            while(target->alternate&&target->alternate->kind==TRG_STMT_IF)
+                target=target->alternate;
+            if(!target->alternate){target->alternate=statement;return;}
+        }
+        if(last->kind==TRG_STMT_TRY&&statement->kind==TRG_STMT_CATCH){
+            if(!last->alternate){last->alternate=statement;return;}
+        }
+    }
+    **tail=statement;*tail=&statement->next;
+}
+bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
+                               trg_diagnostic *diagnostics,size_t capacity,
+                               size_t *diagnostic_count){
+    if(!p||!statements||!diagnostic_count||(capacity&&!diagnostics))return false;
+    *statements=NULL;*diagnostic_count=0;p->current=0;trg_diagnostic_clear(p->diagnostic);
+    trg_stmt **tail=statements;
+    for(;;){
+        while(match(p,TRG_TOKEN_NEWLINE)){}
+        const trg_token *t=current(p);
+        if(!t||t->kind==TRG_TOKEN_EOF)break;
+        size_t start=p->current;
+        trg_stmt *statement=NULL;
+        if(parse_one_statement(p,&statement)){
+            if(statement)append_recovered_statement(p,statements,&tail,statement);
+            continue;
+        }
+        if(*diagnostic_count<capacity)diagnostics[*diagnostic_count]=*p->diagnostic;
+        (*diagnostic_count)++;
+        /* Skip the failed statement, including its balanced parenthesized body. */
+        size_t depth=0;
+        for(size_t i=start;i<p->current&&i<p->token_count;i++){
+            if(p->tokens[i].kind==TRG_TOKEN_LEFT_PAREN)depth++;
+            else if(p->tokens[i].kind==TRG_TOKEN_RIGHT_PAREN&&depth)depth--;
+        }
+        while(p->current<p->token_count){
+            trg_token_kind kind=p->tokens[p->current].kind;
+            if(kind==TRG_TOKEN_LEFT_PAREN){depth++;p->current++;continue;}
+            if(kind==TRG_TOKEN_RIGHT_PAREN){
+                if(depth==0)break;
+                depth--;p->current++;
+                if(depth==0){while(match(p,TRG_TOKEN_NEWLINE)){}break;}
+                continue;
+            }
+            if(kind==TRG_TOKEN_NEWLINE&&depth==0){p->current++;break;}
+            p->current++;
+        }
+    }
+    if(p->diagnostic)trg_diagnostic_clear(p->diagnostic);
+    return true;
+}
 bool trg_parse_program(trg_parser *p,trg_stmt **statements){
     if(!p||!statements)return false;*statements=NULL;p->current=0;
     trg_diagnostic_clear(p->diagnostic);
