@@ -10,7 +10,7 @@ Move the TRG language implementation to portable C without changing the language
 |---|---|---|
 | 1 | Repository audit and migration specification | Planned / ongoing |
 | 2 | C runtime foundation | In progress |
-| 3 | Lexer and parser | Not started |
+| 3 | Lexer and parser | In progress |
 | 4 | Bytecode compiler and TRGVM | Not started |
 | 5 | Complete language implementation | Not started |
 | 6 | Standard libraries | Not started |
@@ -21,7 +21,7 @@ Move the TRG language implementation to portable C without changing the language
 
 The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
 
-## Phase 2 implementation
+## Phase 3 implementation (in progress)\n\nThe first C frontend layer is under trg-c/runtime:\n\n- include/trg_frontend.h: token kinds and source-span token API.\n- src/trg_lexer.c: source lexer for identifiers, numeric literals, quoted strings, comments, newlines, punctuation, and operators.\n- include/trg_parser.h and src/trg_parser.c: arena-owned expression AST and Pratt parser with arithmetic, comparison, logical, unary, and grouped expressions.\n- tests/lexer_smoke.c and tests/parser_smoke.c: source-level regression cases for tokenization, errors, capacity limits, and operator precedence.\n\nCurrent limitation: this is the lexer and expression-parser foundation, not the complete statement/block parser. TRG declarations, commands, function definitions, imports, and parenthesized code blocks still need statement grammar and AST nodes before Phase 3 can be marked complete.\n\n## Phase 2 implementation
 
 The new C11 runtime is under trg-c/runtime:
 
@@ -46,7 +46,7 @@ cmake -S trg-c/runtime -B build/trg-c-runtime-cmake
 cmake --build build/trg-c-runtime-cmake
 ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 
-## Phase 2 exit criteria
+## Phase 3 exit criteria (not yet complete)\n\n- [x] C lexer with source offsets and line/column tracking.\n- [x] Quoted string, numeric, identifier, comment, newline, punctuation, and operator tokenization.\n- [x] Expression AST allocated from the runtime arena.\n- [x] Pratt parser with operator precedence and right-associative exponentiation.\n- [x] Word logical operators (`and`, `or`, `not`) recognized by the expression parser.\n- [ ] Complete statement and block parser for established TRG syntax.\n- [ ] Parse declarations, assignments, `say`, `ask`, conditionals, loops, functions, and imports.\n- [ ] Parser diagnostics and recovery across multiple statements.\n- [ ] Run frontend tests against the existing TRG regression corpus.\n\n## Phase 2 exit criteria
 
 - [x] Public C11 header and CMake target.
 - [x] Pluggable allocation interface and checked size arithmetic.
