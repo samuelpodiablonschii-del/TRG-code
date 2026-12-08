@@ -115,7 +115,8 @@ int main(void) {
         assert(trg_parse_program_recover(&recover_parser,&recovered_program,recovered,8,&recovered_count));
         assert(recovered_count==2);
         assert(recovered_program&&recovered_program->kind==TRG_STMT_DECLARATION);
-        assert(recovered_program->next&&recovered_program->next->kind==TRG_STMT_COMMAND);
+        assert(recovered_program->next&&recovered_program->next->kind==TRG_STMT_IF);
+        assert(recovered_program->next->next&&recovered_program->next->next->kind==TRG_STMT_COMMAND);
         trg_arena_destroy(&recover_arena);
     }
     trg_arena_destroy(&arena);
