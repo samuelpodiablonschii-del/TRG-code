@@ -13,24 +13,33 @@ add_library(trg_runtime STATIC
     src/trg_value.c
     src/trg_diagnostic.c
     src/trg_platform.c
+    src/trg_lexer.c
 )
 target_include_directories(trg_runtime PUBLIC include)
 
 add_executable(trg_runtime_smoke tests/runtime_smoke.c)
 target_link_libraries(trg_runtime_smoke PRIVATE trg_runtime)
 
+add_executable(trg_lexer_smoke tests/lexer_smoke.c)
+target_link_libraries(trg_lexer_smoke PRIVATE trg_runtime)
+
 if(MSVC)
     target_compile_options(trg_runtime PRIVATE /W4)
     target_compile_options(trg_runtime_smoke PRIVATE /W4)
+    target_compile_options(trg_lexer_smoke PRIVATE /W4)
 else()
     target_compile_options(trg_runtime PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(trg_runtime_smoke PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(trg_lexer_smoke PRIVATE -Wall -Wextra -Wpedantic)
     if(TRG_ENABLE_SANITIZERS AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(trg_runtime PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_compile_options(trg_runtime_smoke PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_compile_options(trg_lexer_smoke PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(trg_runtime_smoke PRIVATE -fsanitize=address,undefined)
+        target_link_options(trg_lexer_smoke PRIVATE -fsanitize=address,undefined)
     endif()
 endif()
 
 enable_testing()
 add_test(NAME trg_runtime_smoke COMMAND trg_runtime_smoke)
+add_test(NAME trg_lexer_smoke COMMAND trg_lexer_smoke)
