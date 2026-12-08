@@ -137,7 +137,7 @@ bool trg_lex(const char *source, size_t source_length,
 
 const char *trg_token_kind_name(trg_token_kind kind) {
     static const char *names[] = {
-        "eof","newline","identifier","number","string","("," )",",",".",":",
+        "eof","newline","identifier","number","string","(",")",",",".",":",
         "+","-","*","/","%","^","=","==","!","!=","<","<=",">",">=","and","or","->"
     };
     return (unsigned)kind < sizeof(names)/sizeof(names[0]) ? names[kind] : "invalid";
