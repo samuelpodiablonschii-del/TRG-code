@@ -50,12 +50,14 @@ ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 
 - [x] Public C11 header and CMake target.
 - [x] Pluggable allocation interface and checked size arithmetic.
-- [x] Arena allocator with explicit alignment.
-- [x] Owned strings with explicit byte lengths and allocator-aware growth.
+- [x] Arena allocator with explicit alignment and overflow checks.
+- [x] Owned strings with explicit byte lengths, allocator-aware growth, and safe self-appends.
 - [x] Tagged base values and explicit copy/destruction operations.
 - [x] Structured diagnostics and source locations.
 - [x] Portable binary file helpers.
 - [x] Standalone C smoke-test source and Windows/Linux build scripts.
+- [x] Smoke-test cases for alignment, self-aliasing, custom allocators, deep-copy ownership, and binary file I/O.
+- [x] Optional GCC/Clang AddressSanitizer and UndefinedBehaviorSanitizer build mode.
 - [ ] Execute the C build and smoke tests on Windows and Linux; record actual compiler versions and results.
 - [ ] Integrate the runtime foundation into the next C frontend/runtime layers.
 
