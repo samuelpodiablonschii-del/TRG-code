@@ -333,6 +333,30 @@ static void append_recovered_statement(trg_parser *p,trg_stmt **head,
     }
     **tail=statement;*tail=&statement->next;
 }
+static void record_recovery_error(trg_parser *p,trg_diagnostic *diagnostics,
+                                  size_t capacity,size_t *count){
+    if(*count<capacity)diagnostics[*count]=*p->diagnostic;
+    if(*count<SIZE_MAX)(*count)++;
+}
+static void skip_recovered_region(trg_parser *p,size_t start){
+    size_t depth=0;
+    for(size_t i=start;i<p->current&&i<p->token_count;i++){
+        if(p->tokens[i].kind==TRG_TOKEN_LEFT_PAREN)depth++;
+        else if(p->tokens[i].kind==TRG_TOKEN_RIGHT_PAREN&&depth)depth--;
+    }
+    while(p->current<p->token_count){
+        trg_token_kind kind=p->tokens[p->current].kind;
+        if(kind==TRG_TOKEN_LEFT_PAREN){depth++;p->current++;continue;}
+        if(kind==TRG_TOKEN_RIGHT_PAREN){
+            if(depth==0)break;
+            depth--;p->current++;
+            if(depth==0){while(match(p,TRG_TOKEN_NEWLINE)){}break;}
+            continue;
+        }
+        if(kind==TRG_TOKEN_NEWLINE&&depth==0){p->current++;break;}
+        p->current++;
+    }
+}
 bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
                                trg_diagnostic *diagnostics,size_t capacity,
                                size_t *diagnostic_count){
@@ -346,8 +370,26 @@ bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
         if(t->kind==TRG_TOKEN_RIGHT_PAREN){
             trg_diagnostic_set(p->diagnostic,TRG_ERROR_SYNTAX,p->source_name,
                 t->line,t->column,"unexpected ')' outside a code block");
-            if(*diagnostic_count<capacity)diagnostics[*diagnostic_count]=*p->diagnostic;
-            (*diagnostic_count)++;p->current++;continue;
+            record_recovery_error(p,diagnostics,capacity,diagnostic_count);
+            p->current++;continue;
+        }
+        if(t->kind==TRG_TOKEN_LEFT_PAREN){
+            trg_stmt *target=*statements;
+            if(target){while(target->next)target=target->next;while(target->alternate)target=target->alternate;}
+            size_t opener=p->current;
+            if(!target||target->has_body){
+                trg_diagnostic_set(p->diagnostic,TRG_ERROR_SYNTAX,p->source_name,
+                    t->line,t->column,target?"statement already has a code block":"standalone block has no preceding statement");
+                record_recovery_error(p,diagnostics,capacity,diagnostic_count);
+                p->current++;skip_recovered_region(p,opener);continue;
+            }
+            p->current++;target->has_body=true;
+            if(parse_statement_list(p,&target->body,true)&&match(p,TRG_TOKEN_RIGHT_PAREN)){
+                while(match(p,TRG_TOKEN_NEWLINE)){}
+                continue;
+            }
+            record_recovery_error(p,diagnostics,capacity,diagnostic_count);
+            skip_recovered_region(p,opener);continue;
         }
         size_t start=p->current;
         trg_stmt *statement=NULL;
@@ -355,28 +397,10 @@ bool trg_parse_program_recover(trg_parser *p,trg_stmt **statements,
             if(statement)append_recovered_statement(p,statements,&tail,statement);
             continue;
         }
-        if(*diagnostic_count<capacity)diagnostics[*diagnostic_count]=*p->diagnostic;
-        (*diagnostic_count)++;
-        /* Skip the failed statement, including its balanced parenthesized body. */
-        size_t depth=0;
-        for(size_t i=start;i<p->current&&i<p->token_count;i++){
-            if(p->tokens[i].kind==TRG_TOKEN_LEFT_PAREN)depth++;
-            else if(p->tokens[i].kind==TRG_TOKEN_RIGHT_PAREN&&depth)depth--;
-        }
-        while(p->current<p->token_count){
-            trg_token_kind kind=p->tokens[p->current].kind;
-            if(kind==TRG_TOKEN_LEFT_PAREN){depth++;p->current++;continue;}
-            if(kind==TRG_TOKEN_RIGHT_PAREN){
-                if(depth==0)break;
-                depth--;p->current++;
-                if(depth==0){while(match(p,TRG_TOKEN_NEWLINE)){}break;}
-                continue;
-            }
-            if(kind==TRG_TOKEN_NEWLINE&&depth==0){p->current++;break;}
-            p->current++;
-        }
+        record_recovery_error(p,diagnostics,capacity,diagnostic_count);
+        skip_recovered_region(p,start);
     }
-    if(p->diagnostic)trg_diagnostic_clear(p->diagnostic);
+    trg_diagnostic_clear(p->diagnostic);
     return true;
 }
 bool trg_parse_program(trg_parser *p,trg_stmt **statements){
