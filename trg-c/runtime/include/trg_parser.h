@@ -60,6 +60,12 @@ bool trg_parse_expression(trg_parser *parser, trg_expr **expression);
 /* Parses all statements. Parenthesized code blocks are attached to their header
    statement; else/catch clauses are attached to the preceding if/try node. */
 bool trg_parse_program(trg_parser *parser, trg_stmt **statements);
+/* Error-tolerant top-level parse. Returns true when input was fully scanned;
+   diagnostics contains recoverable syntax errors (up to its capacity). */
+bool trg_parse_program_recover(trg_parser *parser, trg_stmt **statements,
+                               trg_diagnostic *diagnostics,
+                               size_t diagnostic_capacity,
+                               size_t *diagnostic_count);
 const char *trg_expr_kind_name(trg_expr_kind kind);
 const char *trg_stmt_kind_name(trg_stmt_kind kind);
 const char *trg_stmt_keyword(const trg_parser *parser, const trg_stmt *statement,
