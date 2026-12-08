@@ -137,7 +137,7 @@ static bool word_at(const trg_parser *p,const trg_token *t,const char *word){
 static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
     const trg_token *t=&p->tokens[first];
     if(word_at(p,t,"var")||word_at(p,t,"word")||word_at(p,t,"num")||
-       word_at(p,t,"toggle")||word_at(p,t,"list")||word_at(p,t,"dictionary")||
+       word_at(p,t,"toggle")||word_at(p,t,"boolean")||word_at(p,t,"color")||\n       word_at(p,t,"code")||word_at(p,t,"map")||word_at(p,t,"const")||word_at(p,t,"list")||word_at(p,t,"dictionary")||
        word_at(p,t,"stack")||word_at(p,t,"queue")||word_at(p,t,"set")||
        word_at(p,t,"function"))return TRG_STMT_DECLARATION;
     if(word_at(p,t,"if")||(word_at(p,t,"else")&&count>1&&word_at(p,&p->tokens[first+1],"if")))return TRG_STMT_IF;
