@@ -53,4 +53,18 @@ The smoke test checks size-overflow helpers, arena alignment and invalid alignme
 
 The repository changes have been committed, but the build and smoke test have not yet been executed in this environment. Do not treat source-level test additions as a passing test result.
 
-## Phase 3: lexer and expression parser (in progress)\n\nThe frontend now includes `runtime/include/trg_frontend.h` and `runtime/src/trg_lexer.c` for source tokenization, plus `runtime/include/trg_parser.h` and `runtime/src/trg_parser.c` for arena-owned expression ASTs and precedence-aware expression parsing. The lexer preserves source spans and line/column positions. The parser supports numeric/string/identifier atoms, unary operators, grouped expressions, arithmetic, comparisons, and logical operators.\n\nThe statement and block grammar is not complete yet: declarations, assignments, commands (`say`, `ask`), control flow, functions, and imports still need AST and parser support. Build scripts now include lexer and parser smoke-test executables, but those tests have not been executed in this environment.\n\nThe bytecode compiler, VM, and standard libraries are still future phases. The existing C++ implementation remains unchanged and is not silently replaced.
+## Phase 3: lexer and statement parser (implemented; validation pending)
+
+The frontend consists of:
+
+- `runtime/include/trg_frontend.h` and `runtime/src/trg_lexer.c`: UTF-8 byte-span tokens, source line/column tracking, comments, quoted strings, numbers, identifiers, punctuation, and operators.
+- `runtime/include/trg_parser.h` and `runtime/src/trg_parser.c`: arena-owned expression and statement ASTs with operator precedence, unary/grouped expressions, member access, function-call expressions, and comma-separated list initializer expressions.
+- Structural parsing for declarations, assignments, conditionals, else-if/else chains, loops/for-each, functions/lambdas, returns, imports/add statements, try/catch, and generic command/library/UI statements.
+- Parenthesized blocks can open on the statement line or on the following line. The AST retains source token ranges so later compiler phases can interpret command-specific arguments without losing original syntax.
+- Both fail-fast parsing and an error-recovery API that collects multiple diagnostics and skips malformed balanced blocks.
+
+Unknown command names are retained as generic statements rather than rejected. This is intentional: library commands are extensible, and semantic command validation belongs to the compiler/runtime phases. The C++ interpreter remains untouched as the compatibility reference.
+
+The lexer and parser smoke-test executables are wired into both local build scripts and CMake/CTest. Their execution is still pending; no passing build/test result is claimed.
+
+Phase 4 (bytecode compilation) has not started.
