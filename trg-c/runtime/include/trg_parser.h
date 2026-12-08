@@ -57,11 +57,16 @@ bool trg_parser_init(trg_parser *parser, const char *source,
                      trg_arena *arena, const char *source_name,
                      trg_diagnostic *diagnostic);
 bool trg_parse_expression(trg_parser *parser, trg_expr **expression);
-/* Parses all statements. Parenthesized code blocks are attached to their header
-   statement; else/catch clauses are attached to the preceding if/try node. */
+/* Parses all statements into arena-owned nodes. Header token spans are retained
+   verbatim for generic commands; recognized declarations, assignments, returns,
+   and control conditions also receive expression ASTs. Parenthesized blocks may
+   open on the header line or the following line. Else-if/else and catch clauses
+   attach to the preceding if/try node. */
 bool trg_parse_program(trg_parser *parser, trg_stmt **statements);
-/* Error-tolerant top-level parse. Returns true when input was fully scanned;
-   diagnostics contains recoverable syntax errors (up to its capacity). */
+/* Error-tolerant parse. Returns true when input was scanned to EOF;
+   diagnostics receives recoverable syntax errors up to its capacity. Nested
+   blocks are skipped as balanced units after a syntax error. diagnostic_count
+   reports the total number of errors, which may exceed diagnostic_capacity. */
 bool trg_parse_program_recover(trg_parser *parser, trg_stmt **statements,
                                trg_diagnostic *diagnostics,
                                size_t diagnostic_capacity,
