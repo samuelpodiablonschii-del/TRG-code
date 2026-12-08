@@ -35,7 +35,12 @@ int main(void){
       "catch problem (\n"
       "  say problem\n"
       ")\n"
-      "import \"module.trg\" as math\n";
+      "import \"module.trg\" as math\n"
+      "if false (\n say \"first\"\n)\n"
+      "else if true (\n say \"second\"\n)\n"
+      "else (\n say \"third\"\n)\n"
+      "style my-style\n(\n label \"hello\"\n x 7\n)\n"
+      "DEFINE mixed_case (\n NUM local_value = 41\n RETURN local_value\n)\n";
     parse_ok(program);
     {
       const char bad[]="if true (\n say \"missing close\"\n";
