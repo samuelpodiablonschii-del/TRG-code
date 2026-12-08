@@ -32,11 +32,18 @@ static trg_expr *new_expr(trg_parser *p,trg_expr_kind kind,const trg_token *toke
     if(token)n->token=*token;else n->token=(trg_token){TRG_TOKEN_EOF,0,0,1,1};
     return n;
 }
+static bool token_word_ci(const trg_parser *p,const trg_token *t,const char *word){
+    if(!p||!t||t->kind!=TRG_TOKEN_IDENTIFIER||!word)return false;
+    size_t n=strlen(word);if(t->length!=n)return false;
+    for(size_t i=0;i<n;i++)
+        if(tolower((unsigned char)p->source[t->offset+i])!=tolower((unsigned char)word[i]))return false;
+    return true;
+}
 static trg_token_kind operator_kind(const trg_parser *p,const trg_token *t) {
     if(!t)return TRG_TOKEN_EOF;
-    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"and"))return TRG_TOKEN_AND;
-    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"or"))return TRG_TOKEN_OR;
-    if(t->kind==TRG_TOKEN_IDENTIFIER && trg_token_text_equals(p->source,t,"not"))return TRG_TOKEN_BANG;
+    if(token_word_ci(p,t,"and"))return TRG_TOKEN_AND;
+    if(token_word_ci(p,t,"or"))return TRG_TOKEN_OR;
+    if(token_word_ci(p,t,"not"))return TRG_TOKEN_BANG;
     return t->kind;
 }
 static int precedence(trg_token_kind k) {
@@ -55,7 +62,7 @@ static bool parse_primary(trg_parser *p,trg_expr **out) {
     const trg_token *t=current(p);
     if(!t)return parser_error(p,"unexpected end of token stream");
     if(match(p,TRG_TOKEN_MINUS)||match(p,TRG_TOKEN_BANG)||
-       (t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(p->source,t,"not")&&(p->current++,true))){
+       (token_word_ci(p,t,"not")&&(p->current++,true))){
         trg_token op=p->tokens[p->current-1];
         if(trg_token_text_equals(p->source,&op,"not"))op.kind=TRG_TOKEN_BANG;
         trg_expr *right=NULL;if(!parse_precedence(p,7,&right))return false;
@@ -125,11 +132,7 @@ bool trg_parse_expression(trg_parser *p,trg_expr **expression){
     if(!p||!expression)return false;*expression=NULL;return parse_precedence(p,1,expression);
 }
 static bool word_at(const trg_parser *p,const trg_token *t,const char *word){
-    if(!p||!t||t->kind!=TRG_TOKEN_IDENTIFIER||!word)return false;
-    size_t n=strlen(word);if(t->length!=n)return false;
-    for(size_t i=0;i<n;i++)
-        if(tolower((unsigned char)p->source[t->offset+i])!=tolower((unsigned char)word[i]))return false;
-    return true;
+    return token_word_ci(p,t,word);
 }
 static trg_stmt_kind classify(const trg_parser *p,size_t first,size_t count){
     const trg_token *t=&p->tokens[first];
