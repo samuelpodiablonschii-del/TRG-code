@@ -101,7 +101,8 @@ int main(void) {
         const char recover_source[]=
           "num broken =\n"
           "num good = 5\n"
-          "if true (\n"
+          "if true\n"
+          "(\n"
           "  num also_broken =\n"
           ")\n"
           "say \"recovered\"\n";
