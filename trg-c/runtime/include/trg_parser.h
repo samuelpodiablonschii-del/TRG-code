@@ -7,7 +7,8 @@ extern "C" {
 
 typedef enum trg_expr_kind {
     TRG_EXPR_NUMBER, TRG_EXPR_STRING, TRG_EXPR_IDENTIFIER,
-    TRG_EXPR_UNARY, TRG_EXPR_BINARY
+    TRG_EXPR_UNARY, TRG_EXPR_BINARY, TRG_EXPR_GROUP,
+    TRG_EXPR_CALL, TRG_EXPR_MEMBER
 } trg_expr_kind;
 
 typedef struct trg_expr trg_expr;
@@ -17,6 +18,27 @@ struct trg_expr {
     trg_token token;
     trg_expr *left;
     trg_expr *right;
+    trg_expr **arguments;
+    size_t argument_count;
+};
+
+typedef enum trg_stmt_kind {
+    TRG_STMT_GENERIC, TRG_STMT_DECLARATION, TRG_STMT_ASSIGNMENT,
+    TRG_STMT_COMMAND, TRG_STMT_IF, TRG_STMT_LOOP, TRG_STMT_FUNCTION,
+    TRG_STMT_RETURN, TRG_STMT_IMPORT, TRG_STMT_TRY, TRG_STMT_CATCH,
+    TRG_STMT_BLOCK
+} trg_stmt_kind;
+
+typedef struct trg_stmt trg_stmt;
+struct trg_stmt {
+    trg_stmt_kind kind;
+    size_t first_token;
+    size_t token_count;
+    trg_token keyword;
+    trg_stmt *body;
+    trg_stmt *alternate;
+    trg_stmt *next;
+    bool has_body;
 };
 
 typedef struct trg_parser {
@@ -29,18 +51,18 @@ typedef struct trg_parser {
     trg_diagnostic *diagnostic;
 } trg_parser;
 
-/* Initializes a parser over an existing token stream and caller-owned arena. */
 bool trg_parser_init(trg_parser *parser, const char *source,
                      const trg_token *tokens, size_t token_count,
                      trg_arena *arena, const char *source_name,
                      trg_diagnostic *diagnostic);
-/*
- * Parses one expression using precedence climbing. Stops before newline,
- * comma, right parenthesis, or EOF. AST nodes are owned by the supplied arena.
- */
 bool trg_parse_expression(trg_parser *parser, trg_expr **expression);
+/* Parses all statements. Parenthesized code blocks are attached to their header
+   statement; else/catch clauses are attached to the preceding if/try node. */
+bool trg_parse_program(trg_parser *parser, trg_stmt **statements);
 const char *trg_expr_kind_name(trg_expr_kind kind);
-
+const char *trg_stmt_kind_name(trg_stmt_kind kind);
+const char *trg_stmt_keyword(const trg_parser *parser, const trg_stmt *statement,
+                             char *buffer, size_t buffer_size);
 #ifdef __cplusplus
 }
 #endif
