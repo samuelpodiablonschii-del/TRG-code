@@ -235,13 +235,6 @@ static bool validate_statement_header(trg_parser *p,trg_stmt *s){
         return parser_error(p,"import requires a module or path");
     return true;
 }
-static void attach_clause(trg_stmt **head,trg_stmt *clause){
-    trg_stmt *last=*head;if(!last)return;
-    while(last->next)last=last->next;
-    if(last->kind==TRG_STMT_IF&&clause->kind==TRG_STMT_BLOCK)last->alternate=clause;
-    else if(last->kind==TRG_STMT_TRY&&clause->kind==TRG_STMT_CATCH)last->alternate=clause;
-    else last->next=clause;
-}
 static bool parse_statement_list(trg_parser *p,trg_stmt **out,bool in_block);
 static bool parse_one_statement(trg_parser *p,trg_stmt **out){
     while(match(p,TRG_TOKEN_NEWLINE)){}
