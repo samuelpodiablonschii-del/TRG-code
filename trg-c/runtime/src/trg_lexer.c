@@ -13,7 +13,7 @@ typedef struct lexer_state {
 } lexer_state;
 
 static char peek(const lexer_state *s, size_t ahead) {
-    return s->offset + ahead < s->length ? s->source[s->offset + ahead] : '\0';
+    return ahead < s->length - s->offset ? s->source[s->offset + ahead] : '\0';
 }
 static char advance(lexer_state *s) {
     char c = peek(s, 0);
