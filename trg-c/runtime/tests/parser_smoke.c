@@ -2,29 +2,36 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static void parse_ok(const char *source){
-    trg_token tokens[512];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *program=NULL;
-    assert(trg_lex(source,strlen(source),tokens,512,&count,"program.trg",&d));
-    assert(trg_arena_init(&a,4096,NULL));
-    assert(trg_parser_init(&p,source,tokens,count,&a,"program.trg",&d));
-    if(!trg_parse_program(&p,&program)){fprintf(stderr,"parse error %zu:%zu %s\n",d.line,d.column,d.message);}
-    assert(program!=NULL);trg_arena_destroy(&a);
+
+static bool parse_source(const char *source, trg_stmt **program,
+                         trg_arena *arena, trg_token *tokens,
+                         size_t capacity, trg_diagnostic *diagnostic,
+                         trg_parser *parser) {
+    size_t count=0;
+    if(!trg_lex(source,strlen(source),tokens,capacity,&count,"parser-smoke.trg",diagnostic))return false;
+    if(!trg_arena_init(arena,8192,NULL))return false;
+    if(!trg_parser_init(parser,source,tokens,count,arena,"parser-smoke.trg",diagnostic))return false;
+    return trg_parse_program(parser,program);
 }
-int main(void){
-    const char *program=
+int main(void) {
+    const char *source =
       "var score = 10\n"
       "word player = \"Sam\"\n"
+      "list values = 1, 2, 3\n"
       "score = score + 5\n"
       "say \"score=\" score\n"
       "if (score + 1) > 10 (\n"
       "  say player\n"
       ")\n"
-      "else (\n"
-      "  say \"no\"\n"
+      "else if score = 15 (\n"
+      "  say \"second branch\"\n"
       ")\n"
-      "define add_bonus amount (\n"
-      "  num local = 2\n"
-      "  return amount + local\n"
+      "else (\n"
+      "  say \"fallback\"\n"
+      ")\n"
+      "DEFINE add_bonus amount (\n"
+      "  NUM local = 2\n"
+      "  RETURN amount + local\n"
       ")\n"
       "for each item in values (\n"
       "  increase score item\n"
@@ -36,36 +43,61 @@ int main(void){
       "  say problem\n"
       ")\n"
       "import \"module.trg\" as math\n"
-      "if false (\n say \"first\"\n)\n"
-      "else if true (\n say \"second\"\n)\n"
-      "else (\n say \"third\"\n)\n"
-      "style my-style\n(\n label \"hello\"\n x 7\n)\n"
-      "DEFINE mixed_case (\n NUM local_value = 41\n RETURN local_value\n)\n"\n      "if true\n(\n say \"multiline opener\"\n)\n";
-    parse_ok(program);
+      "style my-style\n"
+      "(\n"
+      "  label \"hello\"\n"
+      "  x 7\n"
+      ")\n"
+      "if true\n"
+      "(\n"
+      "  say \"multiline opener\"\n"
+      ")\n";
+    trg_token tokens[512];trg_diagnostic d;trg_arena arena;trg_parser parser;trg_stmt *program=NULL;
+    assert(parse_source(source,&program,&arena,tokens,512,&d,&parser));
+    assert(program && program->kind==TRG_STMT_DECLARATION);
+    assert(program->next && program->next->kind==TRG_STMT_DECLARATION);
+    assert(program->next->next && program->next->next->kind==TRG_STMT_DECLARATION);
+    assert(program->next->next->expression);
+    assert(program->next->next->expression->kind==TRG_EXPR_SEQUENCE);
+    assert(program->next->next->expression->argument_count==3);
+
     {
-      const char bad[]="if true (\n say \"missing close\"\n";
-      trg_token tokens[64];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *s=NULL;
-      assert(trg_lex(bad,strlen(bad),tokens,64,&count,"bad.trg",&d));
-      assert(trg_arena_init(&a,512,NULL));assert(trg_parser_init(&p,bad,tokens,count,&a,"bad.trg",&d));
-      assert(!trg_parse_program(&p,&s));assert(d.code==TRG_ERROR_SYNTAX);trg_arena_destroy(&a);
+        trg_stmt *conditional=program;
+        while(conditional && conditional->kind!=TRG_STMT_IF)conditional=conditional->next;
+        assert(conditional && conditional->expression && conditional->body);
+        assert(conditional->alternate && conditional->alternate->kind==TRG_STMT_IF);
+        assert(conditional->alternate->alternate &&
+               conditional->alternate->alternate->kind==TRG_STMT_BLOCK);
     }
     {
-      const char source[]="num total = 2 + 3 * 4\nif total >= 14 and not false (\n say total\n)\n";
-      trg_token tokens[128];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *stmts=NULL;
-      assert(trg_lex(source,strlen(source),tokens,128,&count,"expr-stmt.trg",&d));
-      assert(trg_arena_init(&a,2048,NULL));assert(trg_parser_init(&p,source,tokens,count,&a,"expr-stmt.trg",&d));
-      assert(trg_parse_program(&p,&stmts));assert(stmts&&stmts->kind==TRG_STMT_DECLARATION);
-      assert(stmts->expression&&stmts->expression->kind==TRG_EXPR_BINARY);
-      assert(stmts->next&&stmts->next->kind==TRG_STMT_IF&&stmts->next->expression);
-      assert(stmts->next->body&&stmts->next->body->kind==TRG_STMT_COMMAND);
-      trg_arena_destroy(&a);
+        const char bad[]="if true (\n say \"missing close\"\n";
+        trg_token bad_tokens[64];trg_diagnostic bad_d;trg_arena bad_arena;trg_parser bad_parser;trg_stmt *bad_program=NULL;
+        assert(!parse_source(bad,&bad_program,&bad_arena,bad_tokens,64,&bad_d,&bad_parser));
+        assert(bad_d.code==TRG_ERROR_SYNTAX);
+        trg_arena_destroy(&bad_arena);
     }
     {
-      const char bad[]="if (\n say \"missing condition\"\n)\n";
-      trg_token tokens[64];size_t count=0;trg_diagnostic d;trg_arena a;trg_parser p;trg_stmt *stmts=NULL;
-      assert(trg_lex(bad,strlen(bad),tokens,64,&count,"bad-condition.trg",&d));
-      assert(trg_arena_init(&a,512,NULL));assert(trg_parser_init(&p,bad,tokens,count,&a,"bad-condition.trg",&d));
-      assert(!trg_parse_program(&p,&stmts));assert(d.code==TRG_ERROR_SYNTAX);trg_arena_destroy(&a);
+        const char bad[]="if (\n say \"missing condition\"\n)\n";
+        trg_token bad_tokens[64];trg_diagnostic bad_d;trg_arena bad_arena;trg_parser bad_parser;trg_stmt *bad_program=NULL;
+        assert(!parse_source(bad,&bad_program,&bad_arena,bad_tokens,64,&bad_d,&bad_parser));
+        assert(bad_d.code==TRG_ERROR_SYNTAX);
+        trg_arena_destroy(&bad_arena);
     }
-    puts("TRG C statement parser tests passed.");return 0;
+    {
+        const char expr_source[]="math.multiply(3, 4) + 2 ^ 3 ^ 2\n";
+        trg_token expr_tokens[64];size_t count=0;trg_diagnostic expr_d;trg_arena expr_arena;trg_parser expr_parser;trg_expr *expr=NULL;
+        assert(trg_lex(expr_source,strlen(expr_source),expr_tokens,64,&count,"expr.trg",&expr_d));
+        assert(trg_arena_init(&expr_arena,2048,NULL));
+        assert(trg_parser_init(&expr_parser,expr_source,expr_tokens,count,&expr_arena,"expr.trg",&expr_d));
+        assert(trg_parse_expression(&expr_parser,&expr));
+        assert(expr->kind==TRG_EXPR_BINARY && expr->operation==TRG_TOKEN_PLUS);
+        assert(expr->left->kind==TRG_EXPR_CALL);
+        assert(expr->left->left->kind==TRG_EXPR_MEMBER);
+        assert(expr->right->kind==TRG_EXPR_BINARY && expr->right->operation==TRG_TOKEN_CARET);
+        assert(expr->right->right->kind==TRG_EXPR_BINARY);
+        trg_arena_destroy(&expr_arena);
+    }
+    trg_arena_destroy(&arena);
+    puts("TRG C statement and expression parser tests passed.");
+    return 0;
 }
