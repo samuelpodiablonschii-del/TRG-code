@@ -25,6 +25,18 @@ int main(void) {
         assert(diagnostic.code==TRG_ERROR_SYNTAX);
         trg_arena_destroy(&arena);
     }
+    {
+        const char logical[]="not false and true or false";
+        assert(trg_lex(logical,strlen(logical),tokens,64,&count,"logical.trg",&diagnostic));
+        assert(trg_arena_init(&arena,512,NULL));
+        assert(trg_parser_init(&parser,logical,tokens,count,&arena,"logical.trg",&diagnostic));
+        assert(trg_parse_expression(&parser,&expr));
+        assert(expr->kind==TRG_EXPR_BINARY && expr->operation==TRG_TOKEN_OR);
+        assert(expr->left->kind==TRG_EXPR_BINARY && expr->left->operation==TRG_TOKEN_AND);
+        assert(expr->left->left->kind==TRG_EXPR_UNARY &&
+               expr->left->left->operation==TRG_TOKEN_BANG);
+        trg_arena_destroy(&arena);
+    }
     puts("TRG C expression parser tests passed.");
     return 0;
 }
