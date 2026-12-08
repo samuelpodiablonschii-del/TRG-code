@@ -1,29 +1,136 @@
 #include "trg_runtime.h"
+#include <stdint.h>
 #include <string.h>
-static bool copy_allocator(trg_allocator *d,const trg_allocator *s){if(!s)s=trg_default_allocator();if(!s->allocate||!s->deallocate)return false;*d=*s;return true;}
-bool trg_string_init(trg_string*s,const trg_allocator*a){if(!s)return false;memset(s,0,sizeof(*s));return copy_allocator(&s->allocator,a);}
-bool trg_string_reserve(trg_string*s,size_t capacity){
-    if(!s)return false;if(capacity<=s->capacity)return true;
-    size_t grown=s->capacity<16?16:s->capacity,bytes;
-    while(grown<capacity){if(grown>SIZE_MAX/2){grown=capacity;break;}grown*=2;}
-    if(!trg_size_add(grown,1,&bytes))return false;
-    char*p;
-    if(s->data&&s->allocator.reallocate){
-        p=(char*)s->allocator.reallocate(s->allocator.context,s->data,bytes);
-    }else{
-        p=(char*)s->allocator.allocate(s->allocator.context,bytes);
-        if(p&&s->data){memcpy(p,s->data,s->length+1);s->allocator.deallocate(s->allocator.context,s->data);}
-        else if(p)p[0]='\\0';
+
+static bool copy_allocator(trg_allocator *destination, const trg_allocator *source) {
+    if (source == NULL) source = trg_default_allocator();
+    if (source->allocate == NULL || source->deallocate == NULL) return false;
+    *destination = *source;
+    return true;
+}
+
+bool trg_string_init(trg_string *string, const trg_allocator *allocator) {
+    if (string == NULL) return false;
+    memset(string, 0, sizeof(*string));
+    return copy_allocator(&string->allocator, allocator);
+}
+
+bool trg_string_reserve(trg_string *string, size_t capacity) {
+    if (string == NULL) return false;
+    if (capacity <= string->capacity) return true;
+
+    size_t grown = string->capacity < 16 ? 16 : string->capacity;
+    size_t allocation_size;
+    while (grown < capacity) {
+        if (grown > SIZE_MAX / 2) {
+            grown = capacity;
+            break;
+        }
+        grown *= 2;
     }
-    if(!p)return false;s->data=p;s->capacity=grown;if(!s->length)s->data[0]='\\0';return true;
+    if (!trg_size_add(grown, 1, &allocation_size)) return false;
+
+    char *replacement;
+    if (string->data != NULL && string->allocator.reallocate != NULL) {
+        replacement = (char *)string->allocator.reallocate(
+            string->allocator.context, string->data, allocation_size);
+    } else {
+        replacement = (char *)string->allocator.allocate(
+            string->allocator.context, allocation_size);
+        if (replacement != NULL && string->data != NULL) {
+            memcpy(replacement, string->data, string->length + 1);
+            string->allocator.deallocate(string->allocator.context, string->data);
+        } else if (replacement != NULL) {
+            replacement[0] = '\0';
+        }
+    }
+
+    if (replacement == NULL) return false;
+    string->data = replacement;
+    string->capacity = grown;
+    if (string->length == 0) string->data[0] = '\0';
+    return true;
 }
-bool trg_string_append_n(trg_string*s,const char*t,size_t n){
-    if(!s||(!t&&n))return false;size_t length;if(!trg_size_add(s->length,n,&length)||!trg_string_reserve(s,length))return false;
-    if(n)memmove(s->data+s->length,t,n);s->length=length;s->data[length]='\\0';return true;
+
+bool trg_string_append_n(trg_string *string, const char *text, size_t length) {
+    if (string == NULL || (text == NULL && length != 0)) return false;
+
+    /* Preserve self-appends across a realloc or allocate-copy-free growth. */
+    bool aliases_string = false;
+    size_t source_offset = 0;
+    if (text != NULL && string->data != NULL) {
+        uintptr_t source_address = (uintptr_t)(const void *)text;
+        uintptr_t data_address = (uintptr_t)(void *)string->data;
+        if (source_address >= data_address &&
+            source_address - data_address <= string->length) {
+            source_offset = (size_t)(source_address - data_address);
+            if (length > string->length - source_offset) return false;
+            aliases_string = true;
+        }
+    }
+
+    size_t new_length;
+    if (!trg_size_add(string->length, length, &new_length)) return false;
+    if (!trg_string_reserve(string, new_length)) return false;
+    if (aliases_string) text = string->data + source_offset;
+    if (length != 0) memmove(string->data + string->length, text, length);
+    string->length = new_length;
+    string->data[string->length] = '\0';
+    return true;
 }
-bool trg_string_append(trg_string*s,const char*t){return t&&trg_string_append_n(s,t,strlen(t));}
-bool trg_string_from_cstr(trg_string*s,const char*t,const trg_allocator*a){if(!t||!trg_string_init(s,a))return false;if(!trg_string_append_n(s,t,strlen(t))){trg_string_destroy(s);return false;}return true;}
-bool trg_string_clone(trg_string*d,const trg_string*s){if(!d||!s||!trg_string_init(d,&s->allocator))return false;if(!trg_string_append_n(d,s->data?s->data:"",s->length)){trg_string_destroy(d);return false;}return true;}
-void trg_string_clear(trg_string*s){if(s){s->length=0;if(s->data)s->data[0]='\\0';}}
-void trg_string_destroy(trg_string*s){if(s){trg_free(&s->allocator,s->data);memset(s,0,sizeof(*s));}}
-bool trg_string_equals_cstr(const trg_string*s,const char*t){if(!s||!t)return false;size_t n=strlen(t);return s->length==n&&(!n||(s->data&&memcmp(s->data,t,n)==0));}
+
+bool trg_string_append(trg_string *string, const char *text) {
+    if (string == NULL || text == NULL) return false;
+    size_t length;
+    if (string->data != NULL) {
+        uintptr_t source_address = (uintptr_t)(const void *)text;
+        uintptr_t data_address = (uintptr_t)(void *)string->data;
+        if (source_address >= data_address &&
+            source_address - data_address <= string->length) {
+            length = string->length - (size_t)(source_address - data_address);
+            return trg_string_append_n(string, text, length);
+        }
+    }
+    return trg_string_append_n(string, text, strlen(text));
+}
+
+bool trg_string_from_cstr(trg_string *string, const char *text,
+                          const trg_allocator *allocator) {
+    if (text == NULL || !trg_string_init(string, allocator)) return false;
+    if (!trg_string_append_n(string, text, strlen(text))) {
+        trg_string_destroy(string);
+        return false;
+    }
+    return true;
+}
+
+bool trg_string_clone(trg_string *destination, const trg_string *source) {
+    if (destination == NULL || source == NULL) return false;
+    if (!trg_string_init(destination, &source->allocator)) return false;
+    if (!trg_string_append_n(destination, source->data != NULL ? source->data : "",
+                             source->length)) {
+        trg_string_destroy(destination);
+        return false;
+    }
+    return true;
+}
+
+void trg_string_clear(trg_string *string) {
+    if (string == NULL) return;
+    string->length = 0;
+    if (string->data != NULL) string->data[0] = '\0';
+}
+
+void trg_string_destroy(trg_string *string) {
+    if (string == NULL) return;
+    trg_free(&string->allocator, string->data);
+    memset(string, 0, sizeof(*string));
+}
+
+bool trg_string_equals_cstr(const trg_string *string, const char *text) {
+    if (string == NULL || text == NULL) return false;
+    size_t length = strlen(text);
+    return string->length == length &&
+           (length == 0 || (string->data != NULL &&
+                            memcmp(string->data, text, length) == 0));
+}
