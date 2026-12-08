@@ -8,7 +8,7 @@ extern "C" {
 typedef enum trg_expr_kind {
     TRG_EXPR_NUMBER, TRG_EXPR_STRING, TRG_EXPR_IDENTIFIER,
     TRG_EXPR_UNARY, TRG_EXPR_BINARY, TRG_EXPR_GROUP,
-    TRG_EXPR_CALL, TRG_EXPR_MEMBER
+    TRG_EXPR_CALL, TRG_EXPR_MEMBER, TRG_EXPR_SEQUENCE
 } trg_expr_kind;
 
 typedef struct trg_expr trg_expr;
