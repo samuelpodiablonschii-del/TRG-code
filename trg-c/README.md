@@ -4,27 +4,53 @@ This directory contains the new C implementation built alongside the existing ru
 
 ## Phase 2: runtime foundation
 
-The initial C11 foundation provides:
+The C11 foundation currently provides:
 
 - Pluggable allocation callbacks and checked size arithmetic.
-- A resettable, alignment-aware arena allocator.
-- Owned UTF-8 byte strings with explicit lengths and capacities.
+- A resettable, alignment-aware arena allocator with overflow checks.
+- Owned, length-aware byte strings with allocator-aware growth.
+- Safe string self-appends, including when appending forces buffer growth.
 - Tagged TRG values for nil, booleans, numbers, word strings, and RGBA colors.
 - Structured diagnostics with source, line, column, error category, and message.
-- Portable binary file read/write helpers and a platform path-separator query.
+- Portable binary file read/write helpers.
 - A CMake static-library target and standalone smoke-test builds.
 
-The public API is runtime/include/trg_runtime.h. It is C11 and can also be included from C++.
+The public API is `runtime/include/trg_runtime.h`. It is C11 and can also be included from C++.
 
 ## Build and test
 
-Windows (MinGW-w64): run build-trg-c-runtime.bat.
+Windows (MinGW-w64):
 
-Linux / SteamOS: run bash build-trg-c-runtime.sh.
+```bat
+build-trg-c-runtime.bat
+```
+
+Linux / SteamOS:
+
+```sh
+bash build-trg-c-runtime.sh
+```
+
+On GCC or Clang, run the Linux script with AddressSanitizer and UndefinedBehaviorSanitizer enabled:
+
+```sh
+TRG_SANITIZE=1 bash build-trg-c-runtime.sh
+```
 
 CMake:
+
+```sh
 cmake -S trg-c/runtime -B build/trg-c-runtime-cmake
 cmake --build build/trg-c-runtime-cmake
 ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
+```
 
-This is the foundation only. It does not yet contain the lexer, parser, bytecode compiler, VM, or standard libraries; those belong to later migration phases. The existing C++ implementation remains unchanged and is not silently replaced by this initial library.
+Enable CMake sanitizers with `-DTRG_ENABLE_SANITIZERS=ON` on supported GCC/Clang toolchains.
+
+## Test coverage
+
+The smoke test checks size-overflow helpers, arena alignment and invalid alignment rejection, string growth and self-aliasing, custom allocators without realloc callbacks, deep-copy ownership of string values, diagnostic fields, and binary file round-tripping including embedded zero bytes.
+
+The repository changes have been committed, but the build and smoke test have not yet been executed in this environment. Do not treat source-level test additions as a passing test result.
+
+This is still the foundation only. It does not yet contain the lexer, parser, bytecode compiler, VM, or standard libraries; those belong to later migration phases. The existing C++ implementation remains unchanged and is not silently replaced by this initial library.
