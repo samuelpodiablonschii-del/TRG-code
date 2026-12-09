@@ -34,7 +34,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance, plus `add_numbers`, `subtract_numbers`, `multiply_numbers`, `divide_numbers`, `square_root`, `round_number`, `absolute_number`, `minimum`, `maximum` and `distance_between` aliases.
 - File operations: `file read/write/append/exists/delete/copy/move/size/list/is_directory/mkdir/rmdir`, with a 64 MiB per-file read limit and streaming copy.
 - Built-in `add (ai)` CPU neural-network module: dense networks with 2–6 layers, sigmoid activations, binary training examples, backpropagation, prediction, classification, training-set evaluation, and portable versioned model save/load. Training and model sizes have explicit resource limits.
-- CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/show/save`; grouped aggregate supports sum, mean, min, max and count; quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
+- CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/pivot/show/save`; grouped aggregate supports sum, mean, min, max and count; pivot tables group one row column and one column column over a numeric value column. quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
 - `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
@@ -98,7 +98,7 @@ Implemented in source, validation pending:
 
 Not yet implemented in the C VM:
 - Nested lexical closures and anonymous function values.
-- Advanced data-frame operations (pivoting, multi-column aggregation and SQL integration) and the wider standard library.
+- Multi-column dataframe aggregation, SQL integration and the wider standard library.
 - Bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
 - Network, process, Git, Windows, Android and other platform libraries; richer file metadata and platform-specific file permissions.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
