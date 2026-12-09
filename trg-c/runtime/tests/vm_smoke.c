@@ -27,6 +27,9 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char diagnostics[]="num value = 12\nassert value > 0\nassert_equal value 12\ntype_of value kind\nformat_number value rendered\nsay kind / rendered\n";
+ p=compile(diagnostics);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"number 12")==0);trg_vm_program_destroy(p);
+ const char failed_assert[]="assert false\n";p=compile(failed_assert);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
  const char text_queries[]="word phrase = \"hello hello\"\nstarts_with phrase \"he\" begins\nends_with phrase \"lo\" ends\ncount_text phrase \"hello\" occurrences\nsay begins / ends / occurrences\n";
  p=compile(text_queries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true true 2")==0);trg_vm_program_destroy(p);
  const char split_join[]="split \"red,green,blue\" \",\" parts\njoin parts \"|\" combined\nsay combined\n";
