@@ -203,6 +203,7 @@ static bool click(double px,double py,int width,int height) {
         if(button!=uiButtons.end()) {
             uiVariables["focused_widget"]=button->name;
             uiTypes["focused_widget"]="word";
+            dispatchSharedUiEvent(button->name,trg::ui::EventType::Click);
             appendOutput("--- "+button->label+" ---\n");
             Flow flow;
             executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
