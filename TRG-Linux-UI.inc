@@ -185,17 +185,21 @@ static bool click(double px,double py,int width,int height) {
     uiVariables["pointer_y"]=y;
     uiVariables["pointer_down"]="press";
     uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num"; uiTypes["pointer_down"]="word";
-    for(auto button=uiButtons.rbegin();button!=uiButtons.rend();++button) {
-        if(!button->visible || !uiGroupIsVisible(button->group)) continue;
-        if(x<button->x || x>button->x+button->width || y<button->y || y>button->y+button->height) continue;
-        appendOutput("--- "+button->label+" ---\n");
-        Flow flow;
-        executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
-                     flow,button->manualMode,true,button->blockIndex.get());
-        uiVariables["pointer_down"]="released";
-        refreshCollisionWatches(uiVariables,uiTypes);
-        if(flow.stopped) everyTasks.clear();
-        return true;
+    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+    const trg::ui::Widget* hit = sharedUi.hitTest(x, y);
+    if(hit && hit->type==trg::ui::WidgetType::Button) {
+        auto button=std::find_if(uiButtons.begin(),uiButtons.end(),
+            [&](const UiButton& item){return item.name==hit->name;});
+        if(button!=uiButtons.end()) {
+            appendOutput("--- "+button->label+" ---\\n");
+            Flow flow;
+            executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
+                         flow,button->manualMode,true,button->blockIndex.get());
+            uiVariables["pointer_down"]="released";
+            refreshCollisionWatches(uiVariables,uiTypes);
+            if(flow.stopped) everyTasks.clear();
+            return true;
+        }
     }
     return false;
 }
