@@ -21,11 +21,13 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Bytecode core
 - C11 compiler and stack-based bytecode interpreter.
-- var, num, word, bool and toggle declarations; assignment; numeric/string/boolean expressions.
+- var, num, word, bool, toggle and list declarations; assignment; numeric/string/boolean/list values and expressions.
 - Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
-- say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat, break and continue.
+- say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
+- Named `define`/`lambda` functions, positional typed parameters, return values, recursive calls, local variable frames and `->` result assignment.
+- List literals, append, indexed get, pop, length, reverse and for-each iteration.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
@@ -84,8 +86,8 @@ Implemented in source, validation pending:
 - CLI runner and direct build integration.
 
 Not yet implemented in the C VM:
-- Functions, lambdas, closures, recursion and return values.
-- for each, list/dictionary/set/stack/queue operations and string utilities.
+- Closures, function aliases, anonymous function values and function calls used as expression operands.
+- Dictionary/set/stack/queue operations, list sort/unique/insert and the wider string utility set.
 - color, data-frame/data-science operations and the wider type system.
 - Modules, actual add library loading, try/catch execution and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
