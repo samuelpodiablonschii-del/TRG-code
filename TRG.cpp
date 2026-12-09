@@ -957,6 +957,48 @@ trg::ui::WidgetTree buildSharedUiTree() {
     return tree;
 }
 
+const char* sharedUiEventName(trg::ui::EventType type) {
+    switch (type) {
+        case trg::ui::EventType::Click: return "click";
+        case trg::ui::EventType::Change: return "change";
+        case trg::ui::EventType::Submit: return "submit";
+        case trg::ui::EventType::Focus: return "focus";
+        case trg::ui::EventType::Blur: return "blur";
+        case trg::ui::EventType::Select: return "select";
+        case trg::ui::EventType::Open: return "open";
+        case trg::ui::EventType::Close: return "close";
+        case trg::ui::EventType::DragStart: return "drag_start";
+        case trg::ui::EventType::Drag: return "drag";
+        case trg::ui::EventType::DragEnd: return "drag_end";
+        case trg::ui::EventType::KeyDown: return "key_down";
+        case trg::ui::EventType::KeyUp: return "key_up";
+    }
+    return "unknown";
+}
+
+// Event values are exposed as ordinary TRG variables before a control's body runs.
+bool dispatchSharedUiEvent(const std::string& widgetName, trg::ui::EventType type,
+                           const std::string& value = {}, const std::string& key = {}) {
+    trg::ui::WidgetTree tree = buildSharedUiTree();
+    trg::ui::EventDispatcher dispatcher(1);
+    if (!dispatcher.dispatch(tree, {widgetName, type, value, {}, key, 0})) return false;
+    const auto event = dispatcher.pop();
+    if (!event) return false;
+    uiVariables["ui_event_widget"] = event->widgetName;
+    uiVariables["ui_event_type"] = sharedUiEventName(event->type);
+    uiVariables["ui_event_value"] = event->value;
+    uiVariables["ui_event_previous_value"] = event->previousValue;
+    uiVariables["ui_event_key"] = event->key;
+    uiVariables["ui_event_sequence"] = static_cast<double>(event->sequence);
+    uiTypes["ui_event_widget"] = "word";
+    uiTypes["ui_event_type"] = "word";
+    uiTypes["ui_event_value"] = "word";
+    uiTypes["ui_event_previous_value"] = "word";
+    uiTypes["ui_event_key"] = "word";
+    uiTypes["ui_event_sequence"] = "num";
+    return true;
+}
+
 #ifdef __ANDROID__
 extern std::string androidOutput;
 extern jobject trgActivity;
@@ -11609,6 +11651,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (button != uiButtons.end()) {
                 uiVariables["focused_widget"] = button->name;
                 uiTypes["focused_widget"] = "word";
+                dispatchSharedUiEvent(button->name, trg::ui::EventType::Click);
                 clearDesktopOutput();
                 appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
