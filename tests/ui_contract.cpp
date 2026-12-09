@@ -229,6 +229,28 @@ int main() {
     assert(layoutResult.ok && geometry.at("nested_child").x >= geometry.at("nested").x);
     assert(geometry.at("nested_child").y >= geometry.at("nested").y);
 
+    // Hierarchy validation rejects dangling parents and non-container
+    // parents even when no explicit layout has been attached.
+    trg::ui::WidgetTree orphanTree;
+    trg::ui::Widget orphan;
+    orphan.name = "orphan"; orphan.label = "Orphan"; orphan.parent = "missing";
+    assert(orphanTree.upsert(orphan, &error));
+    assert(!orphanTree.validateHierarchy(&error));
+    assert(error == "widget parent does not exist");
+    layoutResult = trg::ui::LayoutEngine::apply(orphanTree, {}, geometry);
+    assert(!layoutResult.ok && layoutResult.error == "widget parent does not exist");
+
+    trg::ui::WidgetTree invalidParentTree;
+    trg::ui::Widget textParent;
+    textParent.name = "text_parent"; textParent.label = "Text parent";
+    textParent.type = trg::ui::WidgetType::Text;
+    assert(invalidParentTree.upsert(textParent, &error));
+    trg::ui::Widget childOfText;
+    childOfText.name = "child_of_text"; childOfText.label = "Child"; childOfText.parent = "text_parent";
+    assert(invalidParentTree.upsert(childOfText, &error));
+    assert(!invalidParentTree.validateHierarchy(&error));
+    assert(error == "widget parent is not a layout container");
+
     trg::ui::WidgetTree cyclicTree;
     trg::ui::Widget cycleA;
     cycleA.name = "cycle_a"; cycleA.label = "Cycle A"; cycleA.parent = "cycle_b";
@@ -239,6 +261,10 @@ int main() {
     trg::ui::LayoutSpec cycleLayout;
     cycleLayout.parent = "cycle_a";
     cycleLayout.mode = trg::ui::LayoutMode::Vertical;
+    assert(!cyclicTree.validateHierarchy(&error));
+    assert(error == "cyclic widget parent hierarchy");
+    layoutResult = trg::ui::LayoutEngine::apply(cyclicTree, {}, geometry);
+    assert(!layoutResult.ok && layoutResult.error == "cyclic widget parent hierarchy");
     layoutResult = trg::ui::LayoutEngine::apply(cyclicTree, {cycleLayout}, geometry);
     assert(!layoutResult.ok);
 }
