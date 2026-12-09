@@ -48,6 +48,9 @@ static void cli_set_project_directory(const char *program_path) {
     if (!slash) return;
     size_t length = (size_t)(slash - program_path);
     if (length == 0) length = 1;
+#ifdef _WIN32
+    if (length == 2 && program_path[1] == ':') length = 3;
+#endif
     char *directory = (char *)malloc(length + 1);
     if (!directory) return;
     memcpy(directory, program_path, length);
