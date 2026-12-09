@@ -193,16 +193,16 @@ The shared contract is now included by the legacy C++ interpreter through `TRG-U
 
 Integration completed in this milestone:
 - Windows preview button input uses shared widget hit testing rather than a separate reverse-vector rectangle loop.
-- Linux button input uses the same shared hit-test rules.
-- Linux block drawing obtains stable z-order from the shared widget tree.
-- Windows and Linux preview modes support Tab / Shift+Tab focus traversal and Enter / Space activation for buttons.
-- Both desktop renderers show a visible focus outline for the focused button.
-- Mouse activation updates the focused widget name.
+- Linux button input uses the same shared hit-test rules, and Linux block drawing obtains stable z-order from the shared widget tree.
+- Windows and Linux preview modes support Tab / Shift+Tab focus traversal and Enter / Space activation for buttons, with visible focus outlines.
+- Android JNI now serializes focus order and button draw order from the shared widget tree, accepts validated focus changes, and retains the current button index interface for script-body execution.
+- Android touch hit testing consumes the shared button draw order; Android previews support Tab / Shift+Tab focus traversal and Enter / Space activation with a visible focus outline.
+- Mouse activation updates the focused widget name across platforms.
 - `code.txt` has been synchronized with the updated `TRG.cpp`.
 
 The shared contract provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), focus ordering, and wraparound focus traversal. Regression cases cover overlap, disabled-widget hit testing, draw order, validation, event-queue capacity/sequence ordering, and forward/backward focus traversal.
 
-Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and Android keyboard/accessibility parity is not implemented. A local C++17 smoke build using the shared contract and the committed regression cases passed with `-Wall -Wextra -Werror -pedantic`. The repository's Windows `.bat` runner and full Windows/Linux application builds have not been executed in this environment, so native platform compilation remains unverified.
+Remaining integration is explicit: native renderers still draw their existing widget categories rather than rendering all 79 catalogue types from a single generic tree; the legacy UI vectors remain the runtime source of truth; and non-button controls do not yet dispatch shared value-change, submit, selection, or accessibility events. A local C++17 smoke build using the shared contract and the committed regression cases passed with `-Wall -Wextra -Werror -pedantic`. The repository's Windows `.bat` runner, Android Gradle/NDK build, and full Windows/Linux application builds have not been executed in this environment, so native platform compilation remains unverified.
 
 ### Cross-platform implementation stages
 
