@@ -179,6 +179,57 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN)c->at++;
         return true;
     }
+    if(isword(c,"dictionary")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dictionary requires a variable name");
+        int id=declare_var(c,c->source+name->offset,name->length,DECL_DICT);if(id<0)return fail(c,"duplicate dictionary declaration");c->at++;
+        return emit(c,BC_MAKE_DICT,0,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
+    }
+    if(isword(c,"set_create")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"set_create requires a variable name");
+        int id=declare_var(c,c->source+name->offset,name->length,DECL_SET);if(id<0)return fail(c,"duplicate set declaration");c->at++;
+        return emit(c,BC_MAKE_SET,0,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
+    }
+    if(isword(c,"dict_set")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dict_set requires a dictionary name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"dictionary must be declared first");
+        if(!emit(c,BC_LOAD,id,0,NULL)||!expression(c,1)||!expression(c,1)||!emit(c,BC_DICT_SET,0,0,NULL))return false;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"dict_get")||isword(c,"dict_remove")||isword(c,"dict_has")||isword(c,"dict_count")){
+        bool get=isword(c,"dict_get"),remove=isword(c,"dict_remove"),has=isword(c,"dict_has"),count=isword(c,"dict_count");
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dictionary command requires a dictionary name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"dictionary must be declared first");
+        if(!emit(c,BC_LOAD,id,0,NULL))return false;
+        if(!count&&!expression(c,1))return false;
+        if(remove){if(!emit(c,BC_DICT_REMOVE,0,0,NULL))return false;}
+        else if(get||has){
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dictionary query requires a destination variable");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);
+            if(dest<0)return fail(c,"unable to allocate dictionary result variable");c->at++;
+            if(!emit(c,get?BC_DICT_GET:BC_DICT_HAS,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=dest;
+        }else{
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dict_count requires a destination variable");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);
+            if(dest<0)return fail(c,"unable to allocate dictionary count variable");c->at++;
+            if(!emit(c,BC_DICT_COUNT,0,0,NULL)||!emit(c,BC_STORE,dest,0,NULL))return false;
+        }
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"set_add")||isword(c,"set_has")||isword(c,"set_count")){
+        bool has=isword(c,"set_has"),count=isword(c,"set_count");c->at++;
+        const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"set command requires a set name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"set must be declared first");
+        if(!emit(c,BC_LOAD,id,0,NULL))return false;
+        if(!count&&!expression(c,1))return false;
+        if(!has&&!count){if(!emit(c,BC_SET_ADD,0,0,NULL))return false;}
+        else{
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"set query requires a destination variable");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);
+            if(dest<0)return fail(c,"unable to allocate set result variable");c->at++;
+            if(!emit(c,has?BC_SET_HAS:BC_SET_COUNT,0,0,NULL)||!emit(c,BC_STORE,dest,0,NULL))return false;
+        }
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
     if(isword(c,"append")){
         c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"append requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"append list must be declared first");
         if(!emit(c,BC_LOAD,id,0,NULL)||!expression(c,1)||!emit(c,BC_LIST_APPEND,0,0,NULL))return false;
