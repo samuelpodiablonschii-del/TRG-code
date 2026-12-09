@@ -9453,7 +9453,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "text") {
             if (!uiMode || tokens.size() < 10) {
-                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]");
+                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
@@ -10004,7 +10004,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "image" || cmd == "sprite") {
             if (!uiMode || tokens.size() < 3 || !validName(tokens[1]) ||
                 (tokens.size() - 3) % 2 != 0) {
-                reportError(i + 1, "use image NAME FILE [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
+                reportError(i + 1, "use image NAME FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
                 continue;
             }
             UiSprite sprite;
