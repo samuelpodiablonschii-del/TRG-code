@@ -382,7 +382,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         }
         if(trg_token_text_equals(c->source,operation,"sort")){
             const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data sort requires a column");int key=add_string(c,c->source+column->offset,column->length);c->at++;
-            const trg_token *direction=cur(c);if(!direction||direction->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data sort requires asc or desc");int dir=add_string(c,c->source+direction->offset,direction->length);c->at++;
+            const trg_token *direction=cur(c);if(!direction||direction->kind!=TRG_TOKEN_IDENTIFIER||(!trg_token_text_equals(c->source,direction,"asc")&&!trg_token_text_equals(c->source,direction,"ascending")&&!trg_token_text_equals(c->source,direction,"desc")&&!trg_token_text_equals(c->source,direction,"descending")))return fail(c,"data sort requires asc or desc");int dir=add_string(c,c->source+direction->offset,direction->length);c->at++;
             return key>=0&&dir>=0&&emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,BC_PUSH_STR,dir,0,NULL)&&emit(c,BC_DATA_SORT,0,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"unique")||trg_token_text_equals(c->source,operation,"group")){
