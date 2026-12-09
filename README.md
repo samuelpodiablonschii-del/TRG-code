@@ -1014,7 +1014,7 @@ Button activation is routed through the shared UI event dispatcher before the bu
 - `ui_event_key`: keyboard key when supplied by the backend.
 - `ui_event_sequence`: increasing event sequence number.
 
-The shared C++ contract also validates change, submit, selection, focus, open/close, drag, and keyboard events. Those event types are not yet connected to native text fields, sliders, menus, or other non-button controls; see [TRG-PLATFORM-ROADMAP.md](TRG-PLATFORM-ROADMAP.md) for the remaining platform work.
+The shared C++ contract also validates change, submit, selection, focus, open/close, drag, and keyboard events. Change validation rejects invalid checkbox/switch values, non-finite or out-of-range number/slider values, and reversed or out-of-range range-slider pairs; option-backed dropdown, combobox, segmented-control, radio-group, and tab selections must match a declared option. These checks are in the shared contract and regression suite; native text fields, sliders, menus, and other non-button controls are still awaiting renderer integration. See [TRG-PLATFORM-ROADMAP.md](TRG-PLATFORM-ROADMAP.md) for remaining platform work.
 
 `add (controls)` declares `key_*` variables for letters, digits, function keys, modifiers, navigation, and numpad keys. On Windows, conditions refresh those values as `press` or `released`. It also declares Xbox/XInput button states such as `controller_a`, `controller_lt`, and `controller_dpad_up`, plus normalized stick axes such as `controller_left_stick_x`. Controller state is read from the first connected XInput controller. Mobile variables (`mobile_tap`, `mobile_hold`, swipes, and buttons) are declared as `unavailable` on Windows.
 
