@@ -31,7 +31,7 @@ int main() {
 
     button.label = "Save changes";
     assert(tree.upsert(button, &error));
-    assert(tree.size() == 1 && tree.find("save")->label == "Save changes");
+    assert(tree.size() == 2 && tree.find("save")->label == "Save changes");
 
     trg::ui::Widget invalid;
     assert(!tree.upsert(invalid, &error) && !error.empty());
@@ -44,5 +44,5 @@ int main() {
     auto second = queue.pop();
     assert(first && second && first->sequence < second->sequence);
     assert(queue.empty());
-    assert(tree.erase("save") && tree.size() == 0);
+    assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 0);
 }
