@@ -14320,3 +14320,8 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+
+Shared UI event value validation
+--------------------------------
+The shared C++ UI dispatcher validates control values before queuing a change or selection event. Checkbox and switch changes accept true, false, 1, 0, on, or off (case-insensitive). Number fields and sliders accept finite numeric values within the widget's configured minimum and maximum. Range sliders use a comma-separated pair such as 20,80; both values must be within the configured range and the first must not exceed the second. Dropdown, combobox, segmented-control, radio-group, and tabs selections must match one of the widget's declared options when options are present. Invalid values are rejected and do not replace the previous widget value. This shared validation does not mean every control is already exposed by TRG syntax or rendered natively on every platform.
