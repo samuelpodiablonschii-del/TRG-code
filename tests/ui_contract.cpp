@@ -48,5 +48,43 @@ int main() {
     auto second = queue.pop();
     assert(first && second && first->sequence < second->sequence);
     assert(queue.empty());
-    assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 0);
+
+    trg::ui::Widget field;
+    field.name = "username"; field.label = "Username";
+    field.type = trg::ui::WidgetType::TextField; field.value = "old";
+    field.focusable = true; field.tabIndex = 3;
+    assert(tree.upsert(field, &error));
+    trg::ui::Widget choice;
+    choice.name = "mode"; choice.label = "Mode";
+    choice.type = trg::ui::WidgetType::Dropdown;
+    choice.options = {"basic", "advanced"};
+    assert(tree.upsert(choice, &error));
+
+    trg::ui::EventDispatcher dispatcher(3);
+    assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Change, "new"}));
+    assert(tree.find("username")->value == "new");
+    auto change = dispatcher.pop();
+    assert(change && change->previousValue == "old" && change->value == "new");
+    assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Submit, "", "", "Enter"}));
+    auto submit = dispatcher.pop();
+    assert(submit && submit->type == trg::ui::EventType::Submit);
+    assert(dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Select, "advanced"}));
+    assert(tree.find("mode")->value == "advanced");
+    auto selection = dispatcher.pop();
+    assert(selection && selection->previousValue.empty() && selection->value == "advanced");
+    assert(!dispatcher.dispatch(tree, {"username", trg::ui::EventType::Click}));
+    assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Submit}));
+    assert(!dispatcher.dispatch(tree, {"missing", trg::ui::EventType::Change}));
+    assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Focus}));
+    assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Blur}));
+    assert(dispatcher.pop() && dispatcher.pop() && dispatcher.empty());
+
+    trg::ui::EventDispatcher bounded(1);
+    assert(bounded.dispatch(tree, {"username", trg::ui::EventType::Change, "queued"}));
+    assert(!bounded.dispatch(tree, {"username", trg::ui::EventType::Change, "overflow"}));
+    assert(tree.find("username")->value == "queued");
+    assert(bounded.pop());
+
+    assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 2);
+    assert(tree.erase("username") && tree.erase("mode") && tree.size() == 0);
 }
