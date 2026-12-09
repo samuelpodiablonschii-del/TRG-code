@@ -38,6 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "TRG-UI.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -902,6 +903,57 @@ bool uiNameIsVisible(const std::string& name) {
     for (const UiButton& item : uiButtons) if (item.name == name) return item.visible && uiGroupIsVisible(item.group);
     for (const UiText& item : uiTexts) if (item.name == name) return item.visible && uiGroupIsVisible(item.group);
     return false;
+}
+
+// Convert the established runtime UI vectors into the shared, validated widget model.
+// Legacy vectors remain authoritative so existing TRG scripts retain their behaviour.
+trg::ui::WidgetTree buildSharedUiTree() {
+    trg::ui::WidgetTree tree;
+    auto add = [&](trg::ui::Widget widget) {
+        if (widget.name.empty()) return;
+        if (widget.label.empty()) widget.label = widget.name;
+        std::string ignored;
+        tree.upsert(std::move(widget), &ignored);
+    };
+    for (const UiBlock& item : uiBlocks) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.background=item.color;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.radius=item.cornerRadius; w.opacity=item.opacity;
+        w.zIndex=std::clamp(item.z,-50000,50000);
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiPixelBuffer& item : uiPixelBuffers) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        w.x=item.x; w.y=item.y; w.width=item.displayWidth; w.height=item.displayHeight;
+        w.zIndex=100000; w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiSprite& item : uiSprites) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.opacity=item.opacity; w.zIndex=200000;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiText& item : uiTexts) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
+        w.type=trg::ui::WidgetType::Text; w.group=item.group;
+        w.foreground=item.color; w.font=item.font; w.align=item.align;
+        w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
+        w.opacity=item.opacity; w.bold=item.bold; w.zIndex=300000;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiButton& item : uiButtons) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.label;
+        w.type=trg::ui::WidgetType::Button; w.group=item.group;
+        w.background=item.color; w.foreground=item.textColor; w.font=item.font;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
+        w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    return tree;
 }
 
 #ifdef __ANDROID__
@@ -11516,21 +11568,16 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const DesktopLayout layout = desktopLayout(window, client);
         const double canvasWidth = static_cast<double>(std::max<LONG>(1, layout.width));
         const double canvasHeight = static_cast<double>(layout.canvasHeight);
-        const LONG mouseX = static_cast<short>(LOWORD(lParam));
-        const LONG mouseY = static_cast<short>(HIWORD(lParam));
-        for (auto button = uiButtons.rbegin(); button != uiButtons.rend(); ++button) {
-            if (!button->visible || !uiGroupIsVisible(button->group)) continue;
-            const double buttonX = button->x - viewportX;
-            const double buttonY = button->y - viewportY;
-            const double buttonTop = 100.0 - buttonY - button->height;
-            RECT area = {
-                static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonTop * canvasHeight / 100.0),
-                static_cast<LONG>((buttonX + button->width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight +
-                    (buttonTop + button->height) * canvasHeight / 100.0)
-            };
-            if (PtInRect(&area, POINT{mouseX, mouseY})) {
+        const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
+        const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
+        const double logicalX = mouseX * 100.0 / canvasWidth + viewportX;
+        const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
+        if (hit && hit->type == trg::ui::WidgetType::Button) {
+            auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) { return item.name == hit->name; });
+            if (button != uiButtons.end()) {
                 clearDesktopOutput();
                 appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
