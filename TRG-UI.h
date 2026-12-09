@@ -195,5 +195,85 @@ private:
     std::uint64_t nextSequence_ = 1;
 };
 
+// Validates event/widget compatibility, queues accepted events, and applies
+// value-bearing events to the shared widget snapshot.
+class EventDispatcher {
+public:
+    explicit EventDispatcher(std::size_t capacity = 4096) : queue_(capacity) {}
+
+    bool dispatch(WidgetTree& tree, Event event) {
+        Widget* widget = tree.find(event.widgetName);
+        if (!widget || !widget->visible || !widget->enabled || !supports(*widget, event.type))
+            return false;
+
+        event.previousValue = widget->value;
+        const bool changesValue = event.type == EventType::Change || event.type == EventType::Select;
+        const std::string newValue = event.value;
+        if (!queue_.push(std::move(event))) return false;
+        if (changesValue) widget->value = newValue;
+        return true;
+    }
+
+    std::optional<Event> pop() { return queue_.pop(); }
+    std::size_t size() const { return queue_.size(); }
+    bool empty() const { return queue_.empty(); }
+
+private:
+    static bool supports(const Widget& widget, EventType event) {
+        switch (event) {
+            case EventType::Click:
+                return widget.type == WidgetType::Button || widget.type == WidgetType::IconButton;
+            case EventType::Change:
+                switch (widget.type) {
+                    case WidgetType::TextField: case WidgetType::PasswordField:
+                    case WidgetType::NumberField: case WidgetType::SearchField:
+                    case WidgetType::TextArea: case WidgetType::Checkbox:
+                    case WidgetType::Switch: case WidgetType::Slider:
+                    case WidgetType::RangeSlider: case WidgetType::Dropdown:
+                    case WidgetType::Combobox: case WidgetType::SegmentedControl:
+                    case WidgetType::DatePicker: case WidgetType::TimePicker:
+                    case WidgetType::ColorPicker: case WidgetType::FilePicker:
+                        return true;
+                    default: return false;
+                }
+            case EventType::Submit:
+                return widget.type == WidgetType::TextField ||
+                    widget.type == WidgetType::PasswordField ||
+                    widget.type == WidgetType::NumberField ||
+                    widget.type == WidgetType::SearchField ||
+                    widget.type == WidgetType::TextArea;
+            case EventType::Select:
+                return widget.type == WidgetType::RadioGroup ||
+                    widget.type == WidgetType::Dropdown ||
+                    widget.type == WidgetType::Combobox ||
+                    widget.type == WidgetType::SegmentedControl ||
+                    widget.type == WidgetType::Tabs ||
+                    widget.type == WidgetType::ListItem;
+            case EventType::Focus: case EventType::Blur:
+                return widget.focusable || widget.tabIndex > 0;
+            case EventType::Open: case EventType::Close:
+                return widget.type == WidgetType::Menu ||
+                    widget.type == WidgetType::ContextMenu ||
+                    widget.type == WidgetType::Dropdown ||
+                    widget.type == WidgetType::Combobox ||
+                    widget.type == WidgetType::Accordion ||
+                    widget.type == WidgetType::Dialog ||
+                    widget.type == WidgetType::Modal;
+            case EventType::DragStart: case EventType::Drag: case EventType::DragEnd:
+                return widget.type == WidgetType::Slider ||
+                    widget.type == WidgetType::RangeSlider ||
+                    widget.type == WidgetType::Image ||
+                    widget.type == WidgetType::ImageGallery ||
+                    widget.type == WidgetType::Carousel ||
+                    widget.type == WidgetType::ResizablePanel;
+            case EventType::KeyDown: case EventType::KeyUp:
+                return widget.focusable || widget.tabIndex > 0;
+        }
+        return false;
+    }
+
+    EventQueue queue_;
+};
+
 } // namespace trg::ui
 #endif // TRG_UI_H
