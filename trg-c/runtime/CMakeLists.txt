@@ -31,7 +31,7 @@ target_link_libraries(trg_parser_smoke PRIVATE trg_runtime)
 add_executable(trg_vm_smoke tests/vm_smoke.c)
 target_link_libraries(trg_vm_smoke PRIVATE trg_runtime)
 
-if(UNIX)
+if(NOT MSVC)
     target_link_libraries(trg_runtime PUBLIC m)
 endif()
 
