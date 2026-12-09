@@ -19,5 +19,7 @@ int main(void){
  const char wrong_type[]="num total = \"not a number\"\n";p=compile(wrong_type);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_TYPE);trg_vm_program_destroy(p);
  const char short_circuit[]="bool no = false and (1 / 0 = 0)\nbool yes = true or (1 / 0 = 0)\nsay no / yes\n";p=compile(short_circuit);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"false true")==0);trg_vm_program_destroy(p);
  const char nonfinite[]="say 1e308 ^ 2\n";p=compile(nonfinite);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
+ const char commands[]="num count = 9\nincrease count\ndecrease count 2\nset count = 5\nsay sqrt(81) / count\n";p=compile(commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9 5")==0);trg_vm_program_destroy(p);
+ const char stop_program[]="say \"A\"\nstop\nsay \"B\"\n";p=compile(stop_program);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"A")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
