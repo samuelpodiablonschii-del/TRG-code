@@ -29,6 +29,10 @@ int main(void){
  p=compile(repeat_bounds);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char exceptions[]="try (\n throw \"boom\"\n)\ncatch failure (\n num observed = error_count\n say failure / observed\n)\n";
+ p=compile(exceptions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"boom 1")==0);trg_vm_program_destroy(p);
+ const char caught_division[]="try (\n num bad = 1 / 0\n)\ncatch problem (\n say problem\n)\n";
+ p=compile(caught_division);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"division by zero")==0);trg_vm_program_destroy(p);
  const char function_alias[]="define multiply num a num b (\n return a * b\n)\nfunction product = multiply\nproduct 3 4 -> result\nsay result\n";
  p=compile(function_alias);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"12")==0);trg_vm_program_destroy(p);
  const char diagnostics[]="num value = 12\nassert value > 0\nassert_equal value 12\ntype_of value kind\nformat_number value rendered\nsay kind / rendered\n";
