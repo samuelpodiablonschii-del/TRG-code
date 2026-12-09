@@ -436,8 +436,7 @@ public:
                     found->second.visible) children.push_back(&found->second);
             }
             std::stable_sort(children.begin(), children.end(), [](const Widget* a, const Widget* b) {
-                if (a->tabIndex != b->tabIndex) return a->tabIndex < b->tabIndex;
-                return a->zIndex < b->zIndex;
+                return a->tabIndex < b->tabIndex;
             });
             if (children.empty()) continue;
             const double innerW = std::max(0.0, parent.width-spec.paddingLeft-spec.paddingRight);
