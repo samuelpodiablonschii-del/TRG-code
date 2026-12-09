@@ -27,6 +27,8 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char list_algorithms[]="list numbers = 3, 1, 2, 2\nsort numbers\nunique numbers\ninsert numbers 1 9\nsay numbers\n";
+ p=compile(list_algorithms);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1, 9, 2, 3")==0);trg_vm_program_destroy(p);
  const char stack_queue[]="stack values\nstack_push values \"a\"\nstack_push values \"b\"\nstack_peek values top\nstack_pop values popped\nqueue pending\nqueue_enqueue pending \"x\"\nqueue_enqueue pending \"y\"\nqueue_peek pending first\nqueue_dequeue pending removed\nsay top / popped / first / removed\n";
  p=compile(stack_queue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"b b x x")==0);trg_vm_program_destroy(p);
  const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_set inventory \"pears\" 8\ndict_remove inventory \"pears\"\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count\n";
