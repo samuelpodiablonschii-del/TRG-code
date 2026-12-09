@@ -1272,16 +1272,16 @@ case BC_DATA_AGGREGATE:{
  if(group_index<0||value_index<0){value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"data aggregate column not found");goto raise_error;}
  bool is_count=strcmp(aggregation.text,"count")==0,is_sum=strcmp(aggregation.text,"sum")==0,is_mean=strcmp(aggregation.text,"mean")==0,is_min=strcmp(aggregation.text,"min")==0,is_max=strcmp(aggregation.text,"max")==0;
  if(!is_count&&!is_sum&&!is_mean&&!is_min&&!is_max){value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unsupported dataframe aggregation");goto raise_error;}
- vm_dict *groups=(vm_dict*)calloc(1,sizeof(*groups));if(!groups){value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);goto oom;}groups->references=1;
+ vm_dict *groups=(vm_dict*)calloc(1,sizeof(*groups));size_t *group_counts=(size_t*)calloc(source.dataframe->row_count?source.dataframe->row_count:1,sizeof(size_t));if(!groups||!group_counts){free(group_counts);free(groups);value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);goto oom;}groups->references=1;
  for(size_t row=0;row<source.dataframe->row_count;row++){
   const char *group=source.dataframe->rows[row][group_index];double number=0;
   if(!is_count&&!parse_data_number(source.dataframe->rows[row][value_index],&number))continue;
   int found_group=dict_find(groups,group);
-  if(found_group<0){vm_value initial={0};initial.type=V_NUMBER;initial.number=is_count?1:number;if(!dict_store(groups,group,&initial)){value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);r.type=V_DICT;r.dict=groups;value_free(&r);goto oom;}}
-  else {vm_value *current=&groups->entries[found_group].value;if(is_count||is_sum||is_mean)current->number+=is_count?1:number;else if(is_min&&number<current->number)current->number=number;else if(is_max&&number>current->number)current->number=number;}
+  if(found_group<0){vm_value initial={0};initial.type=V_NUMBER;initial.number=is_count?1:number;if(!dict_store(groups,group,&initial)){free(group_counts);value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);r.type=V_DICT;r.dict=groups;value_free(&r);goto oom;}found_group=(int)groups->count-1;group_counts[found_group]=1;}
+  else {group_counts[found_group]++;vm_value *current=&groups->entries[found_group].value;if(is_count||is_sum||is_mean)current->number+=is_count?1:number;else if(is_min&&number<current->number)current->number=number;else if(is_max&&number>current->number)current->number=number;}
  }
- if(is_mean){for(size_t group_id=0;group_id<groups->count;group_id++){const char *group=groups->entries[group_id].key;double count=0;for(size_t row=0;row<source.dataframe->row_count;row++)if(strcmp(source.dataframe->rows[row][group_index],group)==0){double ignored;if(parse_data_number(source.dataframe->rows[row][value_index],&ignored))count+=1;}if(count>0)groups->entries[group_id].value.number/=count;}}
- value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);r.type=V_DICT;r.dict=groups;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;
+ if(is_mean)for(size_t group_id=0;group_id<groups->count;group_id++)if(group_counts[group_id])groups->entries[group_id].value.number/=(double)group_counts[group_id];
+ free(group_counts);value_free(&aggregation);value_free(&value_column);value_free(&group_column);value_free(&source);r.type=V_DICT;r.dict=groups;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;
 }
 case BC_DATA_PIVOT:{
  if(sp<4)goto stack_error;vm_value value_name=stack[--sp],column_name=stack[--sp],row_name=stack[--sp],source=stack[--sp];
