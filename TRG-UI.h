@@ -430,9 +430,11 @@ public:
             const LayoutSpec& spec = *entry.second;
             if (spec.mode == LayoutMode::Absolute) continue;
             std::vector<Widget*> children;
-            for (auto& pair : output)
-                if (pair.second.parent == parent.name && pair.second.visible)
-                    children.push_back(&pair.second);
+            for (const Widget& source : tree.all()) {
+                auto found = output.find(source.name);
+                if (found != output.end() && found->second.parent == parent.name &&
+                    found->second.visible) children.push_back(&found->second);
+            }
             std::stable_sort(children.begin(), children.end(), [](const Widget* a, const Widget* b) {
                 if (a->tabIndex != b->tabIndex) return a->tabIndex < b->tabIndex;
                 return a->zIndex < b->zIndex;
