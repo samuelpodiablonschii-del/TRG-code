@@ -11,9 +11,11 @@ typedef bool (*trg_vm_input_fn)(void *context, const char *prompt, size_t prompt
                                 char *buffer, size_t buffer_capacity, size_t *written);
 typedef bool (*trg_vm_module_fn)(void *context, const char *module_name, size_t name_length);
 typedef enum trg_vm_host_value_kind { TRG_VM_HOST_NIL, TRG_VM_HOST_NUMBER, TRG_VM_HOST_WORD, TRG_VM_HOST_BOOL } trg_vm_host_value_kind;
+/* A WORD value's text pointer is borrowed from the VM and valid only during the callback. */
 typedef struct trg_vm_host_value { trg_vm_host_value_kind kind; double number; const char *text; size_t text_length; bool boolean; } trg_vm_host_value;
 typedef bool (*trg_vm_host_get_fn)(void *context, const char *name, size_t name_length, trg_vm_host_value *value);
 typedef bool (*trg_vm_host_set_fn)(void *context, const char *name, size_t name_length, const trg_vm_host_value *value);
+/* Host variable access is synchronous and scoped to the currently executing function plus globals. */
 typedef struct trg_vm_host_api { void *context; trg_vm_host_get_fn get; trg_vm_host_set_fn set; } trg_vm_host_api;
 typedef bool (*trg_vm_command_fn)(void *context, const char *source, size_t source_length, const trg_vm_host_api *host);
 typedef struct trg_vm_io {
