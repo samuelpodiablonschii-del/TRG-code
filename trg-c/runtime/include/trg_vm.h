@@ -9,10 +9,15 @@ typedef struct trg_vm_program trg_vm_program;
 typedef void (*trg_vm_output_fn)(void *context, const char *text, size_t length);
 typedef bool (*trg_vm_input_fn)(void *context, const char *prompt, size_t prompt_length,
                                 char *buffer, size_t buffer_capacity, size_t *written);
+typedef bool (*trg_vm_module_fn)(void *context, const char *module_name, size_t name_length);
+typedef bool (*trg_vm_command_fn)(void *context, const char *source, size_t source_length);
 typedef struct trg_vm_io {
     trg_vm_output_fn output;
     trg_vm_input_fn input;
     void *context;
+    /* Optional host integration for add(...) imports and extension commands. */
+    trg_vm_module_fn load_module;
+    trg_vm_command_fn execute_command;
 } trg_vm_io;
 
 /* Compiles the portable core subset of TRG to architecture-neutral bytecode.
