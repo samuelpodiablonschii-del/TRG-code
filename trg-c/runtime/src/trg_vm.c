@@ -321,7 +321,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     }
     if(isword(c,"test")){
         c->at++;
-        if(isword(c,"begin")){c->at++;if(!expression(c,1))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+        if(isword(c,"begin")){c->at++;if(!expression(c,1)||!emit(c,BC_POP,0,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
         if(isword(c,"assert")){c->at++;if(!expression(c,1))return false;return emit(c,BC_ASSERT,0,0,NULL);}
         if(isword(c,"equal")){c->at++;if(!expression(c,1)||!expression(c,1))return false;return emit(c,BC_ASSERT_EQUAL,0,0,NULL);}
         if(isword(c,"summary")){c->at++;int id=add_string(c,"All tests passed",16);return id>=0&&emit(c,BC_PUSH_STR,id,0,NULL)&&emit(c,BC_SAY,0,0,NULL);}
