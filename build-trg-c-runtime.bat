@@ -30,6 +30,11 @@ if errorlevel 1 ( echo VM test build failed. & popd & exit /b 1 )
 build\trg-c-runtime\vm-smoke.exe
 if errorlevel 1 ( echo VM tests failed. & popd & exit /b 1 )
 
-echo TRG C runtime, lexer, parser and bytecode VM tests passed.
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% trg-c\runtime\src\trg_cli.c -lm -o build\trg-c-runtime\trg-c.exe
+if errorlevel 1 ( echo TRG-C CLI build failed. & popd & exit /b 1 )
+build\trg-c-runtime\trg-c.exe --version
+if errorlevel 1 ( echo TRG-C CLI smoke test failed. & popd & exit /b 1 )
+
+echo TRG C runtime, frontend, bytecode VM and CLI build passed.
 popd
 endlocal
