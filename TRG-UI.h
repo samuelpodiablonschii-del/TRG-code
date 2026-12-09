@@ -362,8 +362,8 @@ struct LayoutResult {
     std::size_t placed = 0;
 };
 
-// Deterministic layout snapshot. Child coordinates are parent-relative when
-// managed by a layout; source widget declarations remain unchanged.
+// Deterministic layout snapshot. Child positions include their parent offset;
+// source widget declarations remain unchanged.
 class LayoutEngine {
 public:
     using GeometryMap = std::unordered_map<std::string, Widget>;
