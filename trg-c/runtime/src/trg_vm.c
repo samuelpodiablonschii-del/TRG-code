@@ -712,7 +712,25 @@ static bool append_text(char **buffer,size_t *length,size_t *capacity,const char
 static bool interpolate_text(const trg_vm_program *p,vm_value *vars,const char *source,size_t source_length,char **out,size_t *out_length){
     char *result=NULL;size_t length=0,capacity=0,at=0;
     while(at<source_length){
-        if(at+2<source_length&&source[at]=='if(v.type==V_NUMBER){*out=v.number;return true;}if(v.type==V_BOOL){*out=v.boolean?1:0;return true;}if(v.type==V_STRING){char *s=slice(v.text,v.length);if(!s)return false;char *e=NULL;double d=strtod(s,&e);bool ok=e&&*e==0&&isfinite(d);free(s);if(ok)*out=d;return ok;}return false;}
+        if(at+2<source_length&&source[at]=='$'&&source[at+1]=='{'){
+            size_t close=at+2;while(close<source_length&&source[close]!='}')close++;
+            if(close<source_length&&close>at+2){
+                int slot=-1;size_t name_length=close-(at+2);
+                for(size_t i=0;i<p->var_count;i++)if(strlen(p->vars[i].name)==name_length&&!memcmp(p->vars[i].name,source+at+2,name_length)){slot=(int)i;break;}
+                if(slot>=0){size_t value_length=0;char *value=value_text(vars[slot],&value_length);if(!value||!append_text(&result,&length,&capacity,value,value_length)){free(value);free(result);return false;}free(value);at=close+1;continue;}
+            }
+        }
+        if(!append_text(&result,&length,&capacity,source+at,1)){free(result);return false;}at++;
+    }
+    if(!result){result=slice("",0);if(!result)return false;}
+    *out=result;*out_length=length;return true;
+}
+static bool numeric(vm_value v,double *out){
+    if(v.type==V_NUMBER){*out=v.number;return true;}
+    if(v.type==V_BOOL){*out=v.boolean?1:0;return true;}
+    if(v.type==V_STRING){char *s=slice(v.text,v.length);if(!s)return false;char *e=NULL;double d=strtod(s,&e);bool ok=e&&*e==0&&isfinite(d);free(s);if(ok)*out=d;return ok;}
+    return false;
+}
 static int dict_find(const vm_dict *dict,const char *key){if(!dict)return -1;for(size_t i=0;i<dict->count;i++)if(strcmp(dict->entries[i].key,key)==0)return (int)i;return -1;}
 static bool dict_store(vm_dict *dict,const char *key,vm_value *value){
     int found=dict_find(dict,key);
