@@ -24,8 +24,8 @@ This is the portable C11 implementation being developed alongside the existing C
 - var, num, word and bool declarations; assignment; numeric/string/boolean expressions.
 - Typed defaults: num starts at zero, word at an empty word, bool at false, and var remains dynamically typed.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
-- Arithmetic, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
-- say, callback-backed ask, if/else if/else, loop, break and continue.
+- Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
+- say, callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop, break and continue.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
