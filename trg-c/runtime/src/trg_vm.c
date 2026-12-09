@@ -5,6 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <io.h>
+#include <direct.h>
+#else
+#include <dirent.h>
+#include <unistd.h>
+#endif
 
 #define VM_MAX_TOKENS 65536u
 #define VM_MAX_STACK 4096u
@@ -15,7 +23,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TRY_BEGIN, BC_TRY_END, BC_LOAD_ERROR_COUNT, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_INTERPOLATE, BC_MATH, BC_MAKE_DATAFRAME, BC_DATA_LOAD, BC_DATA_ROWS, BC_DATA_COLUMNS, BC_DATA_MEAN, BC_DATA_MEDIAN, BC_DATA_STD, BC_DATA_FILTER, BC_DATA_SORT, BC_DATA_UNIQUE, BC_DATA_GROUP, BC_DATA_JOIN, BC_DATA_SHOW, BC_DATA_SAVE, BC_FILE_READ, BC_FILE_WRITE, BC_FILE_APPEND, BC_FILE_EXISTS, BC_FILE_DELETE, BC_FILE_COPY, BC_FILE_MOVE, BC_FILE_SIZE, BC_IMPORT, BC_HOST_COMMAND, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TRY_BEGIN, BC_TRY_END, BC_LOAD_ERROR_COUNT, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_INTERPOLATE, BC_MATH, BC_MAKE_DATAFRAME, BC_DATA_LOAD, BC_DATA_ROWS, BC_DATA_COLUMNS, BC_DATA_MEAN, BC_DATA_MEDIAN, BC_DATA_STD, BC_DATA_FILTER, BC_DATA_SORT, BC_DATA_UNIQUE, BC_DATA_GROUP, BC_DATA_JOIN, BC_DATA_SHOW, BC_DATA_SAVE, BC_FILE_READ, BC_FILE_WRITE, BC_FILE_APPEND, BC_FILE_EXISTS, BC_FILE_DELETE, BC_FILE_COPY, BC_FILE_MOVE, BC_FILE_SIZE, BC_FILE_LIST, BC_FILE_IS_DIRECTORY, BC_FILE_MKDIR, BC_FILE_RMDIR, BC_IMPORT, BC_HOST_COMMAND, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -346,15 +354,18 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     }
     if(isword(c,"file")){
         c->at++;const trg_token *operation=cur(c);if(!operation||operation->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"file requires an operation");c->at++;
-        if(trg_token_text_equals(c->source,operation,"read")||trg_token_text_equals(c->source,operation,"exists")||trg_token_text_equals(c->source,operation,"size")){
+        if(trg_token_text_equals(c->source,operation,"read")||trg_token_text_equals(c->source,operation,"exists")||trg_token_text_equals(c->source,operation,"size")||trg_token_text_equals(c->source,operation,"list")||trg_token_text_equals(c->source,operation,"is_directory")){
             if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"file operation requires a destination variable");
             int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate file result variable");c->at++;
-            vm_op op=trg_token_text_equals(c->source,operation,"read")?BC_FILE_READ:trg_token_text_equals(c->source,operation,"exists")?BC_FILE_EXISTS:BC_FILE_SIZE;
+            vm_op op=trg_token_text_equals(c->source,operation,"read")?BC_FILE_READ:trg_token_text_equals(c->source,operation,"exists")?BC_FILE_EXISTS:trg_token_text_equals(c->source,operation,"size")?BC_FILE_SIZE:trg_token_text_equals(c->source,operation,"list")?BC_FILE_LIST:BC_FILE_IS_DIRECTORY;
             return emit(c,op,0,0,NULL)&&((c->out->code[c->out->code_count-1].destination=dest),true);
         }
         if(trg_token_text_equals(c->source,operation,"write")||trg_token_text_equals(c->source,operation,"append")){
             if(!expression(c,1)||!expression(c,1))return false;
             return emit(c,trg_token_text_equals(c->source,operation,"write")?BC_FILE_WRITE:BC_FILE_APPEND,0,0,NULL);
+        }
+        if(trg_token_text_equals(c->source,operation,"mkdir")||trg_token_text_equals(c->source,operation,"rmdir")){
+            if(!expression(c,1))return false;return emit(c,trg_token_text_equals(c->source,operation,"mkdir")?BC_FILE_MKDIR:BC_FILE_RMDIR,0,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"delete")){
             if(!expression(c,1))return false;return emit(c,BC_FILE_DELETE,0,0,NULL);
@@ -1005,6 +1016,21 @@ bool trg_vm_run(const trg_vm_program *p,const trg_vm_io *io,trg_diagnostic *d){i
 case BC_FILE_READ:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;FILE *file=fopen(path,"rb");if(!file){free(path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"cannot open file for reading");goto raise_error;}if(fseek(file,0,SEEK_END)!=0){fclose(file);free(path);goto type_error;}long size=ftell(file);if(size<0||size>64L*1024L*1024L||fseek(file,0,SEEK_SET)!=0){fclose(file);free(path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"file exceeds the 64 MiB read limit");goto raise_error;}r.type=V_STRING;r.length=(size_t)size;r.text=(char*)malloc(r.length+1);if(!r.text){fclose(file);free(path);goto oom;}if(r.length&&fread(r.text,1,r.length,file)!=r.length){fclose(file);free(path);value_free(&r);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"failed reading file");goto raise_error;}r.text[r.length]=0;fclose(file);free(path);if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_WORD){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
 case BC_FILE_WRITE:case BC_FILE_APPEND:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];size_t path_n=0,data_n=0;char *path=value_text(a,&path_n),*data=value_text(b,&data_n);value_free(&a);value_free(&b);if(!path||!data){free(path);free(data);goto oom;}FILE *file=fopen(path,in.op==BC_FILE_WRITE?"wb":"ab");if(!file){free(path);free(data);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"cannot open file for writing");goto raise_error;}bool wrote=!data_n||fwrite(data,1,data_n,file)==data_n;int close_status=fclose(file);bool ok=wrote&&close_status==0;free(path);free(data);if(!ok){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"failed writing file");goto raise_error;}break;}
 case BC_FILE_EXISTS:case BC_FILE_SIZE:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;FILE *file=fopen(path,"rb");if(in.op==BC_FILE_EXISTS){r.type=V_BOOL;r.boolean=file!=NULL;if(file)fclose(file);}else{if(!file){free(path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"cannot open file to measure size");goto raise_error;}if(fseek(file,0,SEEK_END)!=0){fclose(file);free(path);goto type_error;}long size=ftell(file);fclose(file);if(size<0){free(path);goto type_error;}r.type=V_NUMBER;r.number=(double)size;}free(path);if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&(in.op==BC_FILE_EXISTS?p->vars[in.destination].declared_type!=DECL_BOOL:p->vars[in.destination].declared_type!=DECL_NUMBER)){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
+case BC_FILE_LIST:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;vm_list *list=(vm_list*)calloc(1,sizeof(*list));if(!list){free(path);goto oom;}list->references=1;bool ok=true;
+#ifdef _WIN32
+size_t pattern_length=strlen(path);char *pattern=(char*)malloc(pattern_length+3);if(!pattern){free(path);r.type=V_LIST;r.list=list;value_free(&r);goto oom;}snprintf(pattern,pattern_length+3,"%s\\*",path);struct _finddata_t entry;intptr_t handle=_findfirst(pattern,&entry);free(pattern);if(handle==-1)ok=false;else{do{if(strcmp(entry.name,".")&&strcmp(entry.name,"..")){if(list->count>=100000||!grow((void**)&list->items,&list->capacity,list->count,sizeof(vm_value))){ok=false;break;}vm_value value={0};value.type=V_STRING;value.length=strlen(entry.name);value.text=slice(entry.name,value.length);if(!value.text){ok=false;break;}list->items[list->count++]=value;}}while(_findnext(handle,&entry)==0);_findclose(handle);}
+#else
+DIR *directory=opendir(path);if(!directory)ok=false;else{struct dirent *entry;while((entry=readdir(directory))!=NULL){if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,"..")){if(list->count>=100000||!grow((void**)&list->items,&list->capacity,list->count,sizeof(vm_value))){ok=false;break;}vm_value value={0};value.type=V_STRING;value.length=strlen(entry->d_name);value.text=slice(entry->d_name,value.length);if(!value.text){ok=false;break;}list->items[list->count++]=value;}}closedir(directory);}
+#endif
+free(path);if(!ok){r.type=V_LIST;r.list=list;value_free(&r);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to list directory");goto raise_error;}r.type=V_LIST;r.list=list;if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_LIST){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
+case BC_FILE_IS_DIRECTORY:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;struct stat info;r.type=V_BOOL;r.boolean=stat(path,&info)==0&&((info.st_mode&S_IFMT)==S_IFDIR);free(path);if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_BOOL){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
+case BC_FILE_MKDIR:case BC_FILE_RMDIR:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;
+#ifdef _WIN32
+int result=in.op==BC_FILE_MKDIR?_mkdir(path):_rmdir(path);
+#else
+int result=in.op==BC_FILE_MKDIR?mkdir(path,0777):rmdir(path);
+#endif
+free(path);if(result!=0){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,in.op==BC_FILE_MKDIR?"unable to create directory":"unable to remove directory");goto raise_error;}break;}
 case BC_FILE_DELETE:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;bool ok=remove(path)==0;free(path);if(!ok){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to delete file");goto raise_error;}break;}
 case BC_FILE_COPY:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];size_t n=0;char *source=value_text(a,&n),*destination=value_text(b,&n);value_free(&a);value_free(&b);if(!source||!destination){free(source);free(destination);goto oom;}FILE *input=fopen(source,"rb"),*output=input?fopen(destination,"wb"):NULL;if(!input||!output){if(input)fclose(input);if(output)fclose(output);free(source);free(destination);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to open source or destination for file copy");goto raise_error;}char buffer[65536];bool ok=true;size_t count;while((count=fread(buffer,1,sizeof(buffer),input))>0)if(fwrite(buffer,1,count,output)!=count){ok=false;break;}if(ferror(input))ok=false;if(fclose(input)!=0)ok=false;if(fclose(output)!=0)ok=false;free(source);free(destination);if(!ok){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"file copy failed");goto raise_error;}break;}
 case BC_FILE_MOVE:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];size_t n=0;char *source=value_text(a,&n),*destination=value_text(b,&n);value_free(&a);value_free(&b);if(!source||!destination){free(source);free(destination);goto oom;}bool ok=rename(source,destination)==0;free(source);free(destination);if(!ok){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"file move failed");goto raise_error;}break;}
