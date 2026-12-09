@@ -41,6 +41,19 @@ This is the portable C11 implementation being developed alongside the existing C
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
 
+### Built-in compression module
+
+The add (compression) module provides a text-safe run-length encoding format.
+
+~~~trg
+add (compression)
+compress encode "aaabbbcccc" packed
+compress decode packed restored
+say packed / restored
+~~~
+
+Each run is encoded as a decimal count, a colon, and a two-digit hexadecimal byte, with commas between runs. Decoding is limited to 16 MiB per result.
+
 ### Built-in AI module
 
 The add (ai) module is available without a host plugin in the C VM. It provides CPU dense neural networks with sigmoid activation and binary backpropagation training.
