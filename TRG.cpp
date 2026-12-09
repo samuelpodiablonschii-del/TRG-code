@@ -971,6 +971,33 @@ trg::ui::WidgetTree buildSharedUiTree() {
                 const auto found = geometry.find(name);
                 if (found != geometry.end()) tree.upsert(found->second);
             }
+            // Keep the established platform renderers and hit testing on the
+            // same computed geometry snapshot.
+            for (UiBlock& item : uiBlocks) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiSprite& item : uiSprites) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiText& item : uiTexts) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) { item.x=found->second.x; item.y=found->second.y; }
+            }
+            for (UiButton& item : uiButtons) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
         }
     }
     return tree;
