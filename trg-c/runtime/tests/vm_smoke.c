@@ -20,6 +20,10 @@ int main(void){
  const char src[]="var n = 2\nloop n < 5 (\n say n\n n = n + 1\n)\nif n = 4 (\n say \"bad\"\n) else if n = 5 (\n say \"done\"\n) else (\n say \"fallback\"\n)\nword name = \"Sam\"\nsay \"name:\" / name\nask \"Input name:\" answer\nsay answer\nsay (2 + 3 * 4)\n";
  FILE *csv=fopen("trg-c-data-smoke.csv","wb");assert(csv);fputs("name,score,grade\nAda,90,A\nBen,75,B\nCy,80,A\nDee,95,A\n",csv);fclose(csv);
  csv=fopen("trg-c-departments-smoke.csv","wb");assert(csv);fputs("grade,room\nA,101\nB,202\nC,303\n",csv);fclose(csv);
+ const char binary_commands[]="add (binary)\nbinary to_bin 42 bits\nbinary from_bin 101010 number_again\nbinary to_hex \"TRG\" hex_text\nbinary from_hex \"545247\" decoded_text\nbinary base64_encode \"Hello TRG\" encoded\nbinary base64_decode encoded decoded_b64\nbit and 12 10 and_result\nbit xor 12 10 xor_result\nbit shift_left 3 2 shifted\nbit not 0 inverted\nchecksum crc32 \"123456789\" crc\nsay bits / number_again / hex_text / decoded_text / encoded / decoded_b64 / and_result / xor_result / shifted / inverted / crc\n";
+ p=compile(binary_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"101010 42 545247 TRG SGVsbG8gVFJH Hello TRG 8 6 12 4294967295 3421780262")==0);trg_vm_program_destroy(p);
+ const char binary_requires_import[]="bit and 12 10 result\n";
+ p=compile(binary_requires_import);assert(p);assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"binary/bit/checksum")!=NULL);trg_vm_program_destroy(p);
  const char compression_commands[]="add (compression)\ncompress encode \"aaabbbcccc\" packed\ncompress decode packed restored\nsay packed / restored\n";
  p=compile(compression_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3:61,3:62,4:63 aaabbbcccc")==0);trg_vm_program_destroy(p);
  const char compression_requires_import[]="compress encode \"aaa\" packed\n";
