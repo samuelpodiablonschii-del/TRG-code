@@ -1106,3 +1106,19 @@ Enable use batch to launch native programs without writing .bat syntax or echo c
 The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` and Linux Studio editor assets, and uses function/data section garbage collection so unreachable IDE-only code is discarded from the interpreter executable and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
 
 Every button must have a stable name and a visible label. Direct declarations use `button name NAME label LABEL ...`; style-backed declarations use `button style NAME`, which takes the label from the style and derives the button name from the style name. Buttons use the purple default fill and white text unless overridden. Reusable styles use `style my-style ( ... )`; the older `style name my-style` spelling remains accepted.
+
+
+### Declarative UI layouts
+
+TRG supports shared horizontal, vertical, grid, and absolute layout declarations. Give a named container a layout, then attach child UI objects with `parent`:
+
+```trg
+add (ui)
+block name panel x 5 y 5 w 90 h 90 color "#21152F"
+layout panel mode vertical gap 2 padding 4 align stretch
+button name first label "First action" parent panel w 80 h 12 (
+    say "First action selected."
+)
+```
+
+The same computed geometry feeds the native render data and shared hit testing. See `examples/ui-layout.trg` and the “Shared C++ UI layout engine” section in `manual.txt`. Run `tests/run-ui-contract.bat` (Windows) or `tests/run-ui-contract.sh` (Linux) to run the C++ UI contract and layout regression tests.
