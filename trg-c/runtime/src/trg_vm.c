@@ -14,15 +14,17 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; } vm_ins;
-typedef struct vm_var { char *name; int declared_type; } vm_var;
+typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
+typedef struct vm_function { char *name; size_t entry; int *parameters; size_t parameter_count, parameter_capacity; int *locals; size_t local_count, local_capacity; } vm_function;
 typedef struct vm_const { char *text; size_t length; } vm_const;
 struct trg_vm_program {
     vm_ins *code; size_t code_count, code_capacity;
     vm_var *vars; size_t var_count, var_capacity;
     vm_const *strings; size_t string_count, string_capacity;
+    vm_function *functions; size_t function_count, function_capacity;
 };
 typedef struct compiler {
     const char *source; size_t source_length; const char *source_name;
@@ -31,6 +33,7 @@ typedef struct compiler {
     size_t loop_start[128], loop_breaks[128][256], loop_break_count[128], loop_depth;
     bool say_mode;
     size_t repeat_serial;
+    int current_function;
 } compiler;
 
 typedef struct vm_value { int type; double number; char *text; size_t length; int boolean; } vm_value;
@@ -45,8 +48,25 @@ static bool fail(compiler *c,const char *message){const trg_token *t=cur(c);trg_
 static char *slice(const char *s,size_t n){char *p=(char*)malloc(n+1);if(!p)return NULL;memcpy(p,s,n);p[n]=0;return p;}
 static bool grow(void **p,size_t *cap,size_t count,size_t item){if(count<*cap)return true;size_t n=*cap?*cap*2:16;if(n<=count)n=count+1;if(n>SIZE_MAX/item)return false;void *q=realloc(*p,n*item);if(!q)return false;*p=q;*cap=n;return true;}
 static bool emit(compiler *c,vm_op op,int a,double number,size_t *index){trg_vm_program *p=c->out;if(!grow((void**)&p->code,&p->code_capacity,p->code_count,sizeof(*p->code)))return fail(c,"out of memory generating TRG bytecode");if(index)*index=p->code_count;p->code[p->code_count++]=(vm_ins){op,a,number,cur(c)?cur(c)->line:1};return true;}
-static int find_var(compiler *c,const char *name,size_t n){trg_vm_program *p=c->out;for(size_t i=0;i<p->var_count;i++)if(strlen(p->vars[i].name)==n&&!memcmp(p->vars[i].name,name,n))return (int)i;return -1;}
-static int declare_var(compiler *c,const char *name,size_t n,int type){trg_vm_program *p=c->out;if(find_var(c,name,n)>=0)return -1;if(p->var_count>=VM_MAX_VARS||!grow((void**)&p->vars,&p->var_capacity,p->var_count,sizeof(*p->vars)))return -1;char *copy=slice(name,n);if(!copy)return -1;p->vars[p->var_count]=(vm_var){copy,type};return (int)p->var_count++;}
+static int find_var(compiler *c,const char *name,size_t n){
+    trg_vm_program *p=c->out;
+    if(c->current_function>=0){
+        vm_function *f=&p->functions[c->current_function];
+        for(size_t i=0;i<f->local_count;i++){int id=f->locals[i];if(strlen(p->vars[id].name)==n&&!memcmp(p->vars[id].name,name,n))return id;}
+        for(size_t i=0;i<p->var_count;i++)if(p->vars[i].owner_function<0&&strlen(p->vars[i].name)==n&&!memcmp(p->vars[i].name,name,n))return (int)i;
+        return -1;
+    }
+    for(size_t i=0;i<p->var_count;i++)if(p->vars[i].owner_function<0&&strlen(p->vars[i].name)==n&&!memcmp(p->vars[i].name,name,n))return (int)i;
+    return -1;
+}
+static int declare_var(compiler *c,const char *name,size_t n,int type){
+    trg_vm_program *p=c->out;if(find_var(c,name,n)>=0)return -1;
+    if(p->var_count>=VM_MAX_VARS||!grow((void**)&p->vars,&p->var_capacity,p->var_count,sizeof(*p->vars)))return -1;
+    char *copy=slice(name,n);if(!copy)return -1;
+    int id=(int)p->var_count;p->vars[p->var_count++]=(vm_var){copy,type,c->current_function};
+    if(c->current_function>=0){vm_function *f=&p->functions[c->current_function];if(!grow((void**)&f->locals,&f->local_capacity,f->local_count,sizeof(*f->locals)))return -1;f->locals[f->local_count++]=id;}
+    return id;
+}
 static int add_string(compiler *c,const char *s,size_t n){trg_vm_program *p=c->out;if(p->string_count>=VM_MAX_CONSTS||!grow((void**)&p->strings,&p->string_capacity,p->string_count,sizeof(*p->strings)))return -1;char *copy=slice(s,n);if(!copy)return -1;p->strings[p->string_count]=(vm_const){copy,n};return (int)p->string_count++;}
 static bool expect(compiler *c,trg_token_kind k,const char *message){if(match(c,k))return true;return fail(c,message);}
 static int precedence(trg_token_kind k){switch(k){case TRG_TOKEN_OR:return 1;case TRG_TOKEN_AND:return 2;case TRG_TOKEN_EQUAL_EQUAL:case TRG_TOKEN_BANG_EQUAL:case TRG_TOKEN_EQUAL:return 3;case TRG_TOKEN_LESS:case TRG_TOKEN_LESS_EQUAL:case TRG_TOKEN_GREATER:case TRG_TOKEN_GREATER_EQUAL:return 4;case TRG_TOKEN_PLUS:case TRG_TOKEN_MINUS:return 5;case TRG_TOKEN_STAR:case TRG_TOKEN_SLASH:case TRG_TOKEN_PERCENT:return 6;case TRG_TOKEN_CARET:return 7;default:return 0;}}
