@@ -42,11 +42,13 @@ typedef struct compiler {
 typedef struct vm_value vm_value;
 typedef struct vm_list { vm_value *items; size_t count, capacity, references; } vm_list;
 typedef struct vm_dict vm_dict;
-struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; vm_dict *dict; };
+typedef struct vm_dataframe vm_dataframe;
+struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; vm_dict *dict; vm_dataframe *dataframe; };
 typedef struct vm_dict_entry { char *key; vm_value value; } vm_dict_entry;
 struct vm_dict { vm_dict_entry *entries; size_t count, capacity, references; };
-enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST, V_DICT, V_SET };
-enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST, DECL_COLOR, DECL_DICT, DECL_SET };
+struct vm_dataframe { char **columns; size_t column_count; char ***rows; size_t row_count, row_capacity, references; };
+enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST, V_DICT, V_SET, V_DATAFRAME };
+enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST, DECL_COLOR, DECL_DICT, DECL_SET, DECL_DATAFRAME };
 
 static const trg_token *cur(compiler *c){ return c->at<c->token_count?&c->tokens[c->at]:NULL; }
 static bool match(compiler *c,trg_token_kind k){ if(cur(c)&&cur(c)->kind==k){c->at++;return true;}return false; }
@@ -666,7 +668,7 @@ bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg
     while(cur(&c)&&cur(&c)->kind!=TRG_TOKEN_EOF){size_t before=c.at;if(!statement(&c)){free(tokens);trg_vm_program_destroy(p);return false;}if(c.at==before){free(tokens);trg_vm_program_destroy(p);return false;}skip_nl(&c);}if(!emit(&c,BC_HALT,0,0,NULL)){free(tokens);trg_vm_program_destroy(p);return false;}free(tokens);*out=p;return true;}
 void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}for(size_t i=0;i<p->alias_count;i++)free(p->aliases[i].name);free(p->aliases);free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
 size_t trg_vm_instruction_count(const trg_vm_program *p){return p?p->code_count:0;}
-static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0&&strcmp(v.text?v.text:"","false")!=0&&strcmp(v.text?v.text:"","0")!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;if(v.type==V_DICT||v.type==V_SET)return v.dict&&v.dict->count!=0;return false;}
+static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0&&strcmp(v.text?v.text:"","false")!=0&&strcmp(v.text?v.text:"","0")!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;if(v.type==V_DICT||v.type==V_SET)return v.dict&&v.dict->count!=0;if(v.type==V_DATAFRAME)return v.dataframe&&v.dataframe->row_count!=0;return false;}
 static void value_free(vm_value *v){
     if(v->type==V_STRING)free(v->text);
     else if(v->type==V_LIST&&v->list&&--v->list->references==0){
@@ -675,6 +677,10 @@ static void value_free(vm_value *v){
     }else if((v->type==V_DICT||v->type==V_SET)&&v->dict&&--v->dict->references==0){
         for(size_t i=0;i<v->dict->count;i++){free(v->dict->entries[i].key);value_free(&v->dict->entries[i].value);}
         free(v->dict->entries);free(v->dict);
+    }else if(v->type==V_DATAFRAME&&v->dataframe&&--v->dataframe->references==0){
+        for(size_t i=0;i<v->dataframe->column_count;i++)free(v->dataframe->columns[i]);
+        for(size_t i=0;i<v->dataframe->row_count;i++){for(size_t j=0;j<v->dataframe->column_count;j++)free(v->dataframe->rows[i][j]);free(v->dataframe->rows[i]);}
+        free(v->dataframe->columns);free(v->dataframe->rows);free(v->dataframe);
     }
     memset(v,0,sizeof(*v));
 }
@@ -683,6 +689,7 @@ static bool value_copy(vm_value *out,const vm_value *in){
     if(in->type==V_STRING){out->text=slice(in->text?in->text:"",in->length);if(!out->text){memset(out,0,sizeof(*out));return false;}}
     else if(in->type==V_LIST&&in->list)in->list->references++;
     else if((in->type==V_DICT||in->type==V_SET)&&in->dict)in->dict->references++;
+    else if(in->type==V_DATAFRAME&&in->dataframe)in->dataframe->references++;
     return true;
 }
 typedef struct vm_frame {size_t return_pc;int function_index;int destination;vm_value *saved_locals;size_t call_line;} vm_frame;
@@ -702,6 +709,7 @@ static char *value_text(vm_value v,size_t *n){
     }
     if(v.type==V_DICT){*n=12;return slice("[dictionary]",12);}
     if(v.type==V_SET){*n=5;return slice("[set]",5);}
+    if(v.type==V_DATAFRAME){*n=10;return slice("[dataframe]",10);}
     *n=3;return slice("nil",3);
 }
 static bool append_text(char **buffer,size_t *length,size_t *capacity,const char *text,size_t count){
@@ -753,6 +761,7 @@ static bool value_equal(vm_value a,vm_value b){
     if(a.type==V_NIL)return true;
     if(a.type==V_LIST)return a.list==b.list;
     if(a.type==V_DICT||a.type==V_SET)return a.dict==b.dict;
+    if(a.type==V_DATAFRAME)return a.dataframe==b.dataframe;
     return false;
 }
 static int value_compare(vm_value a,vm_value b){
@@ -788,7 +797,7 @@ case BC_LOAD_ERROR_COUNT:r.type=V_NUMBER;r.number=(double)runtime_error_count;if
 case BC_ASSERT:{if(!sp)goto stack_error;a=stack[--sp];bool ok=truth(a);value_free(&a);if(!ok)goto assertion_error;break;}
 case BC_ASSERT_EQUAL:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];bool equal=value_equal(a,b);value_free(&a);value_free(&b);if(!equal)goto assertion_error;break;}
 case BC_THROW:{if(!sp)goto stack_error;a=stack[--sp];size_t message_length=0;char *message=value_text(a,&message_length);value_free(&a);if(!message)goto oom;trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,message);free(message);goto raise_error;}
-case BC_TYPE_OF:{if(!sp)goto stack_error;a=stack[--sp];const char *name=in.a==DECL_NUMBER?"number":in.a==DECL_WORD?"word":in.a==DECL_BOOL?"toggle":in.a==DECL_LIST?"list":in.a==DECL_COLOR?"color":in.a==DECL_DICT?"dictionary":in.a==DECL_SET?"set":a.type==V_NUMBER?"number":a.type==V_STRING?"word":a.type==V_BOOL?"toggle":a.type==V_LIST?"list":a.type==V_DICT?"dictionary":a.type==V_SET?"set":"nil";r.type=V_STRING;r.length=strlen(name);r.text=slice(name,r.length);value_free(&a);if(!r.text)goto oom;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
+case BC_TYPE_OF:{if(!sp)goto stack_error;a=stack[--sp];const char *name=in.a==DECL_NUMBER?"number":in.a==DECL_WORD?"word":in.a==DECL_BOOL?"toggle":in.a==DECL_LIST?"list":in.a==DECL_COLOR?"color":in.a==DECL_DICT?"dictionary":in.a==DECL_SET?"set":in.a==DECL_DATAFRAME?"dataframe":a.type==V_NUMBER?"number":a.type==V_STRING?"word":a.type==V_BOOL?"toggle":a.type==V_LIST?"list":a.type==V_DICT?"dictionary":a.type==V_SET?"set":a.type==V_DATAFRAME?"dataframe":"nil";r.type=V_STRING;r.length=strlen(name);r.text=slice(name,r.length);value_free(&a);if(!r.text)goto oom;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
 case BC_FORMAT_NUMBER:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];if(a.type!=V_NUMBER||!numeric(b,&x)||x<0||x>15||floor(x)!=x){value_free(&a);value_free(&b);goto type_error;}char formatted[128];int count=snprintf(formatted,sizeof(formatted),"%.*f",(int)x,a.number);value_free(&a);value_free(&b);if(count<0||(size_t)count>=sizeof(formatted))goto oom;r.type=V_STRING;r.length=(size_t)count;r.text=slice(formatted,r.length);if(!r.text)goto oom;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
 case BC_STARTS_WITH:case BC_ENDS_WITH:case BC_COUNT_TEXT:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];if(a.type!=V_STRING||b.type!=V_STRING){value_free(&a);value_free(&b);goto type_error;}if(in.op==BC_STARTS_WITH){r.type=V_BOOL;r.boolean=b.length<=a.length&&memcmp(a.text,b.text,b.length)==0;}else if(in.op==BC_ENDS_WITH){r.type=V_BOOL;r.boolean=b.length<=a.length&&memcmp(a.text+a.length-b.length,b.text,b.length)==0;}else{size_t count=0;if(b.length){char *scan=a.text,*hit;while((hit=strstr(scan,b.text))!=NULL){count++;scan=hit+b.length;}}r.type=V_NUMBER;r.number=(double)count;}value_free(&a);value_free(&b);if(!push(stack,&sp,r))goto stack_error;break;}
 case BC_SPLIT:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];if(a.type!=V_STRING||b.type!=V_STRING||b.length==0){value_free(&a);value_free(&b);goto type_error;}size_t count=1;char *scan=a.text,*hit;while((hit=strstr(scan,b.text))!=NULL){count++;scan=hit+b.length;}vm_list *list=(vm_list*)calloc(1,sizeof(vm_list));if(!list){value_free(&a);value_free(&b);goto oom;}list->items=(vm_value*)calloc(count,sizeof(vm_value));if(!list->items){free(list);value_free(&a);value_free(&b);goto oom;}list->references=1;list->capacity=count;scan=a.text;size_t index=0;while((hit=strstr(scan,b.text))!=NULL){size_t part=(size_t)(hit-scan);list->items[index].type=V_STRING;list->items[index].length=part;list->items[index].text=slice(scan,part);if(!list->items[index].text){for(size_t j=0;j<=index;j++)value_free(&list->items[j]);free(list->items);free(list);value_free(&a);value_free(&b);goto oom;}index++;scan=hit+b.length;}size_t tail=strlen(scan);list->items[index].type=V_STRING;list->items[index].length=tail;list->items[index].text=slice(scan,tail);if(!list->items[index].text){for(size_t j=0;j<=index;j++)value_free(&list->items[j]);free(list->items);free(list);value_free(&a);value_free(&b);goto oom;}list->count=count;int dest=in.destination;if(dest<0||(size_t)dest>=p->var_count){for(size_t j=0;j<list->count;j++)value_free(&list->items[j]);free(list->items);free(list);value_free(&a);value_free(&b);goto stack_error;}if(p->vars[dest].declared_type!=DECL_DYNAMIC&&p->vars[dest].declared_type!=DECL_LIST){for(size_t j=0;j<list->count;j++)value_free(&list->items[j]);free(list->items);free(list);value_free(&a);value_free(&b);goto type_error;}value_free(&vars[dest]);vars[dest].type=V_LIST;vars[dest].list=list;value_free(&a);value_free(&b);break;}
