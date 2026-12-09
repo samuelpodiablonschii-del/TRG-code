@@ -754,7 +754,13 @@ bool trg_vm_program_read(const char *path,trg_vm_program **out,trg_diagnostic *d
     for(size_t i=0;ok&&i<alias_count;i++){uint32_t fn=0;ok=vm_read_string(file,&p->aliases[i].name,NULL)&&vm_read_u32(file,&fn)&&fn<function_count;p->aliases[i].function_index=(int)fn;}
     for(size_t i=0;ok&&i<code_count;i++){uint32_t op=0,a=0,destination=0;uint64_t bits=0,line=0;ok=vm_read_u32(file,&op)&&op<=(uint32_t)BC_HALT&&vm_read_u32(file,&a)&&vm_read_u64(file,&bits)&&vm_read_u64(file,&line)&&vm_read_u32(file,&destination);if(!ok)break;p->code[i]=(vm_ins){(vm_op)op,(int32_t)a,0,(size_t)line,(int32_t)destination};memcpy(&p->code[i].number,&bits,sizeof(bits));}
     if(ok&&fgetc(file)!=EOF)ok=false;fclose(file);
-    if(ok){for(size_t i=0;i<code_count;i++){vm_ins in=p->code[i];if((in.op==BC_PUSH_STR||in.op==BC_IMPORT||in.op==BC_HOST_COMMAND)&&(in.a<0||(size_t)in.a>=string_count))ok=false;if((in.op==BC_LOAD||in.op==BC_STORE)&&(in.a<0||(size_t)in.a>=var_count))ok=false;if(in.op==BC_CALL&&(in.a<0||(size_t)in.a>=function_count))ok=false;if((in.op==BC_JUMP||in.op==BC_JUMP_FALSE||in.op==BC_JUMP_FALSE_KEEP||in.op==BC_JUMP_TRUE_KEEP)&&(in.a<0||(size_t)in.a>code_count))ok=false;if(in.destination>=0&&(size_t)in.destination>=var_count)ok=false;}}
+    if(ok){for(size_t i=0;i<code_count;i++){vm_ins in=p->code[i];if((in.op==BC_PUSH_STR||in.op==BC_IMPORT||in.op==BC_HOST_COMMAND)&&(in.a<0||(size_t)in.a>=string_count))ok=false;if((in.op==BC_LOAD||in.op==BC_STORE)&&(in.a<0||(size_t)in.a>=var_count))ok=false;if(in.op==BC_CALL&&(in.a<0||(size_t)in.a>=function_count||(in.destination>=0&&(size_t)in.destination>=var_count)||(in.destination<-2)))ok=false;
+        if((in.op==BC_JUMP||in.op==BC_JUMP_FALSE||in.op==BC_JUMP_FALSE_KEEP||in.op==BC_JUMP_TRUE_KEEP)&&(in.a<0||(size_t)in.a>code_count))ok=false;
+        if(in.op==BC_TRY_BEGIN&&(in.a<0||(size_t)in.a>code_count||!isfinite(in.number)||in.number<0||in.number>(double)code_count||floor(in.number)!=in.number||in.destination<0||(size_t)in.destination>=var_count))ok=false;
+        if((in.op==BC_ASK)&&(in.a<0||(size_t)in.a>=var_count||in.number<0||in.number>=(double)string_count||floor(in.number)!=in.number))ok=false;
+        if((in.op==BC_DATA_LOAD)&&(in.destination<0||(size_t)in.destination>=var_count))ok=false;
+        if((in.op==BC_LIST_GET||in.op==BC_LIST_POP||in.op==BC_LIST_POP_FRONT||in.op==BC_SPLIT||in.op==BC_DICT_GET||in.op==BC_DICT_HAS||in.op==BC_DATA_FILTER)&&(in.destination<0||(size_t)in.destination>=var_count))ok=false;
+        if(in.destination>=0&&(size_t)in.destination>=var_count)ok=false;}}
     if(!ok){trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,path,1,1,"corrupt or incompatible TRG-C bytecode file");return false;}*out=p;return true;
 }
 
