@@ -30,6 +30,7 @@ typedef struct compiler {
     trg_vm_program *out; trg_diagnostic *diag;
     size_t loop_start[128], loop_breaks[128][256], loop_break_count[128], loop_depth;
     bool say_mode;
+    size_t repeat_serial;
 } compiler;
 
 typedef struct vm_value { int type; double number; char *text; size_t length; int boolean; } vm_value;
@@ -107,7 +108,54 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         return true;
     }
     if(isword(c,"if")){c->at++;if(!expression(c,1))return false;size_t jf;if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after if condition")||!block(c))return false;size_t endjump;if(!emit(c,BC_JUMP,0,0,&endjump))return false;c->out->code[jf].a=(int)c->out->code_count;skip_nl(c);if(isword(c,"else")){c->at++;skip_nl(c);if(isword(c,"if")){if(!statement(c))return false;}else if(expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after else")&&block(c)){}else return false;}c->out->code[endjump].a=(int)c->out->code_count;return true;}
-    if(isword(c,"loop")){c->at++;size_t start=c->out->code_count;if(!expression(c,1))return false;size_t jf;if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after loop condition"))return false;if(c->loop_depth>=128)return fail(c,"loop nesting limit exceeded");size_t depth=c->loop_depth++;c->loop_start[depth]=start;c->loop_break_count[depth]=0;if(!block(c)){c->loop_depth--;return false;}if(!emit(c,BC_JUMP,(int)start,0,NULL)){c->loop_depth--;return false;}c->out->code[jf].a=(int)c->out->code_count;for(size_t i=0;i<c->loop_break_count[depth];i++)c->out->code[c->loop_breaks[depth][i]].a=(int)c->out->code_count;c->loop_depth--;return true;}
+    if(isword(c,"loop")||isword(c,"while")){
+        bool while_loop=isword(c,"while");
+        c->at++;
+        size_t start=c->out->code_count;
+        if(!expression(c,1))return false;
+        size_t jf;
+        if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||
+           !expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after loop condition"))return false;
+        if(c->loop_depth>=128)return fail(c,"loop nesting limit exceeded");
+        size_t depth=c->loop_depth++;
+        c->loop_start[depth]=start;c->loop_break_count[depth]=0;
+        if(!block(c)){c->loop_depth--;return false;}
+        if(!emit(c,BC_JUMP,(int)start,0,NULL)){c->loop_depth--;return false;}
+        c->out->code[jf].a=(int)c->out->code_count;
+        for(size_t i=0;i<c->loop_break_count[depth];i++)
+            c->out->code[c->loop_breaks[depth][i]].a=(int)c->out->code_count;
+        c->loop_depth--;
+        (void)while_loop;
+        return true;
+    }
+    if(isword(c,"repeat")){
+        c->at++;
+        char hidden[64];
+        int written=snprintf(hidden,sizeof(hidden),"__trg_repeat_%zu",c->repeat_serial++);
+        if(written<0||(size_t)written>=sizeof(hidden))return fail(c,"repeat counter name overflow");
+        int counter=declare_var(c,hidden,(size_t)written,DECL_NUMBER);
+        if(counter<0)return fail(c,"unable to allocate repeat counter");
+        if(!expression(c,1)||!emit(c,BC_STORE,counter,0,NULL))
+            return fail(c,"unable to compile repeat count");
+        size_t start=c->out->code_count;
+        if(!emit(c,BC_LOAD,counter,0,NULL)||!emit(c,BC_PUSH_NUM,0,1,NULL)||
+           !emit(c,BC_SUB,0,0,NULL)||!emit(c,BC_STORE,counter,0,NULL)||
+           !emit(c,BC_LOAD,counter,0,NULL)||!emit(c,BC_PUSH_NUM,0,0,NULL)||
+           !emit(c,BC_GT,0,0,NULL))return false;
+        size_t jf;
+        if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||
+           !expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after repeat count"))return false;
+        if(c->loop_depth>=128)return fail(c,"loop nesting limit exceeded");
+        size_t depth=c->loop_depth++;
+        c->loop_start[depth]=start;c->loop_break_count[depth]=0;
+        if(!block(c)){c->loop_depth--;return false;}
+        if(!emit(c,BC_JUMP,(int)start,0,NULL)){c->loop_depth--;return false;}
+        c->out->code[jf].a=(int)c->out->code_count;
+        for(size_t i=0;i<c->loop_break_count[depth];i++)
+            c->out->code[c->loop_breaks[depth][i]].a=(int)c->out->code_count;
+        c->loop_depth--;
+        return true;
+    }
     if(isword(c,"stop")||isword(c,"exit")){c->at++;return emit(c,BC_HALT,0,0,NULL);}
     if(isword(c,"set")){c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"set requires a declared variable name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"set target must be declared first");match(c,TRG_TOKEN_EQUAL);if(!expression(c,1)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"increase")||isword(c,"decrease")){bool increase=isword(c,"increase");c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"increase/decrease requires a numeric variable");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"increase/decrease target must be declared first");if(!emit(c,BC_LOAD,id,0,NULL))return false;if(!cur(c)||cur(c)->kind==TRG_TOKEN_NEWLINE||cur(c)->kind==TRG_TOKEN_EOF||cur(c)->kind==TRG_TOKEN_RIGHT_PAREN){if(!emit(c,BC_PUSH_NUM,0,1,NULL))return false;}else if(!expression(c,1))return false;if(!emit(c,increase?BC_ADD:BC_SUB,0,0,NULL)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
