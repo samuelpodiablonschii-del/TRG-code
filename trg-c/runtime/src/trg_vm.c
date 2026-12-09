@@ -825,8 +825,8 @@ static int value_compare(vm_value a,vm_value b){
 }
 static void dataframe_destroy(vm_dataframe *table){
     if(!table)return;
-    for(size_t i=0;i<table->column_count;i++)free(table->columns[i]);
-    for(size_t i=0;i<table->row_count;i++){for(size_t j=0;j<table->column_count;j++)free(table->rows[i][j]);free(table->rows[i]);}
+    if(table->columns)for(size_t i=0;i<table->column_count;i++)free(table->columns[i]);
+    if(table->rows)for(size_t i=0;i<table->row_count;i++){if(table->rows[i])for(size_t j=0;j<table->column_count;j++)free(table->rows[i][j]);free(table->rows[i]);}
     free(table->columns);free(table->rows);free(table);
 }
 static bool csv_parse_line(const char *line,size_t length,char ***out,size_t *count){
@@ -865,9 +865,10 @@ static bool dataframe_load_csv(const char *path,vm_dataframe **out,char *error,s
     if(!fgets(line,sizeof(line),file)){fclose(file);dataframe_destroy(table);snprintf(error,error_capacity,"CSV file is empty: %s",path);return false;}
     char **headers=NULL;size_t header_count=0;size_t line_length=strlen(line);
     if(line_length==sizeof(line)-1&&line[line_length-1]!='\n'&&!feof(file)){fclose(file);dataframe_destroy(table);snprintf(error,error_capacity,"CSV header exceeds line limit");return false;}
-    if(!csv_parse_line(line,line_length,&headers,&header_count)||header_count==0||header_count>10000){
+    if(!csv_parse_line(line,line_length,&headers,&header_count)){
         fclose(file);dataframe_destroy(table);snprintf(error,error_capacity,"invalid CSV header");return false;
     }
+    if(header_count==0||header_count>10000){for(size_t i=0;i<header_count;i++)free(headers[i]);free(headers);fclose(file);dataframe_destroy(table);snprintf(error,error_capacity,"invalid CSV header");return false;}
     table->columns=headers;table->column_count=header_count;
     if(header_count&&strlen(headers[0])>=3&&(unsigned char)headers[0][0]==0xEF&&(unsigned char)headers[0][1]==0xBB&&(unsigned char)headers[0][2]==0xBF)
         memmove(headers[0],headers[0]+3,strlen(headers[0]+3)+1);
