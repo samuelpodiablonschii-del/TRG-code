@@ -29,6 +29,8 @@ int main(void){
  p=compile(repeat_bounds);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char try_continue[]="num index = 0\nloop index < 2 (\n try (\n  increase index\n  continue\n )\n catch failure (\n  say failure\n )\n)\nsay error_count\n";
+ p=compile(try_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0")==0);trg_vm_program_destroy(p);
  const char exceptions[]="try (\n throw \"boom\"\n)\ncatch failure (\n num observed = error_count\n say failure / observed\n)\n";
  p=compile(exceptions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"boom 1")==0);trg_vm_program_destroy(p);
  const char caught_division[]="try (\n num bad = 1 / 0\n)\ncatch problem (\n say problem\n)\n";
