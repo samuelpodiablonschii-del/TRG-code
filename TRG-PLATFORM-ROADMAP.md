@@ -187,7 +187,8 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 - Central validation for required names/labels, finite geometry, valid size constraints, opacity, and numeric ranges.
 - A `WidgetTree` with stable name-based lookup, update-in-place, and removal.
 - A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
-- A C++ regression test in `tests/ui_contract.cpp`, with a Windows runner at `tests/run-ui-contract.bat`.
+- An `EventDispatcher` that rejects missing, hidden, disabled, or event-incompatible targets; validates option-backed selections; records previous values; and only commits value changes after queue acceptance.
+- A C++ regression test in `tests/ui_contract.cpp`, with Windows and POSIX runners at `tests/run-ui-contract.bat` and `tests/run-ui-contract.sh`.
 
 The shared contract is now included by the legacy C++ interpreter through `TRG-UI.h`. A compatibility adapter builds a validated widget snapshot from the existing blocks, pixel buffers, sprites, text, and buttons; the legacy vectors remain authoritative so existing script syntax and command execution are preserved.
 
@@ -198,11 +199,12 @@ Integration completed in this milestone:
 - Android JNI serializes the shared widget records, focus order, and button draw order; accepts validated focus changes; and retains the current button index interface for script-body execution.
 - Android touch hit testing consumes the shared button draw order; Android previews support Tab / Shift+Tab focus traversal and Enter / Space activation with a visible focus outline.
 - Mouse activation updates the focused widget name across platforms.
+- Button click events pass through the shared dispatcher on Windows, Linux, and Android before the button body executes. The handler receives `ui_event_widget`, `ui_event_type`, `ui_event_value`, `ui_event_previous_value`, `ui_event_key`, and `ui_event_sequence` TRG variables.
 - `code.txt` has been synchronized with the updated `TRG.cpp`.
 
 The shared contract provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), focus ordering, and wraparound focus traversal. Regression cases cover overlap, disabled-widget hit testing, draw order, validation, event-queue capacity/sequence ordering, and forward/backward focus traversal.
 
-Remaining integration is explicit: native renderers still draw their existing widget categories rather than rendering all 79 catalogue types from a single generic tree; the legacy UI vectors remain the runtime source of truth; and non-button controls do not yet dispatch shared value-change, submit, selection, or accessibility events. An isolated C++17 smoke build reproducing the shared contract regression cases passed with `-Wall -Wextra -Werror -pedantic`. The repository's Windows `.bat` runner, Android Gradle/NDK build, and full Windows/Linux application builds have not been executed in this environment, so native platform compilation remains unverified.
+Remaining integration is explicit: native renderers still draw their existing widget categories rather than rendering all 79 catalogue types from a single generic tree; the legacy UI vectors remain the runtime source of truth; and value-change, submit, selection, open/close, drag, and accessibility events are supported by the shared dispatcher contract but are not yet wired to native control implementations. An isolated C++17 smoke build reproducing the shared contract regression cases passed with `-Wall -Wextra -Werror -pedantic`. The repository's Windows `.bat` runner, Android Gradle/NDK build, and full Windows/Linux application builds have not been executed in this environment, so native platform compilation remains unverified.
 
 ### Cross-platform implementation stages
 
