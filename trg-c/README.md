@@ -1,21 +1,47 @@
 # TRG-C migration
 
-This directory contains the new C implementation built alongside the existing runtime during migration.
+This is the portable C11 implementation being developed alongside the existing C++ runtime. The C implementation is not yet a production replacement. The existing interpreter and TRGVM remain the compatibility references until C feature parity and regression testing are demonstrated.
 
-## Phase 2: runtime foundation
+## Current C implementation
 
-The C11 foundation currently provides:
-
+### Runtime foundation
 - Pluggable allocation callbacks and checked size arithmetic.
-- A resettable, alignment-aware arena allocator with overflow checks.
-- Owned, length-aware byte strings with allocator-aware growth.
-- Safe string self-appends, including when appending forces buffer growth.
-- Tagged TRG values for nil, booleans, numbers, word strings, and RGBA colors.
-- Structured diagnostics with source, line, column, error category, and message.
+- Resettable, alignment-aware arena allocator with overflow checks.
+- Owned, length-aware byte strings with allocator-aware growth and safe self-appends.
+- Tagged values for nil, booleans, numbers, word strings and RGBA colors.
+- Structured diagnostics with source, line, column, category and message.
 - Portable binary file read/write helpers.
-- A CMake static-library target and standalone smoke-test builds.
 
-The public API is `runtime/include/trg_runtime.h`. It is C11 and can also be included from C++.
+### Frontend
+- UTF-8 byte-span lexer with source locations, comments, strings, numbers, identifiers, punctuation and operators.
+- Arena-owned expression and statement ASTs.
+- Expression precedence, unary/grouped expressions, member access, calls and list initializer sequences.
+- Structural parsing for declarations, assignments, conditionals, loops, functions/lambdas, returns, imports, try/catch and generic library/UI commands.
+- Error recovery across malformed balanced blocks.
+
+### Bytecode core
+- C11 compiler and stack-based bytecode interpreter.
+- var, num, word and bool declarations; assignment; numeric/string/boolean expressions.
+- Typed defaults: num starts at zero, word at an empty word, bool at false, and var remains dynamically typed.
+- Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
+- Arithmetic, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
+- say, callback-backed ask, if/else if/else, loop, break and continue.
+- A 10-million-instruction execution budget to stop accidental infinite loops.
+- Non-finite numeric results are rejected.
+- Unsupported statements fail explicitly rather than being silently ignored.
+
+### Command-line runner
+Builds an experimental trg-c executable. It reads a .trg source file, compiles it with the C bytecode compiler, runs it, writes output to stdout, and uses stdin for ask.
+
+Example:
+
+```text
+trg-c run program.trg
+trg-c program.trg
+trg-c --version
+```
+
+This runner supports only the C bytecode subset listed above. It does not yet load the full standard library or run every existing TRG program.
 
 ## Build and test
 
@@ -31,7 +57,7 @@ Linux / SteamOS:
 bash build-trg-c-runtime.sh
 ```
 
-On GCC or Clang, run the Linux script with AddressSanitizer and UndefinedBehaviorSanitizer enabled:
+On GCC or Clang, enable AddressSanitizer and UndefinedBehaviorSanitizer:
 
 ```sh
 TRG_SANITIZE=1 bash build-trg-c-runtime.sh
@@ -45,26 +71,26 @@ cmake --build build/trg-c-runtime-cmake
 ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 ```
 
-Enable CMake sanitizers with `-DTRG_ENABLE_SANITIZERS=ON` on supported GCC/Clang toolchains.
+CMake sanitizers can be enabled with -DTRG_ENABLE_SANITIZERS=ON.
 
-## Test coverage
+The scripts and CMake define runtime, lexer, parser, VM and CLI build/test targets. The repository has not yet been built in this execution environment: the available GitHub connection can read and commit files, but the local container cannot resolve GitHub to clone the repository. Treat added tests as unverified until the build scripts have actually run on Windows and Linux.
 
-The smoke test checks size-overflow helpers, arena alignment and invalid alignment rejection, allocation-failure handling, string growth and self-aliasing, custom allocators without realloc callbacks, deep-copy ownership of string values, diagnostic fields, and binary file round-tripping including embedded zero bytes.
+## Migration status
 
-The repository changes have been committed, but the build and smoke test have not yet been executed in this environment. Do not treat source-level test additions as a passing test result.
+Implemented in source, validation pending:
+- Runtime foundation.
+- Lexer and parser.
+- Initial C bytecode compiler/VM and smoke tests.
+- CLI runner and direct build integration.
 
-## Phase 3: lexer and statement parser (implemented; validation pending)
+Not yet implemented in the C VM:
+- Functions, lambdas, closures, recursion and return values.
+- for each, list/dictionary/set/stack/queue operations and string utilities.
+- toggle, color, data-frame/data-science operations and the wider type system.
+- Modules, actual add library loading, try/catch execution and dynamic code.
+- File, network, process, Git, Windows, Android and other standard libraries.
+- UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
+- Versioned portable bytecode file serialization and compatibility with existing .trgb files.
+- Differential testing against the C++ interpreter and TRGVM regression corpus.
 
-The frontend consists of:
-
-- `runtime/include/trg_frontend.h` and `runtime/src/trg_lexer.c`: UTF-8 byte-span tokens, source line/column tracking, comments, quoted strings, numbers, identifiers, punctuation, and operators.
-- `runtime/include/trg_parser.h` and `runtime/src/trg_parser.c`: arena-owned expression and statement ASTs with operator precedence, unary/grouped expressions, member access, function-call expressions, and comma-separated list initializer expressions.
-- Structural parsing for declarations, assignments, conditionals, else-if/else chains, loops/for-each, functions/lambdas, returns, imports/add statements, try/catch, and generic command/library/UI statements.
-- Parenthesized blocks can open on the statement line or on the following line. The AST retains source token ranges so later compiler phases can interpret command-specific arguments without losing original syntax.
-- Both fail-fast parsing and an error-recovery API that collects multiple diagnostics and skips malformed balanced blocks.
-
-Unknown command names are retained as generic statements rather than rejected. This is intentional: library commands are extensible, and semantic command validation belongs to the compiler/runtime phases. The C++ interpreter remains untouched as the compatibility reference.
-
-The lexer and parser smoke-test executables are wired into both local build scripts and CMake/CTest. Their execution is still pending; no passing build/test result is claimed.
-
-Phase 4 (bytecode compilation) has not started.
+See TRG-C-MIGRATION.md in the repository root for phase tracking. Do not remove the C++ implementation until the C implementation passes the complete compatibility suite.
