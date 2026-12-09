@@ -64,7 +64,48 @@ static bool block(compiler *c);
 static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t->kind==TRG_TOKEN_EOF||t->kind==TRG_TOKEN_RIGHT_PAREN)return true;
     if(isword(c,"add")){c->at++;if(match(c,TRG_TOKEN_LEFT_PAREN)){while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add library"))return false;}while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:isword(c,"bool")?DECL_BOOL:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){if(!expression(c,1))return false;}else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
-    if(isword(c,"say")){c->at++;bool first=true;for(;;){c->say_mode=true;bool ok=expression(c,1);c->say_mode=false;if(!ok||!emit(c,BC_SAY,first?0:1,0,NULL))return false;first=false;if(match(c,TRG_TOKEN_SLASH))continue;const trg_token *next=cur(c);if(next&&(next->kind==TRG_TOKEN_IDENTIFIER||next->kind==TRG_TOKEN_NUMBER||next->kind==TRG_TOKEN_STRING||next->kind==TRG_TOKEN_LEFT_PAREN))continue;break;}while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    if(isword(c,"say")){
+        c->at++;
+        bool first=true;
+        for(;;){
+            const trg_token *next=cur(c);
+            if(next&&next->kind==TRG_TOKEN_IDENTIFIER&&
+               find_var(c,c->source+next->offset,next->length)<0&&
+               !trg_token_text_equals(c->source,next,"true")&&
+               !trg_token_text_equals(c->source,next,"false")&&
+               !trg_token_text_equals(c->source,next,"sqrt")){
+                size_t begin=next->offset, scan=c->at, end=begin;
+                while(scan<c->token_count){
+                    const trg_token *part=&c->tokens[scan];
+                    if(part->kind==TRG_TOKEN_NEWLINE||part->kind==TRG_TOKEN_EOF||
+                       part->kind==TRG_TOKEN_RIGHT_PAREN||part->kind==TRG_TOKEN_SLASH)break;
+                    if(scan>c->at&&part->kind==TRG_TOKEN_IDENTIFIER&&
+                       find_var(c,c->source+part->offset,part->length)>=0)break;
+                    end=part->offset+part->length;
+                    scan++;
+                }
+                while(end>begin&&(c->source[end-1]==' '||c->source[end-1]=='\\t'))end--;
+                if(end==begin)return fail(c,"say text is empty");
+                int text_id=add_string(c,c->source+begin,end-begin);
+                if(text_id<0||!emit(c,BC_PUSH_STR,text_id,0,NULL)||
+                   !emit(c,BC_SAY,first?0:1,0,NULL))return fail(c,"unable to compile say text");
+                c->at=scan;
+            }else{
+                c->say_mode=true;
+                bool ok=expression(c,1);
+                c->say_mode=false;
+                if(!ok||!emit(c,BC_SAY,first?0:1,0,NULL))return false;
+            }
+            first=false;
+            if(match(c,TRG_TOKEN_SLASH))continue;
+            next=cur(c);
+            if(next&&(next->kind==TRG_TOKEN_IDENTIFIER||next->kind==TRG_TOKEN_NUMBER||
+                      next->kind==TRG_TOKEN_STRING||next->kind==TRG_TOKEN_LEFT_PAREN))continue;
+            break;
+        }
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
+        return true;
+    }
     if(isword(c,"if")){c->at++;if(!expression(c,1))return false;size_t jf;if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after if condition")||!block(c))return false;size_t endjump;if(!emit(c,BC_JUMP,0,0,&endjump))return false;c->out->code[jf].a=(int)c->out->code_count;skip_nl(c);if(isword(c,"else")){c->at++;skip_nl(c);if(isword(c,"if")){if(!statement(c))return false;}else if(expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after else")&&block(c)){}else return false;}c->out->code[endjump].a=(int)c->out->code_count;return true;}
     if(isword(c,"loop")){c->at++;size_t start=c->out->code_count;if(!expression(c,1))return false;size_t jf;if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after loop condition"))return false;if(c->loop_depth>=128)return fail(c,"loop nesting limit exceeded");size_t depth=c->loop_depth++;c->loop_start[depth]=start;c->loop_break_count[depth]=0;if(!block(c)){c->loop_depth--;return false;}if(!emit(c,BC_JUMP,(int)start,0,NULL)){c->loop_depth--;return false;}c->out->code[jf].a=(int)c->out->code_count;for(size_t i=0;i<c->loop_break_count[depth];i++)c->out->code[c->loop_breaks[depth][i]].a=(int)c->out->code_count;c->loop_depth--;return true;}
     if(isword(c,"stop")||isword(c,"exit")){c->at++;return emit(c,BC_HALT,0,0,NULL);}
