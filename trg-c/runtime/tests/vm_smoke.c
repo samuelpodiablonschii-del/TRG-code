@@ -12,6 +12,9 @@ int main(void){
  output o={{0},0};trg_vm_io io={write_out,read_in,&o,NULL,NULL};trg_diagnostic d;trg_vm_program *p=NULL;
  const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\n";
  p=compile(serialized_source);assert(p);assert(trg_vm_program_write(p,"trg-c-smoke.trgc",&d));trg_vm_program_destroy(p);p=NULL;assert(trg_vm_program_read("trg-c-smoke.trgc",&p,&d));memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("trg-c-smoke.trgc");
+ FILE *file_fixture=fopen("trg-c-file-source.txt","wb");assert(file_fixture);fputs("alpha",file_fixture);fclose(file_fixture);
+ const char file_commands[]="file read \"trg-c-file-source.txt\" initial\nfile append \"trg-c-file-source.txt\" \" beta\"\nfile size \"trg-c-file-source.txt\" bytes\nfile exists \"trg-c-file-source.txt\" present\nfile copy \"trg-c-file-source.txt\" \"trg-c-file-copy.txt\"\nfile read \"trg-c-file-copy.txt\" copied\nfile write \"trg-c-file-written.txt\" \"done\"\nfile move \"trg-c-file-written.txt\" \"trg-c-file-moved.txt\"\nfile delete \"trg-c-file-moved.txt\"\nsay initial / bytes / present / copied\n";
+ p=compile(file_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"alpha 10 true alpha beta")==0);trg_vm_program_destroy(p);remove("trg-c-file-source.txt");remove("trg-c-file-copy.txt");
  const char src[]="var n = 2\nloop n < 5 (\n say n\n n = n + 1\n)\nif n = 4 (\n say \"bad\"\n) else if n = 5 (\n say \"done\"\n) else (\n say \"fallback\"\n)\nword name = \"Sam\"\nsay \"name:\" / name\nask \"Input name:\" answer\nsay answer\nsay (2 + 3 * 4)\n";
  FILE *csv=fopen("trg-c-data-smoke.csv","wb");assert(csv);fputs("name,score,grade\nAda,90,A\nBen,75,B\nCy,80,A\nDee,95,A\n",csv);fclose(csv);
  csv=fopen("trg-c-departments-smoke.csv","wb");assert(csv);fputs("grade,room\nA,101\nB,202\nC,303\n",csv);fclose(csv);
