@@ -566,7 +566,8 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             if(strlen(c->out->functions[i].name)==t->length&&!memcmp(c->out->functions[i].name,c->source+t->offset,t->length)){fn=(int)i;break;}
         if(fn<0)for(size_t i=0;i<c->out->alias_count;i++)
             if(strlen(c->out->aliases[i].name)==t->length&&!memcmp(c->out->aliases[i].name,c->source+t->offset,t->length)){fn=c->out->aliases[i].function_index;break;}
-        if(fn>=0){
+        const trg_token *after_name=c->at+1<c->token_count?&c->tokens[c->at+1]:NULL;
+        if(fn>=0&&(!after_name||after_name->kind!=TRG_TOKEN_EQUAL)){
             c->at++;size_t argc=0;
             while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_ARROW){
                 if(match(c,TRG_TOKEN_COMMA))continue;
