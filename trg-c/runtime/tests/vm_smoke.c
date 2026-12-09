@@ -106,6 +106,8 @@ int main(void){
  p=compile(math_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0 1 4 3 4 2 9 10 5 9 9 true hello TRG")==0);trg_vm_program_destroy(p);
  const char test_helpers[]="num present = 3\nexists present does_exist\nexists absent does_not_exist\nformat_number 12.345 2 rounded\ntest begin \"helpers\"\ntest assert does_exist = true\ntest assert does_not_exist = false\ntest equal rounded \"12.35\"\nsay does_exist / does_not_exist / rounded\ntest summary\n";
  p=compile(test_helpers);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true false 12.35 All tests passed")==0);trg_vm_program_destroy(p);
+ const char dynamic_code[]="num shared = 1\ncode snippet = \"shared = shared + 4\\nnum local = 8\\nsay shared / local\"\nrun snippet\nsay shared\n";
+ p=compile(dynamic_code);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"5 85")==0);trg_vm_program_destroy(p);
  const char interpolation[]="word user = \"Ada\"\nword greeting\nformat \"Welcome, ${user}!\" greeting\nsay greeting\nsay \"Hello, ${user}\"\n";
  p=compile(interpolation);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Welcome, Ada! Hello, Ada")==0);trg_vm_program_destroy(p);
  const char unquoted[]="say Hello from TRG\nword name = \"Sam\"\nsay Welcome / name\n";
