@@ -30,8 +30,8 @@ The first C bytecode compiler and interpreter are under `trg-c/runtime`:
 - Multiple `say` operands are emitted separately with a space between them. Parenthesized arithmetic remains available inside `say`.
 - Unsupported statements fail compilation with a source diagnostic rather than being silently accepted.
 - `tests/vm_smoke.c` covers declarations and typed defaults, arithmetic, a loop, conditional execution, short-circuit evaluation, undeclared/duplicate declarations, type mismatch, non-finite results, string values, output joining, and callback-backed input.
-- `src/trg_cli.c` adds an experimental `trg-c run program.trg` console runner with stdin/stdout callbacks. Both direct build scripts and CMake build this executable.
-- CMake/CTest and both direct build scripts now include the VM smoke target.
+- `src/trg_cli.c` adds an experimental `trg-c run program.trg` console runner with stdin/stdout callbacks. Both direct build scripts and CMake build this executable; the CLI smoke fixture runs a real .trg program and checks its output.
+- CMake/CTest and both direct build scripts include runtime, lexer, parser, VM and CLI checks. The C VM currently compiles directly from tokens; the separate C parser AST is not yet the bytecode compiler's input.
 
 This is an executable first bytecode slice, not yet a full TRG implementation. Functions, lambdas, closures, recursion, return values, for-each, modules, try/catch execution, dynamic `code`, lists/dictionaries/sets/stacks/queues, string utilities, standard libraries, UI, platform services, portable .trgb serialization, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
 
