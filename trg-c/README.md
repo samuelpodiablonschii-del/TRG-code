@@ -31,6 +31,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String trim, contains, index_of, substring, replace, split and join.
 - Dictionary create/set/get/remove/has/count and set create/add/has/count commands. Dictionary values are scalar in this initial C implementation.
+- `try`/`catch` for runtime errors, `throw`, and cumulative `error_count`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
@@ -91,7 +92,7 @@ Implemented in source, validation pending:
 Not yet implemented in the C VM:
 - Closures, anonymous function values and function calls used as expression operands.
 - Data-frame/data-science operations and the wider standard library.
-- Modules, actual add library loading, try/catch execution and dynamic code.
+- Modules, actual add library loading and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
 - Versioned portable bytecode file serialization and compatibility with existing .trgb files.
