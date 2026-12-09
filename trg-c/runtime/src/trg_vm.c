@@ -1094,7 +1094,7 @@ static bool vm_ai_predict(const vm_ai_model *m,const double *input,double *outpu
     *output=activations[m->layer_count-1][0];if(saved)*saved=activations;else{for(size_t l=0;l<m->layer_count;l++)free(activations[l]);free(activations);}return true;
 }
 static bool vm_ai_train(vm_ai_model *m,size_t epochs,double rate){
-    if(!m||!m->example_count||!epochs||epochs>1000000||!isfinite(rate)||rate<=0||rate>10)return false;
+    if(!m||!m->example_count||!epochs||epochs>1000000||!isfinite(rate)||rate<=0||rate>10)return false;uint64_t parameters=0;for(size_t l=1;l<m->layer_count;l++)parameters+=(uint64_t)m->sizes[l]*((uint64_t)m->sizes[l-1]+1u);if(parameters&&(uint64_t)epochs>(UINT64_C(100000000)/(uint64_t)m->example_count/parameters))return false;
     double **activations=(double**)calloc(m->layer_count,sizeof(double*)),**deltas=(double**)calloc(m->layer_count,sizeof(double*));if(!activations||!deltas){free(activations);free(deltas);return false;}
     bool ok=true;for(size_t l=0;l<m->layer_count;l++){activations[l]=(double*)calloc(m->sizes[l],sizeof(double));deltas[l]=(double*)calloc(m->sizes[l],sizeof(double));if(!activations[l]||!deltas[l])ok=false;}
     if(!ok){for(size_t l=0;l<m->layer_count;l++){free(activations[l]);free(deltas[l]);}free(activations);free(deltas);return false;}
@@ -1131,7 +1131,7 @@ static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_
         }free(sizes_d);
     }else if(strcmp(op,"teach")==0){
         char *name=vm_ai_next(&cursor),*vector=vm_ai_next(&cursor),*target=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;double *inputs=NULL;size_t count=0;
-        if(m&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&expected>=0&&expected<=1&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
+        if(m&&m->example_count<100000&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&expected>=0&&expected<=1&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
         free(inputs);
     }else if(strcmp(op,"train")==0){
         char *name=vm_ai_next(&cursor),*epochs_text=vm_ai_next(&cursor),*rate_text=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;
