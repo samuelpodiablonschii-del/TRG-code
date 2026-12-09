@@ -14,7 +14,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -257,6 +257,17 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             if(!emit(c,has?BC_SET_HAS:BC_SET_COUNT,0,0,NULL)||!emit(c,BC_STORE,dest,0,NULL))return false;
         }
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"insert")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"insert requires a list name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"insert list must be declared first");
+        return emit(c,BC_LOAD,id,0,NULL)&&expression(c,1)&&expression(c,1)&&emit(c,BC_LIST_INSERT,0,0,NULL);
+    }
+    if(isword(c,"sort")||isword(c,"unique")){
+        bool sort=isword(c,"sort");c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"list operation requires a list name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"list must be declared first");
+        int descending=0;if(sort){if(isword(c,"desc")){descending=1;c->at++;}else if(isword(c,"asc"))c->at++;}
+        return emit(c,BC_LOAD,id,0,NULL)&&emit(c,sort?BC_LIST_SORT:BC_LIST_UNIQUE,descending,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
     }
     if(isword(c,"append")){
         c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"append requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"append list must be declared first");
