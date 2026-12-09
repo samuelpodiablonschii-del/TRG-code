@@ -21,11 +21,13 @@ typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destina
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
 typedef struct vm_function { char *name; size_t entry; int *parameters; size_t parameter_count, parameter_capacity; int *locals; size_t local_count, local_capacity; } vm_function;
 typedef struct vm_const { char *text; size_t length; } vm_const;
+typedef struct vm_alias { char *name; int function_index; } vm_alias;
 struct trg_vm_program {
     vm_ins *code; size_t code_count, code_capacity;
     vm_var *vars; size_t var_count, var_capacity;
     vm_const *strings; size_t string_count, string_capacity;
     vm_function *functions; size_t function_count, function_capacity;
+    vm_alias *aliases; size_t alias_count, alias_capacity;
 };
 typedef struct compiler {
     const char *source; size_t source_length; const char *source_name;
@@ -125,6 +127,18 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             c->at=scan;
         }else if(!expression(c,1))return false;
     }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(declared==DECL_LIST){if(!emit(c,BC_MAKE_LIST,0,0,NULL))return false;}else if(declared==DECL_COLOR){int color=add_string(c,"#FFFFFFFF",9);if(color<0||!emit(c,BC_PUSH_STR,color,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    if(isword(c,"function")){
+        c->at++;const trg_token *alias_name=cur(c);if(!alias_name||alias_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"function alias needs a name");c->at++;
+        if(!expect(c,TRG_TOKEN_EQUAL,"function alias needs '='"))return false;
+        const trg_token *source_name=cur(c);if(!source_name||source_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"function alias needs an existing function");
+        int function_index=-1;for(size_t i=0;i<c->out->function_count;i++)if(strlen(c->out->functions[i].name)==source_name->length&&!memcmp(c->out->functions[i].name,c->source+source_name->offset,source_name->length)){function_index=(int)i;break;}
+        if(function_index<0)return fail(c,"function alias source is not declared");
+        for(size_t i=0;i<c->out->alias_count;i++)if(strlen(c->out->aliases[i].name)==alias_name->length&&!memcmp(c->out->aliases[i].name,c->source+alias_name->offset,alias_name->length))return fail(c,"duplicate function alias");
+        if(!grow((void**)&c->out->aliases,&c->out->alias_capacity,c->out->alias_count,sizeof(*c->out->aliases)))return fail(c,"out of memory allocating function alias");
+        char *copy=slice(c->source+alias_name->offset,alias_name->length);if(!copy)return fail(c,"out of memory storing function alias");
+        c->out->aliases[c->out->alias_count++]=(vm_alias){copy,function_index};c->at++;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
     if(isword(c,"define")||isword(c,"lambda")){
         c->at++;
         const trg_token *name=cur(c);
@@ -488,6 +502,8 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         int fn=-1;
         for(size_t i=0;i<c->out->function_count;i++)
             if(strlen(c->out->functions[i].name)==t->length&&!memcmp(c->out->functions[i].name,c->source+t->offset,t->length)){fn=(int)i;break;}
+        if(fn<0)for(size_t i=0;i<c->out->alias_count;i++)
+            if(strlen(c->out->aliases[i].name)==t->length&&!memcmp(c->out->aliases[i].name,c->source+t->offset,t->length)){fn=c->out->aliases[i].function_index;break;}
         if(fn>=0){
             c->at++;size_t argc=0;
             while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_ARROW){
@@ -519,7 +535,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
 static bool block(compiler *c){skip_nl(c);while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){size_t before=c->at;if(!statement(c))return false;if(c->at==before)return fail(c,"compiler made no progress");skip_nl(c);}return expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' to close block");}
 
 bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg_vm_program **out,trg_diagnostic *d){if(!source||!out||!d){if(d)trg_diagnostic_set(d,TRG_ERROR_INVALID_ARGUMENT,source_name,1,1,"source, program output and diagnostic are required");return false;}*out=NULL;trg_diagnostic_clear(d);trg_vm_program *p=(trg_vm_program*)calloc(1,sizeof(*p));if(!p){trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating program");return false;}trg_token *tokens=(trg_token*)calloc(VM_MAX_TOKENS,sizeof(*tokens));if(!tokens){free(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating token buffer");return false;}size_t count=0;if(!trg_lex(source,length,tokens,VM_MAX_TOKENS,&count,source_name,d)){free(tokens);free(p);return false;}compiler c={0};c.current_function=-1;c.source=source;c.source_length=length;c.source_name=source_name;c.tokens=tokens;c.token_count=count;c.out=p;c.diag=d;while(cur(&c)&&cur(&c)->kind!=TRG_TOKEN_EOF){size_t before=c.at;if(!statement(&c)){free(tokens);trg_vm_program_destroy(p);return false;}if(c.at==before){free(tokens);trg_vm_program_destroy(p);return false;}skip_nl(&c);}if(!emit(&c,BC_HALT,0,0,NULL)){free(tokens);trg_vm_program_destroy(p);return false;}free(tokens);*out=p;return true;}
-void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
+void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}for(size_t i=0;i<p->alias_count;i++)free(p->aliases[i].name);free(p->aliases);free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
 size_t trg_vm_instruction_count(const trg_vm_program *p){return p?p->code_count:0;}
 static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0&&strcmp(v.text?v.text:"","false")!=0&&strcmp(v.text?v.text:"","0")!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;if(v.type==V_DICT||v.type==V_SET)return v.dict&&v.dict->count!=0;return false;}
 static void value_free(vm_value *v){
