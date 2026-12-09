@@ -21,19 +21,19 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Bytecode core
 - C11 compiler and stack-based bytecode interpreter.
-- var, num, word, bool/boolean, toggle, color and list declarations; assignment; numeric/string/boolean/color/list values and expressions.
+- var, num, word, bool/boolean, toggle, color, list and dataframe declarations; assignment; numeric/string/boolean/color/list/dictionary/set/dataframe values and expressions.
 - Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
-- Named `define`/`lambda` functions, positional typed parameters, return values, recursive calls, local variable frames and `->` result assignment.
+- Named `define`/`lambda` functions, positional typed parameters, return values, recursive and forward calls, calls inside expressions, function aliases, local variable frames and `->` result assignment. Top-level lambdas can capture and update global variables.
 - List literals, append, indexed get, insert, pop, length, reverse, sort, unique, for-each, `map` and `filter`.
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
 - Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance, plus `add_numbers`, `subtract_numbers`, `multiply_numbers`, `divide_numbers`, `square_root`, `round_number`, `absolute_number`, `minimum`, `maximum` and `distance_between` aliases.
 - CSV dataframes: `data load/rows/columns/mean/median/std/filter/sort/unique/group/join/show/save`; quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
-- Dictionary create/set/get/remove/has/count and set create/add/has/count commands. Dictionary values are scalar in this initial C implementation.
-- `try`/`catch` for runtime errors, `throw`, and cumulative `error_count`; function returns and control-flow jumps unwind active try scopes.
+- Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
+- `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
@@ -45,11 +45,13 @@ Example:
 
 ```text
 trg-c run program.trg
+trg-c compile program.trg -o program.trgc
+trg-c run program.trgc
 trg-c program.trg
 trg-c --version
 ```
 
-This runner supports only the C bytecode subset listed above. It does not yet load the full standard library or run every existing TRG program.
+The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. `.trgc` is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
 
 ## Build and test
 
@@ -92,12 +94,12 @@ Implemented in source, validation pending:
 - CLI runner and direct build integration.
 
 Not yet implemented in the C VM:
-- Closures and anonymous function values.
+- Nested lexical closures and anonymous function values.
 - Advanced data-frame operations (pivoting, multi-column aggregation and SQL integration) and the wider standard library.
 - Dynamic code execution and bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
-- Versioned portable C-specific `.trgc` bytecode serialization and CLI `compile`/`run` support. This format is deliberately distinct from the existing C++ `TRGBYTE1` `.trgb` format; cross-runtime `.trgb` compatibility remains pending.
+- Cross-runtime `.trgb` compatibility with the existing C++ `TRGBYTE1` format.
 - Differential testing against the C++ interpreter and TRGVM regression corpus.
 
 See TRG-C-MIGRATION.md in the repository root for phase tracking. Do not remove the C++ implementation until the C implementation passes the complete compatibility suite.
