@@ -444,6 +444,32 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         (void)while_loop;
         return true;
     }
+    if(isword(c,"map")||isword(c,"filter")){
+        bool filter=isword(c,"filter");c->at++;
+        const trg_token *source=cur(c);if(!source||source->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"map/filter requires a source list");int source_id=find_var(c,c->source+source->offset,source->length);if(source_id<0)return fail(c,"map/filter source list must be declared first");c->at++;
+        const trg_token *function=cur(c);if(!function||function->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"map/filter requires a function name");int fn=-1;
+        for(size_t i=0;i<c->out->function_count;i++)if(strlen(c->out->functions[i].name)==function->length&&!memcmp(c->out->functions[i].name,c->source+function->offset,function->length)){fn=(int)i;break;}
+        if(fn<0)for(size_t i=0;i<c->out->alias_count;i++)if(strlen(c->out->aliases[i].name)==function->length&&!memcmp(c->out->aliases[i].name,c->source+function->offset,function->length)){fn=c->out->aliases[i].function_index;break;}
+        if(fn<0)return fail(c,"map/filter function must be declared first");if(c->out->functions[fn].parameter_count!=1)return fail(c,"map/filter function must take exactly one parameter");c->at++;
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"map/filter requires a destination list");int target_id=declare_var(c,c->source+target->offset,target->length,DECL_LIST);if(target_id<0)return fail(c,"map/filter destination is already declared");c->at++;
+        char index_name[64],length_name[64],item_name[64],result_name[64];size_t serial=c->out->var_count;
+        snprintf(index_name,sizeof(index_name),"__trg_map_index_%zu",serial);snprintf(length_name,sizeof(length_name),"__trg_map_length_%zu",serial);snprintf(item_name,sizeof(item_name),"__trg_map_item_%zu",serial);snprintf(result_name,sizeof(result_name),"__trg_map_result_%zu",serial);
+        int index=declare_var(c,index_name,strlen(index_name),DECL_NUMBER),length=declare_var(c,length_name,strlen(length_name),DECL_NUMBER),item=declare_var(c,item_name,strlen(item_name),DECL_DYNAMIC),result=declare_var(c,result_name,strlen(result_name),DECL_DYNAMIC);
+        if(index<0||length<0||item<0||result<0)return fail(c,"unable to allocate map/filter temporaries");
+        if(!emit(c,BC_MAKE_LIST,0,0,NULL)||!emit(c,BC_STORE,target_id,0,NULL)||
+           !emit(c,BC_PUSH_NUM,0,0,NULL)||!emit(c,BC_STORE,index,0,NULL)||
+           !emit(c,BC_LOAD,source_id,0,NULL)||!emit(c,BC_LENGTH,0,0,NULL)||!emit(c,BC_STORE,length,0,NULL))return false;
+        size_t condition=c->out->code_count;
+        if(!emit(c,BC_LOAD,index,0,NULL)||!emit(c,BC_LOAD,length,0,NULL)||!emit(c,BC_LT,0,0,NULL))return false;
+        size_t done;if(!emit(c,BC_JUMP_FALSE,0,0,&done))return false;
+        if(!emit(c,BC_LOAD,source_id,0,NULL)||!emit(c,BC_LOAD,index,0,NULL)||!emit(c,BC_LIST_GET,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=item;
+        if(!emit(c,BC_LOAD,item,0,NULL)||!emit(c,BC_CALL,fn,1,NULL))return false;c->out->code[c->out->code_count-1].destination=result;
+        size_t skip_append=SIZE_MAX;if(filter){if(!emit(c,BC_LOAD,result,0,NULL)||!emit(c,BC_JUMP_FALSE,0,0,&skip_append))return false;}
+        if(!emit(c,BC_LOAD,target_id,0,NULL)||!emit(c,BC_LOAD,filter?item:result,0,NULL)||!emit(c,BC_LIST_APPEND,0,0,NULL))return false;
+        if(filter)c->out->code[skip_append].a=(int)c->out->code_count;
+        if(!emit(c,BC_LOAD,index,0,NULL)||!emit(c,BC_PUSH_NUM,0,1,NULL)||!emit(c,BC_ADD,0,0,NULL)||!emit(c,BC_STORE,index,0,NULL))return false;
+        if(!emit(c,BC_JUMP,(int)condition,0,NULL))return false;c->out->code[done].a=(int)c->out->code_count;return true;
+    }
     if(isword(c,"for")){
         c->at++;
         if(!isword(c,"each"))return fail(c,"for currently requires 'each'");
