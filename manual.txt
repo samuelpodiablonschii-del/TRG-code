@@ -692,6 +692,19 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Physics commands include physics, collides, touching, and watch_collision.
 // UI geometry and event details are runtime-specific; consult the matching
 // example programs and the command handlers in the source below.
+//
+// Shared UI click events are dispatched before a button's code block runs.
+// The following TRG variables are available inside that button body:
+//   ui_event_widget          word  stable name of the activated button
+//   ui_event_type            word  "click" for the current button event
+//   ui_event_value           word  event value (empty for a button click)
+//   ui_event_previous_value  word  value before the event (empty for a button click)
+//   ui_event_key             word  keyboard key when supplied by the backend
+//   ui_event_sequence        num   increasing event sequence number
+// These are ordinary variables and can be read with say, conditions, and
+// assignments. At this stage the native preview bridges dispatch button clicks;
+// the shared contract also defines change, submit, selection, focus, open/close,
+// drag, and keyboard event validation for future native control adapters.
 
 // 14. NETWORK AND WEB
 // use network enables HTTP operations.
