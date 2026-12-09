@@ -178,6 +178,19 @@ Shared state must cover:
 - Behavior: click, change, submit, focus, blur, selection, open, close, drag, keyboard events.
 - Accessibility: role, accessible label, hint, focus order, scalable text.
 
+### Shared C++ UI contract — 9 December 2026
+
+The first standalone C++17 contract layer is now present in `TRG-UI.h`:
+
+- A shared widget type catalogue aligned with the 79-widget target inventory.
+- A common widget record for identity, required visible label, grouping, parent, value, geometry, constraints, appearance, enabled/visible state, options, and accessibility metadata.
+- Central validation for required names/labels, finite geometry, valid size constraints, opacity, and numeric ranges.
+- A `WidgetTree` with stable name-based lookup, update-in-place, and removal.
+- A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
+- A C++ regression test in `tests/ui_contract.cpp`, with a Windows runner at `tests/run-ui-contract.bat`.
+
+This is the shared data/event contract foundation only. It is not yet wired into the legacy interpreter, Windows renderer, Android JNI bridge, or Android renderer. Existing UI behavior remains unchanged until those adapters are implemented and tested. The standalone contract test was compiled and passed with a C++17 compiler; platform integration is still pending.
+
 ### Cross-platform implementation stages
 
 1. Shared C++ widget model, validation, defaults, stable names, labels, groups, values, and event payloads.
