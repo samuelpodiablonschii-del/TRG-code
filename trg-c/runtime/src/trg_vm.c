@@ -14,7 +14,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -179,6 +179,33 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(!emit(c,BC_RETURN,0,0,NULL))return false;
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN)c->at++;
         return true;
+    }
+    if(isword(c,"stack")||isword(c,"queue")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue requires a variable name");
+        int id=declare_var(c,c->source+name->offset,name->length,DECL_LIST);if(id<0)return fail(c,"duplicate stack/queue declaration");c->at++;
+        return emit(c,BC_MAKE_LIST,0,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
+    }
+    if(isword(c,"stack_push")||isword(c,"queue_enqueue")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue insertion requires a variable name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"stack/queue must be declared first");
+        return emit(c,BC_LOAD,id,0,NULL)&&expression(c,1)&&emit(c,BC_LIST_APPEND,0,0,NULL);
+    }
+    if(isword(c,"stack_pop")||isword(c,"queue_dequeue")){
+        bool queue=isword(c,"queue_dequeue");c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue removal requires a variable name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"stack/queue must be declared first");
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue removal requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate stack/queue destination");c->at++;
+        if(!emit(c,BC_LOAD,id,0,NULL)||!emit(c,queue?BC_LIST_POP_FRONT:BC_LIST_POP,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=dest;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"stack_peek")||isword(c,"queue_peek")){
+        bool queue=isword(c,"queue_peek");c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue peek requires a variable name");c->at++;
+        int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"stack/queue must be declared first");
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"stack/queue peek requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate stack/queue destination");c->at++;
+        if(!emit(c,BC_LOAD,id,0,NULL))return false;
+        if(queue){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}
+        else if(!emit(c,BC_LOAD,id,0,NULL)||!emit(c,BC_LENGTH,0,0,NULL)||!emit(c,BC_PUSH_NUM,0,1,NULL)||!emit(c,BC_SUB,0,0,NULL))return false;
+        if(!emit(c,BC_LIST_GET,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=dest;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
     }
     if(isword(c,"dictionary")){
         c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"dictionary requires a variable name");
