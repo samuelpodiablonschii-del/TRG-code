@@ -805,7 +805,7 @@ static char *value_text(vm_value v,size_t *n){
     }
     if(v.type==V_DICT){*n=12;return slice("[dictionary]",12);}
     if(v.type==V_SET){*n=5;return slice("[set]",5);}
-    if(v.type==V_DATAFRAME){*n=10;return slice("[dataframe]",10);}
+    if(v.type==V_DATAFRAME){*n=11;return slice("[dataframe]",11);}
     *n=3;return slice("nil",3);
 }
 static bool append_text(char **buffer,size_t *length,size_t *capacity,const char *text,size_t count){
