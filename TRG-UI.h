@@ -60,13 +60,20 @@ struct Widget {
         auto fail = [&](const char* message) { if (reason) *reason = message; return false; };
         if (name.empty()) return fail("widget name is required");
         if (label.empty()) return fail("widget label is required");
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height))
-            return fail("widget geometry must be finite");
-        if (width < 0 || height < 0 || minWidth < 0 || minHeight < 0 || maxWidth < minWidth || maxHeight < minHeight)
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
+            !std::isfinite(minWidth) || !std::isfinite(minHeight) ||
+            !std::isfinite(maxWidth) || !std::isfinite(maxHeight))
+            return fail("widget geometry and constraints must be finite");
+        if (width < 0 || height < 0 || minWidth < 0 || minHeight < 0 ||
+            maxWidth < minWidth || maxHeight < minHeight)
             return fail("widget dimensions or constraints are invalid");
-        if (!std::isfinite(opacity) || opacity < 0 || opacity > 1)
-            return fail("opacity must be between 0 and 1");
-        if (!std::isfinite(minimum) || !std::isfinite(maximum) || !std::isfinite(step) || maximum < minimum || step <= 0)
+        if (!std::isfinite(radius) || radius < 0 || !std::isfinite(opacity) ||
+            opacity < 0 || opacity > 1)
+            return fail("widget radius or opacity is invalid");
+        if (!std::isfinite(fontSize) || fontSize <= 0 || !std::isfinite(padding) || padding < 0)
+            return fail("widget font size or padding is invalid");
+        if (!std::isfinite(minimum) || !std::isfinite(maximum) ||
+            !std::isfinite(step) || maximum < minimum || step <= 0)
             return fail("value range or step is invalid");
         return true;
     }
