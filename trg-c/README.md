@@ -36,7 +36,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Built-in `add (ai)` CPU neural-network module: dense networks with 2–6 layers, sigmoid activations, binary training examples, backpropagation, prediction, classification, training-set evaluation, and portable versioned model save/load. Training and model sizes have explicit resource limits.
 - CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/pivot/show/save`; grouped aggregate supports sum, mean, min, max and count; pivot tables group one row column and one column column over a numeric value column. quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
-- `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
+- `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, `debug VARIABLE`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
