@@ -397,9 +397,36 @@ public:
             }
         }
 
+        std::vector<std::pair<std::string, const LayoutSpec*>> ordered;
+        ordered.reserve(byParent.size());
+        for (const auto& entry : byParent) ordered.push_back(entry);
+        auto depthOf = [&](const std::string& name, std::size_t& depth) {
+            depth = 0;
+            std::string current = name;
+            std::unordered_map<std::string, bool> seen;
+            while (true) {
+                if (!seen.emplace(current, true).second) return false;
+                const Widget* node = tree.find(current);
+                if (!node || node->parent.empty()) break;
+                current = node->parent;
+                ++depth;
+            }
+            return true;
+        };
+        std::unordered_map<std::string, std::size_t> depths;
+        for (const auto& entry : ordered) {
+            std::size_t depth = 0;
+            if (!depthOf(entry.first, depth))
+                return {false, "cyclic widget parent hierarchy", 0};
+            depths[entry.first] = depth;
+        }
+        std::stable_sort(ordered.begin(), ordered.end(), [&](const auto& a, const auto& b) {
+            return depths[a.first] < depths[b.first];
+        });
+
         std::size_t placed = 0;
-        for (const auto& entry : byParent) {
-            const Widget& parent = *tree.find(entry.first);
+        for (const auto& entry : ordered) {
+            const Widget& parent = output.at(entry.first);
             const LayoutSpec& spec = *entry.second;
             if (spec.mode == LayoutMode::Absolute) continue;
             std::vector<Widget*> children;
@@ -436,7 +463,7 @@ public:
                 const double h=std::clamp(spec.vertical==LayoutAlign::Stretch?cellH:child.height,
                     child.minHeight,std::max(child.minHeight,std::min(child.maxHeight,cellH)));
                 child.width=w; child.height=h;
-                child.x=slotX; child.y=parent.height-slotY-h;
+                child.x=parent.x+slotX; child.y=parent.y+parent.height-slotY-h;
                 if(spec.horizontal==LayoutAlign::Center) child.x+=(cellW-w)/2;
                 else if(spec.horizontal==LayoutAlign::End) child.x+=cellW-w;
                 if(spec.vertical==LayoutAlign::Center) child.y-=(cellH-h)/2;
