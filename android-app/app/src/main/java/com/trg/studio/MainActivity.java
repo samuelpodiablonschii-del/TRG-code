@@ -140,6 +140,7 @@ public final class MainActivity extends Activity {
     private static native String nativeGetEditorSource(boolean threeD);
     private static native String nativeRunEvery(int index);
     private static native String nativeClickButton(int index);
+    private static native String nativeSetFocusedWidget(String name);
     private static native void nativeSetMobileInput(String name, String state);
     private static native void nativeSetPointer(float x, float y, boolean down);
     private static native void nativeSetScreenSize(int width, int height);
@@ -2013,6 +2014,7 @@ public final class MainActivity extends Activity {
             this.editor3D = editor3D;
             setBackgroundColor(Color.rgb(13, 11, 18));
             setFocusable(true);
+            setFocusableInTouchMode(true);
         }
 
 
@@ -2630,6 +2632,13 @@ public final class MainActivity extends Activity {
                     for (int line = 0; line < labelLines.length; line++)
                         canvas.drawText(labelLines[line], (left + right) * 0.5f,
                                 firstBaseline + line * lineHeight, paint);
+                    if (button.optString("name").equals(state.optString("focused_widget", ""))) {
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(dp(2));
+                        paint.setColor(Color.rgb(196, 181, 253));
+                        canvas.drawRoundRect(buttonRect, dp(4), dp(4), paint);
+                        paint.setStyle(Paint.Style.FILL);
+                    }
                 }
             }
             if (editor3D) draw3DEngineLogo(canvas, width, height);
@@ -2644,9 +2653,51 @@ public final class MainActivity extends Activity {
         }
 
         @Override
+        public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+            if (editor2D || editor3D || menuToolbar) return super.onKeyDown(keyCode, event);
+            if (keyCode == android.view.KeyEvent.KEYCODE_TAB) {
+                JSONArray order = state.optJSONArray("focus_order");
+                if (order == null || order.length() == 0) return super.onKeyDown(keyCode, event);
+                String current = state.optString("focused_widget", "");
+                int currentIndex = -1;
+                for (int i = 0; i < order.length(); i++) {
+                    if (current.equals(order.optString(i))) { currentIndex = i; break; }
+                }
+                boolean backwards = event.isShiftPressed();
+                int nextIndex = currentIndex < 0
+                        ? (backwards ? order.length() - 1 : 0)
+                        : (currentIndex + (backwards ? -1 : 1) + order.length()) % order.length();
+                String next = order.optString(nextIndex, "");
+                if (!next.isEmpty()) {
+                    executor.execute(() -> {
+                        String result = nativeSetFocusedWidget(next);
+                        runOnUiThread(() -> applyState(result));
+                    });
+                    return true;
+                }
+            }
+            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                    keyCode == android.view.KeyEvent.KEYCODE_SPACE) {
+                String focused = state.optString("focused_widget", "");
+                JSONArray buttons = state.optJSONArray("buttons");
+                if (buttons != null && !focused.isEmpty()) {
+                    for (int i = 0; i < buttons.length(); i++) {
+                        JSONObject button = buttons.optJSONObject(i);
+                        if (button != null && focused.equals(button.optString("name"))) {
+                            runButton(button.optInt("index", i));
+                            return true;
+                        }
+                    }
+                }
+            }
+            return super.onKeyDown(keyCode, event);
+        }
+
+        @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (editor2D || editor3D) return handleEditorTouch(event);
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                requestFocus();
                 if (menuToolbar) return true;
                 touchSequence++;
                 touchStartX = event.getX();
