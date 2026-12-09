@@ -39,5 +39,10 @@ cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
   trg-c/runtime/src/trg_cli.c -lm -o build/trg-c-runtime/trg-c
 ./build/trg-c-runtime/trg-c --version
+cli_output="$(./build/trg-c-runtime/trg-c run trg-c/runtime/tests/cli/smoke.trg)"
+if [[ "$cli_output" != "23" ]]; then
+    echo "CLI smoke test failed: expected '23', received '$cli_output'" >&2
+    exit 1
+fi
 
-echo "TRG C runtime, frontend, bytecode VM and CLI build passed."
+echo "TRG C runtime, frontend, bytecode VM and CLI tests passed."
