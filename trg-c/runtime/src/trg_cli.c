@@ -44,8 +44,8 @@ static int report(const trg_diagnostic *diagnostic) {
 
 static void usage(const char *program) {
     fprintf(stderr, "TRG C runtime (experimental core)\n");
-    fprintf(stderr, "Usage: %s run <program.trg|program.trgb>\n", program);
-    fprintf(stderr, "       %s compile <program.trg> -o <program.trgb>\n", program);
+    fprintf(stderr, "Usage: %s run <program.trg|program.trgc>\n", program);
+    fprintf(stderr, "       %s compile <program.trg> -o <program.trgc>\n", program);
     fprintf(stderr, "       %s <program.trg>\n", program);
     fprintf(stderr, "       %s --version\n", program);
 }
@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     else { usage(argc > 0 ? argv[0] : "trg-c"); return 2; }
 
     size_t path_length = strlen(path);
-    bool bytecode = path_length >= 5 && strcmp(path + path_length - 5, ".trgb") == 0;
+    bool bytecode = path_length >= 5 && strcmp(path + path_length - 5, ".trgc") == 0;
     if (bytecode) {
         if (!trg_vm_program_read(path, &program, &diagnostic)) return report(&diagnostic);
     } else {
