@@ -16,7 +16,7 @@ typedef enum vm_op {
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
     BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_HALT
 } vm_op;
-typedef struct vm_ins { vm_op op; int a; double number; size_t line; } vm_ins;
+typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
 typedef struct vm_function { char *name; size_t entry; int *parameters; size_t parameter_count, parameter_capacity; int *locals; size_t local_count, local_capacity; } vm_function;
 typedef struct vm_const { char *text; size_t length; } vm_const;
@@ -47,7 +47,7 @@ static void skip_nl(compiler *c){while(match(c,TRG_TOKEN_NEWLINE)){} }
 static bool fail(compiler *c,const char *message){const trg_token *t=cur(c);trg_diagnostic_set(c->diag,TRG_ERROR_UNSUPPORTED,c->source_name,t?t->line:1,t?t->column:1,message);return false;}
 static char *slice(const char *s,size_t n){char *p=(char*)malloc(n+1);if(!p)return NULL;memcpy(p,s,n);p[n]=0;return p;}
 static bool grow(void **p,size_t *cap,size_t count,size_t item){if(count<*cap)return true;size_t n=*cap?*cap*2:16;if(n<=count)n=count+1;if(n>SIZE_MAX/item)return false;void *q=realloc(*p,n*item);if(!q)return false;*p=q;*cap=n;return true;}
-static bool emit(compiler *c,vm_op op,int a,double number,size_t *index){trg_vm_program *p=c->out;if(!grow((void**)&p->code,&p->code_capacity,p->code_count,sizeof(*p->code)))return fail(c,"out of memory generating TRG bytecode");if(index)*index=p->code_count;p->code[p->code_count++]=(vm_ins){op,a,number,cur(c)?cur(c)->line:1};return true;}
+static bool emit(compiler *c,vm_op op,int a,double number,size_t *index){trg_vm_program *p=c->out;if(!grow((void**)&p->code,&p->code_capacity,p->code_count,sizeof(*p->code)))return fail(c,"out of memory generating TRG bytecode");if(index)*index=p->code_count;p->code[p->code_count++]=(vm_ins){op,a,number,cur(c)?cur(c)->line:1,-1};return true;}
 static int find_var(compiler *c,const char *name,size_t n){
     trg_vm_program *p=c->out;
     if(c->current_function>=0){
@@ -99,6 +99,58 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             c->at=scan;
         }else if(!expression(c,1))return false;
     }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    if(isword(c,"define")||isword(c,"lambda")){
+        c->at++;
+        const trg_token *name=cur(c);
+        if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"function declaration needs a name");
+        for(size_t i=0;i<c->out->function_count;i++)
+            if(strlen(c->out->functions[i].name)==name->length&&!memcmp(c->out->functions[i].name,c->source+name->offset,name->length))
+                return fail(c,"duplicate function declaration");
+        if(!grow((void**)&c->out->functions,&c->out->function_capacity,c->out->function_count,sizeof(*c->out->functions)))
+            return fail(c,"out of memory allocating function metadata");
+        size_t fn=c->out->function_count++;
+        vm_function *f=&c->out->functions[fn];memset(f,0,sizeof(*f));
+        f->name=slice(c->source+name->offset,name->length);
+        if(!f->name)return fail(c,"out of memory storing function name");
+        c->at++;
+        size_t jump_over;
+        if(!emit(c,BC_JUMP,0,0,&jump_over))return false;
+        int previous=c->current_function;c->current_function=(int)fn;
+        while(cur(c)&&cur(c)->kind==TRG_TOKEN_IDENTIFIER){
+            const trg_token *param=cur(c);
+            if(trg_token_text_equals(c->source,param,"num")||
+               trg_token_text_equals(c->source,param,"word")||
+               trg_token_text_equals(c->source,param,"toggle")||
+               trg_token_text_equals(c->source,param,"var")){
+                c->at++;param=cur(c);
+                if(!param||param->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected parameter name after parameter type");
+            }
+            int id=declare_var(c,c->source+param->offset,param->length,DECL_DYNAMIC);
+            if(id<0)return fail(c,"duplicate function parameter");
+            if(!grow((void**)&f->parameters,&f->parameter_capacity,f->parameter_count,sizeof(*f->parameters)))
+                return fail(c,"out of memory allocating function parameters");
+            f->parameters[f->parameter_count++]=id;c->at++;
+        }
+        if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' before function body"))return false;
+        f->entry=c->out->code_count;
+        if(!block(c))return false;
+        int empty=add_string(c,"",0);
+        if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL)||!emit(c,BC_RETURN,0,0,NULL))return false;
+        c->out->code[jump_over].a=(int)c->out->code_count;
+        c->current_function=previous;
+        return true;
+    }
+    if(isword(c,"return")){
+        if(c->current_function<0)return fail(c,"return is only valid inside a function");
+        c->at++;
+        if(!cur(c)||cur(c)->kind==TRG_TOKEN_NEWLINE||cur(c)->kind==TRG_TOKEN_EOF||cur(c)->kind==TRG_TOKEN_RIGHT_PAREN){
+            int empty=add_string(c,"",0);
+            if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return fail(c,"unable to compile empty return");
+        }else if(!expression(c,1))return false;
+        if(!emit(c,BC_RETURN,0,0,NULL))return false;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN)c->at++;
+        return true;
+    }
     if(isword(c,"say")){
         c->at++;
         bool first=true;
@@ -196,6 +248,35 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     if(isword(c,"break")){c->at++;if(!c->loop_depth)return fail(c,"break used outside loop");size_t j;if(!emit(c,BC_JUMP,0,0,&j))return false;if(c->loop_break_count[c->loop_depth-1]>=256)return fail(c,"too many break statements in loop");c->loop_breaks[c->loop_depth-1][c->loop_break_count[c->loop_depth-1]++]=j;return true;}
     if(isword(c,"continue")){c->at++;if(!c->loop_depth)return fail(c,"continue used outside loop");return emit(c,BC_JUMP,(int)c->loop_start[c->loop_depth-1],0,NULL);}
     if(isword(c,"ask")){c->at++;size_t start=t->offset+t->length;const trg_token *last=NULL;size_t scan=c->at;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF){if(c->tokens[scan].kind==TRG_TOKEN_IDENTIFIER)last=&c->tokens[scan];scan++;}if(!last)return fail(c,"ask requires a destination variable as its final word");size_t prompt_end=last->offset;while(prompt_end>start&&(c->source[prompt_end-1]==' '||c->source[prompt_end-1]=='\t'||c->source[prompt_end-1]=='/'))prompt_end--;size_t prompt_start=start;while(prompt_start<prompt_end&&(c->source[prompt_start]==' '||c->source[prompt_start]=='\t'||c->source[prompt_start]=='/'))prompt_start++;int sid=add_string(c,c->source+prompt_start,prompt_end-prompt_start);int vid=find_var(c,c->source+last->offset,last->length);if(vid<0)vid=declare_var(c,c->source+last->offset,last->length,DECL_WORD);if(sid<0||vid<0)return fail(c,"unable to allocate ask prompt or variable");c->at=scan;return emit(c,BC_ASK,vid,(double)sid,NULL);}
+    if(t->kind==TRG_TOKEN_IDENTIFIER){
+        int fn=-1;
+        for(size_t i=0;i<c->out->function_count;i++)
+            if(strlen(c->out->functions[i].name)==t->length&&!memcmp(c->out->functions[i].name,c->source+t->offset,t->length)){fn=(int)i;break;}
+        if(fn>=0){
+            c->at++;size_t argc=0;
+            while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_ARROW){
+                if(match(c,TRG_TOKEN_COMMA))continue;
+                size_t before=c->at;
+                if(!expression(c,1))return false;
+                if(c->at==before)return fail(c,"invalid function argument");
+                argc++;
+            }
+            if(argc!=c->out->functions[fn].parameter_count)return fail(c,"function argument count does not match parameters");
+            int destination=-1;
+            if(match(c,TRG_TOKEN_ARROW)){
+                const trg_token *target=cur(c);
+                if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected result variable after ->");
+                destination=find_var(c,c->source+target->offset,target->length);
+                if(destination<0)destination=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);
+                if(destination<0)return fail(c,"unable to allocate function result variable");
+                c->at++;
+            }
+            if(!emit(c,BC_CALL,fn,(double)argc,NULL))return false;
+            c->out->code[c->out->code_count-1].destination=destination;
+            while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
+            return true;
+        }
+    }
     if(t->kind==TRG_TOKEN_IDENTIFIER){c->at++;int id=find_var(c,c->source+t->offset,t->length);if(id<0)return fail(c,"assignment target must be declared first");if(!expect(c,TRG_TOKEN_EQUAL,"expected '=' in assignment"))return false;if(!expression(c,1)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     return fail(c,"statement is not yet supported by the C VM");
 }
