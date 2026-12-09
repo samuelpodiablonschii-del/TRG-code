@@ -6,9 +6,9 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Experimental TRG-C migration
 
-The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its Phase 2 runtime foundation is under `trg-c/runtime`; it is separate from the current C++ interpreter and is not yet a replacement for it.
+The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its C11 runtime foundation, lexer, parser, and first bytecode compiler/VM are under `trg-c/runtime`. The VM currently supports a deliberately limited core subset (declarations, assignment, expressions, output/input callbacks, conditionals, and loops); it is not yet a replacement for the production C++ interpreter.
 
-Build the C runtime foundation on Windows with `build-trg-c-runtime.bat`, or on Linux/SteamOS with `bash build-trg-c-runtime.sh`. The scripts compile the standalone C11 runtime and run its smoke tests. On supported GCC/Clang systems, set `TRG_SANITIZE=1` to enable AddressSanitizer and UndefinedBehaviorSanitizer.
+Build the C runtime and its runtime, lexer, parser, and VM smoke tests on Windows with `build-trg-c-runtime.bat`, or on Linux/SteamOS with `bash build-trg-c-runtime.sh`. On supported GCC/Clang systems, set `TRG_SANITIZE=1` to enable AddressSanitizer and UndefinedBehaviorSanitizer. The migration document lists unsupported language features and remaining phases.
 
 ## Build and run
 
