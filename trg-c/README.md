@@ -89,9 +89,8 @@ Implemented in source, validation pending:
 - CLI runner and direct build integration.
 
 Not yet implemented in the C VM:
-- Closures, function aliases, anonymous function values and function calls used as expression operands.
-- More advanced string utilities, data-frame operations and the wider standard library.
-- color, data-frame/data-science operations and the wider type system.
+- Closures, anonymous function values and function calls used as expression operands.
+- Data-frame/data-science operations and the wider standard library.
 - Modules, actual add library loading, try/catch execution and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
