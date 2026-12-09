@@ -9393,6 +9393,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             trg::ui::LayoutSpec spec;
             spec.parent = tokens[1];
+            const auto layoutParent = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == spec.parent; });
+            if (layoutParent == uiBlocks.end()) {
+                reportError(i + 1, "layout parent must be an existing named block", spec.parent);
+                continue;
+            }
             bool validLayout = true, hasMode = false;
             for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
