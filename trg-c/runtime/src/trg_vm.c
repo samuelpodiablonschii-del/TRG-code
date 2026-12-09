@@ -1330,7 +1330,7 @@ case BC_DATA_AGGREGATE:{
 case BC_DATA_PIVOT:{
  if(sp<4)goto stack_error;vm_value value_name=stack[--sp],column_name=stack[--sp],row_name=stack[--sp],source=stack[--sp];
  if(source.type!=V_DATAFRAME||!source.dataframe||value_name.type!=V_STRING||column_name.type!=V_STRING||row_name.type!=V_STRING){value_free(&value_name);value_free(&column_name);value_free(&row_name);value_free(&source);goto type_error;}
- vm_dataframe *input=source.dataframe;int row_col=dataframe_column(input,row_name.text),column_col=dataframe_column(input,column_name.text),value_col=dataframe_column(input,value_name.text);
+ vm_dataframe *input=source.dataframe;if(input->row_count>10000){value_free(&value_name);value_free(&column_name);value_free(&row_name);value_free(&source);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"data pivot is limited to 10000 source rows");goto raise_error;}int row_col=dataframe_column(input,row_name.text),column_col=dataframe_column(input,column_name.text),value_col=dataframe_column(input,value_name.text);
  if(row_col<0||column_col<0||value_col<0){value_free(&value_name);value_free(&column_name);value_free(&row_name);value_free(&source);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"data pivot column not found");goto raise_error;}
  char **row_labels=(char**)calloc(input->row_count?input->row_count:1,sizeof(char*)),**column_labels=(char**)calloc(input->row_count?input->row_count:1,sizeof(char*));if(!row_labels||!column_labels){free(row_labels);free(column_labels);value_free(&value_name);value_free(&column_name);value_free(&row_name);value_free(&source);goto oom;}
  size_t row_count=0,column_count=0;bool labels_ok=true;
