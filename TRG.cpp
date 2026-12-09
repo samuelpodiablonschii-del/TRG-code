@@ -957,6 +957,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.focused=valueFor("focused_widget", uiVariables)==item.name;
         w.role="button"; w.accessibleLabel=item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
