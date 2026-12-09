@@ -21,6 +21,8 @@ int main(void){
  const char nonfinite[]="say 1e308 ^ 2\n";p=compile(nonfinite);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
  const char commands[]="num count = 9\nincrease count\ndecrease count 2\nset count = 5\nsay sqrt(81) / count\n";p=compile(commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9 5")==0);trg_vm_program_destroy(p);
  const char stop_program[]="say \"A\"\nstop\nsay \"B\"\n";p=compile(stop_program);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"A")==0);trg_vm_program_destroy(p);
+ const char word_toggle[]="word title = Portable TRG VM\\ntoggle ready\\ntoggle enabled = true\\nsay title / ready / enabled\\n";
+ p=compile(word_toggle);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Portable TRG VM false true")==0);trg_vm_program_destroy(p);
  const char repeat_loop[]="num total = 0\\nrepeat 3 (\\n increase total\\n say total\\n)\\nnum while_count = 0\\nwhile while_count < 2 (\\n increase while_count\\n)\\nsay while_count\\n";
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\\nrepeat 3 (\\n increase total\\n continue\\n)\\nsay total\\n";
