@@ -1163,7 +1163,7 @@ static bool vm_compress_command(const char *source,const trg_vm_host_api *host){
 }
 
 static bool vm_binary_input(const char *token,const trg_vm_host_api *host,bool quoted,char **text,size_t *length){
-    *text=NULL;*length=0;if(!quoted&&host&&host->get){trg_vm_host_value value={0};if(host->get(host->context,token,strlen(token),&value)){if(value.kind==TRG_VM_HOST_WORD){*text=slice(value.text?value.text:"",value.text_length);*length=value.text_length;return *text!=NULL;}if(value.kind==TRG_VM_HOST_NUMBER){char buffer[96];int n=snprintf(buffer,sizeof(buffer),"%.0f",value.number);if(n<0||(size_t)n>=sizeof(buffer))return false;*text=slice(buffer,(size_t)n);*length=(size_t)n;return *text!=NULL;}return false;}}
+    *text=NULL;*length=0;if(!quoted&&host&&host->get){trg_vm_host_value value={0};if(host->get(host->context,token,strlen(token),&value)){if(value.kind==TRG_VM_HOST_WORD){*text=slice(value.text?value.text:"",value.text_length);*length=value.text_length;return *text!=NULL;}if(value.kind==TRG_VM_HOST_NUMBER){char buffer[96];int n=snprintf(buffer,sizeof(buffer),"%.17g",value.number);if(n<0||(size_t)n>=sizeof(buffer))return false;*text=slice(buffer,(size_t)n);*length=(size_t)n;return *text!=NULL;}return false;}}
     *length=strlen(token);*text=slice(token,*length);return *text!=NULL;
 }
 static bool vm_binary_parse_u32(const char *text,uint32_t *value){if(!text||!*text)return false;char *end=NULL;errno=0;unsigned long long n=strtoull(text,&end,10);if(errno==ERANGE||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
