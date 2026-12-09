@@ -356,8 +356,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         c->at++;const trg_token *operation=cur(c);if(!operation||operation->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"file requires an operation");c->at++;
         if(trg_token_text_equals(c->source,operation,"read")||trg_token_text_equals(c->source,operation,"exists")||trg_token_text_equals(c->source,operation,"size")||trg_token_text_equals(c->source,operation,"list")||trg_token_text_equals(c->source,operation,"is_directory")){
             if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"file operation requires a destination variable");
-            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate file result variable");c->at++;
-            vm_op op=trg_token_text_equals(c->source,operation,"read")?BC_FILE_READ:trg_token_text_equals(c->source,operation,"exists")?BC_FILE_EXISTS:trg_token_text_equals(c->source,operation,"size")?BC_FILE_SIZE:trg_token_text_equals(c->source,operation,"list")?BC_FILE_LIST:BC_FILE_IS_DIRECTORY;
+            vm_op op=trg_token_text_equals(c->source,operation,"read")?BC_FILE_READ:trg_token_text_equals(c->source,operation,"exists")?BC_FILE_EXISTS:trg_token_text_equals(c->source,operation,"size")?BC_FILE_SIZE:trg_token_text_equals(c->source,operation,"list")?BC_FILE_LIST:BC_FILE_IS_DIRECTORY;int result_type=op==BC_FILE_READ?DECL_WORD:op==BC_FILE_SIZE?DECL_NUMBER:op==BC_FILE_LIST?DECL_LIST:DECL_BOOL;int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,result_type);if(dest<0)return fail(c,"unable to allocate file result variable");c->at++;
             return emit(c,op,0,0,NULL)&&((c->out->code[c->out->code_count-1].destination=dest),true);
         }
         if(trg_token_text_equals(c->source,operation,"write")||trg_token_text_equals(c->source,operation,"append")){
@@ -791,7 +790,7 @@ bool trg_vm_program_read(const char *path,trg_vm_program **out,trg_diagnostic *d
         if(in.op==BC_TRY_BEGIN&&(in.a<0||(size_t)in.a>code_count||!isfinite(in.number)||in.number<0||in.number>(double)code_count||floor(in.number)!=in.number||in.destination<0||(size_t)in.destination>=var_count))ok=false;
         if((in.op==BC_ASK)&&(in.a<0||(size_t)in.a>=var_count||in.number<0||in.number>=(double)string_count||floor(in.number)!=in.number))ok=false;
         if((in.op==BC_DATA_LOAD)&&(in.destination<0||(size_t)in.destination>=var_count))ok=false;
-        if((in.op==BC_LIST_GET||in.op==BC_LIST_POP||in.op==BC_LIST_POP_FRONT||in.op==BC_SPLIT||in.op==BC_DICT_GET||in.op==BC_DICT_HAS||in.op==BC_DATA_FILTER||in.op==BC_FILE_READ||in.op==BC_FILE_EXISTS||in.op==BC_FILE_SIZE)&&(in.destination<0||(size_t)in.destination>=var_count))ok=false;
+        if((in.op==BC_LIST_GET||in.op==BC_LIST_POP||in.op==BC_LIST_POP_FRONT||in.op==BC_SPLIT||in.op==BC_DICT_GET||in.op==BC_DICT_HAS||in.op==BC_DATA_FILTER||in.op==BC_FILE_READ||in.op==BC_FILE_EXISTS||in.op==BC_FILE_SIZE||in.op==BC_FILE_LIST||in.op==BC_FILE_IS_DIRECTORY)&&(in.destination<0||(size_t)in.destination>=var_count))ok=false;
         if(in.destination>=0&&(size_t)in.destination>=var_count)ok=false;}}
     if(!ok){trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,path,1,1,"corrupt or incompatible TRG-C bytecode file");return false;}*out=p;return true;
 }
@@ -1023,7 +1022,13 @@ size_t pattern_length=strlen(path);char *pattern=(char*)malloc(pattern_length+3)
 DIR *directory=opendir(path);if(!directory)ok=false;else{struct dirent *entry;while((entry=readdir(directory))!=NULL){if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,"..")){if(list->count>=100000||!grow((void**)&list->items,&list->capacity,list->count,sizeof(vm_value))){ok=false;break;}vm_value value={0};value.type=V_STRING;value.length=strlen(entry->d_name);value.text=slice(entry->d_name,value.length);if(!value.text){ok=false;break;}list->items[list->count++]=value;}}closedir(directory);}
 #endif
 free(path);if(!ok){r.type=V_LIST;r.list=list;value_free(&r);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to list directory");goto raise_error;}r.type=V_LIST;r.list=list;if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_LIST){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
-case BC_FILE_IS_DIRECTORY:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;struct stat info;r.type=V_BOOL;r.boolean=stat(path,&info)==0&&((info.st_mode&S_IFMT)==S_IFDIR);free(path);if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_BOOL){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
+case BC_FILE_IS_DIRECTORY:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;struct stat info;r.type=V_BOOL;
+#ifdef _WIN32
+r.boolean=stat(path,&info)==0&&((info.st_mode&_S_IFMT)==_S_IFDIR);
+#else
+r.boolean=stat(path,&info)==0&&((info.st_mode&S_IFMT)==S_IFDIR);
+#endif
+free(path);if(in.destination<0||(size_t)in.destination>=p->var_count){value_free(&r);goto stack_error;}if(p->vars[in.destination].declared_type!=DECL_DYNAMIC&&p->vars[in.destination].declared_type!=DECL_BOOL){value_free(&r);goto type_error;}value_free(&vars[in.destination]);vars[in.destination]=r;break;}
 case BC_FILE_MKDIR:case BC_FILE_RMDIR:{if(!sp)goto stack_error;a=stack[--sp];size_t path_n=0;char *path=value_text(a,&path_n);value_free(&a);if(!path)goto oom;
 #ifdef _WIN32
 int result=in.op==BC_FILE_MKDIR?_mkdir(path):_rmdir(path);
