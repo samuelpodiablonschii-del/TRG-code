@@ -27,6 +27,10 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char functions[]="define add num a num b (\\n return a + b\\n)\\nadd 4 5 -> total\\nsay total\\n";
+ p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
+ const char recursion[]="define sum num n (\\n if n <= 0 (\\n  return 0\\n )\\n num prior = n - 1\\n sum prior -> subtotal\\n return n + subtotal\\n)\\nsum 5 -> answer\\nsay answer\\n";
+ p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
  const char unquoted[]="say Hello from TRG\nword name = \\"Sam\\"\nsay Welcome / name\n";
  p=compile(unquoted);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Hello from TRG Welcome Sam")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
