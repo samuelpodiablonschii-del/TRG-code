@@ -290,7 +290,8 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         c->at++;const trg_token *error_name=cur(c);if(!error_name||error_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"catch requires an error variable");
         int error_slot=find_var(c,c->source+error_name->offset,error_name->length);
         if(error_slot<0)error_slot=declare_var(c,c->source+error_name->offset,error_name->length,DECL_WORD);
-        if(error_slot<0)return fail(c,"unable to allocate catch error variable");c->at++;
+        if(error_slot<0)return fail(c,"unable to allocate catch error variable");
+        if(c->out->vars[error_slot].declared_type!=DECL_WORD&&c->out->vars[error_slot].declared_type!=DECL_DYNAMIC)return fail(c,"catch error variable must be word or var");c->at++;
         c->out->code[begin].a=(int)c->out->code_count;c->out->code[begin].destination=error_slot;
         if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after catch variable")||!block(c))return false;
         c->out->code[begin].number=(double)c->out->code_count;c->out->code[done].a=(int)c->out->code_count;return true;
@@ -390,7 +391,8 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
                find_var(c,c->source+next->offset,next->length)<0&&
                !trg_token_text_equals(c->source,next,"true")&&
                !trg_token_text_equals(c->source,next,"false")&&
-               !trg_token_text_equals(c->source,next,"sqrt")){
+               !trg_token_text_equals(c->source,next,"sqrt")&&
+               !trg_token_text_equals(c->source,next,"error_count")){
                 size_t begin=next->offset, scan=c->at, end=begin;
                 while(scan<c->token_count){
                     const trg_token *part=&c->tokens[scan];
