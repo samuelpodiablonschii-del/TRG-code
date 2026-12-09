@@ -1,8 +1,12 @@
+#ifndef _WIN32
+#define _XOPEN_SOURCE 700
+#endif
 #include "trg_vm.h"
 #include <errno.h>
 #include <float.h>
 #include <ctype.h>
 #include <math.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -76,6 +80,40 @@ static bool isword(compiler *c,const char *s){return cur(c)&&cur(c)->kind==TRG_T
 static void skip_nl(compiler *c){while(match(c,TRG_TOKEN_NEWLINE)){} }
 static bool fail(compiler *c,const char *message){const trg_token *t=cur(c);trg_diagnostic_set(c->diag,TRG_ERROR_UNSUPPORTED,c->source_name,t?t->line:1,t?t->column:1,message);return false;}
 static char *slice(const char *s,size_t n){char *p=(char*)malloc(n+1);if(!p)return NULL;memcpy(p,s,n);p[n]=0;return p;}
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+static bool vm_path_is_relative_safe(const char *path){
+    if(!path||!*path||path[0]=='/'||path[0]=='\\'||(isalpha((unsigned char)path[0])&&path[1]==':'))return false;
+    const char *part=path;for(const char *p=path;;p++){if(*p=='/'||*p=='\\'||*p==0){size_t n=(size_t)(p-part);if(n==2&&part[0]=='.'&&part[1]=='.')return false;if(*p==0)break;part=p+1;}if(*p==':')return false;}
+    return true;
+}
+static bool vm_path_inside_root(const char *root,const char *path){
+    size_t n=strlen(root);
+#ifdef _WIN32
+    if(_strnicmp(root,path,n)!=0)return false;
+#else
+    if(strncmp(root,path,n)!=0)return false;
+#endif
+    if(path[n]==0)return true;if(n&&((root[n-1]=='/'||root[n-1]=='\\')))return true;return path[n]=='/'||path[n]=='\\';
+}
+static char *vm_project_path(const char *path){
+    if(!vm_path_is_relative_safe(path))return NULL;
+#ifdef _WIN32
+    char cwd[PATH_MAX],root[PATH_MAX],joined[PATH_MAX],resolved[PATH_MAX];
+    if(!_getcwd(cwd,sizeof(cwd))||!_fullpath(root,cwd,sizeof(root)))return NULL;
+    int n=snprintf(joined,sizeof(joined),"%s\\%s",root,path);if(n<0||(size_t)n>=sizeof(joined)||!_fullpath(resolved,joined,sizeof(resolved)))return NULL;
+    if(!vm_path_inside_root(root,resolved))return NULL;return slice(resolved,strlen(resolved));
+#else
+    char *root=realpath(".",NULL);if(!root)return NULL;size_t root_n=strlen(root),path_n=strlen(path);
+    if(root_n>SIZE_MAX-path_n-2){free(root);return NULL;}char *joined=(char*)malloc(root_n+path_n+2);if(!joined){free(root);return NULL;}memcpy(joined,root,root_n);joined[root_n]='/';memcpy(joined+root_n+1,path,path_n+1);
+    char *resolved=realpath(joined,NULL);
+    if(!resolved){char *slash=strrchr(joined,'/');if(!slash||!slash[1]){free(joined);free(root);return NULL;}char *leaf=slice(slash+1,strlen(slash+1));*slash=0;char *parent=realpath(joined,NULL);free(joined);if(!leaf||!parent){free(leaf);free(parent);free(root);return NULL;}size_t parent_n=strlen(parent),leaf_n=strlen(leaf);resolved=(char*)malloc(parent_n+leaf_n+2);if(resolved){memcpy(resolved,parent,parent_n);resolved[parent_n]='/';memcpy(resolved+parent_n+1,leaf,leaf_n+1);}free(parent);free(leaf);}
+    free(root);if(!resolved)return NULL;if(!vm_path_inside_root(root,resolved)){free(resolved);return NULL;}return resolved;
+#endif
+}
+
 static bool grow(void **p,size_t *cap,size_t count,size_t item){if(count<*cap)return true;if(!item||count==SIZE_MAX)return false;size_t n=*cap?(*cap>SIZE_MAX/2?SIZE_MAX/item:*cap*2):16;if(n<=count)n=count+1;if(n>SIZE_MAX/item)return false;void *q=realloc(*p,n*item);if(!q)return false;*p=q;*cap=n;return true;}
 static bool emit(compiler *c,vm_op op,int a,double number,size_t *index){trg_vm_program *p=c->out;if(!grow((void**)&p->code,&p->code_capacity,p->code_count,sizeof(*p->code)))return fail(c,"out of memory generating TRG bytecode");if(index)*index=p->code_count;p->code[p->code_count++]=(vm_ins){op,a,number,cur(c)?cur(c)->line:1,-1};return true;}
 static int find_var(compiler *c,const char *name,size_t n){
