@@ -60,7 +60,15 @@ std::string serializeState() {
            << ",\"errors\":" << errorCount
            << ",\"elapsed\":"
            << std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count()
-           << ",\"blocks\":[";
+           << ",\"focused_widget\":" << jsonString(valueFor("focused_widget", uiVariables))
+           << ",\"focus_order\":[";
+    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+    const auto focusOrder = sharedUi.focusOrder();
+    for (std::size_t index = 0; index < focusOrder.size(); ++index) {
+        if (index) result << ',';
+        result << jsonString(focusOrder[index]->name);
+    }
+    result << "],\"blocks\":[";
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
         if (index) result << ',';
@@ -327,6 +335,19 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
 }
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_trg_studio_MainActivity_nativeSetFocusedWidget(JNIEnv* env, jclass, jstring name) {
+    const std::string requested = fromJavaString(env, name);
+    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+    const auto order = sharedUi.focusOrder();
+    const auto found = std::find_if(order.begin(), order.end(),
+        [&](const trg::ui::Widget* widget) { return widget->name == requested; });
+    const std::string accepted = found == order.end() ? std::string() : requested;
+    uiVariables["focused_widget"] = accepted;
+    uiTypes["focused_widget"] = "word";
+    return toJavaString(env, serializeState());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint index) {
     androidOutput.clear();
     if (index < 0 || static_cast<std::size_t>(index) >= uiButtons.size()) {
@@ -335,6 +356,8 @@ Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint ind
     }
     const UiButton& button = uiButtons[static_cast<std::size_t>(index)];
     if (!button.visible || !uiGroupIsVisible(button.group)) return toJavaString(env, serializeState());
+    uiVariables["focused_widget"] = button.name;
+    uiTypes["focused_widget"] = "word";
     appendOutput("--- " + button.label + " ---\n");
     conditionIsTrue("false", uiVariables);
     Flow flow;
