@@ -106,6 +106,7 @@ std::string serializeState() {
                << ",\"visible\":" << (widget.visible ? "true" : "false")
                << ",\"enabled\":" << (widget.enabled ? "true" : "false")
                << ",\"focusable\":" << (widget.focusable ? "true" : "false")
+               << ",\"focused\":" << (widget.focused ? "true" : "false")
                << ",\"accessible_label\":" << jsonString(widget.accessibleLabel)
                << ",\"options\":[";
         for (std::size_t option = 0; option < widget.options.size(); ++option) {
