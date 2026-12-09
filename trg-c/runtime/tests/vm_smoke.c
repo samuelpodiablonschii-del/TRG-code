@@ -31,13 +31,13 @@ int main(void){
  p=compile(lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4, 3, 2, 1 2 4")==0);trg_vm_program_destroy(p);
  const char list_pop[]="list values = 7, 8\npop values last\nsay last\n";
  p=compile(list_pop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"8")==0);trg_vm_program_destroy(p);
- const char foreach_list[]="list names = \\"A\\", \\"B\\", \\"C\\"\\nfor each item in names (\\n say item\\n)\\n";
+ const char foreach_list[]="list names = \"A\", \"B\", \"C\"\nfor each item in names (\n say item\n)\n";
  p=compile(foreach_list);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"ABC")==0);trg_vm_program_destroy(p);
  const char functions[]="define add num a num b (\n return a + b\n)\nadd 4 5 -> total\nsay total\n";
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
  const char recursion[]="define sum num n (\n if n <= 0 (\n  return 0\n )\n num prior = n - 1\n sum prior -> subtotal\n return n + subtotal\n)\nsum 5 -> answer\nsay answer\n";
  p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
- const char unquoted[]="say Hello from TRG\nword name = \\"Sam\\"\nsay Welcome / name\n";
+ const char unquoted[]="say Hello from TRG\nword name = \"Sam\"\nsay Welcome / name\n";
  p=compile(unquoted);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Hello from TRG Welcome Sam")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
