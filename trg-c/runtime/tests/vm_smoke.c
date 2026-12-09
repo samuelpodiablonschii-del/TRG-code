@@ -20,6 +20,10 @@ int main(void){
  const char src[]="var n = 2\nloop n < 5 (\n say n\n n = n + 1\n)\nif n = 4 (\n say \"bad\"\n) else if n = 5 (\n say \"done\"\n) else (\n say \"fallback\"\n)\nword name = \"Sam\"\nsay \"name:\" / name\nask \"Input name:\" answer\nsay answer\nsay (2 + 3 * 4)\n";
  FILE *csv=fopen("trg-c-data-smoke.csv","wb");assert(csv);fputs("name,score,grade\nAda,90,A\nBen,75,B\nCy,80,A\nDee,95,A\n",csv);fclose(csv);
  csv=fopen("trg-c-departments-smoke.csv","wb");assert(csv);fputs("grade,room\nA,101\nB,202\nC,303\n",csv);fclose(csv);
+ const char compression_commands[]="add (compression)\ncompress encode \"aaabbbcccc\" packed\ncompress decode packed restored\nsay packed / restored\n";
+ p=compile(compression_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3:61,3:62,4:63 aaabbbcccc")==0);trg_vm_program_destroy(p);
+ const char compression_requires_import[]="compress encode \"aaa\" packed\n";
+ p=compile(compression_requires_import);assert(p);assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"compression command failed")!=NULL);trg_vm_program_destroy(p);
  const char ai_requires_import[]="ai network gate 2;1\n";
  p=compile(ai_requires_import);assert(p);assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"AI command failed")!=NULL);trg_vm_program_destroy(p);
  const char ai_commands[]="add (ai)\nai network gate 2;4;1\nai teach gate 0;0 0\nai teach gate 0;1 1\nai teach gate 1;0 1\nai teach gate 1;1 1\nai train gate 4000 0.4\ntoggle positive\ntoggle negative\ntoggle restored_positive\nai classify gate 1;0 positive\nai classify gate 0;0 negative\nai save gate trg-c-ai-smoke.bin\nai load trg-c-ai-smoke.bin restored\nai classify restored 1;0 restored_positive\nnum accuracy\nnum mse\nai evaluate gate accuracy mse\nsay positive / negative / restored_positive\n";
