@@ -1145,7 +1145,7 @@ static char *vm_command_next(char **cursor){
     char *start=p;while(*p&&*p!=' '&&*p!='\t'&&*p!='\r'&&*p!='\n')p++;if(*p)*p++=0;*cursor=p;return start;
 }
 static bool vm_compress_command(const char *source,const trg_vm_host_api *host){
-    char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_command_next(&cursor),*operation=vm_command_next(&cursor);while(*cursor==' '||*cursor=='\\t')cursor++;bool input_quoted=*cursor=='"'||*cursor=='\\'';char *input_name=vm_command_next(&cursor),*destination=vm_command_next(&cursor);bool ok=false;
+    char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_command_next(&cursor),*operation=vm_command_next(&cursor);while(*cursor==' '||*cursor=='\t')cursor++;bool input_quoted=*cursor=='"'||*cursor=='\'';char *input_name=vm_command_next(&cursor),*destination=vm_command_next(&cursor);bool ok=false;
     if(!root||strcmp(root,"compress")||!operation||!input_name||!destination){free(line);return false;}
     char *input=NULL;size_t input_length=0;trg_vm_host_value existing={0};
     if(!input_quoted&&input_name[0]&&host&&host->get&&host->get(host->context,input_name,strlen(input_name),&existing)&&existing.kind==TRG_VM_HOST_WORD){input=slice(existing.text?existing.text:"",existing.text_length);input_length=existing.text_length;}
