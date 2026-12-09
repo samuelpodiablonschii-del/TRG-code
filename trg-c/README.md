@@ -30,7 +30,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - List literals, append, indexed get, insert, pop, length, reverse, sort, unique, for-each, `map` and `filter`.
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
-- Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance.
+- Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance, plus `add_numbers`, `subtract_numbers`, `multiply_numbers`, `divide_numbers`, `square_root`, `round_number`, `absolute_number`, `minimum`, `maximum` and `distance_between` aliases. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count and set create/add/has/count commands. Dictionary values are scalar in this initial C implementation.
 - `try`/`catch` for runtime errors, `throw`, and cumulative `error_count`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
