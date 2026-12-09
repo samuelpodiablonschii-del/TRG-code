@@ -27,6 +27,8 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char string_tools[]="word text = \"  hello  \"\ntrim text cleaned\ncontains cleaned \"ell\" has\nindex_of cleaned \"l\" position\nsubstring cleaned 1 3 middle\nreplace cleaned \"ell\" \"ipp\" changed\nsay cleaned / has / position / middle / changed\n";
+ p=compile(string_tools);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"hello true 2 ell hippo")==0);trg_vm_program_destroy(p);
  const char list_algorithms[]="list numbers = 3, 1, 2, 2\nsort numbers\nunique numbers\ninsert numbers 1 9\nsay numbers\n";
  p=compile(list_algorithms);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1, 9, 2, 3")==0);trg_vm_program_destroy(p);
  const char stack_queue[]="stack values\nstack_push values \"a\"\nstack_push values \"b\"\nstack_peek values top\nstack_pop values popped\nqueue pending\nqueue_enqueue pending \"x\"\nqueue_enqueue pending \"y\"\nqueue_peek pending first\nqueue_dequeue pending removed\nsay top / popped / first / removed\n";
