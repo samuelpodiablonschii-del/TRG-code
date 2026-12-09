@@ -15,7 +15,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TRY_BEGIN, BC_TRY_END, BC_LOAD_ERROR_COUNT, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_INTERPOLATE, BC_IMPORT, BC_HOST_COMMAND, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TRY_BEGIN, BC_TRY_END, BC_LOAD_ERROR_COUNT, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_INTERPOLATE, BC_MATH, BC_IMPORT, BC_HOST_COMMAND, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -341,6 +341,27 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"format requires a destination variable");
         int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate format destination");c->at++;
         return emit(c,BC_INTERPOLATE,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
+    }
+    if(isword(c,"math")){
+        c->at++;const trg_token *operation=cur(c);if(!operation||operation->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"math requires an operation name");
+        int op=-1,count=0;
+        if(trg_token_text_equals(c->source,operation,"sin")){op=0;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"cos")){op=1;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"tan")){op=2;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"sqrt")){op=3;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"round")){op=4;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"abs")){op=5;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"floor")){op=6;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"ceil")){op=7;count=1;}
+        else if(trg_token_text_equals(c->source,operation,"min")){op=8;count=2;}
+        else if(trg_token_text_equals(c->source,operation,"max")){op=9;count=2;}
+        else if(trg_token_text_equals(c->source,operation,"clamp")){op=10;count=3;}
+        else if(trg_token_text_equals(c->source,operation,"distance")){op=11;count=4;}
+        else return fail(c,"unknown math operation");
+        c->at++;for(int i=0;i<count;i++)if(!expression(c,1))return false;
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"math operation requires a destination variable");
+        int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate math result variable");c->at++;
+        return emit(c,BC_MATH,op,(double)count,NULL)&&emit(c,BC_STORE,dest,0,NULL);
     }
     if(isword(c,"type_of")||isword(c,"format_number")){
         bool type_of=isword(c,"type_of");c->at++;int known_type=DECL_DYNAMIC;
@@ -713,7 +734,8 @@ static int value_compare(vm_value a,vm_value b){
     int result=strcmp(as,bs);free(as);free(bs);return result<0?-1:result>0?1:0;
 }
 static bool push(vm_value *stack,size_t *sp,vm_value v){if(*sp>=VM_MAX_STACK)return false;stack[(*sp)++]=v;return true;}
-bool trg_vm_run(const trg_vm_program *p,const trg_vm_io *io,trg_diagnostic *d){if(!p||!d)return false;trg_diagnostic_clear(d);vm_value vars[VM_MAX_VARS]={0},stack[VM_MAX_STACK];size_t sp=0,active_line=1,steps=0,runtime_error_count=0;vm_frame frames[128];size_t frame_count=0;vm_try_frame try_frames[128];size_t try_count=0;memset(frames,0,sizeof(frames));memset(try_frames,0,sizeof(try_frames));for(size_t i=0;i<p->var_count;i++){if(p->vars[i].declared_type==DECL_NUMBER){vars[i].type=V_NUMBER;vars[i].number=0;}else if(p->vars[i].declared_type==DECL_WORD){vars[i].type=V_STRING;vars[i].text=slice("",0);if(!vars[i].text)goto oom;vars[i].length=0;}else if(p->vars[i].declared_type==DECL_BOOL){vars[i].type=V_BOOL;vars[i].boolean=0;}}size_t pc=0;while(pc<p->code_count){execute_next: if(++steps>10000000u){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"instruction execution limit exceeded");goto cleanup;}vm_ins in=p->code[pc++];active_line=in.line;vm_value a,b,r={0},key_value={0},dict_value={0};char *key=NULL;size_t key_length=0;int found=-1;double x,y;switch(in.op){case BC_HALT:goto success;case BC_INTERPOLATE:{if(!sp)goto stack_error;a=stack[--sp];if(a.type!=V_STRING){value_free(&a);goto type_error;}r.type=V_STRING;if(!interpolate_text(p,vars,a.text,a.length,&r.text,&r.length)){value_free(&a);goto oom;}value_free(&a);if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
+bool trg_vm_run(const trg_vm_program *p,const trg_vm_io *io,trg_diagnostic *d){if(!p||!d)return false;trg_diagnostic_clear(d);vm_value vars[VM_MAX_VARS]={0},stack[VM_MAX_STACK];size_t sp=0,active_line=1,steps=0,runtime_error_count=0;vm_frame frames[128];size_t frame_count=0;vm_try_frame try_frames[128];size_t try_count=0;memset(frames,0,sizeof(frames));memset(try_frames,0,sizeof(try_frames));for(size_t i=0;i<p->var_count;i++){if(p->vars[i].declared_type==DECL_NUMBER){vars[i].type=V_NUMBER;vars[i].number=0;}else if(p->vars[i].declared_type==DECL_WORD){vars[i].type=V_STRING;vars[i].text=slice("",0);if(!vars[i].text)goto oom;vars[i].length=0;}else if(p->vars[i].declared_type==DECL_BOOL){vars[i].type=V_BOOL;vars[i].boolean=0;}}size_t pc=0;while(pc<p->code_count){execute_next: if(++steps>10000000u){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"instruction execution limit exceeded");goto cleanup;}vm_ins in=p->code[pc++];active_line=in.line;vm_value a,b,r={0},key_value={0},dict_value={0};char *key=NULL;size_t key_length=0;int found=-1;double x,y;switch(in.op){case BC_HALT:goto success;case BC_MATH:{int count=(int)in.number;if(count<1||count>4||sp<(size_t)count)goto stack_error;double values[4]={0};for(int i=count-1;i>=0;i--){vm_value value=stack[--sp];if(!numeric(value,&values[i])){value_free(&value);goto type_error;}value_free(&value);}r.type=V_NUMBER;switch(in.a){case 0:r.number=sin(values[0]);break;case 1:r.number=cos(values[0]);break;case 2:r.number=tan(values[0]);break;case 3:if(values[0]<0)goto nonfinite;r.number=sqrt(values[0]);break;case 4:r.number=round(values[0]);break;case 5:r.number=fabs(values[0]);break;case 6:r.number=floor(values[0]);break;case 7:r.number=ceil(values[0]);break;case 8:r.number=fmin(values[0],values[1]);break;case 9:r.number=fmax(values[0],values[1]);break;case 10:r.number=fmin(fmax(values[0],values[1]),values[2]);break;case 11:r.number=hypot(values[2]-values[0],values[3]-values[1]);break;default:goto type_error;}if(!isfinite(r.number))goto nonfinite;if(!push(stack,&sp,r))goto stack_error;break;}
+case BC_INTERPOLATE:{if(!sp)goto stack_error;a=stack[--sp];if(a.type!=V_STRING){value_free(&a);goto type_error;}r.type=V_STRING;if(!interpolate_text(p,vars,a.text,a.length,&r.text,&r.length)){value_free(&a);goto oom;}value_free(&a);if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
 case BC_IMPORT:{if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;if(!io||!io->load_module||!io->load_module(io->context,p->strings[in.a].text,p->strings[in.a].length)){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"module import failed or no host module loader is configured");goto raise_error;}break;}
 case BC_HOST_COMMAND:{if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;if(!io||!io->execute_command||!io->execute_command(io->context,p->strings[in.a].text,p->strings[in.a].length)){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"extension command failed or no host command handler is configured");goto raise_error;}break;}
 
