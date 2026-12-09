@@ -192,14 +192,17 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 The shared contract is now included by the legacy C++ interpreter through `TRG-UI.h`. A compatibility adapter builds a validated widget snapshot from the existing blocks, pixel buffers, sprites, text, and buttons; the legacy vectors remain authoritative so existing script syntax and command execution are preserved.
 
 Integration completed in this milestone:
-- Windows preview button input now uses the shared widget hit-test rules instead of a separate reverse-vector rectangle loop.
+- Windows preview button input uses shared widget hit testing rather than a separate reverse-vector rectangle loop.
 - Linux button input uses the same shared hit-test rules.
-- Linux block drawing obtains its stable z-order from the shared widget tree.
-- The standalone C++ regression test and Windows runner remain in `tests/ui_contract.cpp` and `tests/run-ui-contract.bat`.
+- Linux block drawing obtains stable z-order from the shared widget tree.
+- Windows and Linux preview modes support Tab / Shift+Tab focus traversal and Enter / Space activation for buttons.
+- Both desktop renderers show a visible focus outline for the focused button.
+- Mouse activation updates the focused widget name.
+- `code.txt` has been synchronized with the updated `TRG.cpp`.
 
 The shared contract provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), focus ordering, and wraparound focus traversal. Regression cases cover overlap, disabled-widget hit testing, draw order, validation, event-queue capacity/sequence ordering, and forward/backward focus traversal.
 
-Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and keyboard focus is not yet end-to-end. The contract test runner has not been executed in this environment, so test execution and native platform builds remain unverified.
+Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and Android keyboard/accessibility parity is not implemented. The standalone contract test runner has not been executed in this environment, so test execution and native platform builds remain unverified.
 
 ### Cross-platform implementation stages
 
