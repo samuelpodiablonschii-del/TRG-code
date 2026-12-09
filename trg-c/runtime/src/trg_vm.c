@@ -344,6 +344,50 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate format destination");c->at++;
         return emit(c,BC_INTERPOLATE,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
     }
+    if(isword(c,"data")){
+        c->at++;const trg_token *operation=cur(c);if(!operation||operation->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data requires an operation");c->at++;
+        if(trg_token_text_equals(c->source,operation,"load")){
+            if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data load requires a destination variable");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate dataframe destination");c->at++;
+            return emit(c,BC_DATA_LOAD,0,0,NULL)&&((c->out->code[c->out->code_count-1].destination=dest),true);
+        }
+        const trg_token *source=cur(c);if(!source||source->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data operation requires a dataframe variable");
+        int source_id=find_var(c,c->source+source->offset,source->length);if(source_id<0)return fail(c,"dataframe must be loaded first");c->at++;
+        if(trg_token_text_equals(c->source,operation,"rows")||trg_token_text_equals(c->source,operation,"columns")){
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data rows/columns requires a destination");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate dataframe count destination");c->at++;
+            return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,trg_token_text_equals(c->source,operation,"rows")?BC_DATA_ROWS:BC_DATA_COLUMNS,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
+        }
+        if(trg_token_text_equals(c->source,operation,"mean")||trg_token_text_equals(c->source,operation,"median")||trg_token_text_equals(c->source,operation,"std")){
+            const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data statistic requires a column name");
+            int key=add_string(c,c->source+column->offset,column->length);c->at++;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data statistic requires a destination");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0||key<0)return fail(c,"unable to allocate data statistic destination");c->at++;
+            vm_op op=trg_token_text_equals(c->source,operation,"mean")?BC_DATA_MEAN:trg_token_text_equals(c->source,operation,"median")?BC_DATA_MEDIAN:BC_DATA_STD;
+            return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,op,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
+        }
+        if(trg_token_text_equals(c->source,operation,"filter")){
+            const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data filter requires a column name");int key=add_string(c,c->source+column->offset,column->length);c->at++;
+            const trg_token *comparison=cur(c);if(!comparison)return fail(c,"data filter requires a comparison operator");size_t comparison_length=comparison->length;char *comparison_text=slice(c->source+comparison->offset,comparison_length);int comparison_id=comparison_text?add_string(c,comparison_text,comparison_length):-1;free(comparison_text);c->at++;
+            if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data filter requires a destination");
+            int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0||key<0||comparison_id<0)return fail(c,"unable to allocate data filter destination");c->at++;
+            return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,BC_PUSH_STR,comparison_id,0,NULL)&&emit(c,BC_DATA_FILTER,0,0,NULL)&&((c->out->code[c->out->code_count-1].destination=dest),true);
+        }
+        if(trg_token_text_equals(c->source,operation,"sort")){
+            const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data sort requires a column");int key=add_string(c,c->source+column->offset,column->length);c->at++;
+            const trg_token *direction=cur(c);if(!direction||direction->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data sort requires asc or desc");int dir=add_string(c,c->source+direction->offset,direction->length);c->at++;
+            return key>=0&&dir>=0&&emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,BC_PUSH_STR,dir,0,NULL)&&emit(c,BC_DATA_SORT,0,0,NULL);
+        }
+        if(trg_token_text_equals(c->source,operation,"unique")||trg_token_text_equals(c->source,operation,"group")){
+            bool unique=trg_token_text_equals(c->source,operation,"unique");const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data unique/group requires a column");int key=add_string(c,c->source+column->offset,column->length);c->at++;
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data unique/group requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,unique?DECL_LIST:DECL_DICT);if(dest<0||key<0)return fail(c,"unable to allocate data result");c->at++;
+            return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,unique?BC_DATA_UNIQUE:BC_DATA_GROUP,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
+        }
+        if(trg_token_text_equals(c->source,operation,"show"))return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_SHOW,0,0,NULL);
+        if(trg_token_text_equals(c->source,operation,"save")){
+            if(!expression(c,1))return false;return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_SAVE,0,0,NULL);
+        }
+        return fail(c,"unsupported data operation");
+    }
     if(isword(c,"math")||isword(c,"add_numbers")||isword(c,"subtract_numbers")||isword(c,"multiply_numbers")||isword(c,"divide_numbers")||isword(c,"square_root")||isword(c,"round_number")||isword(c,"absolute_number")||isword(c,"minimum")||isword(c,"maximum")||isword(c,"distance_between")){
         bool math_prefix=isword(c,"math");const trg_token *operation=math_prefix?(c->at+1<c->token_count?&c->tokens[c->at+1]:NULL):cur(c);
         if(!operation||operation->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"math requires an operation name");
