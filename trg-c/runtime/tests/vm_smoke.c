@@ -27,7 +27,7 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
- const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count\n";
+ const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_set inventory \"pears\" 8\ndict_remove inventory \"pears\"\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count\n";
  p=compile(dictionaries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4 false 1 true 2")==0);trg_vm_program_destroy(p);
  const char colors[]="color background\ncolor accent = #FF00FF80\nboolean ready\nsay background / accent / ready\n";
  p=compile(colors);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"#FFFFFFFF #FF00FF80 false")==0);trg_vm_program_destroy(p);
