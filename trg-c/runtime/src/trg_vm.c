@@ -92,7 +92,13 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     if(isword(c,"add")){c->at++;if(match(c,TRG_TOKEN_LEFT_PAREN)){while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add library"))return false;}while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"toggle")||isword(c,"list")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"toggle"))?DECL_BOOL:isword(c,"list")?DECL_LIST:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
         const trg_token *value=cur(c);
-        if(declared==DECL_WORD&&value&&value->kind==TRG_TOKEN_IDENTIFIER&&
+        if(declared==DECL_LIST){
+            size_t count=0;
+            if(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF){
+                do{if(!expression(c,1))return false;count++;}while(match(c,TRG_TOKEN_COMMA));
+            }
+            if(count>VM_MAX_STACK||!emit(c,BC_MAKE_LIST,(int)count,0,NULL))return fail(c,"list initializer is too large");
+        }else if(declared==DECL_WORD&&value&&value->kind==TRG_TOKEN_IDENTIFIER&&
            find_var(c,c->source+value->offset,value->length)<0){
             size_t begin=value->offset,scan=c->at,end=begin;
             while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&
