@@ -2,6 +2,9 @@
 #define TRG_UI_H
 
 #include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -214,12 +217,7 @@ public:
             return false;
 
         const bool changesValue = event.type == EventType::Change || event.type == EventType::Select;
-        if (changesValue && !widget->options.empty() &&
-            (widget->type == WidgetType::Dropdown || widget->type == WidgetType::Combobox ||
-             widget->type == WidgetType::SegmentedControl || widget->type == WidgetType::RadioGroup)) {
-            if (std::find(widget->options.begin(), widget->options.end(), event.value) == widget->options.end())
-                return false;
-        }
+        if (changesValue && !validValue(*widget, event.value)) return false;
         event.previousValue = widget->value;
         const std::string newValue = event.value;
         if (!queue_.push(std::move(event))) return false;
@@ -232,6 +230,55 @@ public:
     bool empty() const { return queue_.empty(); }
 
 private:
+    static bool parseNumber(const std::string& text, double& result) {
+        if (text.empty()) return false;
+        errno = 0;
+        char* end = nullptr;
+        const char* begin = text.c_str();
+        result = std::strtod(begin, &end);
+        if (end == begin || errno == ERANGE || !std::isfinite(result)) return false;
+        while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+        return *end == '\\0';
+    }
+
+    static bool validValue(const Widget& widget, const std::string& value) {
+        switch (widget.type) {
+            case WidgetType::Checkbox:
+            case WidgetType::Switch: {
+                std::string normalized = value;
+                std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                return normalized == "true" || normalized == "false" ||
+                    normalized == "1" || normalized == "0" ||
+                    normalized == "on" || normalized == "off";
+            }
+            case WidgetType::NumberField:
+            case WidgetType::Slider: {
+                double number = 0.0;
+                return parseNumber(value, number) &&
+                    number >= widget.minimum && number <= widget.maximum;
+            }
+            case WidgetType::RangeSlider: {
+                const std::size_t separator = value.find(',');
+                if (separator == std::string::npos ||
+                    value.find(',', separator + 1) != std::string::npos) return false;
+                double lower = 0.0, upper = 0.0;
+                return parseNumber(value.substr(0, separator), lower) &&
+                    parseNumber(value.substr(separator + 1), upper) &&
+                    lower >= widget.minimum && upper <= widget.maximum && lower <= upper;
+            }
+            case WidgetType::Dropdown:
+            case WidgetType::Combobox:
+            case WidgetType::SegmentedControl:
+            case WidgetType::RadioGroup:
+            case WidgetType::Tabs:
+                return widget.options.empty() ||
+                    std::find(widget.options.begin(), widget.options.end(), value) != widget.options.end();
+            default:
+                return true;
+        }
+    }
+
     static bool supports(const Widget& widget, EventType event) {
         switch (event) {
             case EventType::Click:
