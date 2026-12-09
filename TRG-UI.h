@@ -149,6 +149,20 @@ public:
         return ordered;
     }
 
+    // Move focus with wraparound. An unknown current name starts at the
+    // first item (or last item when moving backwards).
+    const Widget* nextFocusable(const std::string& currentName, bool backwards = false) const {
+        const auto ordered = focusOrder();
+        if (ordered.empty()) return nullptr;
+        auto current = std::find_if(ordered.begin(), ordered.end(), [&](const Widget* widget) {
+            return widget->name == currentName;
+        });
+        if (current == ordered.end()) return backwards ? ordered.back() : ordered.front();
+        if (backwards)
+            return current == ordered.begin() ? ordered.back() : *(current - 1);
+        return current + 1 == ordered.end() ? ordered.front() : *(current + 1);
+    }
+
     const std::vector<Widget>& all() const { return widgets_; }
     std::size_t size() const { return widgets_.size(); }
 
