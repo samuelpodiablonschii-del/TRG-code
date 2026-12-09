@@ -21,7 +21,8 @@ int main(void){
  p=compile(src);assert(p&&trg_vm_instruction_count(p)>10);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"234donename: SamTRG14")==0);trg_vm_program_destroy(p);
  const char loops[]="num i = 0\nloop i < 10 (\n i = i + 1\n if i = 2 (\n  continue\n )\n if i = 5 (\n  break\n )\n say i\n)\n";
  p=compile(loops);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"134")==0);trg_vm_program_destroy(p);
- const char unsupported[]="for each item in values (\n say item\n)\n";p=NULL;assert(!trg_vm_compile(unsupported,strlen(unsupported),"unsupported.trg",&p,&d));assert(p==NULL&&d.code!=TRG_ERROR_NONE);
+ const char for_each[]="list values = 2, 4, 6\nfor each item in values (\n say item\n)\n";
+ p=compile(for_each);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"246")==0);trg_vm_program_destroy(p);
  const char defaults[]="num count\nword title\nbool ready\nsay count / ready\n";
  p=compile(defaults);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0 false")==0);trg_vm_program_destroy(p);
  const char undeclared[]="num value = missing\n";p=NULL;assert(!trg_vm_compile(undeclared,strlen(undeclared),"undeclared.trg",&p,&d));assert(p==NULL);
