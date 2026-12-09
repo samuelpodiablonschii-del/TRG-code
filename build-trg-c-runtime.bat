@@ -37,12 +37,12 @@ if errorlevel 1 ( echo TRG-C CLI version test failed. & popd & exit /b 1 )
 set "CLI_OUTPUT="
 for /f "delims=" %%A in ('build\trg-c-runtime\trg-c.exe run trg-c\runtime\tests\cli\smoke.trg') do set "CLI_OUTPUT=%%A"
 if not "%CLI_OUTPUT%"=="23" ( echo TRG-C CLI source execution test failed: "%CLI_OUTPUT%" & popd & exit /b 1 )
-build\trg-c-runtime\trg-c.exe compile trg-c\runtime\tests\cli\smoke.trg -o build\trg-c-runtime\cli-smoke.trgb
+build\trg-c-runtime\trg-c.exe compile trg-c\runtime\tests\cli\smoke.trg -o build\trg-c-runtime\cli-smoke.trgc
 if errorlevel 1 ( echo TRG-C bytecode compile test failed. & popd & exit /b 1 )
 set "BYTECODE_OUTPUT="
-for /f "delims=" %%A in ('build\trg-c-runtime\trg-c.exe run build\trg-c-runtime\cli-smoke.trgb') do set "BYTECODE_OUTPUT=%%A"
+for /f "delims=" %%A in ('build\trg-c-runtime\trg-c.exe run build\trg-c-runtime\cli-smoke.trgc') do set "BYTECODE_OUTPUT=%%A"
 if not "%BYTECODE_OUTPUT%"=="23" ( echo TRG-C bytecode execution test failed: "%BYTECODE_OUTPUT%" & popd & exit /b 1 )
-del /q build\trg-c-runtime\cli-smoke.trgb 2>nul
+del /q build\trg-c-runtime\cli-smoke.trgc 2>nul
 
 echo TRG C runtime, frontend, bytecode VM and CLI tests passed.
 popd
