@@ -77,6 +77,38 @@ std::string serializeState() {
         result << jsonString(widget->name);
         firstButton = false;
     }
+    result << "],\"widgets\":[";
+    const auto widgetOrder = sharedUi.drawOrder();
+    for (std::size_t index = 0; index < widgetOrder.size(); ++index) {
+        const trg::ui::Widget& widget = *widgetOrder[index];
+        if (index) result << ',';
+        result << "{\"name\":" << jsonString(widget.name)
+               << ",\"label\":" << jsonString(widget.label)
+               << ",\"type\":" << static_cast<unsigned>(widget.type)
+               << ",\"group\":" << jsonString(widget.group)
+               << ",\"value\":" << jsonString(widget.value)
+               << ",\"placeholder\":" << jsonString(widget.placeholder)
+               << ",\"background\":" << jsonString(widget.background)
+               << ",\"foreground\":" << jsonString(widget.foreground)
+               << ",\"font\":" << jsonString(widget.font)
+               << ",\"align\":" << jsonString(widget.align)
+               << ",\"x\":" << widget.x << ",\"y\":" << widget.y
+               << ",\"width\":" << widget.width << ",\"height\":" << widget.height
+               << ",\"min_width\":" << widget.minWidth << ",\"min_height\":" << widget.minHeight
+               << ",\"max_width\":" << widget.maxWidth << ",\"max_height\":" << widget.maxHeight
+               << ",\"radius\":" << widget.radius << ",\"opacity\":" << widget.opacity
+               << ",\"z\":" << widget.zIndex << ",\"tab_index\":" << widget.tabIndex
+               << ",\"visible\":" << (widget.visible ? "true" : "false")
+               << ",\"enabled\":" << (widget.enabled ? "true" : "false")
+               << ",\"focusable\":" << (widget.focusable ? "true" : "false")
+               << ",\"accessible_label\":" << jsonString(widget.accessibleLabel)
+               << ",\"options\":[";
+        for (std::size_t option = 0; option < widget.options.size(); ++option) {
+            if (option) result << ',';
+            result << jsonString(widget.options[option]);
+        }
+        result << "]}";
+    }
     result << "],\"blocks\":[";
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
