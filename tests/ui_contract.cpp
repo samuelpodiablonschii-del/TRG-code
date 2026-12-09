@@ -147,5 +147,6 @@ int main() {
     assert(bounded.pop());
 
     assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 2);
-    assert(tree.erase("username") && tree.erase("mode") && tree.erase("volume") &&\n           tree.erase("range") && tree.erase("notifications") && tree.erase("pages") && tree.size() == 0);
+    assert(tree.erase("username") && tree.erase("mode") && tree.erase("volume") &&
+           tree.erase("range") && tree.erase("notifications") && tree.erase("pages") && tree.size() == 0);
 }
