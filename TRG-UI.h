@@ -206,8 +206,14 @@ public:
         if (!widget || !widget->visible || !widget->enabled || !supports(*widget, event.type))
             return false;
 
-        event.previousValue = widget->value;
         const bool changesValue = event.type == EventType::Change || event.type == EventType::Select;
+        if (changesValue && !widget->options.empty() &&
+            (widget->type == WidgetType::Dropdown || widget->type == WidgetType::Combobox ||
+             widget->type == WidgetType::SegmentedControl || widget->type == WidgetType::RadioGroup)) {
+            if (std::find(widget->options.begin(), widget->options.end(), event.value) == widget->options.end())
+                return false;
+        }
+        event.previousValue = widget->value;
         const std::string newValue = event.value;
         if (!queue_.push(std::move(event))) return false;
         if (changesValue) widget->value = newValue;
