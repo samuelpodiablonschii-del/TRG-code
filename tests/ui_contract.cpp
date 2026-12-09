@@ -13,6 +13,22 @@ int main() {
     assert(tree.size() == 1);
     assert(tree.find("save") && tree.find("save")->label == "Save");
 
+    button.x = 10; button.y = 10; button.width = 30; button.height = 20;
+    button.zIndex = 1; button.focusable = true; button.tabIndex = 2;
+    assert(tree.upsert(button, &error));
+    trg::ui::Widget overlay = button;
+    overlay.name = "overlay"; overlay.label = "Overlay";
+    overlay.zIndex = 5; overlay.enabled = false; overlay.tabIndex = 1;
+    assert(tree.upsert(overlay, &error));
+    assert(tree.hitTest(15, 15) && tree.hitTest(15, 15)->name == "save");
+    assert(tree.hitTest(15, 15, false) && tree.hitTest(15, 15, false)->name == "overlay");
+    assert(tree.hitTest(100, 100) == nullptr);
+    assert(tree.hitTest(15, 15) == tree.hitTest(15, 15));
+    const auto draw = tree.drawOrder();
+    assert(draw.size() == 2 && draw.front()->name == "save" && draw.back()->name == "overlay");
+    const auto focus = tree.focusOrder();
+    assert(focus.size() == 1 && focus.front()->name == "save");
+
     button.label = "Save changes";
     assert(tree.upsert(button, &error));
     assert(tree.size() == 1 && tree.find("save")->label == "Save changes");
