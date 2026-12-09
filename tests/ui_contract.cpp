@@ -141,8 +141,23 @@ int main() {
     assert(tree.find("username")->value == "new");
     tree.find("username")->enabled = true;
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Focus}));
+    assert(tree.find("username")->focused && tree.focusedName() == "username");
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Blur}));
+    assert(!tree.find("username")->focused && tree.focusedName().empty());
     assert(dispatcher.pop() && dispatcher.pop() && dispatcher.empty());
+
+    trg::ui::Widget secondField;
+    secondField.name = "search"; secondField.label = "Search";
+    secondField.type = trg::ui::WidgetType::SearchField;
+    secondField.focusable = true; secondField.tabIndex = 4;
+    assert(tree.upsert(secondField, &error));
+    assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Focus}));
+    assert(dispatcher.pop());
+    assert(dispatcher.dispatch(tree, {"search", trg::ui::EventType::Focus}));
+    assert(dispatcher.pop());
+    assert(!tree.find("username")->focused);
+    assert(tree.find("search")->focused && tree.focusedName() == "search");
+    assert(tree.erase("search"));
 
     trg::ui::EventDispatcher bounded(1);
     assert(bounded.dispatch(tree, {"username", trg::ui::EventType::Change, "queued"}));
