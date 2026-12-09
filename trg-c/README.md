@@ -86,7 +86,7 @@ Implemented in source, validation pending:
 Not yet implemented in the C VM:
 - Functions, lambdas, closures, recursion and return values.
 - for each, list/dictionary/set/stack/queue operations and string utilities.
-- toggle, color, data-frame/data-science operations and the wider type system.
+- color, data-frame/data-science operations and the wider type system.
 - Modules, actual add library loading, try/catch execution and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
