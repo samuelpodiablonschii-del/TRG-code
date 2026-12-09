@@ -11220,7 +11220,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
     batchWorkingDirectory = projectRoot;
-            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear();
+            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear(); uiLayouts.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
             collisionWatches.clear();
             updateEditorWindowTitle();
@@ -12741,6 +12741,7 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+    uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
     uiAutoNameCounter = 1;
