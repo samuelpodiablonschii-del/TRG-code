@@ -9359,7 +9359,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "layout") {
-            if (!uiMode || tokens.size() < 5 || !validName(tokens[1]) ||
+            if (!uiMode || tokens.size() < 4 || !validName(tokens[1]) ||
                 (tokens.size() - 2) % 2 != 0) {
                 reportError(i + 1, "use layout PARENT mode horizontal|vertical|grid|absolute [gap N] [padding N] [columns N] [align start|center|end|stretch]");
                 continue;
