@@ -15,7 +15,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -258,6 +258,21 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             if(!emit(c,has?BC_SET_HAS:BC_SET_COUNT,0,0,NULL)||!emit(c,BC_STORE,dest,0,NULL))return false;
         }
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"assert")){
+        c->at++;if(!expression(c,1))return false;return emit(c,BC_ASSERT,0,0,NULL);
+    }
+    if(isword(c,"assert_equal")){
+        c->at++;if(!expression(c,1)||!expression(c,1))return false;return emit(c,BC_ASSERT_EQUAL,0,0,NULL);
+    }
+    if(isword(c,"throw")){
+        c->at++;if(!expression(c,1))return false;return emit(c,BC_THROW,0,0,NULL);
+    }
+    if(isword(c,"type_of")||isword(c,"format_number")){
+        bool type_of=isword(c,"type_of");c->at++;if(!expression(c,1))return false;
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"value conversion requires a destination variable");
+        int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate conversion destination");c->at++;
+        return emit(c,type_of?BC_TYPE_OF:BC_FORMAT_NUMBER,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
     }
     if(isword(c,"trim")){
         c->at++;if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"trim requires a destination variable");
