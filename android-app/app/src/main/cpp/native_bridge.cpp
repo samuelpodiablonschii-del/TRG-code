@@ -86,6 +86,8 @@ std::string serializeState() {
                << ",\"label\":" << jsonString(widget.label)
                << ",\"type\":" << static_cast<unsigned>(widget.type)
                << ",\"group\":" << jsonString(widget.group)
+               << ",\"parent\":" << jsonString(widget.parent)
+               << ",\"role\":" << jsonString(widget.role)
                << ",\"value\":" << jsonString(widget.value)
                << ",\"placeholder\":" << jsonString(widget.placeholder)
                << ",\"background\":" << jsonString(widget.background)
@@ -97,6 +99,9 @@ std::string serializeState() {
                << ",\"min_width\":" << widget.minWidth << ",\"min_height\":" << widget.minHeight
                << ",\"max_width\":" << widget.maxWidth << ",\"max_height\":" << widget.maxHeight
                << ",\"radius\":" << widget.radius << ",\"opacity\":" << widget.opacity
+               << ",\"font_size\":" << widget.fontSize << ",\"padding\":" << widget.padding
+               << ",\"minimum\":" << widget.minimum << ",\"maximum\":" << widget.maximum
+               << ",\"step\":" << widget.step << ",\"bold\":" << (widget.bold ? "true" : "false")
                << ",\"z\":" << widget.zIndex << ",\"tab_index\":" << widget.tabIndex
                << ",\"visible\":" << (widget.visible ? "true" : "false")
                << ",\"enabled\":" << (widget.enabled ? "true" : "false")
