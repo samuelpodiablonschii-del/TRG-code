@@ -97,7 +97,7 @@ Not yet implemented in the C VM:
 - Dynamic code execution and bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
-- Versioned portable bytecode file serialization and compatibility with existing .trgb files.
+- Versioned portable C-specific `.trgc` bytecode serialization and CLI `compile`/`run` support. This format is deliberately distinct from the existing C++ `TRGBYTE1` `.trgb` format; cross-runtime `.trgb` compatibility remains pending.
 - Differential testing against the C++ interpreter and TRGVM regression corpus.
 
 See TRG-C-MIGRATION.md in the repository root for phase tracking. Do not remove the C++ implementation until the C implementation passes the complete compatibility suite.
