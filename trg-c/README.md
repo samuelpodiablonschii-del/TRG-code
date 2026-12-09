@@ -41,6 +41,24 @@ This is the portable C11 implementation being developed alongside the existing C
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
 
+### Built-in binary module
+
+The add (binary) module provides binary text conversion, hexadecimal, Base64, unsigned 32-bit bitwise operations, and non-cryptographic checksums.
+
+~~~trg
+add (binary)
+binary to_bin 42 binary_text
+binary from_bin 101010 number_again
+binary to_hex "TRG" hex_text
+binary from_hex "545247" decoded_text
+binary base64_encode "Hello TRG" encoded
+binary base64_decode encoded decoded
+bit and 12 10 result
+checksum crc32 "123456789" checksum
+~~~
+
+Binary integer conversions are limited to exact whole numbers up to 53 bits. Bitwise operations use unsigned 32-bit values. CRC32 and FNV-1a are checksums, not encryption or password-security functions. Hex/Base64 decoding is size-limited.
+
 ### Built-in compression module
 
 The add (compression) module provides a text-safe run-length encoding format.
