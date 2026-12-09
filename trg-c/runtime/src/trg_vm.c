@@ -38,9 +38,10 @@ typedef struct compiler {
 
 typedef struct vm_value vm_value;
 typedef struct vm_list { vm_value *items; size_t count, capacity, references; } vm_list;
-typedef struct vm_dict_entry { char *key; vm_value value; } vm_dict_entry;
-typedef struct vm_dict { vm_dict_entry *entries; size_t count, capacity, references; } vm_dict;
+typedef struct vm_dict vm_dict;
 struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; vm_dict *dict; };
+typedef struct vm_dict_entry { char *key; vm_value value; } vm_dict_entry;
+struct vm_dict { vm_dict_entry *entries; size_t count, capacity, references; };
 enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST, V_DICT, V_SET };
 enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST, DECL_COLOR, DECL_DICT, DECL_SET };
 
