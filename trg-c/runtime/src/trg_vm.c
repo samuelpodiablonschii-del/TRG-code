@@ -1183,6 +1183,10 @@ static bool vm_ai_parse_vector(const char *text,double **values,size_t *count){
 }
 static char *vm_ai_next(char **cursor){char *p=*cursor;while(*p==' '||*p=='\t')p++;if(!*p){*cursor=p;return NULL;}char *start=p;while(*p&&*p!=' '&&*p!='\t'&&*p!='\r'&&*p!='\n')p++;if(*p)*p++=0;*cursor=p;return start;}
 static char *vm_command_next(char **cursor);
+static bool vm_ai_write_u32(FILE *f,uint32_t value);
+static bool vm_ai_read_u32(FILE *f,uint32_t *value);
+static bool vm_ai_write_f64(FILE *f,double value);
+static bool vm_ai_read_f64(FILE *f,double *value);
 static bool vm_ai_set_number(const trg_vm_host_api *host,const char *name,double number){trg_vm_host_value v={0};v.kind=TRG_VM_HOST_NUMBER;v.number=number;return host->set&&host->set(host->context,name,strlen(name),&v);}
 static bool vm_ai_set_bool(const trg_vm_host_api *host,const char *name,bool value){trg_vm_host_value v={0};v.kind=TRG_VM_HOST_BOOL;v.boolean=value;return host->set&&host->set(host->context,name,strlen(name),&v);}
 static char *vm_command_next(char **cursor){
