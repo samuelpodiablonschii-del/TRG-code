@@ -111,6 +111,44 @@ public:
         for (std::size_t i = 0; i < widgets_.size(); ++i) index_[widgets_[i].name] = i;
         return true;
     }
+    // Stable draw order: lower z-index first; insertion order breaks ties.
+    std::vector<const Widget*> drawOrder() const {
+        std::vector<const Widget*> ordered;
+        ordered.reserve(widgets_.size());
+        for (const Widget& widget : widgets_) ordered.push_back(&widget);
+        std::stable_sort(ordered.begin(), ordered.end(), [](const Widget* a, const Widget* b) {
+            return a->zIndex < b->zIndex;
+        });
+        return ordered;
+    }
+
+    // Hit testing follows reverse draw order so the visually topmost widget wins.
+    const Widget* hitTest(double px, double py, bool requireEnabled = true) const {
+        if (!std::isfinite(px) || !std::isfinite(py)) return nullptr;
+        const auto ordered = drawOrder();
+        for (auto it = ordered.rbegin(); it != ordered.rend(); ++it) {
+            const Widget& widget = **it;
+            if (!widget.visible || (requireEnabled && !widget.enabled)) continue;
+            if (widget.width <= 0 || widget.height <= 0) continue;
+            if (px >= widget.x && py >= widget.y &&
+                px < widget.x + widget.width && py < widget.y + widget.height)
+                return &widget;
+        }
+        return nullptr;
+    }
+
+    // Focus order is ascending tabIndex, with stable insertion order for ties.
+    std::vector<const Widget*> focusOrder() const {
+        std::vector<const Widget*> ordered;
+        for (const Widget& widget : widgets_)
+            if (widget.visible && widget.enabled && (widget.focusable || widget.tabIndex > 0))
+                ordered.push_back(&widget);
+        std::stable_sort(ordered.begin(), ordered.end(), [](const Widget* a, const Widget* b) {
+            return a->tabIndex < b->tabIndex;
+        });
+        return ordered;
+    }
+
     const std::vector<Widget>& all() const { return widgets_; }
     std::size_t size() const { return widgets_.size(); }
 
