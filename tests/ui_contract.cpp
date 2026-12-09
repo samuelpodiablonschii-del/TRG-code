@@ -61,6 +61,9 @@ int main() {
     assert(tree.upsert(choice, &error));
 
     trg::ui::EventDispatcher dispatcher(3);
+    assert(dispatcher.dispatch(tree, {"save", trg::ui::EventType::Click}));
+    auto click = dispatcher.pop();
+    assert(click && click->type == trg::ui::EventType::Click && click->widgetName == "save");
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Change, "new"}));
     assert(tree.find("username")->value == "new");
     auto change = dispatcher.pop();
