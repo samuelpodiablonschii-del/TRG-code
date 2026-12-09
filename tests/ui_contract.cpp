@@ -114,11 +114,15 @@ int main() {
     checkbox.name = "notifications"; checkbox.label = "Notifications";
     checkbox.type = trg::ui::WidgetType::Checkbox;
     assert(tree.upsert(checkbox, &error));
-    assert(dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "true"}));
+    assert(dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "ON"}));
     assert(tree.find("notifications")->value == "true");
+    auto enabledChange = dispatcher.pop();
+    assert(enabledChange && enabledChange->value == "true");
+    assert(dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "OFF"}));
+    assert(tree.find("notifications")->value == "false");
     assert(dispatcher.pop());
     assert(!dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "maybe"}));
-    assert(tree.find("notifications")->value == "true");
+    assert(tree.find("notifications")->value == "false");
 
     trg::ui::Widget tabs;
     tabs.name = "pages"; tabs.label = "Pages";
