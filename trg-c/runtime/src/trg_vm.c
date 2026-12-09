@@ -15,7 +15,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_LIST_POP_FRONT, BC_LIST_INSERT, BC_LIST_SORT, BC_LIST_UNIQUE, BC_TRIM, BC_CONTAINS, BC_INDEX_OF, BC_SUBSTRING, BC_REPLACE, BC_SPLIT, BC_JOIN, BC_STARTS_WITH, BC_ENDS_WITH, BC_COUNT_TEXT, BC_ASSERT, BC_ASSERT_EQUAL, BC_THROW, BC_TRY_BEGIN, BC_TRY_END, BC_LOAD_ERROR_COUNT, BC_TYPE_OF, BC_FORMAT_NUMBER, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -99,6 +99,7 @@ static bool primary(compiler *c){const trg_token *t=cur(c);if(!t)return fail(c,"
     }
     if(match(c,TRG_TOKEN_LEFT_PAREN)){bool old=c->say_mode;c->say_mode=false;bool ok=expression(c,1);c->say_mode=old;if(!ok||!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after expression"))return false;return true;}
     if(match(c,TRG_TOKEN_MINUS)||match(c,TRG_TOKEN_BANG)||isword(c,"not")){trg_token_kind op=t->kind;if(t->kind==TRG_TOKEN_IDENTIFIER){c->at++;op=TRG_TOKEN_BANG;}if(!expression(c,7))return false;return emit(c,op==TRG_TOKEN_MINUS?BC_NEG:BC_NOT,0,0,NULL);}
+    if(t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(c->source,t,"error_count")){c->at++;return emit(c,BC_LOAD_ERROR_COUNT,0,0,NULL);}
     if(t->kind==TRG_TOKEN_IDENTIFIER){c->at++;if(trg_token_text_equals(c->source,t,"true"))return emit(c,BC_PUSH_BOOL,1,0,NULL);if(trg_token_text_equals(c->source,t,"false"))return emit(c,BC_PUSH_BOOL,0,0,NULL);if(trg_token_text_equals(c->source,t,"sqrt")){if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after sqrt")||!expression(c,1)||!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after sqrt argument"))return false;return emit(c,BC_SQRT,0,0,NULL);}int id=find_var(c,c->source+t->offset,t->length);if(id<0)return fail(c,"variable used before declaration");return emit(c,BC_LOAD,id,0,NULL);}
     return fail(c,"expected number, word, variable, or grouped expression");
 }
@@ -278,6 +279,21 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     }
     if(isword(c,"assert_equal")){
         c->at++;if(!expression(c,1)||!expression(c,1))return false;return emit(c,BC_ASSERT_EQUAL,0,0,NULL);
+    }
+    if(isword(c,"try")){
+        c->at++;if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after try"))return false;
+        size_t begin;if(!emit(c,BC_TRY_BEGIN,0,0,&begin)||!block(c))return false;
+        if(!emit(c,BC_TRY_END,0,0,NULL))return false;
+        size_t done;if(!emit(c,BC_JUMP,0,0,&done))return false;
+        skip_nl(c);
+        if(!isword(c,"catch"))return fail(c,"try block must be followed by catch");
+        c->at++;const trg_token *error_name=cur(c);if(!error_name||error_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"catch requires an error variable");
+        int error_slot=find_var(c,c->source+error_name->offset,error_name->length);
+        if(error_slot<0)error_slot=declare_var(c,c->source+error_name->offset,error_name->length,DECL_WORD);
+        if(error_slot<0)return fail(c,"unable to allocate catch error variable");c->at++;
+        c->out->code[begin].a=(int)c->out->code_count;c->out->code[begin].destination=error_slot;
+        if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after catch variable")||!block(c))return false;
+        c->out->code[done].a=(int)c->out->code_count;return true;
     }
     if(isword(c,"throw")){
         c->at++;if(!expression(c,1))return false;return emit(c,BC_THROW,0,0,NULL);
