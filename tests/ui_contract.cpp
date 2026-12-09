@@ -68,6 +68,8 @@ int main() {
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Submit, "", "", "Enter"}));
     auto submit = dispatcher.pop();
     assert(submit && submit->type == trg::ui::EventType::Submit);
+    assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Select, "unknown"}));
+    assert(tree.find("mode")->value.empty());
     assert(dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Select, "advanced"}));
     assert(tree.find("mode")->value == "advanced");
     auto selection = dispatcher.pop();
@@ -75,6 +77,12 @@ int main() {
     assert(!dispatcher.dispatch(tree, {"username", trg::ui::EventType::Click}));
     assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Submit}));
     assert(!dispatcher.dispatch(tree, {"missing", trg::ui::EventType::Change}));
+    field.enabled = false;
+    assert(tree.upsert(field, &error));
+    assert(!dispatcher.dispatch(tree, {"username", trg::ui::EventType::Change, "blocked"}));
+    assert(tree.find("username")->value == "new");
+    field.enabled = true;
+    assert(tree.upsert(field, &error));
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Focus}));
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Blur}));
     assert(dispatcher.pop() && dispatcher.pop() && dispatcher.empty());
