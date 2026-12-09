@@ -68,12 +68,14 @@ int main() {
     assert(dispatcher.dispatch(tree, {"username", trg::ui::EventType::Submit, "", "", "Enter"}));
     auto submit = dispatcher.pop();
     assert(submit && submit->type == trg::ui::EventType::Submit);
+    assert(change->sequence < submit->sequence);
     assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Select, "unknown"}));
     assert(tree.find("mode")->value.empty());
     assert(dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Select, "advanced"}));
     assert(tree.find("mode")->value == "advanced");
     auto selection = dispatcher.pop();
     assert(selection && selection->previousValue.empty() && selection->value == "advanced");
+    assert(submit->sequence < selection->sequence);
     assert(!dispatcher.dispatch(tree, {"username", trg::ui::EventType::Click}));
     assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Submit}));
     assert(!dispatcher.dispatch(tree, {"missing", trg::ui::EventType::Change}));
