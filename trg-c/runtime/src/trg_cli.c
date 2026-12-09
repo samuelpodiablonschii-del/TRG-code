@@ -44,37 +44,48 @@ static int report(const trg_diagnostic *diagnostic) {
 
 static void usage(const char *program) {
     fprintf(stderr, "TRG C runtime (experimental core)\n");
-    fprintf(stderr, "Usage: %s run <program.trg>\n", program);
+    fprintf(stderr, "Usage: %s run <program.trg|program.trgb>\n", program);
+    fprintf(stderr, "       %s compile <program.trg> -o <program.trgb>\n", program);
     fprintf(stderr, "       %s <program.trg>\n", program);
     fprintf(stderr, "       %s --version\n", program);
 }
 
 int main(int argc, char **argv) {
-    const char *path = NULL;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("TRG-C 0.1.0 (C11 bytecode core)");
+        puts("TRG-C 0.2.0 (C11 compiler and bytecode VM)");
         return 0;
     }
+    trg_diagnostic diagnostic;
+    trg_vm_program *program = NULL;
+    if (argc == 5 && strcmp(argv[1], "compile") == 0 && strcmp(argv[3], "-o") == 0) {
+        trg_string source;
+        if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
+        bool compiled = trg_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
+        trg_string_destroy(&source);
+        if (!compiled) return report(&diagnostic);
+        bool written = trg_vm_program_write(program, argv[4], &diagnostic);
+        trg_vm_program_destroy(program);
+        if (!written) return report(&diagnostic);
+        printf("Compiled %s -> %s\n", argv[2], argv[4]);
+        return 0;
+    }
+    const char *path = NULL;
     if (argc == 2) path = argv[1];
     else if (argc == 3 && strcmp(argv[1], "run") == 0) path = argv[2];
-    else {
-        usage(argc > 0 ? argv[0] : "trg-c");
-        return 2;
-    }
+    else { usage(argc > 0 ? argv[0] : "trg-c"); return 2; }
 
-    trg_diagnostic diagnostic;
-    trg_string source;
-    if (!trg_platform_read_file(path, &source, NULL, &diagnostic))
-        return report(&diagnostic);
-
-    trg_vm_program *program = NULL;
-    if (!trg_vm_compile(source.data, source.length, path, &program, &diagnostic)) {
+    size_t path_length = strlen(path);
+    bool bytecode = path_length >= 5 && strcmp(path + path_length - 5, ".trgb") == 0;
+    if (bytecode) {
+        if (!trg_vm_program_read(path, &program, &diagnostic)) return report(&diagnostic);
+    } else {
+        trg_string source;
+        if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
+        bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
         trg_string_destroy(&source);
-        return report(&diagnostic);
+        if (!compiled) return report(&diagnostic);
     }
-    trg_string_destroy(&source);
-
-    trg_vm_io io = {cli_output, cli_input, NULL};
+    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL};
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
     return ok ? 0 : report(&diagnostic);
