@@ -21,8 +21,8 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Bytecode core
 - C11 compiler and stack-based bytecode interpreter.
-- var, num, word and bool declarations; assignment; numeric/string/boolean expressions.
-- Typed defaults: num starts at zero, word at an empty word, bool at false, and var remains dynamically typed.
+- var, num, word, bool and toggle declarations; assignment; numeric/string/boolean expressions.
+- Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat, break and continue.
