@@ -195,7 +195,7 @@ Integration completed in this milestone:
 - Windows preview button input uses shared widget hit testing rather than a separate reverse-vector rectangle loop.
 - Linux button input uses the same shared hit-test rules, and Linux block drawing obtains stable z-order from the shared widget tree.
 - Windows and Linux preview modes support Tab / Shift+Tab focus traversal and Enter / Space activation for buttons, with visible focus outlines.
-- Android JNI now serializes focus order and button draw order from the shared widget tree, accepts validated focus changes, and retains the current button index interface for script-body execution.
+- Android JNI serializes the shared widget records, focus order, and button draw order; accepts validated focus changes; and retains the current button index interface for script-body execution.
 - Android touch hit testing consumes the shared button draw order; Android previews support Tab / Shift+Tab focus traversal and Enter / Space activation with a visible focus outline.
 - Mouse activation updates the focused widget name across platforms.
 - `code.txt` has been synchronized with the updated `TRG.cpp`.
