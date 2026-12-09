@@ -33,7 +33,7 @@ The first C bytecode compiler and interpreter are under `trg-c/runtime`:
 - `src/trg_cli.c` adds an experimental `trg-c run program.trg` console runner with stdin/stdout callbacks. Both direct build scripts and CMake build this executable; the CLI smoke fixture runs a real .trg program and checks its output.
 - CMake/CTest and both direct build scripts include runtime, lexer, parser, VM and CLI checks. The C VM currently compiles directly from tokens; the separate C parser AST is not yet the bytecode compiler's input.
 
-This is still a bounded executable subset, not a full TRG implementation. Closures, anonymous function values, calls used as expression operands, data-frame operations, most advanced string utilities, modules, dynamic `code`, actual `add` library loading, standard libraries, UI, platform services, portable .trgb serialization, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
+This is still a bounded executable subset, not a full TRG implementation. Closures and anonymous function values, data-frame operations, most advanced string utilities, modules, dynamic `code`, actual `add` library loading, standard libraries, UI, platform services, portable .trgb serialization, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
 
 ## Phase 3 implementation (source implemented; validation pending)
 
