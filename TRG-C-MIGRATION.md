@@ -1,7 +1,6 @@
 # TRG-C migration status
 
 ## Goal
-
 Move the TRG language implementation to portable C without changing the language's established syntax or silently dropping features. The existing C++ interpreter remains available as the compatibility reference while the C implementation is built and validated. Production cutover happens only after feature parity and regression testing.
 
 ## Phase tracking
@@ -11,7 +10,7 @@ Move the TRG language implementation to portable C without changing the language
 | 1 | Repository audit and migration specification | Planned / ongoing |
 | 2 | C runtime foundation | Implemented; validation pending |
 | 3 | Lexer and parser | Implemented; validation pending |
-| 4 | Bytecode compiler and TRGVM | Not started |
+| 4 | Bytecode compiler and TRGVM | Initial portable core implemented; validation pending |
 | 5 | Complete language implementation | Not started |
 | 6 | Standard libraries | Not started |
 | 7 | UI and platform backends | Not started |
@@ -20,6 +19,20 @@ Move the TRG language implementation to portable C without changing the language
 | 10 | Final migration and C++ production removal | Not started |
 
 The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
+
+## Phase 4 initial implementation
+
+The first C bytecode compiler and interpreter are under `trg-c/runtime`:
+
+- `include/trg_vm.h` exposes an opaque program API, compile/run functions, and host-provided output/input callbacks.
+- `src/trg_vm.c` compiles source into architecture-neutral instructions and executes them on a C11 stack VM.
+- The initial supported subset includes `var`, `num`, `word`, and `bool` declarations; assignment; numeric and boolean literals; unary operations; arithmetic, comparison and logical expressions; `say`; callback-backed `ask`; `if`/`else if`/`else`; `loop`; `break`; `continue`; and `add (...)` library declarations as syntax-only imports.
+- Multiple `say` operands are emitted separately with a space between them. Parenthesized arithmetic remains available inside `say`.
+- Unsupported statements fail compilation with a source diagnostic rather than being silently accepted.
+- `tests/vm_smoke.c` covers declarations, arithmetic, a loop, conditional execution, string values, output joining, and callback-backed input.
+- CMake/CTest and both direct build scripts now include the VM smoke target.
+
+This is an executable first bytecode slice, not yet a full TRG implementation. Functions, lambdas, return values, for-each, modules, try/catch execution, dynamic `code`, data structures, standard libraries, UI, platform services, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
 
 ## Phase 3 implementation (implemented; validation pending)
 
@@ -34,8 +47,6 @@ The C frontend lives under `trg-c/runtime`:
 - Regression tests cover the above syntax, expression precedence, list initializers, nested blocks, missing delimiters, and recovery after errors.
 
 Unknown library/UI command names are retained as generic statements rather than rejected. This keeps the frontend extensible; semantic command validation and bytecode generation belong to later phases. The C++ interpreter remains untouched as the compatibility reference.
-
-The Windows and Linux build scripts and CMake/CTest include runtime, lexer, and parser smoke-test targets. Test execution is pending and no successful build is claimed.
 
 ## Phase 2 implementation
 
@@ -53,14 +64,16 @@ The new C11 runtime is under trg-c/runtime:
 
 ## Build commands
 
-Linux / SteamOS: bash build-trg-c-runtime.sh
+Linux / SteamOS: `bash build-trg-c-runtime.sh`
 
-Windows with MinGW-w64: build-trg-c-runtime.bat
+Windows with MinGW-w64: `build-trg-c-runtime.bat`
 
 CMake:
+```sh
 cmake -S trg-c/runtime -B build/trg-c-runtime-cmake
 cmake --build build/trg-c-runtime-cmake
 ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
+```
 
 ## Phase 3 exit criteria (implementation complete; validation pending)
 
@@ -95,7 +108,7 @@ A checked box records implementation in the repository, not a claim that the cod
 
 ## Engineering constraints
 
-- Keep TRG language spelling and semantics (word, num, var, say, ask, and add) intact.
+- Keep TRG language spelling and semantics (`word`, `num`, `var`, `say`, `ask`, and `add`) intact.
 - Use explicit ownership rules. Strings and string values own their buffers; arena allocations live until reset/destroy.
 - Keep the runtime independent of SDL, Qt, Python, Java, and platform UI frameworks.
 - Keep OS-specific services behind platform interfaces.
