@@ -768,7 +768,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             return true;
         }
     }
-    if(t->kind==TRG_TOKEN_IDENTIFIER){c->at++;int id=find_var(c,c->source+t->offset,t->length);if(id<0)return fail(c,"assignment target must be declared first");if(!expect(c,TRG_TOKEN_EQUAL,"expected '=' in assignment"))return false;if(!expression(c,1)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    if(t->kind==TRG_TOKEN_IDENTIFIER&&c->at+1<c->token_count&&c->tokens[c->at+1].kind==TRG_TOKEN_EQUAL){c->at++;int id=find_var(c,c->source+t->offset,t->length);if(id<0)return fail(c,"assignment target must be declared first");if(!expect(c,TRG_TOKEN_EQUAL,"expected '=' in assignment"))return false;if(!expression(c,1)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(t->kind==TRG_TOKEN_IDENTIFIER){size_t begin=t->offset,scan=c->at,end=begin;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN){end=c->tokens[scan].offset+c->tokens[scan].length;scan++;}if(end<=begin)return fail(c,"empty extension command");int command=add_string(c,c->source+begin,end-begin);if(command<0||!emit(c,BC_HOST_COMMAND,command,0,NULL))return fail(c,"unable to compile extension command");c->at=scan;return true;}
     return fail(c,"statement is not yet supported by the C VM");
 }
