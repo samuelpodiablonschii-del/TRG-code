@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -1114,6 +1115,10 @@ static bool vm_ai_parse_vector(const char *text,double **values,size_t *count){
 static char *vm_ai_next(char **cursor){char *p=*cursor;while(*p==' '||*p=='\t')p++;if(!*p){*cursor=p;return NULL;}char *start=p;while(*p&&*p!=' '&&*p!='\t'&&*p!='\r'&&*p!='\n')p++;if(*p)*p++=0;*cursor=p;return start;}
 static bool vm_ai_set_number(const trg_vm_host_api *host,const char *name,double number){trg_vm_host_value v={0};v.kind=TRG_VM_HOST_NUMBER;v.number=number;return host->set&&host->set(host->context,name,strlen(name),&v);}
 static bool vm_ai_set_bool(const trg_vm_host_api *host,const char *name,bool value){trg_vm_host_value v={0};v.kind=TRG_VM_HOST_BOOL;v.boolean=value;return host->set&&host->set(host->context,name,strlen(name),&v);}
+static bool vm_ai_write_u32(FILE *f,uint32_t value){unsigned char b[4]={(unsigned char)value,(unsigned char)(value>>8),(unsigned char)(value>>16),(unsigned char)(value>>24)};return fwrite(b,1,4,f)==4;}
+static bool vm_ai_read_u32(FILE *f,uint32_t *value){unsigned char b[4];if(fread(b,1,4,f)!=4)return false;*value=(uint32_t)b[0]|((uint32_t)b[1]<<8)|((uint32_t)b[2]<<16)|((uint32_t)b[3]<<24);return true;}
+static bool vm_ai_write_f64(FILE *f,double value){uint64_t bits=0;unsigned char b[8];memcpy(&bits,&value,8);for(size_t i=0;i<8;i++)b[i]=(unsigned char)(bits>>(i*8));return fwrite(b,1,8,f)==8;}
+static bool vm_ai_read_f64(FILE *f,double *value){unsigned char b[8];uint64_t bits=0;if(fread(b,1,8,f)!=8)return false;for(size_t i=0;i<8;i++)bits|=(uint64_t)b[i]<<(i*8);memcpy(value,&bits,8);return isfinite(*value);}
 static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_vm_host_api *host){
     char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_ai_next(&cursor),*op=vm_ai_next(&cursor);bool ok=false;
     if(!root||strcmp(root,"ai")!=0||!op){free(line);return false;}
@@ -1139,9 +1144,9 @@ static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_
         if(m&&m->example_count&&accuracy_name&&mse_name){double correct=0,mse=0;for(size_t i=0;i<m->example_count;i++){double prediction=0;if(!vm_ai_predict(m,m->examples[i].inputs,&prediction,NULL)){mse=-1;break;}double delta=prediction-m->examples[i].expected;mse+=delta*delta;if((prediction>=0.5)==(m->examples[i].expected>=0.5))correct++;}if(mse>=0)ok=vm_ai_set_number(host,accuracy_name,correct/(double)m->example_count)&&vm_ai_set_number(host,mse_name,mse/(double)m->example_count);}
     }else if(strcmp(op,"save")==0){
         char *name=vm_ai_next(&cursor),*path=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;
-        if(m&&path){FILE *f=fopen(path,"wb");if(f){const char magic[8]={'T','R','G','A','I','0','0','1'};uint32_t layers=(uint32_t)m->layer_count;ok=fwrite(magic,1,8,f)==8&&fwrite(&layers,sizeof(layers),1,f)==1&&fwrite(m->sizes,sizeof(size_t),m->layer_count,f)==m->layer_count;for(size_t l=1;ok&&l<m->layer_count;l++){size_t n=m->sizes[l]*m->sizes[l-1];ok=fwrite(m->weights[l],sizeof(double),n,f)==n&&fwrite(m->biases[l],sizeof(double),m->sizes[l],f)==m->sizes[l];}if(fclose(f)!=0)ok=false;}}
+        if(m&&path){FILE *f=fopen(path,"wb");if(f){const char magic[8]={'T','R','G','A','I','0','0','1'};ok=fwrite(magic,1,8,f)==8&&vm_ai_write_u32(f,(uint32_t)m->layer_count);for(size_t l=0;ok&&l<m->layer_count;l++)ok=vm_ai_write_u32(f,(uint32_t)m->sizes[l]);for(size_t l=1;ok&&l<m->layer_count;l++){size_t n=m->sizes[l]*m->sizes[l-1];for(size_t j=0;ok&&j<n;j++)ok=vm_ai_write_f64(f,m->weights[l][j]);for(size_t j=0;ok&&j<m->sizes[l];j++)ok=vm_ai_write_f64(f,m->biases[l][j]);}if(fclose(f)!=0)ok=false;}}
     }else if(strcmp(op,"load")==0){
-        char *path=vm_ai_next(&cursor),*name=vm_ai_next(&cursor);if(path&&name){FILE *f=fopen(path,"rb");if(f){char magic[8];uint32_t layers=0;size_t sizes[6]={0};bool read_ok=fread(magic,1,8,f)==8&&memcmp(magic,"TRGAI001",8)==0&&fread(&layers,sizeof(layers),1,f)==1&&layers>=2&&layers<=6&&fread(sizes,sizeof(size_t),layers,f)==layers;vm_ai_model *m=NULL;if(read_ok&&vm_ai_create(registry,name,sizes,layers))m=vm_ai_find(registry,name);if(m){for(size_t l=1;l<layers;l++){size_t n=sizes[l]*sizes[l-1];if(fread(m->weights[l],sizeof(double),n,f)!=n||fread(m->biases[l],sizeof(double),sizes[l],f)!=sizes[l]){read_ok=false;break;}for(size_t j=0;j<n;j++)if(!isfinite(m->weights[l][j]))read_ok=false;for(size_t j=0;j<sizes[l];j++)if(!isfinite(m->biases[l][j]))read_ok=false;}if(fgetc(f)!=EOF)read_ok=false;if(!read_ok){vm_ai_model_destroy(m);registry->count--;}}ok=read_ok;(void)fclose(f);}}
+        char *path=vm_ai_next(&cursor),*name=vm_ai_next(&cursor);if(path&&name){FILE *f=fopen(path,"rb");if(f){char magic[8];uint32_t layers=0;size_t sizes[6]={0};bool read_ok=fread(magic,1,8,f)==8&&memcmp(magic,"TRGAI001",8)==0&&vm_ai_read_u32(f,&layers)&&layers>=2&&layers<=6;for(size_t l=0;read_ok&&l<layers;l++){uint32_t size=0;read_ok=vm_ai_read_u32(f,&size)&&size>=1&&size<=64;sizes[l]=(size_t)size;}read_ok=read_ok&&sizes[layers-1]==1;vm_ai_model *m=NULL;if(read_ok){read_ok=vm_ai_create(registry,name,sizes,layers);if(read_ok)m=vm_ai_find(registry,name);}if(m){for(size_t l=1;l<layers;l++){size_t n=sizes[l]*sizes[l-1];for(size_t j=0;read_ok&&j<n;j++)read_ok=vm_ai_read_f64(f,&m->weights[l][j]);for(size_t j=0;read_ok&&j<sizes[l];j++)read_ok=vm_ai_read_f64(f,&m->biases[l][j]);}if(fgetc(f)!=EOF)read_ok=false;if(!read_ok){vm_ai_model_destroy(m);registry->count--;}}ok=read_ok;(void)fclose(f);}}
     }
     free(line);return ok;
 }
