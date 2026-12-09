@@ -202,7 +202,7 @@ Integration completed in this milestone:
 
 The shared contract provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), focus ordering, and wraparound focus traversal. Regression cases cover overlap, disabled-widget hit testing, draw order, validation, event-queue capacity/sequence ordering, and forward/backward focus traversal.
 
-Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and Android keyboard/accessibility parity is not implemented. The standalone contract test runner has not been executed in this environment, so test execution and native platform builds remain unverified.
+Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and Android keyboard/accessibility parity is not implemented. A local C++17 smoke build using the shared contract and the committed regression cases passed with `-Wall -Wextra -Werror -pedantic`. The repository's Windows `.bat` runner and full Windows/Linux application builds have not been executed in this environment, so native platform compilation remains unverified.
 
 ### Cross-platform implementation stages
 
