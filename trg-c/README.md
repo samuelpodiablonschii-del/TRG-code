@@ -27,7 +27,9 @@ This is the portable C11 implementation being developed alongside the existing C
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive calls, local variable frames and `->` result assignment.
-- List literals, append, indexed get, pop, length, reverse and for-each iteration.
+- List literals, append, indexed get, insert, pop, length, reverse, sort, unique and for-each iteration.
+- Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
+- String trim, contains, index_of, substring, replace, split and join.
 - Dictionary create/set/get/remove/has/count and set create/add/has/count commands. Dictionary values are scalar in this initial C implementation.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
@@ -88,7 +90,7 @@ Implemented in source, validation pending:
 
 Not yet implemented in the C VM:
 - Closures, function aliases, anonymous function values and function calls used as expression operands.
-- Stack/queue operations, list sort/unique/insert and the wider string utility set.
+- More advanced string utilities, data-frame operations and the wider standard library.
 - color, data-frame/data-science operations and the wider type system.
 - Modules, actual add library loading, try/catch execution and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
