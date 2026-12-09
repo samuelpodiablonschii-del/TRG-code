@@ -317,11 +317,37 @@ static bool block(compiler *c){skip_nl(c);while(cur(c)&&cur(c)->kind!=TRG_TOKEN_
 bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg_vm_program **out,trg_diagnostic *d){if(!source||!out||!d){if(d)trg_diagnostic_set(d,TRG_ERROR_INVALID_ARGUMENT,source_name,1,1,"source, program output and diagnostic are required");return false;}*out=NULL;trg_diagnostic_clear(d);trg_vm_program *p=(trg_vm_program*)calloc(1,sizeof(*p));if(!p){trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating program");return false;}trg_token *tokens=(trg_token*)calloc(VM_MAX_TOKENS,sizeof(*tokens));if(!tokens){free(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating token buffer");return false;}size_t count=0;if(!trg_lex(source,length,tokens,VM_MAX_TOKENS,&count,source_name,d)){free(tokens);free(p);return false;}compiler c={0};c.current_function=-1;c.source=source;c.source_length=length;c.source_name=source_name;c.tokens=tokens;c.token_count=count;c.out=p;c.diag=d;while(cur(&c)&&cur(&c)->kind!=TRG_TOKEN_EOF){size_t before=c.at;if(!statement(&c)){free(tokens);trg_vm_program_destroy(p);return false;}if(c.at==before){free(tokens);trg_vm_program_destroy(p);return false;}skip_nl(&c);}if(!emit(&c,BC_HALT,0,0,NULL)){free(tokens);trg_vm_program_destroy(p);return false;}free(tokens);*out=p;return true;}
 void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
 size_t trg_vm_instruction_count(const trg_vm_program *p){return p?p->code_count:0;}
-static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0;return false;}
-static void value_free(vm_value *v){if(v->type==V_STRING)free(v->text);memset(v,0,sizeof(*v));}
-static bool value_copy(vm_value *out,const vm_value *in){*out=*in;if(in->type==V_STRING){out->text=slice(in->text?in->text:"",in->length);if(!out->text){memset(out,0,sizeof(*out));return false;}}return true;}
+static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;return false;}
+static void value_free(vm_value *v){
+    if(v->type==V_STRING)free(v->text);
+    else if(v->type==V_LIST&&v->list&&--v->list->references==0){
+        for(size_t i=0;i<v->list->count;i++)value_free(&v->list->items[i]);
+        free(v->list->items);free(v->list);
+    }
+    memset(v,0,sizeof(*v));
+}
+static bool value_copy(vm_value *out,const vm_value *in){
+    *out=*in;
+    if(in->type==V_STRING){out->text=slice(in->text?in->text:"",in->length);if(!out->text){memset(out,0,sizeof(*out));return false;}}
+    else if(in->type==V_LIST&&in->list)in->list->references++;
+    return true;
+}
 typedef struct vm_frame {size_t return_pc;int function_index;int destination;vm_value *saved_locals;size_t call_line;} vm_frame;
-static char *value_text(vm_value v,size_t *n){char buf[96];if(v.type==V_STRING){*n=v.length;return slice(v.text?v.text:"",v.length);}if(v.type==V_BOOL){const char *s=v.boolean?"true":"false";*n=strlen(s);return slice(s,*n);}if(v.type==V_NUMBER){int k=snprintf(buf,sizeof(buf),"%.15g",v.number);*n=k>0?(size_t)k:0;return slice(buf,*n);}*n=3;return slice("nil",3);}
+static char *value_text(vm_value v,size_t *n){
+    char buf[96];
+    if(v.type==V_STRING){*n=v.length;return slice(v.text?v.text:"",v.length);}
+    if(v.type==V_BOOL){const char *s=v.boolean?"true":"false";*n=strlen(s);return slice(s,*n);}
+    if(v.type==V_NUMBER){int k=snprintf(buf,sizeof(buf),"%.15g",v.number);*n=k>0?(size_t)k:0;return slice(buf,*n);}
+    if(v.type==V_LIST&&v.list){
+        size_t total=0;char **parts=(char**)calloc(v.list->count?v.list->count:1,sizeof(char*));size_t *sizes=(size_t*)calloc(v.list->count?v.list->count:1,sizeof(size_t));
+        if(!parts||!sizes){free(parts);free(sizes);return NULL;}
+        for(size_t i=0;i<v.list->count;i++){parts[i]=value_text(v.list->items[i],&sizes[i]);if(!parts[i]||total>SIZE_MAX-sizes[i]-(i?2:0)){for(size_t j=0;j<=i;j++)free(parts[j]);free(parts);free(sizes);return NULL;}total+=sizes[i]+(i?2:0);}
+        char *out=(char*)malloc(total+1);if(!out){for(size_t i=0;i<v.list->count;i++)free(parts[i]);free(parts);free(sizes);return NULL;}
+        size_t at=0;for(size_t i=0;i<v.list->count;i++){if(i){out[at++]=',';out[at++]=' ';}memcpy(out+at,parts[i],sizes[i]);at+=sizes[i];free(parts[i]);}
+        out[at]=0;*n=at;free(parts);free(sizes);return out;
+    }
+    *n=3;return slice("nil",3);
+}
 static bool numeric(vm_value v,double *out){if(v.type==V_NUMBER){*out=v.number;return true;}if(v.type==V_BOOL){*out=v.boolean?1:0;return true;}if(v.type==V_STRING){char *s=slice(v.text,v.length);if(!s)return false;char *e=NULL;double d=strtod(s,&e);bool ok=e&&*e==0&&isfinite(d);free(s);if(ok)*out=d;return ok;}return false;}
 static bool push(vm_value *stack,size_t *sp,vm_value v){if(*sp>=VM_MAX_STACK)return false;stack[(*sp)++]=v;return true;}
 bool trg_vm_run(const trg_vm_program *p,const trg_vm_io *io,trg_diagnostic *d){if(!p||!d)return false;trg_diagnostic_clear(d);vm_value vars[VM_MAX_VARS]={0},stack[VM_MAX_STACK];size_t sp=0,active_line=1,steps=0;vm_frame frames[128];size_t frame_count=0;memset(frames,0,sizeof(frames));for(size_t i=0;i<p->var_count;i++){if(p->vars[i].declared_type==DECL_NUMBER){vars[i].type=V_NUMBER;vars[i].number=0;}else if(p->vars[i].declared_type==DECL_WORD){vars[i].type=V_STRING;vars[i].text=slice("",0);if(!vars[i].text)goto oom;vars[i].length=0;}else if(p->vars[i].declared_type==DECL_BOOL){vars[i].type=V_BOOL;vars[i].boolean=0;}}for(size_t pc=0;pc<p->code_count;){if(++steps>10000000u){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"instruction execution limit exceeded");goto cleanup;}vm_ins in=p->code[pc++];active_line=in.line;vm_value a,b,r={0};double x,y;switch(in.op){case BC_HALT:goto success;
