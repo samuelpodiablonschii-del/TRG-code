@@ -87,6 +87,48 @@ int main() {
     auto selection = dispatcher.pop();
     assert(selection && selection->previousValue.empty() && selection->value == "advanced");
     assert(submit->sequence < selection->sequence);
+
+    trg::ui::Widget slider;
+    slider.name = "volume"; slider.label = "Volume";
+    slider.type = trg::ui::WidgetType::Slider;
+    slider.minimum = 0; slider.maximum = 10;
+    assert(tree.upsert(slider, &error));
+    assert(dispatcher.dispatch(tree, {"volume", trg::ui::EventType::Change, "7.5"}));
+    assert(tree.find("volume")->value == "7.5");
+    assert(dispatcher.pop());
+    assert(!dispatcher.dispatch(tree, {"volume", trg::ui::EventType::Change, "11"}));
+    assert(!dispatcher.dispatch(tree, {"volume", trg::ui::EventType::Change, "nan"}));
+    assert(tree.find("volume")->value == "7.5");
+
+    trg::ui::Widget range;
+    range.name = "range"; range.label = "Range";
+    range.type = trg::ui::WidgetType::RangeSlider;
+    range.minimum = 0; range.maximum = 100;
+    assert(tree.upsert(range, &error));
+    assert(dispatcher.dispatch(tree, {"range", trg::ui::EventType::Change, "20,80"}));
+    assert(dispatcher.pop());
+    assert(!dispatcher.dispatch(tree, {"range", trg::ui::EventType::Change, "80,20"}));
+    assert(!dispatcher.dispatch(tree, {"range", trg::ui::EventType::Change, "20,101"}));
+
+    trg::ui::Widget checkbox;
+    checkbox.name = "notifications"; checkbox.label = "Notifications";
+    checkbox.type = trg::ui::WidgetType::Checkbox;
+    assert(tree.upsert(checkbox, &error));
+    assert(dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "true"}));
+    assert(tree.find("notifications")->value == "true");
+    assert(dispatcher.pop());
+    assert(!dispatcher.dispatch(tree, {"notifications", trg::ui::EventType::Change, "maybe"}));
+    assert(tree.find("notifications")->value == "true");
+
+    trg::ui::Widget tabs;
+    tabs.name = "pages"; tabs.label = "Pages";
+    tabs.type = trg::ui::WidgetType::Tabs;
+    tabs.options = {"home", "settings"};
+    assert(tree.upsert(tabs, &error));
+    assert(!dispatcher.dispatch(tree, {"pages", trg::ui::EventType::Select, "missing"}));
+    assert(dispatcher.dispatch(tree, {"pages", trg::ui::EventType::Select, "settings"}));
+    assert(tree.find("pages")->value == "settings");
+    assert(dispatcher.pop());
     assert(!dispatcher.dispatch(tree, {"username", trg::ui::EventType::Click}));
     assert(!dispatcher.dispatch(tree, {"mode", trg::ui::EventType::Submit}));
     assert(!dispatcher.dispatch(tree, {"missing", trg::ui::EventType::Change}));
@@ -105,5 +147,5 @@ int main() {
     assert(bounded.pop());
 
     assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 2);
-    assert(tree.erase("username") && tree.erase("mode") && tree.size() == 0);
+    assert(tree.erase("username") && tree.erase("mode") && tree.erase("volume") &&\n           tree.erase("range") && tree.erase("notifications") && tree.erase("pages") && tree.size() == 0);
 }
