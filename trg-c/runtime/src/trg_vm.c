@@ -1256,7 +1256,7 @@ static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_
         }free(sizes_d);
     }else if(strcmp(op,"teach")==0){
         char *name=vm_ai_next(&cursor),*vector=vm_ai_next(&cursor),*target=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;double *inputs=NULL;size_t count=0;
-        if(m&&m->example_count<10000&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&expected>=0&&expected<=1&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
+        if(m&&m->example_count<10000&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&(expected==0.0||expected==1.0)&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
         free(inputs);
     }else if(strcmp(op,"train")==0){
         char *name=vm_ai_next(&cursor),*epochs_text=vm_ai_next(&cursor),*rate_text=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;
