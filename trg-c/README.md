@@ -113,7 +113,7 @@ trg-c program.trg
 trg-c --version
 ```
 
-The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. `.trgc` version 2 is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
+The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. On run, the source/bytecode file's containing directory becomes the project root for file, CSV and model operations. `.trgc` version 2 is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
 
 ## Build and test
 
