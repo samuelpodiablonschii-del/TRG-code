@@ -980,7 +980,7 @@ const char* sharedUiEventName(trg::ui::EventType type) {
 bool dispatchSharedUiEvent(const std::string& widgetName, trg::ui::EventType type,
                            const std::string& value = {}, const std::string& key = {}) {
     trg::ui::WidgetTree tree = buildSharedUiTree();
-    trg::ui::EventDispatcher dispatcher(1);
+    static trg::ui::EventDispatcher dispatcher(4096);
     if (!dispatcher.dispatch(tree, {widgetName, type, value, {}, key, 0})) return false;
     const auto event = dispatcher.pop();
     if (!event) return false;
