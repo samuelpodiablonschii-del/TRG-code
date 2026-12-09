@@ -342,5 +342,110 @@ private:
     EventQueue queue_;
 };
 
+enum class LayoutMode : std::uint8_t { Absolute, Horizontal, Vertical, Grid };
+enum class LayoutAlign : std::uint8_t { Start, Center, End, Stretch };
+
+struct LayoutSpec {
+    std::string parent;
+    LayoutMode mode = LayoutMode::Absolute;
+    double paddingLeft = 0.0, paddingTop = 0.0;
+    double paddingRight = 0.0, paddingBottom = 0.0;
+    double gap = 0.0;
+    unsigned columns = 1;
+    LayoutAlign horizontal = LayoutAlign::Stretch;
+    LayoutAlign vertical = LayoutAlign::Stretch;
+};
+
+struct LayoutResult {
+    bool ok = true;
+    std::string error;
+    std::size_t placed = 0;
+};
+
+// Deterministic layout snapshot. Child coordinates are parent-relative when
+// managed by a layout; source widget declarations remain unchanged.
+class LayoutEngine {
+public:
+    using GeometryMap = std::unordered_map<std::string, Widget>;
+
+    static LayoutResult apply(const WidgetTree& tree,
+                              const std::vector<LayoutSpec>& layouts,
+                              GeometryMap& output) {
+        output.clear();
+        for (const Widget& widget : tree.all()) output.emplace(widget.name, widget);
+        std::unordered_map<std::string, const LayoutSpec*> byParent;
+        for (const LayoutSpec& spec : layouts) {
+            if (spec.parent.empty() || !tree.find(spec.parent))
+                return {false, "layout parent does not exist", 0};
+            if (!std::isfinite(spec.gap) || spec.gap < 0 ||
+                !std::isfinite(spec.paddingLeft) || !std::isfinite(spec.paddingTop) ||
+                !std::isfinite(spec.paddingRight) || !std::isfinite(spec.paddingBottom) ||
+                spec.paddingLeft < 0 || spec.paddingTop < 0 ||
+                spec.paddingRight < 0 || spec.paddingBottom < 0)
+                return {false, "layout spacing must be finite and non-negative", 0};
+            if (spec.mode == LayoutMode::Grid && spec.columns == 0)
+                return {false, "grid layout requires at least one column", 0};
+            if (!byParent.emplace(spec.parent, &spec).second)
+                return {false, "duplicate layout specification for parent", 0};
+        }
+        std::unordered_map<std::string, bool> assigned;
+        for (const auto& entry : byParent) {
+            for (const Widget& child : tree.all()) {
+                if (child.parent != entry.first) continue;
+                if (!assigned.emplace(child.name, true).second)
+                    return {false, "widget is assigned to multiple layouts", 0};
+            }
+        }
+
+        std::size_t placed = 0;
+        for (const auto& entry : byParent) {
+            const Widget& parent = *tree.find(entry.first);
+            const LayoutSpec& spec = *entry.second;
+            std::vector<Widget*> children;
+            for (auto& pair : output)
+                if (pair.second.parent == parent.name && pair.second.visible)
+                    children.push_back(&pair.second);
+            std::stable_sort(children.begin(), children.end(), [](const Widget* a, const Widget* b) {
+                if (a->tabIndex != b->tabIndex) return a->tabIndex < b->tabIndex;
+                return a->zIndex < b->zIndex;
+            });
+            if (children.empty()) continue;
+            const double innerW = std::max(0.0, parent.width-spec.paddingLeft-spec.paddingRight);
+            const double innerH = std::max(0.0, parent.height-spec.paddingTop-spec.paddingBottom);
+            const std::size_t count = children.size();
+            const std::size_t columns = spec.mode == LayoutMode::Grid
+                ? std::min<std::size_t>(spec.columns, count)
+                : (spec.mode == LayoutMode::Vertical ? 1 : count);
+            const std::size_t rows = spec.mode == LayoutMode::Grid
+                ? (count+columns-1)/columns : (spec.mode == LayoutMode::Vertical ? count : 1);
+            const double gapX = spec.mode == LayoutMode::Vertical ? 0.0 : spec.gap;
+            const double gapY = spec.mode == LayoutMode::Horizontal ? 0.0 : spec.gap;
+            const double cellW = std::max(0.0,(innerW-gapX*(columns-1))/columns);
+            const double cellH = std::max(0.0,(innerH-gapY*(rows-1))/rows);
+            for (std::size_t i=0;i<count;++i) {
+                Widget& child=*children[i];
+                const std::size_t col=spec.mode==LayoutMode::Vertical?0:
+                    (spec.mode==LayoutMode::Horizontal?i:i%columns);
+                const std::size_t row=spec.mode==LayoutMode::Horizontal?0:
+                    (spec.mode==LayoutMode::Vertical?i:i/columns);
+                const double slotX=spec.paddingLeft+col*(cellW+gapX);
+                const double slotY=spec.paddingTop+row*(cellH+gapY);
+                const double w=std::clamp(spec.horizontal==LayoutAlign::Stretch?cellW:child.width,
+                    child.minWidth,std::max(child.minWidth,std::min(child.maxWidth,cellW)));
+                const double h=std::clamp(spec.vertical==LayoutAlign::Stretch?cellH:child.height,
+                    child.minHeight,std::max(child.minHeight,std::min(child.maxHeight,cellH)));
+                child.width=w; child.height=h;
+                child.x=slotX; child.y=parent.height-slotY-h;
+                if(spec.horizontal==LayoutAlign::Center) child.x+=(cellW-w)/2;
+                else if(spec.horizontal==LayoutAlign::End) child.x+=cellW-w;
+                if(spec.vertical==LayoutAlign::Center) child.y-=(cellH-h)/2;
+                else if(spec.vertical==LayoutAlign::End) child.y-=cellH-h;
+                ++placed;
+            }
+        }
+        return {true, {}, placed};
+    }
+};
+
 } // namespace trg::ui
 #endif // TRG_UI_H
