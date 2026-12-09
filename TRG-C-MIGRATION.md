@@ -12,10 +12,10 @@ Move the TRG language implementation to portable C without changing the language
 | 3 | Lexer and parser | Implemented; validation pending |
 | 4 | Bytecode compiler and TRGVM | Expanded executable core implemented; validation pending |
 | 5 | Complete language implementation | In progress: core functions, expressions, collections, loops, strings and exceptions implemented; full parity remains |
-| 6 | Standard libraries | Not started |
+| 6 | Standard libraries | Partial: math, text, collections and CSV dataframe commands; bundled platform libraries remain |
 | 7 | UI and platform backends | Not started |
-| 8 | Toolchain and compilation | Not started |
-| 9 | Compatibility and regression testing | Not started |
+| 8 | Toolchain and compilation | Partial: C CLI source runner and versioned `.trgc` bytecode compile/run; native executable generation remains |
+| 9 | Compatibility and regression testing | Regression tests authored for runtime, frontend, VM, callbacks, CSV dataframes and `.trgc` round-trip; local execution and C++ differential testing pending |
 | 10 | Final migration and C++ production removal | Not started |
 
 The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
@@ -33,7 +33,7 @@ The first C bytecode compiler and interpreter are under `trg-c/runtime`:
 - `src/trg_cli.c` adds an experimental `trg-c run program.trg` console runner with stdin/stdout callbacks. Both direct build scripts and CMake build this executable; the CLI smoke fixture runs a real .trg program and checks its output.
 - CMake/CTest and both direct build scripts include runtime, lexer, parser, VM and CLI checks. The C VM currently compiles directly from tokens; the separate C parser AST is not yet the bytecode compiler's input. A separate versioned `.trgc` format is implemented for C VM programs; it is intentionally not compatible with the existing C++ `TRGBYTE1` `.trgb` format.
 
-This is still a bounded executable subset, not a full TRG implementation. Closures and anonymous function values, advanced dataframe operations (pivoting, SQL and multi-column aggregation), most advanced string utilities, source-file module isolation, dynamic `code`, bundled standard libraries and module/package resolution beyond the host callbacks, UI, platform services, cross-runtime `.trgb` compatibility, and native executable generation are not implemented by this C VM. The embedding host must implement the module loader and extension-command callback; the standalone CLI does not ship platform libraries.
+This is still a bounded executable subset, not a full TRG implementation. nested lexical closures and anonymous function values, advanced dataframe operations (pivoting, SQL and multi-column aggregation), most advanced string utilities, source-file module isolation, dynamic `code`, bundled standard libraries and module/package resolution beyond the host callbacks, UI, platform services, cross-runtime `.trgb` compatibility, and native executable generation are not implemented by this C VM. The embedding host must implement the module loader and extension-command callback; the standalone CLI does not ship platform libraries.
 
 ## Phase 3 implementation (source implemented; validation pending)
 
