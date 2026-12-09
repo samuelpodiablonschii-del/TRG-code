@@ -13,6 +13,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #include <io.h>
 #include <direct.h>
 #else
@@ -104,7 +108,9 @@ static char *vm_project_path(const char *path){
     char cwd[PATH_MAX],root[PATH_MAX],joined[PATH_MAX],resolved[PATH_MAX];
     if(!_getcwd(cwd,sizeof(cwd))||!_fullpath(root,cwd,sizeof(root)))return NULL;
     int n=snprintf(joined,sizeof(joined),"%s\\%s",root,path);if(n<0||(size_t)n>=sizeof(joined)||!_fullpath(resolved,joined,sizeof(resolved)))return NULL;
-    if(!vm_path_inside_root(root,resolved))return NULL;return slice(resolved,strlen(resolved));
+    if(!vm_path_inside_root(root,resolved))return NULL;
+    size_t root_length=strlen(root);for(size_t i=root_length;i<=strlen(resolved);i++)if(resolved[i]=='\\'||resolved[i]=='/'||resolved[i]==0){char saved=resolved[i];resolved[i]=0;DWORD attributes=GetFileAttributesA(resolved);resolved[i]=saved;if(attributes!=INVALID_FILE_ATTRIBUTES&&(attributes&FILE_ATTRIBUTE_REPARSE_POINT))return NULL;}
+    return slice(resolved,strlen(resolved));
 #else
     char *root=realpath(".",NULL);if(!root)return NULL;size_t root_n=strlen(root),path_n=strlen(path);
     if(root_n>SIZE_MAX-path_n-2){free(root);return NULL;}char *joined=(char*)malloc(root_n+path_n+2);if(!joined){free(root);return NULL;}memcpy(joined,root,root_n);joined[root_n]='/';memcpy(joined+root_n+1,path,path_n+1);
