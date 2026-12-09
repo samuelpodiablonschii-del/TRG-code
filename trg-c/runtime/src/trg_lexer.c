@@ -79,6 +79,14 @@ bool trg_lex(const char *source, size_t source_length,
             while (s.offset < s.length && peek(&s, 0) != '\n') advance(&s);
             continue;
         }
+        if (c == '#') {
+            advance(&s);
+            while (isxdigit((unsigned char)peek(&s, 0))) advance(&s);
+            size_t color_length=s.offset-start;
+            if(color_length!=7&&color_length!=9)return fail(&s,line,column,"color must use #RRGGBB or #RRGGBBAA");
+            if(!emit(&s,TRG_TOKEN_STRING,start,line,column))return false;
+            continue;
+        }
         if (c == '"' || c == '\'') {
             if (!lex_string(&s, start, line, column)) return false;
             continue;
