@@ -33,7 +33,7 @@ int main(void){
  p=compile(list_pop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"8")==0);trg_vm_program_destroy(p);
  const char foreach_list[]="list names = \"A\", \"B\", \"C\"\nfor each item in names (\n say item\n)\n";
  p=compile(foreach_list);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"ABC")==0);trg_vm_program_destroy(p);
- const char functions[]="define add num a num b (\n return a + b\n)\nadd 4 5 -> total\nsay total\n";
+ const char functions[]="define sum_two num a num b (\n return a + b\n)\nsum_two 4 5 -> total\nsay total\n";
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
  const char recursion[]="define sum num n (\n if n <= 0 (\n  return 0\n )\n num prior = n - 1\n sum prior -> subtotal\n return n + subtotal\n)\nsum 5 -> answer\nsay answer\n";
  p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
