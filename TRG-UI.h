@@ -401,6 +401,7 @@ public:
         for (const auto& entry : byParent) {
             const Widget& parent = *tree.find(entry.first);
             const LayoutSpec& spec = *entry.second;
+            if (spec.mode == LayoutMode::Absolute) continue;
             std::vector<Widget*> children;
             for (auto& pair : output)
                 if (pair.second.parent == parent.name && pair.second.visible)
