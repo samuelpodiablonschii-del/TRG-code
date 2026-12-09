@@ -90,7 +90,7 @@ Implemented in source, validation pending:
 - CLI runner and direct build integration.
 
 Not yet implemented in the C VM:
-- Closures, anonymous function values and function calls used as expression operands.
+- Closures and anonymous function values.
 - Data-frame/data-science operations and the wider standard library.
 - Modules, actual add library loading and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
