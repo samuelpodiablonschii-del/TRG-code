@@ -95,9 +95,14 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
     SDL_RenderClear(renderer);
 
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-uiStart).count();
+    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
     std::vector<const UiBlock*> ordered;
-    for(const UiBlock& b:uiBlocks) ordered.push_back(&b);
-    std::stable_sort(ordered.begin(),ordered.end(),[](const UiBlock* a,const UiBlock* b){return a->z<b->z;});
+    for(const trg::ui::Widget* widget : sharedUi.drawOrder()) {
+        if(widget->type != trg::ui::WidgetType::Container) continue;
+        auto found=std::find_if(uiBlocks.begin(),uiBlocks.end(),
+            [&](const UiBlock& item){return item.name==widget->name;});
+        if(found!=uiBlocks.end()) ordered.push_back(&*found);
+    }
     for(const UiBlock* block:ordered) {
         if(!block->visible || !uiGroupIsVisible(block->group)) continue;
         double x=block->x,y=block->y;
