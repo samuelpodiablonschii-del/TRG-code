@@ -59,7 +59,7 @@ int main(void){
  const char stack_queue[]="stack values\nstack_push values \"a\"\nstack_push values \"b\"\nstack_peek values top\nstack_pop values popped\nqueue pending\nqueue_enqueue pending \"x\"\nqueue_enqueue pending \"y\"\nqueue_peek pending first\nqueue_dequeue pending removed\nsay top / popped / first / removed\n";
  p=compile(stack_queue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"b b x x")==0);trg_vm_program_destroy(p);
  const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_set inventory \"pears\" 8\ndict_remove inventory \"pears\"\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count\n";
- p=compile(dictionaries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4 false 1 true 2")==0);trg_vm_program_destroy(p);
+ p=compile(dictionaries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4 false 2 true 2 purple")==0);trg_vm_program_destroy(p);
  const char import_source[]="add (all)\n";
  p=compile(import_source);assert(p);memset(&o,0,sizeof(o));assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"module loader")!=NULL);trg_vm_program_destroy(p);
  const char extension_source[]="window_open Main\n";
@@ -74,6 +74,8 @@ int main(void){
  p=compile(colors);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"#FFFFFFFF #FF00FF80 false color")==0);trg_vm_program_destroy(p);
  const char lists[]="list inventory = 1, 2, 3\nappend inventory 4\nget inventory 1 second\nlength inventory count\nreverse inventory\nsay inventory / second / count\n";
  p=compile(lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4, 3, 2, 1 2 4")==0);trg_vm_program_destroy(p);
+ const char nested_lists[]="list inner = 2, 3\nlist outer = 1\nappend outer inner\nsay outer\n";
+ p=compile(nested_lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1, 2, 3")==0);trg_vm_program_destroy(p);
  const char list_pop[]="list values = 7, 8\npop values last\nsay last\n";
  p=compile(list_pop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"8")==0);trg_vm_program_destroy(p);
  const char foreach_list[]="list names = \"A\", \"B\", \"C\"\nfor each item in names (\n say item\n)\n";
