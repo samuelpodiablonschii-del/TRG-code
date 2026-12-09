@@ -41,6 +41,34 @@ This is the portable C11 implementation being developed alongside the existing C
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
 
+### Built-in AI module
+
+The add (ai) module is available without a host plugin in the C VM. It provides CPU dense neural networks with sigmoid activation and binary backpropagation training.
+
+~~~trg
+add (ai)
+ai network gate 2;4;1
+ai teach gate 0;0 0
+ai teach gate 0;1 1
+ai teach gate 1;0 1
+ai teach gate 1;1 1
+ai train gate 4000 0.4
+toggle result
+ai classify gate 1;0 result
+say result
+~~~
+
+Commands:
+- ai create MODEL INPUT_COUNT creates a single-layer logistic model.
+- ai network MODEL INPUTS;HIDDEN...;1 creates a dense network with 2–6 layers and layer sizes from 1–64.
+- ai teach MODEL INPUTS EXPECTED stores a binary training example.
+- ai train MODEL EPOCHS [LEARNING_RATE] trains with backpropagation; the VM enforces epoch, example and computation limits.
+- ai predict MODEL INPUTS RESULT stores a probability; ai classify stores a boolean using a 0.5 threshold.
+- ai evaluate MODEL ACCURACY_RESULT MSE_RESULT evaluates the stored examples.
+- ai save MODEL FILE and ai load FILE MODEL save and restore versioned, little-endian model weights.
+
+This is a compact CPU neural-network toolkit, not an LLM or a GPU framework.
+
 ### Command-line runner
 Builds an experimental trg-c executable. It reads a .trg source file, compiles it with the C bytecode compiler, runs it, writes output to stdout, and uses stdin for ask.
 
@@ -54,7 +82,7 @@ trg-c program.trg
 trg-c --version
 ```
 
-The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. `.trgc` is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
+The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. `.trgc` version 2 is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
 
 ## Build and test
 
