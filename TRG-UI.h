@@ -468,7 +468,7 @@ public:
                 child.x=parent.x+slotX; child.y=parent.y+parent.height-slotY-h;
                 if(spec.horizontal==LayoutAlign::Center) child.x+=(cellW-w)/2;
                 else if(spec.horizontal==LayoutAlign::End) child.x+=cellW-w;
-                if(spec.vertical==LayoutAlign::Center) child.y-=(cellH-h)/2;
+                if(spec.vertical==LayoutAlign::Center) child.y+=(cellH-h)/2;
                 else if(spec.vertical==LayoutAlign::End) child.y-=cellH-h;
                 ++placed;
             }
