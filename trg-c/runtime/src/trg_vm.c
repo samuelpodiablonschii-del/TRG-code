@@ -405,8 +405,8 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         const trg_token *source=cur(c);if(!source||source->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data operation requires a dataframe variable");
         int source_id=find_var(c,c->source+source->offset,source->length);if(source_id<0)return fail(c,"dataframe must be loaded first");c->at++;
         if(trg_token_text_equals(c->source,operation,"head")){
-            if(!expression(c,1))return false;
-            return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_HEAD,0,0,NULL);
+            if(!emit(c,BC_LOAD,source_id,0,NULL)||!expression(c,1))return false;
+            return emit(c,BC_DATA_HEAD,0,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"drop")){
             const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data drop requires a column name");int key=add_string(c,c->source+column->offset,column->length);c->at++;
