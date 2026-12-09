@@ -17,5 +17,6 @@ int main(void){
  const char undeclared[]="say missing\n";p=NULL;assert(!trg_vm_compile(undeclared,strlen(undeclared),"undeclared.trg",&p,&d));assert(p==NULL);
  const char duplicate[]="num total\nword total\n";p=NULL;assert(!trg_vm_compile(duplicate,strlen(duplicate),"duplicate.trg",&p,&d));assert(p==NULL);
  const char wrong_type[]="num total = \"not a number\"\n";p=compile(wrong_type);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_TYPE);trg_vm_program_destroy(p);
+ const char short_circuit[]="bool no = false and (1 / 0 = 0)\nbool yes = true or (1 / 0 = 0)\nsay no / yes\n";p=compile(short_circuit);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"false true")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
