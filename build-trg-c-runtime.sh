@@ -44,12 +44,12 @@ if [[ "$cli_output" != "23" ]]; then
     echo "CLI source smoke test failed: expected '23', received '$cli_output'" >&2
     exit 1
 fi
-./build/trg-c-runtime/trg-c compile trg-c/runtime/tests/cli/smoke.trg -o build/trg-c-runtime/cli-smoke.trgb
-bytecode_output="$(./build/trg-c-runtime/trg-c run build/trg-c-runtime/cli-smoke.trgb)"
+./build/trg-c-runtime/trg-c compile trg-c/runtime/tests/cli/smoke.trg -o build/trg-c-runtime/cli-smoke.trgc
+bytecode_output="$(./build/trg-c-runtime/trg-c run build/trg-c-runtime/cli-smoke.trgc)"
 if [[ "$bytecode_output" != "23" ]]; then
     echo "CLI bytecode smoke test failed: expected '23', received '$bytecode_output'" >&2
     exit 1
 fi
-rm -f build/trg-c-runtime/cli-smoke.trgb
+rm -f build/trg-c-runtime/cli-smoke.trgc
 
 echo "TRG C runtime, frontend, bytecode VM and CLI tests passed."
