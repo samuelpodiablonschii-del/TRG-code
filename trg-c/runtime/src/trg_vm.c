@@ -134,7 +134,7 @@ static bool dictionary_key_expression(compiler *c){
 static bool block(compiler *c);
 static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t->kind==TRG_TOKEN_EOF||t->kind==TRG_TOKEN_RIGHT_PAREN)return true;
     if(isword(c,"add")||isword(c,"use")){c->at++;size_t begin=0,end=0;if(match(c,TRG_TOKEN_LEFT_PAREN)){const trg_token *first=cur(c);if(!first||first->kind==TRG_TOKEN_RIGHT_PAREN)return fail(c,"module import requires a name");begin=first->offset;const trg_token *last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add module"))return false;end=last->offset+last->length;}else{const trg_token *first=cur(c);if(!first||first->kind==TRG_TOKEN_NEWLINE||first->kind==TRG_TOKEN_EOF)return fail(c,"module import requires a name");begin=first->offset;const trg_token *last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}end=last->offset+last->length;}int module=add_string(c,c->source+begin,end-begin);if(module<0||!emit(c,BC_IMPORT,module,0,NULL))return fail(c,"unable to compile module import");while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
-    if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle")||isword(c,"list")||isword(c,"color")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle"))?DECL_BOOL:isword(c,"list")?DECL_LIST:isword(c,"color")?DECL_COLOR:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
+    if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle")||isword(c,"list")||isword(c,"color")||isword(c,"dataframe")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle"))?DECL_BOOL:isword(c,"list")?DECL_LIST:isword(c,"color")?DECL_COLOR:isword(c,"dataframe")?DECL_DATAFRAME:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
         const trg_token *value=cur(c);
         if(declared==DECL_LIST){
             size_t count=0;
@@ -154,7 +154,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             if(text_id<0||!emit(c,BC_PUSH_STR,text_id,0,NULL))return fail(c,"unable to compile word initializer");
             c->at=scan;
         }else if(!expression(c,1))return false;
-    }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(declared==DECL_LIST){if(!emit(c,BC_MAKE_LIST,0,0,NULL))return false;}else if(declared==DECL_COLOR){int color=add_string(c,"#FFFFFFFF",9);if(color<0||!emit(c,BC_PUSH_STR,color,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(declared==DECL_LIST){if(!emit(c,BC_MAKE_LIST,0,0,NULL))return false;}else if(declared==DECL_COLOR){int color=add_string(c,"#FFFFFFFF",9);if(color<0||!emit(c,BC_PUSH_STR,color,0,NULL))return false;}else if(declared==DECL_DATAFRAME){return fail(c,"declare dataframes with data load");}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"function")){
         c->at++;const trg_token *alias_name=cur(c);if(!alias_name||alias_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"function alias needs a name");c->at++;
         if(!expect(c,TRG_TOKEN_EQUAL,"function alias needs '='"))return false;
@@ -351,6 +351,14 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate dataframe destination");c->at++;
             return emit(c,BC_DATA_LOAD,0,0,NULL)&&((c->out->code[c->out->code_count-1].destination=dest),true);
         }
+        if(trg_token_text_equals(c->source,operation,"join")){
+            const trg_token *left=cur(c);if(!left||left->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data join requires a left dataframe");int left_id=find_var(c,c->source+left->offset,left->length);if(left_id<0)return fail(c,"left dataframe must be loaded first");c->at++;
+            const trg_token *right=cur(c);if(!right||right->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data join requires a right dataframe");int right_id=find_var(c,c->source+right->offset,right->length);if(right_id<0)return fail(c,"right dataframe must be loaded first");c->at++;
+            const trg_token *left_key=cur(c);if(!left_key||left_key->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data join requires a left key");int left_key_id=add_string(c,c->source+left_key->offset,left_key->length);c->at++;
+            const trg_token *right_key=cur(c);if(!right_key||right_key->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data join requires a right key");int right_key_id=add_string(c,c->source+right_key->offset,right_key->length);c->at++;
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data join requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0||left_key_id<0||right_key_id<0)return fail(c,"unable to allocate data join result");c->at++;
+            return emit(c,BC_LOAD,left_id,0,NULL)&&emit(c,BC_LOAD,right_id,0,NULL)&&emit(c,BC_PUSH_STR,left_key_id,0,NULL)&&emit(c,BC_PUSH_STR,right_key_id,0,NULL)&&emit(c,BC_DATA_JOIN,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
+        }
         const trg_token *source=cur(c);if(!source||source->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data operation requires a dataframe variable");
         int source_id=find_var(c,c->source+source->offset,source->length);if(source_id<0)return fail(c,"dataframe must be loaded first");c->at++;
         if(trg_token_text_equals(c->source,operation,"rows")||trg_token_text_equals(c->source,operation,"columns")){
@@ -384,7 +392,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         }
         if(trg_token_text_equals(c->source,operation,"show"))return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_SHOW,0,0,NULL);
         if(trg_token_text_equals(c->source,operation,"save")){
-            if(!expression(c,1))return false;return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_SAVE,0,0,NULL);
+            if(!emit(c,BC_LOAD,source_id,0,NULL)||!expression(c,1))return false;return emit(c,BC_DATA_SAVE,0,0,NULL);
         }
         return fail(c,"unsupported data operation");
     }
