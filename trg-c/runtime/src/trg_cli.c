@@ -3,6 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <unistd.h>
+#endif
 
 static void cli_output(void *context, const char *text, size_t length) {
     (void)context;
@@ -31,6 +36,28 @@ static bool cli_input(void *context, const char *prompt, size_t prompt_length,
     buffer[count] = '\0';
     *written = count;
     return true;
+}
+
+static void cli_set_project_directory(const char *program_path) {
+    if (!program_path) return;
+    const char *slash = strrchr(program_path, '/');
+#ifdef _WIN32
+    const char *backslash = strrchr(program_path, '\\');
+    if (!slash || (backslash && backslash > slash)) slash = backslash;
+#endif
+    if (!slash) return;
+    size_t length = (size_t)(slash - program_path);
+    if (length == 0) length = 1;
+    char *directory = (char *)malloc(length + 1);
+    if (!directory) return;
+    memcpy(directory, program_path, length);
+    directory[length] = '\0';
+#ifdef _WIN32
+    (void)_chdir(directory);
+#else
+    (void)chdir(directory);
+#endif
+    free(directory);
 }
 
 static int report(const trg_diagnostic *diagnostic) {
@@ -85,6 +112,7 @@ int main(int argc, char **argv) {
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
     }
+    cli_set_project_directory(path);
     trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL};
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
