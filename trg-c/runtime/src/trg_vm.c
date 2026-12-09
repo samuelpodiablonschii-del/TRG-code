@@ -1,5 +1,6 @@
 #include "trg_vm.h"
 #include <errno.h>
+#include <float.h>
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -27,6 +28,8 @@
 #define VM_MAX_STACK 4096u
 #define VM_MAX_VARS 1024u
 #define VM_MAX_CONSTS 4096u
+
+_Static_assert(sizeof(double)==8 && DBL_MANT_DIG==53 && DBL_MAX_EXP==1024, "TRG-C portable model files require IEEE-754 binary64 doubles");
 
 typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
