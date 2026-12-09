@@ -228,4 +228,17 @@ int main() {
     layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {inner, outer}, geometry);
     assert(layoutResult.ok && geometry.at("nested_child").x >= geometry.at("nested").x);
     assert(geometry.at("nested_child").y >= geometry.at("nested").y);
+
+    trg::ui::WidgetTree cyclicTree;
+    trg::ui::Widget cycleA;
+    cycleA.name = "cycle_a"; cycleA.label = "Cycle A"; cycleA.parent = "cycle_b";
+    assert(cyclicTree.upsert(cycleA, &error));
+    trg::ui::Widget cycleB;
+    cycleB.name = "cycle_b"; cycleB.label = "Cycle B"; cycleB.parent = "cycle_a";
+    assert(cyclicTree.upsert(cycleB, &error));
+    trg::ui::LayoutSpec cycleLayout;
+    cycleLayout.parent = "cycle_a";
+    cycleLayout.mode = trg::ui::LayoutMode::Vertical;
+    layoutResult = trg::ui::LayoutEngine::apply(cyclicTree, {cycleLayout}, geometry);
+    assert(!layoutResult.ok);
 }
