@@ -84,6 +84,8 @@ int main(void){
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
  const char recursion[]="define sum num n (\n if n <= 0 (\n  return 0\n )\n num prior = n - 1\n sum prior -> subtotal\n return n + subtotal\n)\nsum 5 -> answer\nsay answer\n";
  p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
+ const char test_helpers[]="num present = 3\nexists present does_exist\nexists absent does_not_exist\nformat_number 12.345 2 rounded\ntest begin \"helpers\"\ntest assert does_exist = true\ntest assert does_not_exist = false\ntest equal rounded \"12.35\"\nsay does_exist / does_not_exist / rounded\ntest summary\n";
+ p=compile(test_helpers);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true false 12.35 All tests passed")==0);trg_vm_program_destroy(p);
  const char interpolation[]="word user = \"Ada\"\nword greeting\nformat \"Welcome, ${user}!\" greeting\nsay greeting\nsay \"Hello, ${user}\"\n";
  p=compile(interpolation);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Welcome, Ada! Hello, Ada")==0);trg_vm_program_destroy(p);
  const char unquoted[]="say Hello from TRG\nword name = \"Sam\"\nsay Welcome / name\n";
