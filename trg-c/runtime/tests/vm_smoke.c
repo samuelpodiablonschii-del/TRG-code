@@ -7,7 +7,7 @@ static void write_out(void *ctx,const char *s,size_t n){output *o=(output*)ctx;i
 static bool read_in(void *ctx,const char *prompt,size_t pn,char *buf,size_t cap,size_t *written){(void)ctx;(void)prompt;(void)pn;const char *s="TRG";size_t n=strlen(s);if(n>cap)return false;memcpy(buf,s,n);*written=n;return true;}
 static trg_vm_program *compile(const char *source){trg_vm_program *p=NULL;trg_diagnostic d;if(!trg_vm_compile(source,strlen(source),"vm-smoke.trg",&p,&d)){fprintf(stderr,"COMPILE %d line %zu: %s\n",d.code,d.line,d.message);return NULL;}return p;}
 static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)ctx;if(!((n==3&&!memcmp(name,"all",3))||(n==4&&!memcmp(name,"math",4))||(n==6&&!memcmp(name,"string",6))||(n==4&&!memcmp(name,"data",4))))return false;o->length=(size_t)snprintf(o->text,sizeof(o->text),"module:%.*s",(int)n,name);return true;}
-static bool execute_command(void *ctx,const char *source,size_t n){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s",(int)n,source);return true;}
+static bool execute_command(void *ctx,const char *source,size_t n,const trg_vm_host_api *host){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s",(int)n,source);trg_vm_host_value width={TRG_VM_HOST_NUMBER,800.0,NULL,0,false};return host&&host->set&&host->set(host->context,"window_width",12,&width);}
 int main(void){
  output o={{0},0};trg_vm_io io={write_out,read_in,&o,NULL,NULL};trg_diagnostic d;trg_vm_program *p=NULL;
  const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\n";
@@ -84,7 +84,7 @@ int main(void){
  const char use_success[]="use math\n";
  p=compile(use_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"module:math")==0);trg_vm_program_destroy(p);
  const char command_success[]="window_open Main\n";
- p=compile(command_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"command:window_open Main")==0);trg_vm_program_destroy(p);
+ p=compile(command_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"command:window_open Main 800")==0);trg_vm_program_destroy(p);
  io.load_module=NULL;io.execute_command=NULL;
  const char colors[]="color background\ncolor accent = #FF00FF80\nboolean ready\ntype_of accent kind\nsay background / accent / ready / kind\n";
  p=compile(colors);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"#FFFFFFFF #FF00FF80 false color")==0);trg_vm_program_destroy(p);
