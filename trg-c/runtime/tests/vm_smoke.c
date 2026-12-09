@@ -37,6 +37,8 @@ int main(void){
  p=compile(exceptions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"boom 1")==0);trg_vm_program_destroy(p);
  const char caught_division[]="try (\n num bad = 1 / 0\n)\ncatch problem (\n say problem\n)\n";
  p=compile(caught_division);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"division by zero")==0);trg_vm_program_destroy(p);
+ const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
+ p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
  const char function_alias[]="define multiply num a num b (\n return a * b\n)\nfunction product = multiply\nproduct 3 4 -> result\nsay result\n";
  p=compile(function_alias);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"12")==0);trg_vm_program_destroy(p);
  const char diagnostics[]="num value = 12\nassert value > 0\nassert_equal value 12\ntype_of value kind\nformat_number value rendered\nsay kind / rendered\n";
