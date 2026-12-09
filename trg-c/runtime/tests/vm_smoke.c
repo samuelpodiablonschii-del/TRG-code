@@ -14,20 +14,20 @@ int main(void){
  const char unsupported[]="for each item in values (\n say item\n)\n";p=NULL;assert(!trg_vm_compile(unsupported,strlen(unsupported),"unsupported.trg",&p,&d));assert(p==NULL&&d.code!=TRG_ERROR_NONE);
  const char defaults[]="num count\nword title\nbool ready\nsay count / ready\n";
  p=compile(defaults);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0 false")==0);trg_vm_program_destroy(p);
- const char undeclared[]="say missing\n";p=NULL;assert(!trg_vm_compile(undeclared,strlen(undeclared),"undeclared.trg",&p,&d));assert(p==NULL);
+ const char undeclared[]="num value = missing\n";p=NULL;assert(!trg_vm_compile(undeclared,strlen(undeclared),"undeclared.trg",&p,&d));assert(p==NULL);
  const char duplicate[]="num total\nword total\n";p=NULL;assert(!trg_vm_compile(duplicate,strlen(duplicate),"duplicate.trg",&p,&d));assert(p==NULL);
  const char wrong_type[]="num total = \"not a number\"\n";p=compile(wrong_type);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_TYPE);trg_vm_program_destroy(p);
  const char short_circuit[]="bool no = false and (1 / 0 = 0)\nbool yes = true or (1 / 0 = 0)\nsay no / yes\n";p=compile(short_circuit);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"false true")==0);trg_vm_program_destroy(p);
  const char nonfinite[]="say 1e308 ^ 2\n";p=compile(nonfinite);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
  const char commands[]="num count = 9\nincrease count\ndecrease count 2\nset count = 5\nsay sqrt(81) / count\n";p=compile(commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9 5")==0);trg_vm_program_destroy(p);
  const char stop_program[]="say \"A\"\nstop\nsay \"B\"\n";p=compile(stop_program);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"A")==0);trg_vm_program_destroy(p);
- const char word_toggle[]="word title = Portable TRG VM\\ntoggle ready\\ntoggle enabled = true\\nsay title / ready / enabled\\n";
+ const char word_toggle[]="word title = Portable TRG VM\ntoggle ready\ntoggle enabled = true\nsay title / ready / enabled\n";
  p=compile(word_toggle);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Portable TRG VM false true")==0);trg_vm_program_destroy(p);
- const char repeat_loop[]="num total = 0\\nrepeat 3 (\\n increase total\\n say total\\n)\\nnum while_count = 0\\nwhile while_count < 2 (\\n increase while_count\\n)\\nsay while_count\\n";
+ const char repeat_loop[]="num total = 0\nrepeat 3 (\n increase total\n say total\n)\nnum while_count = 0\nwhile while_count < 2 (\n increase while_count\n)\nsay while_count\n";
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
- const char repeat_continue[]="num total = 0\\nrepeat 3 (\\n increase total\\n continue\\n)\\nsay total\\n";
+ const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
- const char unquoted[]="say Hello from TRG\\nword name = \\"Sam\\"\\nsay Welcome / name\\n";
+ const char unquoted[]="say Hello from TRG\nword name = \\"Sam\\"\nsay Welcome / name\n";
  p=compile(unquoted);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Hello from TRG Welcome Sam")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
