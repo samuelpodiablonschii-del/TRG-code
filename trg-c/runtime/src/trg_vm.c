@@ -479,7 +479,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(!emit(c,BC_LOAD,counter,0,NULL)||!emit(c,BC_PUSH_NUM,0,1,NULL)||
            !emit(c,BC_SUB,0,0,NULL)||!emit(c,BC_STORE,counter,0,NULL)||
            !emit(c,BC_LOAD,counter,0,NULL)||!emit(c,BC_PUSH_NUM,0,0,NULL)||
-           !emit(c,BC_GT,0,0,NULL))return false;
+           !emit(c,BC_GE,0,0,NULL))return false;
         size_t jf;
         if(!emit(c,BC_JUMP_FALSE,0,0,&jf)||
            !expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after repeat count"))return false;
