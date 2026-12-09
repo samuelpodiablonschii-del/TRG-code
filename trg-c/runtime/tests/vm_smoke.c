@@ -6,7 +6,7 @@ typedef struct output { char text[2048]; size_t length; } output;
 static void write_out(void *ctx,const char *s,size_t n){output *o=(output*)ctx;if(o->length+n<sizeof(o->text)){memcpy(o->text+o->length,s,n);o->length+=n;o->text[o->length]=0;}}
 static bool read_in(void *ctx,const char *prompt,size_t pn,char *buf,size_t cap,size_t *written){(void)ctx;(void)prompt;(void)pn;const char *s="TRG";size_t n=strlen(s);if(n>cap)return false;memcpy(buf,s,n);*written=n;return true;}
 static trg_vm_program *compile(const char *source){trg_vm_program *p=NULL;trg_diagnostic d;if(!trg_vm_compile(source,strlen(source),"vm-smoke.trg",&p,&d)){fprintf(stderr,"COMPILE %d line %zu: %s\n",d.code,d.line,d.message);return NULL;}return p;}
-static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)ctx;const char expected[]="all";if(n!=3||memcmp(name,expected,3))return false;o->length=(size_t)snprintf(o->text,sizeof(o->text),"module:%.*s",(int)n,name);return true;}
+static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)ctx;if(!((n==3&&!memcmp(name,"all",3))||(n==4&&!memcmp(name,"math",4))||(n==6&&!memcmp(name,"string",6))||(n==4&&!memcmp(name,"data",4))))return false;o->length=(size_t)snprintf(o->text,sizeof(o->text),"module:%.*s",(int)n,name);return true;}
 static bool execute_command(void *ctx,const char *source,size_t n){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s",(int)n,source);return true;}
 int main(void){
  const char src[]="var n = 2\nloop n < 5 (\n say n\n n = n + 1\n)\nif n = 4 (\n say \"bad\"\n) else if n = 5 (\n say \"done\"\n) else (\n say \"fallback\"\n)\nword name = \"Sam\"\nsay \"name:\" / name\nask \"Input name:\" answer\nsay answer\nsay (2 + 3 * 4)\n";
@@ -67,6 +67,8 @@ int main(void){
  io.load_module=load_module;io.execute_command=execute_command;
  const char import_success[]="add (all)\n";
  p=compile(import_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"module:all")==0);trg_vm_program_destroy(p);
+ const char use_success[]="use math\n";
+ p=compile(use_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"module:math")==0);trg_vm_program_destroy(p);
  const char command_success[]="window_open Main\n";
  p=compile(command_success);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"command:window_open Main")==0);trg_vm_program_destroy(p);
  io.load_module=NULL;io.execute_command=NULL;
