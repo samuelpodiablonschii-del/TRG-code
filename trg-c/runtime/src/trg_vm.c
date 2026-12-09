@@ -1163,7 +1163,7 @@ static bool vm_compress_command(const char *source,const trg_vm_host_api *host){
 }
 
 static bool vm_binary_input(const char *token,const trg_vm_host_api *host,bool quoted,char **text,size_t *length){
-    *text=NULL;*length=0;if(!quoted&&host&&host->get){trg_vm_host_value value={0};if(host->get(host->context,token,strlen(token),&value)){if(value.kind==TRG_VM_HOST_WORD){*text=slice(value.text?value.text:"",value.text_length);*length=value.text_length;return *text!=NULL;}if(value.kind==TRG_VM_HOST_NUMBER){char buffer[96];int n=snprintf(buffer,sizeof(buffer),"%.0f",value.number);if(n<0||(size_t)n>=sizeof(buffer))return false;*text=slice(buffer,(size_t)n);*length=(size_t)n;return *text!=NULL;}}}
+    *text=NULL;*length=0;if(!quoted&&host&&host->get){trg_vm_host_value value={0};if(host->get(host->context,token,strlen(token),&value)){if(value.kind==TRG_VM_HOST_WORD){*text=slice(value.text?value.text:"",value.text_length);*length=value.text_length;return *text!=NULL;}if(value.kind==TRG_VM_HOST_NUMBER){char buffer[96];int n=snprintf(buffer,sizeof(buffer),"%.0f",value.number);if(n<0||(size_t)n>=sizeof(buffer))return false;*text=slice(buffer,(size_t)n);*length=(size_t)n;return *text!=NULL;}return false;}}
     *length=strlen(token);*text=slice(token,*length);return *text!=NULL;
 }
 static bool vm_binary_parse_u32(const char *text,uint32_t *value){if(!text||!*text)return false;char *end=NULL;errno=0;unsigned long long n=strtoull(text,&end,10);if(errno==ERANGE||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
@@ -1185,7 +1185,7 @@ static bool vm_binary_command(const char *source,const trg_vm_host_api *host){
         free(input);
     }else if(strcmp(root,"bit")==0){
         uint32_t a=0,b=0,result=0;if(!vm_binary_parse_u32(arg1,&a)){free(line);return false;}
-        if(strcmp(operation,"not")==0){result=~a;ok=vm_ai_set_number(host,arg2,(double)result);}
+        if(strcmp(operation,"not")==0){if(!arg2){free(line);return false;}result=~a;ok=vm_ai_set_number(host,arg2,(double)result);}
         else{if(!arg2||!arg3||!vm_binary_parse_u32(arg2,&b)){free(line);return false;}if(strcmp(operation,"and")==0)result=a&b;else if(strcmp(operation,"or")==0)result=a|b;else if(strcmp(operation,"xor")==0)result=a^b;else if(strcmp(operation,"shift_left")==0){if(b>31){free(line);return false;}result=a<<b;}else if(strcmp(operation,"shift_right")==0){if(b>31){free(line);return false;}result=a>>b;}else{free(line);return false;}ok=vm_ai_set_number(host,arg3,(double)result);}
     }else if(strcmp(root,"checksum")==0){
         char *input=NULL;size_t n=0;if(!vm_binary_input(arg1,host,quoted,&input,&n)||!arg2){free(input);free(line);return false;}uint32_t hash=0;
