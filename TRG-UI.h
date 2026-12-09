@@ -56,7 +56,7 @@ struct Widget {
     double radius = 0.0, opacity = 1.0, fontSize = 1.0, padding = 0.0;
     double minimum = 0.0, maximum = 100.0, step = 1.0;
     int zIndex = 0, tabIndex = 0;
-    bool visible = true, enabled = true, bold = false, focusable = false;
+    bool visible = true, enabled = true, bold = false, focusable = false, focused = false;
     std::vector<std::string> options;
 
     bool valid(std::string* reason = nullptr) const {
@@ -176,6 +176,27 @@ public:
     const std::vector<Widget>& all() const { return widgets_; }
     std::size_t size() const { return widgets_.size(); }
 
+    bool setFocused(const std::string& name) {
+        Widget* target = find(name);
+        if (!target || !target->visible || !target->enabled ||
+            !(target->focusable || target->tabIndex > 0)) return false;
+        for (Widget& widget : widgets_) widget.focused = widget.name == name;
+        return true;
+    }
+
+    bool clearFocus(const std::string& name) {
+        Widget* target = find(name);
+        if (!target || !target->focused) return false;
+        target->focused = false;
+        return true;
+    }
+
+    std::string focusedName() const {
+        for (const Widget& widget : widgets_)
+            if (widget.focused) return widget.name;
+        return {};
+    }
+
     // Every parent must exist and be a layout-capable container. Validate the
     // complete tree, not only branches that happen to have a layout spec.
     bool validateHierarchy(std::string* reason = nullptr) const {
@@ -264,8 +285,12 @@ public:
         }
         event.previousValue = widget->value;
         const std::string newValue = event.value;
+        const EventType acceptedType = event.type;
+        const std::string acceptedName = event.widgetName;
         if (!queue_.push(std::move(event))) return false;
         if (changesValue) widget->value = newValue;
+        if (acceptedType == EventType::Focus) tree.setFocused(acceptedName);
+        else if (acceptedType == EventType::Blur) tree.clearFocus(acceptedName);
         return true;
     }
 
