@@ -188,6 +188,7 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 - Complete hierarchy validation rejects missing parents, non-container parents, and cycles before any layout snapshot is produced, including when no explicit layout spec exists.
 - A `WidgetTree` with stable name-based lookup, update-in-place, removal, and full parent-hierarchy validation.
 - A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
+- Exclusive focus state in the shared widget tree, with focus/blur transitions clearing or setting the focused widget and Android state serialization carrying the same flag.
 - An `EventDispatcher` that rejects missing, hidden, disabled, or event-incompatible targets; validates option-backed selections; records previous values; and only commits value changes after queue acceptance.
 - A C++ regression test in `tests/ui_contract.cpp`, with Windows and POSIX runners at `tests/run-ui-contract.bat` and `tests/run-ui-contract.sh`.
 
