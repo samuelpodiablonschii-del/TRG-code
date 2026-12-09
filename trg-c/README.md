@@ -21,13 +21,14 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Bytecode core
 - C11 compiler and stack-based bytecode interpreter.
-- var, num, word, bool, toggle and list declarations; assignment; numeric/string/boolean/list values and expressions.
+- var, num, word, bool/boolean, toggle, color and list declarations; assignment; numeric/string/boolean/color/list values and expressions.
 - Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive calls, local variable frames and `->` result assignment.
 - List literals, append, indexed get, pop, length, reverse and for-each iteration.
+- Dictionary create/set/get/remove/has/count and set create/add/has/count commands. Dictionary values are scalar in this initial C implementation.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
@@ -87,7 +88,7 @@ Implemented in source, validation pending:
 
 Not yet implemented in the C VM:
 - Closures, function aliases, anonymous function values and function calls used as expression operands.
-- Dictionary/set/stack/queue operations, list sort/unique/insert and the wider string utility set.
+- Stack/queue operations, list sort/unique/insert and the wider string utility set.
 - color, data-frame/data-science operations and the wider type system.
 - Modules, actual add library loading, try/catch execution and dynamic code.
 - File, network, process, Git, Windows, Android and other standard libraries.
