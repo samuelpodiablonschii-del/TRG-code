@@ -46,6 +46,8 @@ int main(void){
  p=compile(split_join);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"red|green|blue")==0);trg_vm_program_destroy(p);
  const char string_tools[]="word text = \"  hello  \"\ntrim text cleaned\ncontains cleaned \"ell\" has\nindex_of cleaned \"l\" position\nsubstring cleaned 1 3 middle\nreplace cleaned \"ell\" \"ipp\" changed\nsay cleaned / has / position / middle / changed\n";
  p=compile(string_tools);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"hello true 2 ell hippo")==0);trg_vm_program_destroy(p);
+ const char map_filter[]="define double num n (\n return n * 2\n)\ndefine is_even num n (\n return n % 2 = 0\n)\nlist values = 1, 2, 3, 4\nmap values double doubled\nfilter values is_even evens\nsay doubled / evens\n";
+ p=compile(map_filter);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"2, 4, 6, 8 2, 4")==0);trg_vm_program_destroy(p);
  const char list_algorithms[]="list numbers = 3, 1, 2, 2\nsort numbers\nunique numbers\ninsert numbers 1 9\nsay numbers\n";
  p=compile(list_algorithms);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1, 9, 2, 3")==0);trg_vm_program_destroy(p);
  const char stack_queue[]="stack values\nstack_push values \"a\"\nstack_push values \"b\"\nstack_peek values top\nstack_pop values popped\nqueue pending\nqueue_enqueue pending \"x\"\nqueue_enqueue pending \"y\"\nqueue_peek pending first\nqueue_dequeue pending removed\nsay top / popped / first / removed\n";
