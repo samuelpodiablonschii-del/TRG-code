@@ -172,6 +172,11 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         if(!font) font=fallbackFont;
         Color fg=colorFromString(button.textColor);
         drawText(renderer,font,button.label,fg,r.x+r.w/2,r.y+(r.h-fontSize)/2,r.w-12,true);
+        if(valueFor("focused_widget",uiVariables)==button.name) {
+            SDL_SetRenderDrawColor(renderer,196,181,253,255);
+            SDL_Rect outline{r.x+2,r.y+2,std::max(1,r.w-4),std::max(1,r.h-4)};
+            SDL_RenderDrawRect(renderer,&outline);
+        }
         if(font && font!=fallbackFont) TTF_CloseFont(font);
     }
 
@@ -196,6 +201,8 @@ static bool click(double px,double py,int width,int height) {
         auto button=std::find_if(uiButtons.begin(),uiButtons.end(),
             [&](const UiButton& item){return item.name==hit->name;});
         if(button!=uiButtons.end()) {
+            uiVariables["focused_widget"]=button->name;
+            uiTypes["focused_widget"]="word";
             appendOutput("--- "+button->label+" ---\n");
             Flow flow;
             executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
@@ -246,6 +253,29 @@ int runLinuxUi() {
         while(SDL_PollEvent(&event)) {
             if(event.type==SDL_QUIT) running=false;
             else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) running=false;
+            else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_TAB) {
+                const trg::ui::WidgetTree sharedUi=buildSharedUiTree();
+                const std::string current=valueFor("focused_widget",uiVariables);
+                const bool backwards=(event.key.keysym.mod & KMOD_SHIFT)!=0;
+                const trg::ui::Widget* next=sharedUi.nextFocusable(current,backwards);
+                if(next) {
+                    uiVariables["focused_widget"]=next->name;
+                    uiTypes["focused_widget"]="word";
+                }
+            }
+            else if(event.type==SDL_KEYDOWN &&
+                    (event.key.keysym.sym==SDLK_RETURN || event.key.keysym.sym==SDLK_KP_ENTER ||
+                     event.key.keysym.sym==SDLK_SPACE)) {
+                const trg::ui::WidgetTree sharedUi=buildSharedUiTree();
+                const std::string current=valueFor("focused_widget",uiVariables);
+                const trg::ui::Widget* focused=sharedUi.find(current);
+                if(focused && focused->type==trg::ui::WidgetType::Button) {
+                    int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
+                    const double px=(focused->x+focused->width*0.5-viewportX)*w/100.0;
+                    const double py=(100.0-(focused->y+focused->height*0.5-viewportY))*h/100.0;
+                    trg_linux_ui::click(px,py,w,h);
+                }
+            }
             else if(event.type==SDL_MOUSEMOTION) {
                 int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
                 uiVariables["pointer_x"]=event.motion.x*100.0/w+viewportX;
