@@ -238,7 +238,7 @@ private:
         result = std::strtod(begin, &end);
         if (end == begin || errno == ERANGE || !std::isfinite(result)) return false;
         while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
-        return *end == '\\0';
+        return *end == '\0';
     }
 
     static bool validValue(const Widget& widget, const std::string& value) {
