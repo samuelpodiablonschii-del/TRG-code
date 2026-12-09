@@ -14,7 +14,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_MAKE_DICT, BC_DICT_SET, BC_DICT_GET, BC_DICT_REMOVE, BC_DICT_HAS, BC_DICT_COUNT, BC_MAKE_SET, BC_SET_ADD, BC_SET_HAS, BC_SET_COUNT, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -38,9 +38,11 @@ typedef struct compiler {
 
 typedef struct vm_value vm_value;
 typedef struct vm_list { vm_value *items; size_t count, capacity, references; } vm_list;
-struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; };
-enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST };
-enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST, DECL_COLOR };
+typedef struct vm_dict_entry { char *key; vm_value value; } vm_dict_entry;
+typedef struct vm_dict { vm_dict_entry *entries; size_t count, capacity, references; } vm_dict;
+struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; vm_dict *dict; };
+enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST, V_DICT, V_SET };
+enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST, DECL_COLOR, DECL_DICT, DECL_SET };
 
 static const trg_token *cur(compiler *c){ return c->at<c->token_count?&c->tokens[c->at]:NULL; }
 static bool match(compiler *c,trg_token_kind k){ if(cur(c)&&cur(c)->kind==k){c->at++;return true;}return false; }
@@ -371,12 +373,15 @@ static bool block(compiler *c){skip_nl(c);while(cur(c)&&cur(c)->kind!=TRG_TOKEN_
 bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg_vm_program **out,trg_diagnostic *d){if(!source||!out||!d){if(d)trg_diagnostic_set(d,TRG_ERROR_INVALID_ARGUMENT,source_name,1,1,"source, program output and diagnostic are required");return false;}*out=NULL;trg_diagnostic_clear(d);trg_vm_program *p=(trg_vm_program*)calloc(1,sizeof(*p));if(!p){trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating program");return false;}trg_token *tokens=(trg_token*)calloc(VM_MAX_TOKENS,sizeof(*tokens));if(!tokens){free(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating token buffer");return false;}size_t count=0;if(!trg_lex(source,length,tokens,VM_MAX_TOKENS,&count,source_name,d)){free(tokens);free(p);return false;}compiler c={0};c.current_function=-1;c.source=source;c.source_length=length;c.source_name=source_name;c.tokens=tokens;c.token_count=count;c.out=p;c.diag=d;while(cur(&c)&&cur(&c)->kind!=TRG_TOKEN_EOF){size_t before=c.at;if(!statement(&c)){free(tokens);trg_vm_program_destroy(p);return false;}if(c.at==before){free(tokens);trg_vm_program_destroy(p);return false;}skip_nl(&c);}if(!emit(&c,BC_HALT,0,0,NULL)){free(tokens);trg_vm_program_destroy(p);return false;}free(tokens);*out=p;return true;}
 void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
 size_t trg_vm_instruction_count(const trg_vm_program *p){return p?p->code_count:0;}
-static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;return false;}
+static bool truth(vm_value v){if(v.type==V_BOOL)return v.boolean!=0;if(v.type==V_NUMBER)return v.number!=0;if(v.type==V_STRING)return v.length!=0;if(v.type==V_LIST)return v.list&&v.list->count!=0;if(v.type==V_DICT||v.type==V_SET)return v.dict&&v.dict->count!=0;return false;}
 static void value_free(vm_value *v){
     if(v->type==V_STRING)free(v->text);
     else if(v->type==V_LIST&&v->list&&--v->list->references==0){
         for(size_t i=0;i<v->list->count;i++)value_free(&v->list->items[i]);
         free(v->list->items);free(v->list);
+    }else if((v->type==V_DICT||v->type==V_SET)&&v->dict&&--v->dict->references==0){
+        for(size_t i=0;i<v->dict->count;i++){free(v->dict->entries[i].key);value_free(&v->dict->entries[i].value);}
+        free(v->dict->entries);free(v->dict);
     }
     memset(v,0,sizeof(*v));
 }
@@ -384,6 +389,7 @@ static bool value_copy(vm_value *out,const vm_value *in){
     *out=*in;
     if(in->type==V_STRING){out->text=slice(in->text?in->text:"",in->length);if(!out->text){memset(out,0,sizeof(*out));return false;}}
     else if(in->type==V_LIST&&in->list)in->list->references++;
+    else if((in->type==V_DICT||in->type==V_SET)&&in->dict)in->dict->references++;
     return true;
 }
 typedef struct vm_frame {size_t return_pc;int function_index;int destination;vm_value *saved_locals;size_t call_line;} vm_frame;
@@ -400,9 +406,24 @@ static char *value_text(vm_value v,size_t *n){
         size_t at=0;for(size_t i=0;i<v.list->count;i++){if(i){out[at++]=',';out[at++]=' ';}memcpy(out+at,parts[i],sizes[i]);at+=sizes[i];free(parts[i]);}
         out[at]=0;*n=at;free(parts);free(sizes);return out;
     }
+    if(v.type==V_DICT){*n=10;return slice("[dictionary]",10);}
+    if(v.type==V_SET){*n=5;return slice("[set]",5);}
     *n=3;return slice("nil",3);
 }
 static bool numeric(vm_value v,double *out){if(v.type==V_NUMBER){*out=v.number;return true;}if(v.type==V_BOOL){*out=v.boolean?1:0;return true;}if(v.type==V_STRING){char *s=slice(v.text,v.length);if(!s)return false;char *e=NULL;double d=strtod(s,&e);bool ok=e&&*e==0&&isfinite(d);free(s);if(ok)*out=d;return ok;}return false;}
+static int dict_find(const vm_dict *dict,const char *key){if(!dict)return -1;for(size_t i=0;i<dict->count;i++)if(strcmp(dict->entries[i].key,key)==0)return (int)i;return -1;}
+static bool dict_store(vm_dict *dict,const char *key,vm_value *value){
+    int found=dict_find(dict,key);
+    if(found>=0){value_free(&dict->entries[found].value);dict->entries[found].value=*value;memset(value,0,sizeof(*value));return true;}
+    if(!grow((void**)&dict->entries,&dict->capacity,dict->count,sizeof(*dict->entries)))return false;
+    char *copy=slice(key,strlen(key));if(!copy)return false;
+    dict->entries[dict->count++]=(vm_dict_entry){copy,*value};memset(value,0,sizeof(*value));return true;
+}
+static void dict_remove_at(vm_dict *dict,size_t index){
+    free(dict->entries[index].key);value_free(&dict->entries[index].value);
+    if(index+1<dict->count)memmove(&dict->entries[index],&dict->entries[index+1],(dict->count-index-1)*sizeof(*dict->entries));
+    dict->count--;memset(&dict->entries[dict->count],0,sizeof(*dict->entries));
+}
 static bool push(vm_value *stack,size_t *sp,vm_value v){if(*sp>=VM_MAX_STACK)return false;stack[(*sp)++]=v;return true;}
 bool trg_vm_run(const trg_vm_program *p,const trg_vm_io *io,trg_diagnostic *d){if(!p||!d)return false;trg_diagnostic_clear(d);vm_value vars[VM_MAX_VARS]={0},stack[VM_MAX_STACK];size_t sp=0,active_line=1,steps=0;vm_frame frames[128];size_t frame_count=0;memset(frames,0,sizeof(frames));for(size_t i=0;i<p->var_count;i++){if(p->vars[i].declared_type==DECL_NUMBER){vars[i].type=V_NUMBER;vars[i].number=0;}else if(p->vars[i].declared_type==DECL_WORD){vars[i].type=V_STRING;vars[i].text=slice("",0);if(!vars[i].text)goto oom;vars[i].length=0;}else if(p->vars[i].declared_type==DECL_BOOL){vars[i].type=V_BOOL;vars[i].boolean=0;}}for(size_t pc=0;pc<p->code_count;){if(++steps>10000000u){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"instruction execution limit exceeded");goto cleanup;}vm_ins in=p->code[pc++];active_line=in.line;vm_value a,b,r={0};double x,y;switch(in.op){case BC_HALT:goto success;
 case BC_MAKE_LIST:{size_t count=(size_t)in.a;if(count>sp)goto stack_error;vm_list *list=(vm_list*)calloc(1,sizeof(vm_list));if(!list)goto oom;list->references=1;if(count){list->items=(vm_value*)calloc(count,sizeof(vm_value));if(!list->items){free(list);goto oom;}list->capacity=list->count=count;for(size_t i=count;i>0;i--)list->items[i-1]=stack[--sp];}r.type=V_LIST;r.list=list;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
