@@ -11076,6 +11076,34 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         }
         return 0;
     }
+    if (message == WM_KEYDOWN && previewMode && !terminalInputActive &&
+        (wParam == VK_TAB || wParam == VK_RETURN || wParam == VK_SPACE)) {
+        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const std::string currentFocus = valueFor("focused_widget", uiVariables);
+        if (wParam == VK_TAB) {
+            const bool backwards = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            const trg::ui::Widget* next = sharedUi.nextFocusable(currentFocus, backwards);
+            if (next) {
+                uiVariables["focused_widget"] = next->name;
+                uiTypes["focused_widget"] = "word";
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        }
+        const trg::ui::Widget* focused = sharedUi.find(currentFocus);
+        if (focused && focused->type == trg::ui::WidgetType::Button) {
+            RECT client = {};
+            GetClientRect(window, &client);
+            const DesktopLayout layout = desktopLayout(window, client);
+            const double canvasWidth = static_cast<double>(std::max<LONG>(1, layout.width));
+            const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
+            const LONG x = static_cast<LONG>((focused->x + focused->width * 0.5 - viewportX) * canvasWidth / 100.0);
+            const LONG y = static_cast<LONG>(layout.headerHeight +
+                (100.0 - (focused->y + focused->height * 0.5 - viewportY)) * canvasHeight / 100.0);
+            SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+            return 0;
+        }
+    }
     if (message == WM_KEYDOWN && desktop3DEngineActive && previewMode && !terminalInputActive) {
         const double step = (GetKeyState(VK_CONTROL) & 0x8000) ? 0.9 : 0.32;
         switch (wParam) {
@@ -11578,6 +11606,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == hit->name; });
             if (button != uiButtons.end()) {
+                uiVariables["focused_widget"] = button->name;
+                uiTypes["focused_widget"] = "word";
                 clearDesktopOutput();
                 appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
@@ -12231,6 +12261,13 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetTextColor(dc, RGB(255, 255, 255));
             const std::wstring label = wideFromUtf8(button.label);
             DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (valueFor("focused_widget", uiVariables) == button.name) {
+                HBRUSH focusBrush = CreateSolidBrush(RGB(196, 181, 253));
+                RECT focusArea = area;
+                InflateRect(&focusArea, -2, -2);
+                FrameRect(dc, &focusArea, focusBrush);
+                DeleteObject(focusBrush);
+            }
         }
         for (const UiText& text : uiTexts) {
             if (!text.visible || !uiGroupIsVisible(text.group)) continue;
