@@ -7,7 +7,7 @@ Move the TRG language implementation to portable C without changing the language
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Repository audit and migration specification | Planned / ongoing |
+| 1 | Repository audit and migration specification | Initial audit completed; feature inventory ongoing |
 | 2 | C runtime foundation | Implemented; validation pending |
 | 3 | Lexer and parser | Implemented; validation pending |
 | 4 | Bytecode compiler and TRGVM | Initial portable core implemented; validation pending |
@@ -26,15 +26,16 @@ The first C bytecode compiler and interpreter are under `trg-c/runtime`:
 
 - `include/trg_vm.h` exposes an opaque program API, compile/run functions, and host-provided output/input callbacks.
 - `src/trg_vm.c` compiles source into architecture-neutral instructions and executes them on a C11 stack VM.
-- The initial supported subset includes `var`, `num`, `word`, and `bool` declarations; assignment; numeric and boolean literals; unary operations; arithmetic, comparison and logical expressions; `say`; callback-backed `ask`; `if`/`else if`/`else`; `loop`; `break`; `continue`; and `add (...)` library declarations as syntax-only imports.
+- The initial supported subset includes `var`, `num`, `word`, and `bool` declarations; typed defaults (`num` = zero, `word` = empty, `bool` = false); assignment; declaration-before-use and duplicate-declaration checks; runtime type enforcement for typed variables; numeric, string and boolean values; unary operations; arithmetic, comparison and short-circuit logical expressions; `say`; callback-backed `ask`; `if`/`else if`/`else`; `loop`; `break`; `continue`; and `add (...)` library declarations as syntax-only imports. The VM also has a 10-million-instruction execution budget and rejects non-finite numeric results.
 - Multiple `say` operands are emitted separately with a space between them. Parenthesized arithmetic remains available inside `say`.
 - Unsupported statements fail compilation with a source diagnostic rather than being silently accepted.
-- `tests/vm_smoke.c` covers declarations, arithmetic, a loop, conditional execution, string values, output joining, and callback-backed input.
+- `tests/vm_smoke.c` covers declarations and typed defaults, arithmetic, a loop, conditional execution, short-circuit evaluation, undeclared/duplicate declarations, type mismatch, non-finite results, string values, output joining, and callback-backed input.
+- `src/trg_cli.c` adds an experimental `trg-c run program.trg` console runner with stdin/stdout callbacks. Both direct build scripts and CMake build this executable.
 - CMake/CTest and both direct build scripts now include the VM smoke target.
 
-This is an executable first bytecode slice, not yet a full TRG implementation. Functions, lambdas, return values, for-each, modules, try/catch execution, dynamic `code`, data structures, standard libraries, UI, platform services, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
+This is an executable first bytecode slice, not yet a full TRG implementation. Functions, lambdas, closures, recursion, return values, for-each, modules, try/catch execution, dynamic `code`, lists/dictionaries/sets/stacks/queues, string utilities, standard libraries, UI, platform services, portable .trgb serialization, and native executable generation are not implemented by this C VM. The `add (...)` statement currently preserves source compatibility only; it does not activate a library.
 
-## Phase 3 implementation (implemented; validation pending)
+## Phase 3 implementation (source implemented; validation pending)
 
 The C frontend lives under `trg-c/runtime`:
 
@@ -48,7 +49,7 @@ The C frontend lives under `trg-c/runtime`:
 
 Unknown library/UI command names are retained as generic statements rather than rejected. This keeps the frontend extensible; semantic command validation and bytecode generation belong to later phases. The C++ interpreter remains untouched as the compatibility reference.
 
-## Phase 2 implementation
+## Phase 2 implementation (source implemented; validation pending)
 
 The new C11 runtime is under trg-c/runtime:
 
@@ -102,7 +103,8 @@ ctest --test-dir build/trg-c-runtime-cmake --output-on-failure
 - [x] Smoke-test cases for alignment, self-aliasing, custom allocators, deep-copy ownership, and binary file I/O.
 - [x] Optional GCC/Clang AddressSanitizer and UndefinedBehaviorSanitizer build mode.
 - [ ] Execute the C build and smoke tests on Windows and Linux; record actual compiler versions and results.
-- [ ] Integrate the runtime foundation into the next C frontend/runtime layers.
+- [x] Integrate the runtime foundation into the C lexer, parser, bytecode VM and CLI layers.
+- [ ] Execute the runtime, frontend and VM build/tests on Windows and Linux.
 
 A checked box records implementation in the repository, not a claim that the code has been compiled or tested. No build/test success is claimed until the scripts are actually run.
 
