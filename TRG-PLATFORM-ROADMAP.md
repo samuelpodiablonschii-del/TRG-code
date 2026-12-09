@@ -191,7 +191,7 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 
 This is the shared data/event contract foundation only. It is not yet wired into the legacy interpreter, Windows renderer, Android JNI bridge, or Android renderer. Existing UI behavior remains unchanged until those adapters are implemented and tested. The standalone contract test source is present; do not treat it as executed until the C++ test runner has been run on a development machine.
 
-The contract now also provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), and keyboard focus ordering (ascending tab index). Regression cases cover overlap, disabled-widget hit testing, draw order, and focus order.
+The contract now also provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), and keyboard focus ordering (ascending tab index). Regression cases cover overlap, disabled-widget hit testing, draw order, and focus order. A wraparound focus traversal helper now selects the next or previous eligible widget, including sensible behavior when no current focus name is supplied. Regression cases cover forward/backward traversal and wraparound.
 
 ### Cross-platform implementation stages
 
