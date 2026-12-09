@@ -191,7 +191,7 @@ static bool click(double px,double py,int width,int height) {
         auto button=std::find_if(uiButtons.begin(),uiButtons.end(),
             [&](const UiButton& item){return item.name==hit->name;});
         if(button!=uiButtons.end()) {
-            appendOutput("--- "+button->label+" ---\\n");
+            appendOutput("--- "+button->label+" ---\n");
             Flow flow;
             executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
                          flow,button->manualMode,true,button->blockIndex.get());
