@@ -27,6 +27,8 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char text_queries[]="word phrase = \"hello hello\"\nstarts_with phrase \"he\" begins\nends_with phrase \"lo\" ends\ncount_text phrase \"hello\" occurrences\nsay begins / ends / occurrences\n";
+ p=compile(text_queries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true true 2")==0);trg_vm_program_destroy(p);
  const char split_join[]="split \"red,green,blue\" \",\" parts\njoin parts \"|\" combined\nsay combined\n";
  p=compile(split_join);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"red|green|blue")==0);trg_vm_program_destroy(p);
  const char string_tools[]="word text = \"  hello  \"\ntrim text cleaned\ncontains cleaned \"ell\" has\nindex_of cleaned \"l\" position\nsubstring cleaned 1 3 middle\nreplace cleaned \"ell\" \"ipp\" changed\nsay cleaned / has / position / middle / changed\n";
