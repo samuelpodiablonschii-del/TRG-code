@@ -43,6 +43,8 @@ int main(void){
  p=compile(word_toggle);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Portable TRG VM false true")==0);trg_vm_program_destroy(p);
  const char repeat_loop[]="num total = 0\nrepeat 3 (\n increase total\n say total\n)\nnum while_count = 0\nwhile while_count < 2 (\n increase while_count\n)\nsay while_count\n";
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
+ const char debug_output[]="word status = ready\ndebug status\n";
+ p=compile(debug_output);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"status = ready\n")==0);trg_vm_program_destroy(p);
  const char repeat_bounds[]="num total = 0\nrepeat 0 (\n increase total\n)\nrepeat 1 (\n increase total\n)\nsay total\n";
  p=compile(repeat_bounds);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
