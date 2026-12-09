@@ -29,6 +29,10 @@ int main() {
     const auto focus = tree.focusOrder();
     assert(focus.size() == 1 && focus.front()->name == "save");
 
+    assert(tree.nextFocusable("") && tree.nextFocusable("")->name == "save");
+    assert(tree.nextFocusable("save") && tree.nextFocusable("save")->name == "save");
+    assert(tree.nextFocusable("missing", true) && tree.nextFocusable("missing", true)->name == "save");
+
     button.label = "Save changes";
     assert(tree.upsert(button, &error));
     assert(tree.size() == 2 && tree.find("save")->label == "Save changes");
