@@ -3114,6 +3114,24 @@ public final class MainActivity extends Activity {
         private int hitButton(float x, float y) {
             JSONArray buttons = state.optJSONArray("buttons");
             if (buttons == null || getWidth() == 0 || getHeight() == 0) return -1;
+            JSONArray order = state.optJSONArray("button_order");
+            if (order != null) {
+                for (int j = order.length() - 1; j >= 0; j--) {
+                    String name = order.optString(j, "");
+                    for (int i = 0; i < buttons.length(); i++) {
+                        JSONObject button = buttons.optJSONObject(i);
+                        if (button == null || !name.equals(button.optString("name")) ||
+                                !button.optBoolean("visible", true)) continue;
+                        float left = (float) (button.optDouble("x") * getWidth() / 100);
+                        float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
+                        float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
+                        float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
+                        if (x >= left && x < right && y >= top && y < bottom)
+                            return button.optInt("index", i);
+                    }
+                }
+                return -1;
+            }
             for (int i = buttons.length() - 1; i >= 0; i--) {
                 JSONObject button = buttons.optJSONObject(i);
                 if (button == null || !button.optBoolean("visible", true)) continue;
@@ -3121,7 +3139,7 @@ public final class MainActivity extends Activity {
                 float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
                 float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
                 float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
-                if (x >= left && x <= right && y >= top && y <= bottom) return button.optInt("index", i);
+                if (x >= left && x < right && y >= top && y < bottom) return button.optInt("index", i);
             }
             return -1;
         }
