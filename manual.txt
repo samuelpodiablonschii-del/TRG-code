@@ -14325,3 +14325,12 @@ int main(int argc, char** argv) {
 Shared UI event value validation
 --------------------------------
 The shared C++ UI dispatcher validates control values before queuing a change or selection event. Checkbox and switch changes accept true, false, 1, 0, on, or off (case-insensitive); accepted values are stored and emitted canonically as true or false. Number fields and sliders accept finite numeric values within the widget's configured minimum and maximum. Range sliders use a comma-separated pair such as 20,80; both values must be within the configured range and the first must not exceed the second. Dropdown, combobox, segmented-control, radio-group, and tabs selections must match one of the widget's declared options when options are present. Invalid values are rejected and do not replace the previous widget value. This shared validation does not mean every control is already exposed by TRG syntax or rendered natively on every platform.
+
+
+Shared C++ UI layout engine
+---------------------------
+TRG-UI.h includes a platform-independent layout pass for native renderers and tests. LayoutSpec identifies a parent widget and one of four modes: Absolute, Horizontal, Vertical, or Grid. Absolute leaves child geometry unchanged. Horizontal divides the parent's inner width between visible children; Vertical divides its inner height; Grid distributes children into the requested number of columns. gap and the four padding values are logical UI units and must be finite and non-negative. Grid columns must be greater than zero.
+
+Children opt into a layout by setting Widget.parent to the layout parent's name. LayoutEngine::apply(tree, layouts, geometry) creates a separate geometry snapshot, preserving the original WidgetTree declarations. Children are ordered by tabIndex and then zIndex; equal values retain stable source order. The result reports the number of placed widgets or a validation error. Unknown parents, duplicate parent specifications, invalid spacing, zero grid columns, and assigning a child to more than one layout are rejected. Invisible children are not placed. This C++ API is a shared layout primitive; it is not yet a TRG-language layout statement and existing platform renderers do not automatically consume its output.
+
+Run test-ui-layout.bat from the repository root with MinGW g++ available on PATH to compile and execute the focused C++ regression tests.
