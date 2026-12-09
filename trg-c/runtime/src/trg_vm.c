@@ -836,6 +836,30 @@ static bool value_copy(vm_value *out,const vm_value *in){
 }
 typedef struct vm_frame {size_t return_pc;int function_index;int destination;vm_value *saved_locals;size_t call_line;} vm_frame;
 typedef struct vm_try_frame {size_t handler_pc,end_pc,start_pc,stack_depth,frame_depth;int error_slot;} vm_try_frame;
+typedef struct vm_host_context {const trg_vm_program *program;vm_value *vars;vm_frame *frames;size_t frame_count;} vm_host_context;
+static int vm_host_find_variable(vm_host_context *context,const char *name,size_t length){
+    if(context->frame_count){int fn=context->frames[context->frame_count-1].function_index;for(size_t i=0;i<context->program->var_count;i++)if(context->program->vars[i].owner_function==fn&&strlen(context->program->vars[i].name)==length&&!memcmp(context->program->vars[i].name,name,length))return (int)i;}
+    for(size_t i=0;i<context->program->var_count;i++)if(context->program->vars[i].owner_function<0&&strlen(context->program->vars[i].name)==length&&!memcmp(context->program->vars[i].name,name,length))return (int)i;
+    return -1;
+}
+static bool vm_host_get(void *opaque,const char *name,size_t length,trg_vm_host_value *out){
+    vm_host_context *context=(vm_host_context*)opaque;if(!context||!name||!out)return false;int slot=vm_host_find_variable(context,name,length);if(slot<0)return false;vm_value *value=&context->vars[slot];memset(out,0,sizeof(*out));
+    if(value->type==V_NUMBER){out->kind=TRG_VM_HOST_NUMBER;out->number=value->number;return true;}
+    if(value->type==V_STRING){out->kind=TRG_VM_HOST_WORD;out->text=value->text;out->text_length=value->length;return true;}
+    if(value->type==V_BOOL){out->kind=TRG_VM_HOST_BOOL;out->boolean=value->boolean!=0;return true;}
+    if(value->type==V_NIL){out->kind=TRG_VM_HOST_NIL;return true;}
+    return false;
+}
+static bool vm_host_set(void *opaque,const char *name,size_t length,const trg_vm_host_value *input){
+    vm_host_context *context=(vm_host_context*)opaque;if(!context||!name||!input)return false;int slot=vm_host_find_variable(context,name,length);if(slot<0)return false;int declared=context->program->vars[slot].declared_type;vm_value value={0};
+    if(input->kind==TRG_VM_HOST_NUMBER){if(!isfinite(input->number)||(declared!=DECL_DYNAMIC&&declared!=DECL_NUMBER))return false;value.type=V_NUMBER;value.number=input->number;}
+    else if(input->kind==TRG_VM_HOST_WORD){if((declared!=DECL_DYNAMIC&&declared!=DECL_WORD&&declared!=DECL_COLOR&&declared!=DECL_CODE)||(!input->text&&input->text_length))return false;value.type=V_STRING;value.length=input->text_length;value.text=slice(input->text?input->text:"",input->text_length);if(!value.text)return false;}
+    else if(input->kind==TRG_VM_HOST_BOOL){if(declared!=DECL_DYNAMIC&&declared!=DECL_BOOL)return false;value.type=V_BOOL;value.boolean=input->boolean?1:0;}
+    else if(input->kind==TRG_VM_HOST_NIL){if(declared!=DECL_DYNAMIC)return false;value.type=V_NIL;}
+    else return false;
+    value_free(&context->vars[slot]);context->vars[slot]=value;return true;
+}
+
 static char *value_text(vm_value v,size_t *n){
     char buf[96];
     if(v.type==V_STRING){*n=v.length;return slice(v.text?v.text:"",v.length);}
@@ -1069,7 +1093,7 @@ case BC_DATA_SAVE:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];if(a.typ
 case BC_MATH:{int count=(int)in.number;if(count<1||count>4||sp<(size_t)count)goto stack_error;double values[4]={0};for(int i=count-1;i>=0;i--){vm_value value=stack[--sp];if(!numeric(value,&values[i])){value_free(&value);goto type_error;}value_free(&value);}r.type=V_NUMBER;switch(in.a){case 0:r.number=sin(values[0]);break;case 1:r.number=cos(values[0]);break;case 2:r.number=tan(values[0]);break;case 3:if(values[0]<0)goto nonfinite;r.number=sqrt(values[0]);break;case 4:r.number=round(values[0]);break;case 5:r.number=fabs(values[0]);break;case 6:r.number=floor(values[0]);break;case 7:r.number=ceil(values[0]);break;case 8:r.number=fmin(values[0],values[1]);break;case 9:r.number=fmax(values[0],values[1]);break;case 10:if(values[1]>values[2])goto type_error;r.number=fmin(fmax(values[0],values[1]),values[2]);break;case 11:r.number=hypot(values[2]-values[0],values[3]-values[1]);break;case 12:r.number=values[0]+values[1];break;case 13:r.number=values[0]-values[1];break;case 14:r.number=values[0]*values[1];break;case 15:if(values[1]==0)goto divzero;r.number=values[0]/values[1];break;default:goto type_error;}if(!isfinite(r.number))goto nonfinite;if(!push(stack,&sp,r))goto stack_error;break;}
 case BC_INTERPOLATE:{if(!sp)goto stack_error;a=stack[--sp];if(a.type!=V_STRING){value_free(&a);goto type_error;}r.type=V_STRING;if(!interpolate_text(p,vars,a.text,a.length,&r.text,&r.length)){value_free(&a);goto oom;}value_free(&a);if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
 case BC_IMPORT:{if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;if(!io||!io->load_module||!io->load_module(io->context,p->strings[in.a].text,p->strings[in.a].length)){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"module import failed or no host module loader is configured");goto raise_error;}break;}
-case BC_HOST_COMMAND:{if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;if(!io||!io->execute_command||!io->execute_command(io->context,p->strings[in.a].text,p->strings[in.a].length)){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"extension command failed or no host command handler is configured");goto raise_error;}break;}
+case BC_HOST_COMMAND:{if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;vm_host_context host_context={p,vars,frames,frame_count};trg_vm_host_api host_api={&host_context,vm_host_get,vm_host_set};if(!io||!io->execute_command||!io->execute_command(io->context,p->strings[in.a].text,p->strings[in.a].length,&host_api)){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"extension command failed or no host command handler is configured");goto raise_error;}break;}
 
 case BC_MAKE_LIST:{size_t count=(size_t)in.a;if(count>sp)goto stack_error;vm_list *list=(vm_list*)calloc(1,sizeof(vm_list));if(!list)goto oom;list->references=1;if(count){list->items=(vm_value*)calloc(count,sizeof(vm_value));if(!list->items){free(list);goto oom;}list->capacity=list->count=count;for(size_t i=count;i>0;i--)list->items[i-1]=stack[--sp];}r.type=V_LIST;r.list=list;if(!push(stack,&sp,r)){value_free(&r);goto stack_error;}break;}
 case BC_LIST_APPEND:{if(sp<2)goto stack_error;b=stack[--sp];a=stack[--sp];if(a.type!=V_LIST||!a.list){value_free(&a);value_free(&b);goto type_error;}vm_list *list=a.list;if(!grow((void**)&list->items,&list->capacity,list->count,sizeof(vm_value))){value_free(&a);value_free(&b);goto oom;}list->items[list->count++]=b;memset(&b,0,sizeof(b));value_free(&a);break;}
