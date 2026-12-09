@@ -14,7 +14,7 @@ typedef enum vm_op {
     BC_PUSH_NUM, BC_PUSH_STR, BC_PUSH_BOOL, BC_LOAD, BC_STORE, BC_POP,
     BC_ADD, BC_SUB, BC_MUL, BC_DIV, BC_MOD, BC_POW,
     BC_EQ, BC_NE, BC_LT, BC_LE, BC_GT, BC_GE, BC_AND, BC_OR,
-    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_HALT
+    BC_NOT, BC_NEG, BC_SQRT, BC_SAY, BC_ASK, BC_JUMP, BC_JUMP_FALSE, BC_JUMP_FALSE_KEEP, BC_JUMP_TRUE_KEEP, BC_TO_BOOL, BC_CALL, BC_RETURN, BC_MAKE_LIST, BC_LIST_APPEND, BC_LIST_GET, BC_LIST_POP, BC_LENGTH, BC_LIST_REVERSE, BC_HALT
 } vm_op;
 typedef struct vm_ins { vm_op op; int a; double number; size_t line; int destination; } vm_ins;
 typedef struct vm_var { char *name; int declared_type; int owner_function; } vm_var;
@@ -36,9 +36,11 @@ typedef struct compiler {
     int current_function;
 } compiler;
 
-typedef struct vm_value { int type; double number; char *text; size_t length; int boolean; } vm_value;
-enum { V_NIL, V_NUMBER, V_STRING, V_BOOL };
-enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL };
+typedef struct vm_value vm_value;
+typedef struct vm_list { vm_value *items; size_t count, capacity, references; } vm_list;
+struct vm_value { int type; double number; char *text; size_t length; int boolean; vm_list *list; };
+enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_LIST };
+enum { DECL_DYNAMIC, DECL_NUMBER, DECL_WORD, DECL_BOOL, DECL_LIST };
 
 static const trg_token *cur(compiler *c){ return c->at<c->token_count?&c->tokens[c->at]:NULL; }
 static bool match(compiler *c,trg_token_kind k){ if(cur(c)&&cur(c)->kind==k){c->at++;return true;}return false; }
@@ -88,7 +90,7 @@ static bool expression(compiler *c,int minp){if(!primary(c))return false;for(;;)
 static bool block(compiler *c);
 static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t->kind==TRG_TOKEN_EOF||t->kind==TRG_TOKEN_RIGHT_PAREN)return true;
     if(isword(c,"add")){c->at++;if(match(c,TRG_TOKEN_LEFT_PAREN)){while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add library"))return false;}while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
-    if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"toggle")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"toggle"))?DECL_BOOL:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
+    if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"toggle")||isword(c,"list")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"toggle"))?DECL_BOOL:isword(c,"list")?DECL_LIST:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
         const trg_token *value=cur(c);
         if(declared==DECL_WORD&&value&&value->kind==TRG_TOKEN_IDENTIFIER&&
            find_var(c,c->source+value->offset,value->length)<0){
@@ -102,7 +104,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             if(text_id<0||!emit(c,BC_PUSH_STR,text_id,0,NULL))return fail(c,"unable to compile word initializer");
             c->at=scan;
         }else if(!expression(c,1))return false;
-    }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
+    }else if(declared==DECL_NUMBER){if(!emit(c,BC_PUSH_NUM,0,0,NULL))return false;}else if(declared==DECL_WORD){int empty=add_string(c,"",0);if(empty<0||!emit(c,BC_PUSH_STR,empty,0,NULL))return false;}else if(declared==DECL_LIST){if(!emit(c,BC_MAKE_LIST,0,0,NULL))return false;}else if(!emit(c,BC_PUSH_BOOL,0,0,NULL))return false;if(!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"define")||isword(c,"lambda")){
         c->at++;
         const trg_token *name=cur(c);
@@ -158,6 +160,28 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(!emit(c,BC_RETURN,0,0,NULL))return false;
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN)c->at++;
         return true;
+    }
+    if(isword(c,"append")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"append requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"append list must be declared first");
+        if(!emit(c,BC_LOAD,id,0,NULL)||!expression(c,1)||!emit(c,BC_LIST_APPEND,0,0,NULL))return false;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"get")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"get requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"get list must be declared first");
+        if(!emit(c,BC_LOAD,id,0,NULL)||!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"get requires a destination variable");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate get destination");c->at++;if(!emit(c,BC_LIST_GET,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=dest;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"pop")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"pop requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"pop list must be declared first");if(!emit(c,BC_LOAD,id,0,NULL))return false;
+        const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"pop requires a destination variable");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate pop destination");c->at++;if(!emit(c,BC_LIST_POP,0,0,NULL))return false;c->out->code[c->out->code_count-1].destination=dest;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"length")){
+        c->at++;if(!expression(c,1))return false;const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"length requires a destination variable");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate length destination");c->at++;if(!emit(c,BC_LENGTH,0,0,NULL)||!emit(c,BC_STORE,dest,0,NULL))return false;
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"reverse")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"reverse requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"reverse list must be declared first");return emit(c,BC_LOAD,id,0,NULL)&&emit(c,BC_LIST_REVERSE,0,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
     }
     if(isword(c,"say")){
         c->at++;
