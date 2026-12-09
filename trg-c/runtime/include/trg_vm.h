@@ -25,6 +25,8 @@ typedef struct trg_vm_io {
 bool trg_vm_compile(const char *source, size_t source_length, const char *source_name,
                     trg_vm_program **program, trg_diagnostic *diagnostic);
 void trg_vm_program_destroy(trg_vm_program *program);
+bool trg_vm_program_write(const trg_vm_program *program, const char *path, trg_diagnostic *diagnostic);
+bool trg_vm_program_read(const char *path, trg_vm_program **program, trg_diagnostic *diagnostic);
 bool trg_vm_run(const trg_vm_program *program, const trg_vm_io *io,
                 trg_diagnostic *diagnostic);
 size_t trg_vm_instruction_count(const trg_vm_program *program);
