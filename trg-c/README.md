@@ -34,7 +34,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance, plus `add_numbers`, `subtract_numbers`, `multiply_numbers`, `divide_numbers`, `square_root`, `round_number`, `absolute_number`, `minimum`, `maximum` and `distance_between` aliases.
 - File operations: `file read/write/append/exists/delete/copy/move/size/list/is_directory/mkdir/rmdir`, with a 64 MiB per-file read limit, streaming copy, and project-root path confinement that rejects traversal and resolved symlink/reparse escapes.
 - Built-in `add (ai)` CPU neural-network module: dense networks with 2–6 layers, sigmoid activations, binary training examples, backpropagation, prediction, classification, training-set evaluation, and portable versioned model save/load. Training and model sizes have explicit resource limits.
-- CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/pivot/head/drop/rename/show/save`; grouped aggregate supports sum, mean, min, max and count; pivot tables group one row column and one column column over a numeric value column; filters support numeric/text comparisons and contains. quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
+- CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/pivot/head/drop/rename/show/save`; grouped aggregate supports sum, mean, min, max and count; pivot tables group one row column and one column column over a numeric value column (up to 10,000 source rows); filters support numeric/text comparisons and contains. quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
 - `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, `debug VARIABLE`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
@@ -93,7 +93,7 @@ Commands:
 - ai create MODEL INPUT_COUNT creates a single-layer logistic model.
 - ai network MODEL INPUTS;HIDDEN...;1 creates a dense network with 2–6 layers and layer sizes from 1–64.
 - ai teach MODEL INPUTS EXPECTED stores a binary training example.
-- ai train MODEL EPOCHS [LEARNING_RATE] trains with backpropagation; the VM enforces epoch, example and computation limits.
+- ai train MODEL EPOCHS [LEARNING_RATE] trains with backpropagation; the VM limits each run to 16 models, 10,000 examples per model, and a bounded training computation budget.
 - ai predict MODEL INPUTS RESULT stores a probability; ai classify stores a boolean using a 0.5 threshold.
 - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT evaluates the stored examples.
 - ai save MODEL FILE and ai load FILE MODEL save and restore versioned, little-endian model weights.
