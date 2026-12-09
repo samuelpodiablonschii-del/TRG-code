@@ -9358,6 +9358,66 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "layout") {
+            if (!uiMode || tokens.size() < 5 || !validName(tokens[1]) ||
+                (tokens.size() - 2) % 2 != 0) {
+                reportError(i + 1, "use layout PARENT mode horizontal|vertical|grid|absolute [gap N] [padding N] [columns N] [align start|center|end|stretch]");
+                continue;
+            }
+            trg::ui::LayoutSpec spec;
+            spec.parent = tokens[1];
+            bool validLayout = true, hasMode = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string value = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (key == "mode") {
+                    const std::string mode = lower(value);
+                    if (mode == "absolute") spec.mode = trg::ui::LayoutMode::Absolute;
+                    else if (mode == "horizontal" || mode == "row") spec.mode = trg::ui::LayoutMode::Horizontal;
+                    else if (mode == "vertical" || mode == "column") spec.mode = trg::ui::LayoutMode::Vertical;
+                    else if (mode == "grid") spec.mode = trg::ui::LayoutMode::Grid;
+                    else validLayout = false;
+                    hasMode = true;
+                } else if (key == "gap" || key == "padding" || key == "padding_left" ||
+                           key == "padding_right" || key == "padding_top" || key == "padding_bottom") {
+                    if (!parseNumber(value, number) || number < 0 || !std::isfinite(number)) validLayout = false;
+                    else if (key == "gap") spec.gap = number;
+                    else if (key == "padding") spec.paddingLeft = spec.paddingRight =
+                        spec.paddingTop = spec.paddingBottom = number;
+                    else if (key == "padding_left") spec.paddingLeft = number;
+                    else if (key == "padding_right") spec.paddingRight = number;
+                    else if (key == "padding_top") spec.paddingTop = number;
+                    else spec.paddingBottom = number;
+                } else if (key == "columns") {
+                    if (!parseNumber(value, number) || number < 1 || number > 64 ||
+                        std::floor(number) != number) validLayout = false;
+                    else spec.columns = static_cast<unsigned>(number);
+                } else if (key == "align" || key == "align_x" || key == "align_y") {
+                    const std::string align = lower(value);
+                    trg::ui::LayoutAlign parsed;
+                    if (align == "start" || align == "left" || align == "top") parsed = trg::ui::LayoutAlign::Start;
+                    else if (align == "center") parsed = trg::ui::LayoutAlign::Center;
+                    else if (align == "end" || align == "right" || align == "bottom") parsed = trg::ui::LayoutAlign::End;
+                    else if (align == "stretch" || align == "fill") parsed = trg::ui::LayoutAlign::Stretch;
+                    else { validLayout = false; continue; }
+                    if (key == "align_y") spec.vertical = parsed;
+                    else if (key == "align_x") spec.horizontal = parsed;
+                    else spec.horizontal = spec.vertical = parsed;
+                } else validLayout = false;
+                if (!validLayout) break;
+            }
+            if (!hasMode || !validLayout) {
+                reportError(i + 1, "invalid layout mode, spacing, columns, or alignment", spec.parent);
+                continue;
+            }
+            auto existing = std::find_if(uiLayouts.begin(), uiLayouts.end(),
+                [&](const trg::ui::LayoutSpec& item) { return item.parent == spec.parent; });
+            if (existing == uiLayouts.end()) uiLayouts.push_back(spec);
+            else *existing = spec;
+            continue;
+        }
+
         if (cmd == "text") {
             if (!uiMode || tokens.size() < 10) {
                 reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]");
@@ -9385,7 +9445,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_align" || key == "text-align") key = "align";
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
-                if (key == "x") validText = parseNumber(value, text.x);
+                if (key == "parent") text.parent = value;
+                else if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
                 else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
@@ -9747,7 +9808,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (k == "rounding") k = "edges";
                 if (k == "text_bold") k = "bold";
                 double number = 0;
-                if (k == "name") button.name = property;
+                if (k == "parent") button.parent = property;
+                else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
                 else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
@@ -9841,6 +9903,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
+                else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
@@ -9921,7 +9984,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string property = valueFor(tokens[a + 1], variables);
                 const std::string setting = lower(property);
                 double number = 0;
-                if (key == "x" || key == "y") {
+                if (key == "parent") sprite.parent = property;
+                else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
                     else if (!parseNumber(property, number)) valid = false;
                     if (key == "x") sprite.x = number;
