@@ -451,6 +451,10 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         else if(trg_token_text_equals(c->source,operation,"max")){op=9;count=2;}
         else if(trg_token_text_equals(c->source,operation,"clamp")){op=10;count=3;}
         else if(trg_token_text_equals(c->source,operation,"distance")){op=11;count=4;}
+        else if(trg_token_text_equals(c->source,operation,"add")){op=12;count=2;}
+        else if(trg_token_text_equals(c->source,operation,"subtract")){op=13;count=2;}
+        else if(trg_token_text_equals(c->source,operation,"multiply")){op=14;count=2;}
+        else if(trg_token_text_equals(c->source,operation,"divide")){op=15;count=2;}
         else if(trg_token_text_equals(c->source,operation,"add_numbers")){op=12;count=2;}
         else if(trg_token_text_equals(c->source,operation,"subtract_numbers")){op=13;count=2;}
         else if(trg_token_text_equals(c->source,operation,"multiply_numbers")){op=14;count=2;}
