@@ -176,6 +176,43 @@ public:
     const std::vector<Widget>& all() const { return widgets_; }
     std::size_t size() const { return widgets_.size(); }
 
+    // Every parent must exist and be a layout-capable container. Validate the
+    // complete tree, not only branches that happen to have a layout spec.
+    bool validateHierarchy(std::string* reason = nullptr) const {
+        auto fail = [&](const char* message) {
+            if (reason) *reason = message;
+            return false;
+        };
+        for (const Widget& widget : widgets_) {
+            if (widget.parent.empty()) continue;
+            const Widget* parent = find(widget.parent);
+            if (!parent) return fail("widget parent does not exist");
+            switch (parent->type) {
+                case WidgetType::Container: case WidgetType::Card:
+                case WidgetType::Grid: case WidgetType::Stack:
+                case WidgetType::ScrollArea: case WidgetType::SplitPanel:
+                case WidgetType::ResponsiveColumns: case WidgetType::ResizablePanel:
+                case WidgetType::Sidebar:
+                    break;
+                default:
+                    return fail("widget parent is not a layout container");
+            }
+        }
+        for (const Widget& widget : widgets_) {
+            std::unordered_map<std::string, bool> seen;
+            const Widget* current = &widget;
+            while (current && !current->parent.empty()) {
+                if (!seen.emplace(current->name, true).second)
+                    return fail("cyclic widget parent hierarchy");
+                current = find(current->parent);
+            }
+            if (current && !seen.emplace(current->name, true).second)
+                return fail("cyclic widget parent hierarchy");
+        }
+        if (reason) reason->clear();
+        return true;
+    }
+
 private:
     std::vector<Widget> widgets_;
     std::unordered_map<std::string, std::size_t> index_;
@@ -371,6 +408,9 @@ public:
     static LayoutResult apply(const WidgetTree& tree,
                               const std::vector<LayoutSpec>& layouts,
                               GeometryMap& output) {
+        std::string hierarchyError;
+        if (!tree.validateHierarchy(&hierarchyError))
+            return {false, hierarchyError, 0};
         output.clear();
         for (const Widget& widget : tree.all()) output.emplace(widget.name, widget);
         std::unordered_map<std::string, const LayoutSpec*> byParent;
