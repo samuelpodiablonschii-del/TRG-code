@@ -21,15 +21,15 @@ runtime_sources=(
 )
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
-  trg-c/runtime/tests/runtime_smoke.c -o build/trg-c-runtime/runtime-smoke
+  trg-c/runtime/tests/runtime_smoke.c -lm -o build/trg-c-runtime/runtime-smoke
 ./build/trg-c-runtime/runtime-smoke
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
-  trg-c/runtime/tests/lexer_smoke.c -o build/trg-c-runtime/lexer-smoke
+  trg-c/runtime/tests/lexer_smoke.c -lm -o build/trg-c-runtime/lexer-smoke
 ./build/trg-c-runtime/lexer-smoke
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
-  trg-c/runtime/tests/parser_smoke.c -o build/trg-c-runtime/parser-smoke
+  trg-c/runtime/tests/parser_smoke.c -lm -o build/trg-c-runtime/parser-smoke
 ./build/trg-c-runtime/parser-smoke
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
