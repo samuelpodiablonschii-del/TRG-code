@@ -88,6 +88,8 @@ int main(void){
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
  const char recursion[]="define sum num n (\n if n <= 0 (\n  return 0\n )\n num prior = n - 1\n sum prior -> subtotal\n return n + subtotal\n)\nsum 5 -> answer\nsay answer\n";
  p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
+ const char math_commands[]="math sin 0 sine\nmath cos 0 cosine\nmath abs -4 absolute\nmath floor 3.9 down\nmath ceil 3.1 up\nmath min 9 2 minimum\nmath max 9 2 maximum\nmath clamp 12 0 10 bounded\nmath distance 0 0 3 4 distance_value\nsay sine / cosine / absolute / down / up / minimum / maximum / bounded / distance_value\n";
+ p=compile(math_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0 1 4 3 4 2 9 10 5")==0);trg_vm_program_destroy(p);
  const char test_helpers[]="num present = 3\nexists present does_exist\nexists absent does_not_exist\nformat_number 12.345 2 rounded\ntest begin \"helpers\"\ntest assert does_exist = true\ntest assert does_not_exist = false\ntest equal rounded \"12.35\"\nsay does_exist / does_not_exist / rounded\ntest summary\n";
  p=compile(test_helpers);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true false 12.35 All tests passed")==0);trg_vm_program_destroy(p);
  const char interpolation[]="word user = \"Ada\"\nword greeting\nformat \"Welcome, ${user}!\" greeting\nsay greeting\nsay \"Hello, ${user}\"\n";
