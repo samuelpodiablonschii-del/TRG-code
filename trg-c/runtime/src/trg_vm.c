@@ -1170,8 +1170,8 @@ static bool vm_binary_parse_u32(const char *text,uint32_t *value){if(!text||!*te
 static bool vm_binary_command(const char *source,const trg_vm_host_api *host){
     char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_command_next(&cursor),*operation=vm_command_next(&cursor);
     while(*cursor==' '||*cursor=='\t')cursor++;bool quoted=*cursor=='"'||*cursor=='\'';char *arg1=vm_command_next(&cursor);
-    while(*cursor==' '||*cursor=='\t')cursor++;bool arg2_quoted=*cursor=='"'||*cursor=='\'';char *arg2=vm_command_next(&cursor);
-    while(*cursor==' '||*cursor=='\t')cursor++;bool arg3_quoted=*cursor=='"'||*cursor=='\'';char *arg3=vm_command_next(&cursor);
+    char *arg2=vm_command_next(&cursor);
+    char *arg3=vm_command_next(&cursor);
     bool ok=false;if(!root||!operation||!arg1){free(line);return false;}
     if(strcmp(root,"binary")==0){
         char *input=NULL;size_t n=0;if(!vm_binary_input(arg1,host,quoted,&input,&n)){free(line);return false;}
