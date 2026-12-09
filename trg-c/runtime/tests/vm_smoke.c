@@ -21,5 +21,7 @@ int main(void){
  const char nonfinite[]="say 1e308 ^ 2\n";p=compile(nonfinite);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
  const char commands[]="num count = 9\nincrease count\ndecrease count 2\nset count = 5\nsay sqrt(81) / count\n";p=compile(commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9 5")==0);trg_vm_program_destroy(p);
  const char stop_program[]="say \"A\"\nstop\nsay \"B\"\n";p=compile(stop_program);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"A")==0);trg_vm_program_destroy(p);
+ const char unquoted[]="say Hello from TRG\\nword name = \\"Sam\\"\\nsay Welcome / name\\n";
+ p=compile(unquoted);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Hello from TRGWelcome Sam")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
