@@ -52,7 +52,7 @@ static void usage(const char *program) {
 
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("TRG-C 0.2.0 (C11 compiler and bytecode VM)");
+        puts("TRG-C 0.3.0 (C11 compiler, bytecode VM and CPU AI)");
         return 0;
     }
     trg_diagnostic diagnostic;
