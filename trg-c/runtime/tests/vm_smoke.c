@@ -58,7 +58,7 @@ int main(void){
  p=compile(stack_queue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"b b x x")==0);trg_vm_program_destroy(p);
  const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_set inventory \"pears\" 8\ndict_remove inventory \"pears\"\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count\n";
  p=compile(dictionaries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4 false 1 true 2")==0);trg_vm_program_destroy(p);
- const char colors[]="color background\ncolor accent = #FF00FF80\nboolean ready\nsay background / accent / ready\n";
+ const char colors[]="color background\ncolor accent = #FF00FF80\nboolean ready\ntype_of accent kind\nsay background / accent / ready / kind\n";
  p=compile(colors);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"#FFFFFFFF #FF00FF80 false color")==0);trg_vm_program_destroy(p);
  const char lists[]="list inventory = 1, 2, 3\nappend inventory 4\nget inventory 1 second\nlength inventory count\nreverse inventory\nsay inventory / second / count\n";
  p=compile(lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4, 3, 2, 1 2 4")==0);trg_vm_program_destroy(p);
