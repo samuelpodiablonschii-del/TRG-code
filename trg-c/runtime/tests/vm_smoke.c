@@ -27,9 +27,9 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
- const char lists[]="list inventory = 1, 2, 3\\nappend inventory 4\\nget inventory 1 second\\nlength inventory count\\nreverse inventory\\nsay inventory / second / count\\n";
+ const char lists[]="list inventory = 1, 2, 3\nappend inventory 4\nget inventory 1 second\nlength inventory count\nreverse inventory\nsay inventory / second / count\n";
  p=compile(lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4, 3, 2, 1 2 4")==0);trg_vm_program_destroy(p);
- const char list_pop[]="list values = 7, 8\\npop values last\\nsay last\\n";
+ const char list_pop[]="list values = 7, 8\npop values last\nsay last\n";
  p=compile(list_pop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"8")==0);trg_vm_program_destroy(p);
  const char functions[]="define add num a num b (\n return a + b\n)\nadd 4 5 -> total\nsay total\n";
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
