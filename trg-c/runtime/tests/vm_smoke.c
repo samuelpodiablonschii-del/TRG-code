@@ -12,5 +12,10 @@ int main(void){
  const char loops[]="num i = 0\nloop i < 10 (\n i = i + 1\n if i = 2 (\n  continue\n )\n if i = 5 (\n  break\n )\n say i\n)\n";
  p=compile(loops);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"134")==0);trg_vm_program_destroy(p);
  const char unsupported[]="for each item in values (\n say item\n)\n";p=NULL;assert(!trg_vm_compile(unsupported,strlen(unsupported),"unsupported.trg",&p,&d));assert(p==NULL&&d.code!=TRG_ERROR_NONE);
+ const char defaults[]="num count\nword title\nbool ready\nsay count / ready\n";
+ p=compile(defaults);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"0 false")==0);trg_vm_program_destroy(p);
+ const char undeclared[]="say missing\n";p=NULL;assert(!trg_vm_compile(undeclared,strlen(undeclared),"undeclared.trg",&p,&d));assert(p==NULL);
+ const char duplicate[]="num total\nword total\n";p=NULL;assert(!trg_vm_compile(duplicate,strlen(duplicate),"duplicate.trg",&p,&d));assert(p==NULL);
+ const char wrong_type[]="num total = \"not a number\"\n";p=compile(wrong_type);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_TYPE);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
 }
