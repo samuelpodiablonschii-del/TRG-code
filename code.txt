@@ -938,6 +938,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     }
     for (const UiText& item : uiTexts) {
         trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
+        w.value=item.value;
         w.type=trg::ui::WidgetType::Text; w.group=item.group;
         w.foreground=item.color; w.font=item.font; w.align=item.align;
         w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
@@ -945,7 +946,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiButton& item : uiButtons) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.label;
+        trg::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
         w.type=trg::ui::WidgetType::Button; w.group=item.group;
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
