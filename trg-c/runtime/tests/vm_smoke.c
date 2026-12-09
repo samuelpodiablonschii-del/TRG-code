@@ -27,6 +27,8 @@ int main(void){
  p=compile(repeat_loop);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1232")==0);trg_vm_program_destroy(p);
  const char repeat_continue[]="num total = 0\nrepeat 3 (\n increase total\n continue\n)\nsay total\n";
  p=compile(repeat_continue);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"3")==0);trg_vm_program_destroy(p);
+ const char colors[]="color background\\ncolor accent = #FF00FF80\\nboolean ready\\nsay background / accent / ready\\n";
+ p=compile(colors);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"#FFFFFFFF #FF00FF80 false")==0);trg_vm_program_destroy(p);
  const char lists[]="list inventory = 1, 2, 3\nappend inventory 4\nget inventory 1 second\nlength inventory count\nreverse inventory\nsay inventory / second / count\n";
  p=compile(lists);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4, 3, 2, 1 2 4")==0);trg_vm_program_destroy(p);
  const char list_pop[]="list values = 7, 8\npop values last\nsay last\n";
