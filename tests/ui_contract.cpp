@@ -153,4 +153,79 @@ int main() {
     assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 6);
     assert(tree.erase("username") && tree.erase("mode") && tree.erase("volume") &&
            tree.erase("range") && tree.erase("notifications") && tree.erase("pages") && tree.size() == 0);
+
+    // Layout snapshots are deterministic and never mutate source declarations.
+    trg::ui::WidgetTree layoutTree;
+    trg::ui::Widget panel;
+    panel.name = "panel"; panel.label = "Panel";
+    panel.type = trg::ui::WidgetType::Container;
+    panel.x = 10; panel.y = 20; panel.width = 100; panel.height = 60;
+    assert(layoutTree.upsert(panel, &error));
+    trg::ui::Widget childA;
+    childA.name = "child_a"; childA.label = "A"; childA.parent = "panel";
+    childA.width = 10; childA.height = 5;
+    childA.minWidth = childA.minHeight = 1;
+    assert(layoutTree.upsert(childA, &error));
+    trg::ui::Widget childB = childA;
+    childB.name = "child_b"; childB.label = "B";
+    assert(layoutTree.upsert(childB, &error));
+    trg::ui::Widget childC = childA;
+    childC.name = "child_c"; childC.label = "C";
+    assert(layoutTree.upsert(childC, &error));
+
+    trg::ui::LayoutSpec horizontal;
+    horizontal.parent = "panel";
+    horizontal.mode = trg::ui::LayoutMode::Horizontal;
+    horizontal.gap = 5;
+    horizontal.paddingLeft = 5;
+    horizontal.paddingRight = 5;
+    trg::ui::LayoutEngine::GeometryMap geometry;
+    auto layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {horizontal}, geometry);
+    assert(layoutResult.ok && layoutResult.placed == 3);
+    assert(std::abs(geometry.at("child_a").x - 15.0) < 1e-9);
+    assert(std::abs(geometry.at("child_b").x - 46.6666666667) < 1e-6);
+    assert(std::abs(geometry.at("child_c").x - 78.3333333333) < 1e-6);
+    assert(layoutTree.find("child_a")->x == 0);
+
+    trg::ui::LayoutSpec grid;
+    grid.parent = "panel";
+    grid.mode = trg::ui::LayoutMode::Grid;
+    grid.columns = 2;
+    grid.gap = 4;
+    layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {grid}, geometry);
+    assert(layoutResult.ok && layoutResult.placed == 3);
+    assert(geometry.at("child_a").x < geometry.at("child_b").x);
+    assert(geometry.at("child_c").y < geometry.at("child_a").y);
+
+    trg::ui::LayoutSpec invalidLayout;
+    invalidLayout.parent = "missing";
+    layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {invalidLayout}, geometry);
+    assert(!layoutResult.ok);
+    invalidLayout.parent = "panel";
+    invalidLayout.mode = trg::ui::LayoutMode::Grid;
+    invalidLayout.columns = 0;
+    layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {invalidLayout}, geometry);
+    assert(!layoutResult.ok);
+    layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {horizontal, horizontal}, geometry);
+    assert(!layoutResult.ok);
+
+    trg::ui::Widget nested;
+    nested.name = "nested"; nested.label = "Nested";
+    nested.parent = "panel"; nested.width = 40; nested.height = 20;
+    nested.minWidth = nested.minHeight = 1;
+    assert(layoutTree.upsert(nested, &error));
+    trg::ui::Widget nestedChild;
+    nestedChild.name = "nested_child"; nestedChild.label = "Nested child";
+    nestedChild.parent = "nested"; nestedChild.width = 10; nestedChild.height = 5;
+    nestedChild.minWidth = nestedChild.minHeight = 1;
+    assert(layoutTree.upsert(nestedChild, &error));
+    trg::ui::LayoutSpec outer;
+    outer.parent = "panel"; outer.mode = trg::ui::LayoutMode::Vertical;
+    outer.horizontal = trg::ui::LayoutAlign::Start;
+    outer.vertical = trg::ui::LayoutAlign::Start;
+    trg::ui::LayoutSpec inner;
+    inner.parent = "nested"; inner.mode = trg::ui::LayoutMode::Horizontal;
+    layoutResult = trg::ui::LayoutEngine::apply(layoutTree, {inner, outer}, geometry);
+    assert(layoutResult.ok && geometry.at("nested_child").x >= geometry.at("nested").x);
+    assert(geometry.at("nested_child").y >= geometry.at("nested").y);
 }
