@@ -252,6 +252,44 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         (void)while_loop;
         return true;
     }
+    if(isword(c,"for")){
+        c->at++;
+        if(!isword(c,"each"))return fail(c,"for currently requires 'each'");
+        c->at++;
+        const trg_token *item=cur(c);
+        if(!item||item->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"for each requires an iterator variable");
+        int iterator=declare_var(c,c->source+item->offset,item->length,DECL_DYNAMIC);
+        if(iterator<0)return fail(c,"duplicate for-each iterator");
+        c->at++;
+        if(!isword(c,"in"))return fail(c,"for each requires 'in'");
+        c->at++;
+        const trg_token *source=cur(c);
+        if(!source||source->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"for each requires a list variable");
+        int list_id=find_var(c,c->source+source->offset,source->length);
+        if(list_id<0)return fail(c,"for-each source list must be declared first");
+        c->at++;
+        char hidden[64];int n=snprintf(hidden,sizeof(hidden),"__trg_foreach_%zu",c->out->var_count);
+        if(n<0||(size_t)n>=sizeof(hidden))return fail(c,"for-each counter name overflow");
+        int index=declare_var(c,hidden,(size_t)n,DECL_NUMBER);
+        if(index<0)return fail(c,"unable to allocate for-each counter");
+        if(!emit(c,BC_PUSH_NUM,0,-1,NULL)||!emit(c,BC_STORE,index,0,NULL))return false;
+        size_t start=c->out->code_count;
+        if(!emit(c,BC_LOAD,index,0,NULL)||!emit(c,BC_PUSH_NUM,0,1,NULL)||
+           !emit(c,BC_ADD,0,0,NULL)||!emit(c,BC_STORE,index,0,NULL)||
+           !emit(c,BC_LOAD,index,0,NULL)||!emit(c,BC_LOAD,list_id,0,NULL)||
+           !emit(c,BC_LENGTH,0,0,NULL)||!emit(c,BC_LT,0,0,NULL))return false;
+        size_t done;if(!emit(c,BC_JUMP_FALSE,0,0,&done))return false;
+        if(!emit(c,BC_LOAD,list_id,0,NULL)||!emit(c,BC_LOAD,index,0,NULL)||
+           !emit(c,BC_LIST_GET,0,0,NULL))return false;
+        c->out->code[c->out->code_count-1].destination=iterator;
+        if(c->loop_depth>=128)return fail(c,"loop nesting limit exceeded");
+        size_t depth=c->loop_depth++;c->loop_start[depth]=start;c->loop_break_count[depth]=0;
+        if(!expect(c,TRG_TOKEN_LEFT_PAREN,"expected '(' after for each header")||!block(c)){c->loop_depth--;return false;}
+        if(!emit(c,BC_JUMP,(int)start,0,NULL)){c->loop_depth--;return false;}
+        c->out->code[done].a=(int)c->out->code_count;
+        for(size_t i=0;i<c->loop_break_count[depth];i++)c->out->code[c->loop_breaks[depth][i]].a=(int)c->out->code_count;
+        c->loop_depth--;return true;
+    }
     if(isword(c,"repeat")){
         c->at++;
         char hidden[64];
