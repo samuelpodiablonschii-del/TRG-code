@@ -11860,6 +11860,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             EndPaint(window, &paint);
             return 0;
         }
+        if (previewMode && !desktop3DEngineActive) {
+            const trg::ui::WidgetTree layoutSnapshot = buildSharedUiTree();
+            (void)layoutSnapshot;
+        }
         HBRUSH background = CreateSolidBrush(RGB(17, 12, 27));
         FillRect(dc, &client, background);
         DeleteObject(background);
