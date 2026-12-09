@@ -189,9 +189,17 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 - A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
 - A C++ regression test in `tests/ui_contract.cpp`, with a Windows runner at `tests/run-ui-contract.bat`.
 
-This is the shared data/event contract foundation only. It is not yet wired into the legacy interpreter, Windows renderer, Android JNI bridge, or Android renderer. Existing UI behavior remains unchanged until those adapters are implemented and tested. The standalone contract test source is present; do not treat it as executed until the C++ test runner has been run on a development machine.
+The shared contract is now included by the legacy C++ interpreter through `TRG-UI.h`. A compatibility adapter builds a validated widget snapshot from the existing blocks, pixel buffers, sprites, text, and buttons; the legacy vectors remain authoritative so existing script syntax and command execution are preserved.
 
-The contract now also provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), and keyboard focus ordering (ascending tab index). Regression cases cover overlap, disabled-widget hit testing, draw order, and focus order. A wraparound focus traversal helper now selects the next or previous eligible widget, including sensible behavior when no current focus name is supplied. Regression cases cover forward/backward traversal and wraparound.
+Integration completed in this milestone:
+- Windows preview button input now uses the shared widget hit-test rules instead of a separate reverse-vector rectangle loop.
+- Linux button input uses the same shared hit-test rules.
+- Linux block drawing obtains its stable z-order from the shared widget tree.
+- The standalone C++ regression test and Windows runner remain in `tests/ui_contract.cpp` and `tests/run-ui-contract.bat`.
+
+The shared contract provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), focus ordering, and wraparound focus traversal. Regression cases cover overlap, disabled-widget hit testing, draw order, validation, event-queue capacity/sequence ordering, and forward/backward focus traversal.
+
+Remaining integration is explicit: Windows drawing still uses its established native rendering path; Android JNI serialization and Android touch/rendering are not yet connected to this widget snapshot; non-button controls do not yet have shared value-change/submit event dispatch; and keyboard focus is not yet end-to-end. The contract test runner has not been executed in this environment, so test execution and native platform builds remain unverified.
 
 ### Cross-platform implementation stages
 
