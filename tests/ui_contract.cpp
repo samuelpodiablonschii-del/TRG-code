@@ -1,5 +1,6 @@
 #include "../TRG-UI.h"
 #include <cassert>
+#include <limits>
 #include <string>
 
 int main() {
@@ -39,6 +40,13 @@ int main() {
 
     trg::ui::Widget invalid;
     assert(!tree.upsert(invalid, &error) && !error.empty());
+    invalid.name = "nan_geometry"; invalid.label = "Invalid geometry";
+    invalid.x = std::numeric_limits<double>::quiet_NaN();
+    assert(!tree.upsert(invalid, &error));
+    invalid.x = 0; invalid.padding = -1;
+    assert(!tree.upsert(invalid, &error));
+    invalid.padding = 0; invalid.fontSize = 0;
+    assert(!tree.upsert(invalid, &error));
 
     trg::ui::EventQueue queue(2);
     assert(queue.push({"save", trg::ui::EventType::Click, "", "", "", 0}));
