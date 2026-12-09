@@ -218,6 +218,13 @@ public:
 
         const bool changesValue = event.type == EventType::Change || event.type == EventType::Select;
         if (changesValue && !validValue(*widget, event.value)) return false;
+        if (changesValue &&
+            (widget->type == WidgetType::Checkbox || widget->type == WidgetType::Switch)) {
+            std::transform(event.value.begin(), event.value.end(), event.value.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            if (event.value == "1" || event.value == "on") event.value = "true";
+            else if (event.value == "0" || event.value == "off") event.value = "false";
+        }
         event.previousValue = widget->value;
         const std::string newValue = event.value;
         if (!queue_.push(std::move(event))) return false;
