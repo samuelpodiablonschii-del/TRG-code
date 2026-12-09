@@ -13,6 +13,14 @@
 #include <dirent.h>
 #include <unistd.h>
 #endif
+#ifndef _WIN32
+#ifndef S_IFMT
+#define S_IFMT 0170000
+#endif
+#ifndef S_IFDIR
+#define S_IFDIR 0040000
+#endif
+#endif
 
 #define VM_MAX_TOKENS 65536u
 #define VM_MAX_STACK 4096u
