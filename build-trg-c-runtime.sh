@@ -36,4 +36,8 @@ cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
   trg-c/runtime/tests/vm_smoke.c -lm -o build/trg-c-runtime/vm-smoke
 ./build/trg-c-runtime/vm-smoke
 
-echo "TRG C runtime, lexer, parser and bytecode VM tests passed."
+cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
+  trg-c/runtime/src/trg_cli.c -lm -o build/trg-c-runtime/trg-c
+./build/trg-c-runtime/trg-c --version
+
+echo "TRG C runtime, frontend, bytecode VM and CLI build passed."
