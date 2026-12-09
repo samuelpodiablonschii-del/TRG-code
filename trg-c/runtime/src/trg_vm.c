@@ -1140,7 +1140,7 @@ static void vm_ai_model_destroy(vm_ai_model *m){
 static void vm_ai_registry_destroy(vm_ai_registry *r){if(!r)return;for(size_t i=0;i<r->count;i++)vm_ai_model_destroy(&r->models[i]);free(r->models);memset(r,0,sizeof(*r));}
 static vm_ai_model *vm_ai_find(vm_ai_registry *r,const char *name){for(size_t i=0;i<r->count;i++)if(strcmp(r->models[i].name,name)==0)return &r->models[i];return NULL;}
 static bool vm_ai_create(vm_ai_registry *r,const char *name,const size_t *sizes,size_t layers){
-    if(!r||!name||!*name||layers<2||layers>6||vm_ai_find(r,name))return false;
+    if(!r||!name||!*name||layers<2||layers>6||r->count>=16||vm_ai_find(r,name))return false;
     for(size_t i=0;i<layers;i++)if(!sizes[i]||sizes[i]>64)return false;if(sizes[layers-1]!=1)return false;
     if(!grow((void**)&r->models,&r->capacity,r->count,sizeof(*r->models)))return false;
     vm_ai_model m={0};m.name=slice(name,strlen(name));m.layer_count=layers;m.sizes=(size_t*)calloc(layers,sizeof(size_t));m.weights=(double**)calloc(layers,sizeof(double*));m.biases=(double**)calloc(layers,sizeof(double*));
@@ -1256,7 +1256,7 @@ static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_
         }free(sizes_d);
     }else if(strcmp(op,"teach")==0){
         char *name=vm_ai_next(&cursor),*vector=vm_ai_next(&cursor),*target=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;double *inputs=NULL;size_t count=0;
-        if(m&&m->example_count<100000&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&expected>=0&&expected<=1&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
+        if(m&&m->example_count<10000&&vector&&target&&vm_ai_parse_vector(vector,&inputs,&count)&&count==m->sizes[0]){char *end=NULL;errno=0;double expected=strtod(target,&end);if(end&&!*end&&errno!=ERANGE&&isfinite(expected)&&expected>=0&&expected<=1&&grow((void**)&m->examples,&m->example_capacity,m->example_count,sizeof(*m->examples))){m->examples[m->example_count++]=(vm_ai_example){inputs,expected};inputs=NULL;ok=true;}}
         free(inputs);
     }else if(strcmp(op,"train")==0){
         char *name=vm_ai_next(&cursor),*epochs_text=vm_ai_next(&cursor),*rate_text=vm_ai_next(&cursor);vm_ai_model *m=name?vm_ai_find(registry,name):NULL;
