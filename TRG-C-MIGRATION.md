@@ -11,7 +11,7 @@ Move the TRG language implementation to portable C without changing the language
 | 2 | C runtime foundation | Implemented; validation pending |
 | 3 | Lexer and parser | Implemented; validation pending |
 | 4 | Bytecode compiler and TRGVM | Expanded executable core implemented; validation pending |
-| 5 | Complete language implementation | Not started |
+| 5 | Complete language implementation | In progress: core functions, expressions, collections, loops, strings and exceptions implemented; full parity remains |
 | 6 | Standard libraries | Not started |
 | 7 | UI and platform backends | Not started |
 | 8 | Toolchain and compilation | Not started |
