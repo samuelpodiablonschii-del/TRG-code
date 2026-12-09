@@ -33,8 +33,11 @@ if errorlevel 1 ( echo VM tests failed. & popd & exit /b 1 )
 gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% trg-c\runtime\src\trg_cli.c -lm -o build\trg-c-runtime\trg-c.exe
 if errorlevel 1 ( echo TRG-C CLI build failed. & popd & exit /b 1 )
 build\trg-c-runtime\trg-c.exe --version
-if errorlevel 1 ( echo TRG-C CLI smoke test failed. & popd & exit /b 1 )
+if errorlevel 1 ( echo TRG-C CLI version test failed. & popd & exit /b 1 )
+set "CLI_OUTPUT="
+for /f "delims=" %%A in ('build\trg-c-runtime\trg-c.exe run trg-c\runtime\tests\cli\smoke.trg') do set "CLI_OUTPUT=%%A"
+if not "%CLI_OUTPUT%"=="23" ( echo TRG-C CLI source execution test failed: "%CLI_OUTPUT%" & popd & exit /b 1 )
 
-echo TRG C runtime, frontend, bytecode VM and CLI build passed.
+echo TRG C runtime, frontend, bytecode VM and CLI tests passed.
 popd
 endlocal
