@@ -37,7 +37,7 @@ std::string jsonString(const std::string& value) {
             case '\\': result << "\\\\"; break;
             case '\b': result << "\\b"; break;
             case '\f': result << "\\f"; break;
-            case '\n': result << "\n"; break;
+            case '\n': result << "\\n"; break;
             case '\r': result << "\\r"; break;
             case '\t': result << "\\t"; break;
             default:
