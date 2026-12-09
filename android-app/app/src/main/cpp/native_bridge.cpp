@@ -399,6 +399,7 @@ Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint ind
     if (!button.visible || !uiGroupIsVisible(button.group)) return toJavaString(env, serializeState());
     uiVariables["focused_widget"] = button.name;
     uiTypes["focused_widget"] = "word";
+    dispatchSharedUiEvent(button.name, trg::ui::EventType::Click);
     appendOutput("--- " + button.label + " ---\n");
     conditionIsTrue("false", uiVariables);
     Flow flow;
