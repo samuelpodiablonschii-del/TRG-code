@@ -68,6 +68,15 @@ std::string serializeState() {
         if (index) result << ',';
         result << jsonString(focusOrder[index]->name);
     }
+    result << "],\"button_order\":[";
+    const auto drawOrder = sharedUi.drawOrder();
+    bool firstButton = true;
+    for (const trg::ui::Widget* widget : drawOrder) {
+        if (widget->type != trg::ui::WidgetType::Button) continue;
+        if (!firstButton) result << ',';
+        result << jsonString(widget->name);
+        firstButton = false;
+    }
     result << "],\"blocks\":[";
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
