@@ -9,7 +9,7 @@ static trg_vm_program *compile(const char *source){trg_vm_program *p=NULL;trg_di
 static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)ctx;if(!((n==3&&!memcmp(name,"all",3))||(n==4&&!memcmp(name,"math",4))||(n==6&&!memcmp(name,"string",6))||(n==4&&!memcmp(name,"data",4))))return false;o->length=(size_t)snprintf(o->text,sizeof(o->text),"module:%.*s",(int)n,name);return true;}
 static bool execute_command(void *ctx,const char *source,size_t n){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s",(int)n,source);return true;}
 int main(void){
- const char serialized_source[]="num value = 6\nsay value * 7\n";
+ const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\n";
  p=compile(serialized_source);assert(p);assert(trg_vm_program_write(p,"trg-c-smoke.trgb",&d));trg_vm_program_destroy(p);p=NULL;assert(trg_vm_program_read("trg-c-smoke.trgb",&p,&d));memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("trg-c-smoke.trgb");
  const char src[]="var n = 2\nloop n < 5 (\n say n\n n = n + 1\n)\nif n = 4 (\n say \"bad\"\n) else if n = 5 (\n say \"done\"\n) else (\n say \"fallback\"\n)\nword name = \"Sam\"\nsay \"name:\" / name\nask \"Input name:\" answer\nsay answer\nsay (2 + 3 * 4)\n";
  FILE *csv=fopen("trg-c-data-smoke.csv","wb");assert(csv);fputs("name,score,grade\nAda,90,A\nBen,75,B\nCy,80,A\nDee,95,A\n",csv);fclose(csv);
