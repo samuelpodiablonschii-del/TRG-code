@@ -27,6 +27,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive and forward calls, calls inside expressions, function aliases, local variable frames and `->` result assignment. Top-level lambdas can capture and update global variables.
+- `code` variables and `run`/`execute` dynamic source compilation, with shared global variables, typed write-back checks and a nested-execution depth limit.
 - List literals, append, indexed get, insert, pop, length, reverse, sort, unique, for-each, `map` and `filter`.
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
@@ -97,7 +98,7 @@ Implemented in source, validation pending:
 Not yet implemented in the C VM:
 - Nested lexical closures and anonymous function values.
 - Advanced data-frame operations (pivoting, multi-column aggregation and SQL integration) and the wider standard library.
-- Dynamic code execution and bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
+- Bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
 - Network, process, Git, Windows, Android and other platform libraries; richer file metadata and platform-specific file permissions.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
 - Cross-runtime `.trgb` compatibility with the existing C++ `TRGBYTE1` format.
