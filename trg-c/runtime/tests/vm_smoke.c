@@ -84,6 +84,8 @@ int main(void){
  p=compile(functions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"9")==0);trg_vm_program_destroy(p);
  const char recursion[]="define sum num n (\n if n <= 0 (\n  return 0\n )\n num prior = n - 1\n sum prior -> subtotal\n return n + subtotal\n)\nsum 5 -> answer\nsay answer\n";
  p=compile(recursion);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15")==0);trg_vm_program_destroy(p);
+ const char interpolation[]="word user = \"Ada\"\nword greeting\nformat \"Welcome, ${user}!\" greeting\nsay greeting\nsay \"Hello, ${user}\"\n";
+ p=compile(interpolation);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Welcome, Ada! Hello, Ada")==0);trg_vm_program_destroy(p);
  const char unquoted[]="say Hello from TRG\nword name = \"Sam\"\nsay Welcome / name\n";
  p=compile(unquoted);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Hello from TRG Welcome Sam")==0);trg_vm_program_destroy(p);
  puts("TRG C bytecode VM smoke tests passed.");return 0;
