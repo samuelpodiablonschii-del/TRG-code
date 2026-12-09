@@ -545,6 +545,7 @@ struct UserFunction {
 struct UiBlock {
     std::string name;
     std::string group;
+    std::string parent;
     std::string color;
     std::string shape = "square";
     std::string glowColor = "";
@@ -580,6 +581,7 @@ struct Ui3DObject {
 struct UiSprite {
     std::string name;
     std::string group;
+    std::string parent;
     std::string path;
     double x = 0;
     double y = 0;
@@ -625,6 +627,7 @@ struct UiAnimation {
 struct UiButton {
     std::string name;
     std::string group;
+    std::string parent;
     std::string label;
     double x = 0;
     double y = 0;
@@ -647,6 +650,7 @@ struct UiButton {
 struct UiText {
     std::string name;
     std::string group;
+    std::string parent;
     std::string value;
     std::string color;
     std::string font = "sans";
@@ -717,6 +721,7 @@ std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
 std::vector<UiButton> uiButtons;
 std::vector<UiText> uiTexts;
+std::vector<trg::ui::LayoutSpec> uiLayouts;
 std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
@@ -917,7 +922,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     };
     for (const UiBlock& item : uiBlocks) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.background=item.color;
+        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
         w.zIndex=std::clamp(item.z,-50000,50000);
@@ -931,7 +936,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     }
     for (const UiSprite& item : uiSprites) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.opacity=item.opacity; w.zIndex=200000;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
@@ -939,7 +944,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     for (const UiText& item : uiTexts) {
         trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
         w.value=item.value;
-        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.role="text";
+        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
         w.foreground=item.color; w.font=item.font; w.align=item.align;
         w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
         w.opacity=item.opacity; w.bold=item.bold; w.zIndex=300000;
@@ -947,13 +952,26 @@ trg::ui::WidgetTree buildSharedUiTree() {
     }
     for (const UiButton& item : uiButtons) {
         trg::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
-        w.type=trg::ui::WidgetType::Button; w.group=item.group;
+        w.type=trg::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
         w.role="button"; w.accessibleLabel=item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    if (!uiLayouts.empty()) {
+        trg::ui::LayoutEngine::GeometryMap geometry;
+        const trg::ui::LayoutResult result = trg::ui::LayoutEngine::apply(tree, uiLayouts, geometry);
+        if (result.ok) {
+            std::vector<std::string> names;
+            names.reserve(tree.size());
+            for (const trg::ui::Widget& widget : tree.all()) names.push_back(widget.name);
+            for (const std::string& name : names) {
+                const auto found = geometry.find(name);
+                if (found != geometry.end()) tree.upsert(found->second);
+            }
+        }
     }
     return tree;
 }
