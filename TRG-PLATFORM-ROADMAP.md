@@ -189,7 +189,9 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 - A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
 - A C++ regression test in `tests/ui_contract.cpp`, with a Windows runner at `tests/run-ui-contract.bat`.
 
-This is the shared data/event contract foundation only. It is not yet wired into the legacy interpreter, Windows renderer, Android JNI bridge, or Android renderer. Existing UI behavior remains unchanged until those adapters are implemented and tested. The standalone contract test was compiled and passed with a C++17 compiler; platform integration is still pending.
+This is the shared data/event contract foundation only. It is not yet wired into the legacy interpreter, Windows renderer, Android JNI bridge, or Android renderer. Existing UI behavior remains unchanged until those adapters are implemented and tested. The standalone contract test source is present; do not treat it as executed until the C++ test runner has been run on a development machine.
+
+The contract now also provides deterministic draw ordering (ascending z-index with stable insertion-order ties), reverse-order hit testing (topmost visible and enabled widget wins by default), and keyboard focus ordering (ascending tab index). Regression cases cover overlap, disabled-widget hit testing, draw order, and focus order.
 
 ### Cross-platform implementation stages
 
