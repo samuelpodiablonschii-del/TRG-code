@@ -31,6 +31,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
 - Math commands: sin, cos, tan, sqrt, round, abs, floor, ceil, min, max, clamp and distance, plus `add_numbers`, `subtract_numbers`, `multiply_numbers`, `divide_numbers`, `square_root`, `round_number`, `absolute_number`, `minimum`, `maximum` and `distance_between` aliases.
+- File operations: `file read/write/append/exists/delete/copy/move/size`, with a 64 MiB per-file read limit and streaming copy.
 - CSV dataframes: `data load/rows/columns/mean/median/std/filter/sort/unique/group/join/show/save`; quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
 - `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
@@ -97,7 +98,7 @@ Not yet implemented in the C VM:
 - Nested lexical closures and anonymous function values.
 - Advanced data-frame operations (pivoting, multi-column aggregation and SQL integration) and the wider standard library.
 - Dynamic code execution and bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
-- File, network, process, Git, Windows, Android and other standard libraries.
+- Network, process, Git, Windows, Android and other platform libraries; directory enumeration and richer file metadata.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
 - Cross-runtime `.trgb` compatibility with the existing C++ `TRGBYTE1` format.
 - Differential testing against the C++ interpreter and TRGVM regression corpus.
