@@ -184,7 +184,7 @@ The first standalone C++17 contract layer is now present in `TRG-UI.h`:
 
 - A shared widget type catalogue aligned with the 79-widget target inventory.
 - A common widget record for identity, required visible label, grouping, parent, value, geometry, constraints, appearance, enabled/visible state, options, and accessibility metadata.
-- Central validation for required names/labels, finite geometry, valid size constraints, opacity, and numeric ranges.
+- Central validation for required names/labels, finite geometry and constraints, non-negative radius/padding, positive font size, opacity, and valid numeric ranges.
 - A `WidgetTree` with stable name-based lookup, update-in-place, and removal.
 - A bounded FIFO `EventQueue` with ordered sequence numbers and explicit overflow rejection.
 - An `EventDispatcher` that rejects missing, hidden, disabled, or event-incompatible targets; validates option-backed selections; records previous values; and only commits value changes after queue acceptance.
@@ -196,7 +196,7 @@ Integration completed in this milestone:
 - Windows preview button input uses shared widget hit testing rather than a separate reverse-vector rectangle loop.
 - Linux button input uses the same shared hit-test rules, and Linux block drawing obtains stable z-order from the shared widget tree.
 - Windows and Linux preview modes support Tab / Shift+Tab focus traversal and Enter / Space activation for buttons, with visible focus outlines.
-- Android JNI serializes the shared widget records, focus order, and button draw order; accepts validated focus changes; and retains the current button index interface for script-body execution.
+- Android JNI serializes shared widget records including role, accessible label, style/range metadata, focus order, and button draw order; accepts validated focus changes; and retains the current button index interface for script-body execution.
 - Android touch hit testing consumes the shared button draw order; Android previews support Tab / Shift+Tab focus traversal and Enter / Space activation with a visible focus outline.
 - Mouse activation updates the focused widget name across platforms.
 - Button click events pass through the shared dispatcher on Windows, Linux, and Android before the button body executes. The handler receives `ui_event_widget`, `ui_event_type`, `ui_event_value`, `ui_event_previous_value`, `ui_event_key`, and `ui_event_sequence` TRG variables.
