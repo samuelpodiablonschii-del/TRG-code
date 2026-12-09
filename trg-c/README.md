@@ -92,7 +92,7 @@ Implemented in source, validation pending:
 Not yet implemented in the C VM:
 - Closures and anonymous function values.
 - Data-frame/data-science operations and the wider standard library.
-- Modules, actual add library loading and dynamic code.
+- Dynamic code execution and bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
 - File, network, process, Git, Windows, Android and other standard libraries.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
 - Versioned portable bytecode file serialization and compatibility with existing .trgb files.
