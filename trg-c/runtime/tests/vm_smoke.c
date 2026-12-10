@@ -17,7 +17,7 @@ int main(void){
  p=compile(directory_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));trg_vm_program_destroy(p);
  const char pixel_buffer_commands[]="use ui\nuse manual\npixel_buffer create frame 16 8 #FF101018\npixel_buffer set frame 13 4 #FF40C0FF\npixel_buffer get frame 13 4 pixel_value\npixel_buffer address frame 13 4 address\npixel_buffer row frame 4 row_address\npixel_buffer fill frame 0 0 2 2 #FFFFFFFF\npixel_buffer get frame 0 0 white\nbool matches = pixel_value = 4282433791\nsay address / row_address / matches / white\n";
  p=compile(pixel_buffer_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"77 64 true 4294967295")==0);trg_vm_program_destroy(p);
- const char pixel_dynamic_commands[]="use ui\\nuse manual\\nnum px = 2\\nnum py = 3\\nnum pw = 5\\nnum ph = 4\\nword paint = \\"#FF0000FF\\"\\npixel_buffer create dynamic_frame 8 8 #000000FF\\npixel_buffer fill dynamic_frame px py pw ph paint\\npixel_buffer get dynamic_frame 2 3 pixel_value\\nsay pixel_value\\n";
+ const char pixel_dynamic_commands[]="use ui\nuse manual\nnum px = 2\nnum py = 3\nnum pw = 5\nnum ph = 4\nword paint = \"#FF0000FF\"\npixel_buffer create dynamic_frame 8 8 #000000FF\npixel_buffer fill dynamic_frame px py pw ph paint\npixel_buffer get dynamic_frame 2 3 pixel_value\nsay pixel_value\n";
  p=compile(pixel_dynamic_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4278190335")==0);trg_vm_program_destroy(p);
  const char pixel_requires_manual[]="use ui\npixel_buffer create frame 1 1\n";
  p=compile(pixel_requires_manual);assert(p);assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"UI and manual")!=NULL);trg_vm_program_destroy(p);
@@ -91,7 +91,7 @@ int main(void){
  p=compile(wait_command);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"waited")==0);trg_vm_program_destroy(p);
  const char database[]="add (database)\ndatabase open \"trg-c-vm-smoke.trgdb\"\ntable create players name score\nrow add players name \"Alex\" score 10\nrecord add players name \"Jordan\" score 25\nrow get players 1 name found_name\nsay \"Second player:\" found_name\nquery players score >= 20 winners\nsay \"Matching rows:\" query_count\nrow update players 0 score 15\nrow delete players 1\ntable count players remaining\nsay \"Remaining rows:\" remaining\ndatabase save\n";
  p=compile(database);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Second player: Jordan Matching rows: 1 Remaining rows: 1")==0);trg_vm_program_destroy(p);
- const char database_reload[]="add (database)\\ndatabase open \\"trg-c-vm-smoke.trgdb\\"\\ntable count players loaded_count\\nsay loaded_count\\n";
+ const char database_reload[]="add (database)\ndatabase open \"trg-c-vm-smoke.trgdb\"\ntable count players loaded_count\nsay loaded_count\n";
  p=compile(database_reload);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"1")==0);trg_vm_program_destroy(p);remove("trg-c-vm-smoke.trgdb");
  const char regex_tools[]="add (regex)\nregex match \"TRG language\" \"^TRG\" regex_match\nregex search \"version 4.2\" \"[0-9]+.[0-9]+\" regex_position\nregex replace \"TRG language\" \"language\" \"runtime\" replaced_text\nsay regex_match / regex_position / replaced_text\n";
  p=compile(regex_tools);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true 8 TRG runtime")==0);trg_vm_program_destroy(p);
