@@ -9,7 +9,7 @@ static trg_vm_program *compile(const char *source){trg_vm_program *p=NULL;trg_di
 static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)ctx;if(!((n==3&&!memcmp(name,"all",3))||(n==4&&!memcmp(name,"math",4))||(n==6&&!memcmp(name,"string",6))||(n==4&&!memcmp(name,"data",4))))return false;o->length=(size_t)snprintf(o->text,sizeof(o->text),"module:%.*s",(int)n,name);return true;}
 static bool execute_command(void *ctx,const char *source,size_t n,const trg_vm_host_api *host){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s ",(int)n,source);trg_vm_host_value current={0},width={TRG_VM_HOST_NUMBER,800.0,NULL,0,false};return host&&host->get&&host->set&&host->get(host->context,"window_width",12,&current)&&current.kind==TRG_VM_HOST_NUMBER&&current.number==0.0&&host->set(host->context,"window_width",12,&width);}
 int main(void){
- output o={{0},0};trg_vm_io io={write_out,read_in,&o,NULL,NULL,NULL};trg_diagnostic d;trg_vm_program *p=NULL;
+ output o={{0},0};trg_vm_io io={0};io.output=write_out;io.input=read_in;io.context=&o;trg_diagnostic d;trg_vm_program *p=NULL;
  const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\nwait 1ms\n";
  p=compile(serialized_source);assert(p);assert(trg_vm_program_write(p,"trg-c-smoke.trgc",&d));trg_vm_program_destroy(p);p=NULL;assert(trg_vm_program_read("trg-c-smoke.trgc",&p,&d));memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("trg-c-smoke.trgc");
  FILE *file_fixture=fopen("trg-c-file-source.txt","wb");assert(file_fixture);fputs("alpha",file_fixture);fclose(file_fixture);
