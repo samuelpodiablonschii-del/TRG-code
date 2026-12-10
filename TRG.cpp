@@ -858,6 +858,7 @@ struct Particle {
     double vx = 0, vy = 0;
     double life = 0;
     double maxLife = 0;
+    double startTime = 0;
     std::string color = "#FFFFFF";
     double size = 4;
     bool active = true;
@@ -5234,6 +5235,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             p.vy = p.vx;
             if (!evaluateExpression(valueFor(tokens[6], variables), variables, p.maxLife)) p.maxLife = 1;
             p.life = p.maxLife;
+            p.startTime = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
             p.size = 4;
             if (tokens.size() >= 8) {
                 if (!evaluateExpression(valueFor(tokens[7], variables), variables, p.size)) p.size = 4;
