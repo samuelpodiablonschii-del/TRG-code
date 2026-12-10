@@ -1248,7 +1248,7 @@ static bool vm_db_save(vm_database *db){
  if(fflush(f)!=0)ok=false;if(fclose(f)!=0)ok=false;if(ok){remove(db->path);if(rename(tmp,db->path)!=0)ok=false;}if(!ok)remove(tmp);free(tmp);return ok;
 }
 static bool vm_db_command(vm_database *db,const char *source,const trg_vm_host_api *host){
- char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line,*root=vm_regex_next(&cursor),*op=vm_regex_next(&cursor);bool ok=false;
+ (void)host;char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line,*root=vm_regex_next(&cursor),*op=vm_regex_next(&cursor);bool ok=false;
  if(!root||strcmp(root,"database")||!op)goto done;
  if(strcmp(op,"open")==0){char *path=vm_regex_next(&cursor);if(!path)goto done;char *safe=vm_project_path(path);if(!safe){free(path);goto done;}vm_database fresh={0};fresh.path=safe;fresh.opened=true;if(!vm_db_load(&fresh,safe)){vm_db_destroy(&fresh);free(path);goto done;}vm_db_destroy(db);*db=fresh;free(path);ok=true;}
  else if(strcmp(op,"save")==0)ok=vm_db_save(db);
@@ -1290,13 +1290,13 @@ done:free(root);free(op);free(name);free(line);return ok;
 static bool vm_db_query_command(vm_database *db,const char *source,const trg_vm_host_api *host){
  char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line,*root=vm_regex_next(&cursor),*name=vm_regex_next(&cursor),*column=vm_regex_next(&cursor),*op=vm_regex_next(&cursor),*target=vm_regex_next(&cursor),*dest=vm_regex_next(&cursor);bool ok=false;vm_db_table *t=name?vm_db_find(db,name):NULL;int ci=t&&column?vm_db_column(t->data,column):-1;
  if(root&&strcmp(root,"query")==0&&t&&ci>=0&&op&&target&&dest){
-  size_t count=0,cap=1;char *indices=(char*)calloc(1,1);if(!indices)goto done;
+  size_t match_count=0,text_length=0,cap=1;char *indices=(char*)calloc(1,1);if(!indices)goto done;
   for(size_t i=0;i<t->data->row_count;i++){const char *cell=t->data->rows[i][ci];char *end1=NULL,*end2=NULL;double a=strtod(cell,&end1),b=strtod(target,&end2);int cmp;if(end1&&!*end1&&end2&&!*end2)cmp=a<b?-1:a>b?1:0;else cmp=strcmp(cell,target)<0?-1:strcmp(cell,target)>0?1:0;
    bool match=(!strcmp(op,">")&&cmp>0)||(!strcmp(op,">=")&&cmp>=0)||(!strcmp(op,"<")&&cmp<0)||(!strcmp(op,"<=")&&cmp<=0)||((!strcmp(op,"=")||!strcmp(op,"=="))&&cmp==0)||(!strcmp(op,"!=")&&cmp!=0);
-   if(match){char num[32];int n=snprintf(num,sizeof(num),"%s%zu",count?",":"",i);if(n<0||!append_text(&indices,&count,&cap,num,(size_t)n)){free(indices);goto done;}}
+   if(match){char num[32];int n=snprintf(num,sizeof(num),"%s%zu",match_count?",":"",i);if(n<0||!append_text(&indices,&text_length,&cap,num,(size_t)n)){free(indices);goto done;}match_count++;}
   }
-  trg_vm_host_value total={0};total.kind=TRG_VM_HOST_NUMBER;total.number=(double)count;bool first=host&&host->set&&host->set(host->context,"query_count",11,&total);
-  trg_vm_host_value list={0};list.kind=TRG_VM_HOST_WORD;list.text=indices;list.text_length=strlen(indices);bool second=host&&host->set&&host->set(host->context,dest,strlen(dest),&list);free(indices);ok=first&&second;
+  trg_vm_host_value total={0};total.kind=TRG_VM_HOST_NUMBER;total.number=(double)match_count;bool first=host&&host->set&&host->set(host->context,"query_count",11,&total);
+  trg_vm_host_value list={0};list.kind=TRG_VM_HOST_WORD;list.text=indices;list.text_length=text_length;bool second=host&&host->set&&host->set(host->context,dest,strlen(dest),&list);free(indices);ok=first&&second;
  }
 done:free(root);free(name);free(column);free(op);free(target);free(dest);free(line);return ok;
 }
