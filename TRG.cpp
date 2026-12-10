@@ -10488,26 +10488,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
     }
 }
 
-void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
+void applyUiGroupAnimationOffset(const std::string& name, double& x, double& y) {
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
-    auto applyNamed = [&](const std::string& target, bool absolute) {
-        for (const UiAnimation& animation : uiAnimations) {
-            if (animation.name != target || animation.duration <= 0) continue;
-            if (elapsed < animation.startTime) continue;
-            const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
-            if (absolute) {
-                x = animation.startX + animation.dx * progress;
-                y = animation.startY + animation.dy * progress;
-            } else {
-                x += animation.dx * progress;
-                y += animation.dy * progress;
-            }
-        }
-    };
-    applyNamed(name, true);
-
-    // Every object inherits the movement of its containing group and all
-    // ancestor groups. Coordinates remain in the existing viewport units.
     std::string groupName;
     for (const UiBlock& item : uiBlocks) if (item.name == name) { groupName = item.group; break; }
     if (groupName.empty()) for (const UiSprite& item : uiSprites) if (item.name == name) { groupName = item.group; break; }
@@ -10516,12 +10498,29 @@ void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
 
     std::unordered_set<std::string> visited;
     while (!groupName.empty() && groupName != "default" && visited.insert(groupName).second) {
-        applyNamed(groupName, false);
+        for (const UiAnimation& animation : uiAnimations) {
+            if (animation.name != groupName || animation.duration <= 0 || elapsed < animation.startTime) continue;
+            const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
+            x += animation.dx * progress;
+            y += animation.dy * progress;
+        }
         const auto group = std::find_if(uiGroups.begin(), uiGroups.end(),
             [&](const UiGroup& item) { return item.name == groupName; });
         if (group == uiGroups.end()) break;
         groupName = group->parent;
     }
+}
+
+void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
+    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
+    for (const UiAnimation& animation : uiAnimations) {
+        if (animation.name != name || animation.duration <= 0 || elapsed < animation.startTime) continue;
+        const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
+        x = animation.startX + animation.dx * progress;
+        y = animation.startY + animation.dy * progress;
+    }
+    // Children inherit every animated ancestor group transform.
+    applyUiGroupAnimationOffset(name, x, y);
 }
 
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height) {
