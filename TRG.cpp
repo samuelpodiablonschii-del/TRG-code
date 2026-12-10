@@ -966,6 +966,26 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.zIndex=std::clamp(item.z,-50000,50000);
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
+    for (const UiJoystick& item : uiJoysticks) {
+        trg::ui::Widget w;
+        w.name = item.name;
+        w.label = item.name;
+        w.type = trg::ui::WidgetType::Joystick;
+        w.group = item.group;
+        w.x = item.x - item.radius;
+        w.y = item.y - item.radius;
+        w.width = item.radius * 2;
+        w.height = item.radius * 2;
+        w.background = item.color;
+        w.joystickX = item.valueX;
+        w.joystickY = item.valueY;
+        w.joystickRadius = item.radius;
+        w.joystickActive = item.active;
+        w.value = std::to_string(item.valueX) + "," + std::to_string(item.valueY);
+        w.visible = item.visible && uiGroupIsVisible(item.group);
+        w.zIndex = std::clamp(item.z, -50000, 50000);
+        add(std::move(w));
+    }
     for (const UiPixelBuffer& item : uiPixelBuffers) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
         w.type=trg::ui::WidgetType::Image; w.group=item.group;
