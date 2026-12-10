@@ -20,6 +20,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Movie;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.media.MediaPlayer;
@@ -64,6 +65,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.File;
@@ -84,6 +87,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.net.URL;
+import java.net.URLConnection;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -107,7 +112,7 @@ public final class MainActivity extends Activity {
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
             "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "while", "group",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
-            "record", "class", "struct", "new", "image", "sprite", "json", "create", "run", "pixel_buffer",
+            "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "animate",
             "ui", "3d", "studio", "set_text", "set_color",
@@ -143,6 +148,7 @@ public final class MainActivity extends Activity {
     private static native String nativeScaleEditorObject(String kind, String name, float factor);
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
     private TextView lineNumbers;
     private TextView output;
@@ -311,6 +317,7 @@ public final class MainActivity extends Activity {
         nativeStop();
         if (activeAudio != null) { activeAudio.release(); activeAudio = null; }
         executor.shutdownNow();
+        gifExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -1869,6 +1876,9 @@ public final class MainActivity extends Activity {
         private final HashMap<String, String> pixelBufferEncoded = new HashMap<>();
         private final List<JSONObject> models = new ArrayList<>();
         private final HashMap<String, Bitmap> spriteBitmaps = new HashMap<>();
+        private final HashMap<String, Movie> gifMovies = new HashMap<>();
+        private final HashSet<String> gifLoading = new HashSet<>();
+        private final HashSet<String> gifFailed = new HashSet<>();
         private final HashMap<String, JSONObject> animationByName = new HashMap<>();
         private final HashMap<String, Integer> colorCache = new HashMap<>();
         private final float[] animatedPositionScratch = new float[2];
@@ -1915,6 +1925,45 @@ public final class MainActivity extends Activity {
             setFocusableInTouchMode(true);
         }
 
+
+        private void requestGif(String sourceUrl) {
+            if (gifLoading.contains(sourceUrl) || gifFailed.contains(sourceUrl)) return;
+            gifLoading.add(sourceUrl);
+            gifExecutor.execute(() -> {
+                Movie decoded = null;
+                try {
+                    URLConnection connection = new URL(sourceUrl).openConnection();
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(8000);
+                    connection.setUseCaches(true);
+                    try (InputStream input = connection.getInputStream();
+                         ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                        byte[] buffer = new byte[8192];
+                        int total = 0;
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            total += count;
+                            if (total > 8 * 1024 * 1024) throw new IOException("GIF exceeds 8 MB limit");
+                            output.write(buffer, 0, count);
+                        }
+                        byte[] bytes = output.toByteArray();
+                        decoded = Movie.decodeByteArray(bytes, 0, bytes.length);
+                    }
+                } catch (Exception ignored) {
+                    decoded = null;
+                }
+                final Movie result = decoded;
+                post(() -> {
+                    gifLoading.remove(sourceUrl);
+                    if (result != null && result.width() > 0 && result.height() > 0) {
+                        gifMovies.put(sourceUrl, result);
+                    } else {
+                        gifFailed.add(sourceUrl);
+                    }
+                    invalidate();
+                });
+            });
+        }
 
         private void refreshPixelBufferState() {
             pixelBuffers.clear();
@@ -1996,6 +2045,8 @@ public final class MainActivity extends Activity {
                     JSONObject sprite = spriteArray.optJSONObject(i);
                     if (sprite != null) sprites.add(sprite);
                 }
+                sprites.sort((first, second) ->
+                        Integer.compare(first.optInt("z"), second.optInt("z")));
             }
             JSONArray blocks = state.optJSONArray("blocks");
             if (blocks != null) {
@@ -2363,6 +2414,7 @@ public final class MainActivity extends Activity {
             float height = getHeight();
             JSONArray blocks = state.optJSONArray("blocks");
             boolean animating = false;
+            boolean gifAnimating = false;
             double elapsed = state.optDouble("elapsed")
                     + (SystemClock.uptimeMillis() - updatedAt) / 1000.0;
             JSONArray animations = state.optJSONArray("animations");
@@ -2407,14 +2459,37 @@ public final class MainActivity extends Activity {
             for (JSONObject sprite : sprites) {
                 if (!sprite.optBoolean("visible", true)) continue;
                 String path = sprite.optString("path");
+                float[] spritePosition = animatedPosition(sprite.optString("name"),
+                        (float) sprite.optDouble("x"), (float) sprite.optDouble("y"), elapsed, animations);
+                if (path.startsWith("https://")) {
+                    Movie movie = gifMovies.get(path);
+                    if (movie == null) {
+                        requestGif(path);
+                        continue;
+                    }
+                    int duration = Math.max(1, movie.duration());
+                    movie.setTime((int) (SystemClock.uptimeMillis() % duration));
+                    float drawWidth = (float) sprite.optDouble("w") * width / 100f;
+                    float drawHeight = (float) sprite.optDouble("h") * height / 100f;
+                    float left = spritePosition[0] * width / 100f;
+                    float top = screenTopPercent(spritePosition[1],
+                            drawHeight * 100f / Math.max(1f, height)) * height / 100f;
+                    canvas.save();
+                    canvas.translate(left, top);
+                    canvas.scale(drawWidth / Math.max(1, movie.width()),
+                            drawHeight / Math.max(1, movie.height()));
+                    paint.setAlpha(255);
+                    movie.draw(canvas, 0, 0, paint);
+                    canvas.restore();
+                    gifAnimating = true;
+                    continue;
+                }
                 Bitmap bitmap = spriteBitmaps.get(path);
                 if (bitmap == null) {
                     bitmap = BitmapFactory.decodeFile(path);
                     if (bitmap != null) spriteBitmaps.put(path, bitmap);
                 }
                 if (bitmap != null) {
-                    float[] spritePosition = animatedPosition(sprite.optString("name"),
-                            (float) sprite.optDouble("x"), (float) sprite.optDouble("y"), elapsed, animations);
                     float naturalWidth = Math.max(1, bitmap.getWidth());
                     float naturalHeight = Math.max(1, bitmap.getHeight());
                     float aspect = naturalWidth / naturalHeight;
@@ -2440,6 +2515,8 @@ public final class MainActivity extends Activity {
                     canvas.drawBitmap(bitmap, null, buttonRect, paint);
                 }
             }
+
+            if (gifAnimating) postInvalidateDelayed(33);
 
             for (JSONObject pixelBuffer : pixelBuffers) {
                 if (!pixelBuffer.optBoolean("visible", true)) continue;
