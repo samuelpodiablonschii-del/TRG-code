@@ -328,11 +328,6 @@ Java_com_trg_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobject a
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_trg_studio_MainActivity_nativeGetEditorSource(JNIEnv* env, jclass, jboolean threeD) {
-    return toJavaString(env, threeD == JNI_TRUE ? trg_builtin::editor3D : trg_builtin::editor2D);
-}
-
-extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
     androidOutput.clear();
     androidStopRequested.store(false);
