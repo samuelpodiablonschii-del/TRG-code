@@ -1439,6 +1439,8 @@ case BC_IMPORT:{
   if(!read_ok){free(module_source);free(module_path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"failed reading source module");goto raise_error;}
   trg_vm_program *module_program=NULL;if(!trg_vm_compile(module_source,(size_t)module_size,module_path,&module_program,d)){free(module_source);free(module_path);goto raise_error;}free(module_source);
   if(module_program->function_count){trg_vm_program_destroy(module_program);free(module_path);trg_diagnostic_set(d,TRG_ERROR_UNSUPPORTED,"TRGVM",active_line,1,"C source modules currently export shared global values only; function exports are not yet supported");goto raise_error;}
+  bool globals_match=true;for(size_t mi=0;mi<module_program->var_count;mi++)if(module_program->vars[mi].owner_function<0){bool found=false;for(size_t pi=0;pi<p->var_count;pi++)if(p->vars[pi].owner_function<0&&strcmp(module_program->vars[mi].name,p->vars[pi].name)==0){found=true;break;}if(!found){globals_match=false;break;}}
+  if(!globals_match){trg_vm_program_destroy(module_program);free(module_path);trg_diagnostic_set(d,TRG_ERROR_UNSUPPORTED,"TRGVM",active_line,1,"declare each source-module global in the importing program before add");goto raise_error;}
   bool module_ok=vm_run_internal(module_program,io,d,p,vars,depth+1);trg_vm_program_destroy(module_program);free(module_path);if(!module_ok)goto raise_error;break;
  }
  trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"module import failed or no module loader is configured");goto raise_error;
