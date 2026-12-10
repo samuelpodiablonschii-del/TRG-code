@@ -151,7 +151,9 @@ static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic 
 int main(int argc, char **argv) {
     trg_diagnostic diagnostic;
     trg_vm_program *program = NULL;
-    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL, NULL};
+    trg_vm_io io = {0};
+    io.output = cli_output;
+    io.input = cli_input;
     char self_path[PATH_MAX];
     bool have_self=cli_executable_path(argc>0?argv[0]:NULL,self_path,sizeof(self_path));
     if(argc==1&&have_self){int embedded=cli_run_embedded(self_path,&io,&diagnostic);if(embedded>=0)return embedded;}
