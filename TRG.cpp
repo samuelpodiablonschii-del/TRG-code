@@ -8826,7 +8826,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (block != uiBlocks.end()) { block->x = (100.0 - block->width) * 0.5; block->y = (100.0 - block->height) * 0.5; }
                 else if (sprite != uiSprites.end()) { sprite->x = (100.0 - sprite->width) * 0.5; sprite->y = (100.0 - sprite->height) * 0.5; }
                 else if (button != uiButtons.end()) { button->x = (100.0 - button->width) * 0.5; button->y = (100.0 - button->height) * 0.5; button->autoLayout = false; }
-                else { text->x = 50.0; text->y = 50.0; text->align = "center"; }
+                else { text->x = 50.0; text->y = 50.0 - text->size * 0.3; text->align = "center"; }
                 refreshCollisionWatches(variables, types);
                 continue;
             }
