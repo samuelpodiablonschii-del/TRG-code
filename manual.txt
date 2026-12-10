@@ -1047,7 +1047,8 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // ============================================================================
 //
 // BUTTONS AND REUSABLE STYLES
-// Enable both libraries before declaring UI controls:
+// Enable UI support before declaring controls. Add the style library only
+// when using reusable styles:
 //   add (ui)
 //   add (style)
 //
