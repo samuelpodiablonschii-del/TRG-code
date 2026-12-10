@@ -25,7 +25,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
-- say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
+- say (including unquoted text), callback-backed ask, bounded `wait 5ms`/`wait 1s`, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive and forward calls, calls inside expressions, function aliases, local variable frames and `->` result assignment. Top-level lambdas can capture and update global variables.
 - `code` variables and `run`/`execute` dynamic source compilation, with shared global variables, typed write-back checks and a nested-execution depth limit.
 - `struct` declarations with typed fields/defaults, `new` instances, dotted member reads and writes backed by dictionaries; `register`/`register_add` and the built-in `manual` module.
