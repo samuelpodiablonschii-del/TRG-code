@@ -10272,7 +10272,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "joystick needs a unique name, x, y, and positive size", joystick.name);
                 continue;
             }
+#ifdef __ANDROID__
+            { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.push_back(joystick); }
+#else
             uiJoysticks.push_back(joystick);
+#endif
             uiVariables[joystick.name + "_x"] = 0.0;
             uiVariables[joystick.name + "_y"] = 0.0;
             uiVariables[joystick.name + "_active"] = false;
@@ -13412,7 +13416,11 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+#ifdef __ANDROID__
+    { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.clear(); }
+#else
     uiJoysticks.clear();
+#endif
     particles.clear();
     uiLayouts.clear();
     uiPixelBuffers.clear();
