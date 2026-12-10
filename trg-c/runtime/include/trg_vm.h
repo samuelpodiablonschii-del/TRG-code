@@ -41,6 +41,8 @@ bool trg_vm_program_read(const char *path, trg_vm_program **program, trg_diagnos
 bool trg_vm_run(const trg_vm_program *program, const trg_vm_io *io,
                 trg_diagnostic *diagnostic);
 size_t trg_vm_instruction_count(const trg_vm_program *program);
+/* Built-in portable regular-expression command handler used by the VM. */
+bool trg_vm_regex_command(const char *source, const trg_vm_host_api *host);
 #ifdef __cplusplus
 }
 #endif
