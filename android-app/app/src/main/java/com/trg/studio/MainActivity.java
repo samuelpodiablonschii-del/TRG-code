@@ -108,14 +108,12 @@ public final class MainActivity extends Activity {
     private static final int MENU_DICTIONARY = 8;
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
-    private static final int MENU_2D = 11;
-    private static final int MENU_3D = 12;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
             "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "while", "group",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
-            "register_add", "row", "text", "button", "block", "animate",
+            "register_add", "row", "text", "button", "block", "background", "animate",
             "ui", "3d", "studio", "set_text", "set_color",
             "register", "registry", "move", "subtract", "multiply", "divide", "list", "push", "get", "remove",
             "upper", "lower", "length", "contains", "replace", "read_file", "write_file", "append_file", "delete_file", "file_exists",
@@ -137,7 +135,6 @@ public final class MainActivity extends Activity {
     private static native String nativeRun(String source);
     public static native String nativeCompileBytecode(String sourcePath, String bytecodePath);
     public static native String nativeRunBytecode(String bytecodePath);
-    private static native String nativeGetEditorSource(boolean threeD);
     private static native String nativeRunEvery(int index);
     private static native String nativeClickButton(int index);
     private static native String nativeSetFocusedWidget(String name);
@@ -163,8 +160,6 @@ public final class MainActivity extends Activity {
     private String exampleSource;
     private String studioSource;
     private String studioMenuSource;
-    private String twoDEditorSource;
-    private String threeDEditorSource;
     private JSONObject lastRunState = new JSONObject();
     private boolean toolbarInitialized;
     private boolean showingOutput;
@@ -546,12 +541,6 @@ public final class MainActivity extends Activity {
                 showCodeScreen();
                 status.setText("Example loaded  |  Example.trg");
                 break;
-            case "open_2d":
-                launchTrgTool("2D Editor", nativeGetEditorSource(false));
-                break;
-            case "open_3d":
-                launchTrgTool("3D Editor", nativeGetEditorSource(true));
-                break;
             case "import":
                 openDocument();
                 break;
@@ -621,42 +610,6 @@ public final class MainActivity extends Activity {
 
     private void showStudioMenu() {
         showStudioMenu(preview);
-    }
-
-    private void launchTrgTool(String name, String source) {
-        if (source == null || source.trim().isEmpty()) {
-            showError("TRG editor unavailable",
-                    new IllegalStateException(name + " could not be loaded."));
-            return;
-        }
-        cancelEverySchedules();
-        nativeStop();
-        saveWorkspace();
-        if (editor != null && !showingOutput) {
-            sourceText = editor.getText().toString();
-            openDocuments.put(currentDocumentName, sourceText);
-        }
-        // Built-in editors are app workspaces, not user documents or files.
-        // Keep the current source tab and its contents untouched.
-        InputMethodManager keyboard =
-                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (keyboard != null && editor != null) {
-            keyboard.hideSoftInputFromWindow(editor.getWindowToken(), 0);
-        }
-        showingOutput = true;
-        editorScreen.setVisibility(View.GONE);
-        outputScreen.setVisibility(View.VISIBLE);
-        output.setText("Opening " + name + "...\\n");
-        status.setText("Opening TRG editor  |  " + name);
-        activePreviewSource = source;
-        executor.execute(() -> {
-            String result = nativeRun(source);
-            runOnUiThread(() -> {
-                applyState(result);
-                showProgramPreview(name.equalsIgnoreCase("2D Editor"),
-                        name.equalsIgnoreCase("3D Editor"));
-            });
-        });
     }
 
     private void showStudioMenu(View anchor) {
@@ -809,14 +762,15 @@ public final class MainActivity extends Activity {
                 + "run_wasm FILE  — load a self-contained .wasm module in Android WebView\n\n"
                 + "UI (after add (ui))\n"
                 + "text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]\n"
-                + "button name NAME label LABEL x X y Y w WIDTH h HEIGHT [color COLOR] ( ... )\n"
-                + "button style NAME [name BUTTON_NAME] — style supplies the label and default name; optional name overrides\n"
+                + "button [name NAME] [label LABEL] [x X y Y w WIDTH h HEIGHT] [color COLOR] ( ... )\n"
+                + "button style NAME [name BUTTON_NAME] — style supplies defaults; name and label may be omitted\n"
+                + "background [name NAME] [color COLOR] [x X] [y Y] [w WIDTH] [h HEIGHT] — full-canvas background layer\n"
                 + "block z Z x X y Y h HEIGHT w WIDTH color COLOR edges round|square name NAME\n"
                 + "sprite NAME FILE x X y Y w WIDTH h HEIGHT  — draw an imported image (image also works)\n"
                 + "NAME x|y|w|h VALUE  — change a named block, button, or sprite; +VALUE moves it\n"
                 + "Example: style y +10 moves the UI block named style down by 10 percent\n"
                 + "add (controls) | add (animation)\n\n"
-                + "2D OBJECT EDITING (after add (ui))\n"
+                + "UI OBJECT EDITING (after add (ui))\n"
                 + "ui create block NAME x X y Y w W h H color COLOR [shape SHAPE] [z LAYER]\n"
                 + "ui duplicate SOURCE NAME | ui rename OLD NEW | ui delete NAME\n"
                 + "ui move NAME DX DY | ui resize NAME DW DH | ui color NAME COLOR | ui shape NAME SHAPE\n\n"
@@ -829,10 +783,7 @@ public final class MainActivity extends Activity {
                 + "3d duplicate SOURCE NAME | 3d move NAME DX DY DZ | 3d rotate NAME RX RY RZ\n"
                 + "3d scale NAME FACTOR | 3d scale NAME X Y Z | 3d color NAME COLOR | 3d texture NAME smooth|grid|metal|wood|stone\n"
                 + "3d rename OLD NEW | 3d delete NAME | 3d save FILE.trgscene | 3d load FILE.trgscene\n"
-                + "DESKTOP 3D EDITOR\n"
-                + "W A S D move the editor camera; Q/E move vertically; arrow keys look around.\n"
-                + "Right-drag to orbit, mouse wheel to zoom, drag assets into the viewport, right-click models for properties.\n\n"
-                + "Commands ignore letter case. Colors accept #RRGGBB or 0xRRGGBB.";
+                + "Commands ignore letter case. Colors accept #RRGGBB, #RRGGBBAA, or 0xRRGGBB.";
         TextView text = new TextView(this);
         text.setText(guide);
         text.setTextSize(14);
@@ -1172,8 +1123,6 @@ public final class MainActivity extends Activity {
     }
 
     private void showProgramPreview() {
-        boolean editor2D = "2DEditor.trg".equalsIgnoreCase(currentDocumentName);
-        boolean editor3D = "3DEditor.trg".equalsIgnoreCase(currentDocumentName);
         String source = editor != null ? editor.getText().toString() : sourceText;
         sourceText = source;
         activePreviewSource = source;
@@ -1184,7 +1133,7 @@ public final class MainActivity extends Activity {
             String result = nativeRun(source);
             runOnUiThread(() -> {
                 applyState(result);
-                showProgramPreview(editor2D, editor3D);
+                showProgramPreview();
             });
         });
     }
@@ -1208,8 +1157,8 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void showProgramPreview(boolean editor2D, boolean editor3D) {
-        PreviewView programPreview = new PreviewView(false, editor2D, editor3D);
+    private void showProgramPreview() {
+        PreviewView programPreview = new PreviewView(false, false, false);
         JSONObject previewSnapshot;
         try { previewSnapshot = new JSONObject(lastRunState.toString()); }
         catch (JSONException exception) { previewSnapshot = new JSONObject(); }
