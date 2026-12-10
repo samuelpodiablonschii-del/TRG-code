@@ -548,7 +548,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // )
 //
 // 6. LOOPS
-// loop CONDITION ( ... ) repeats while the condition remains true.
+// loop CONDITION ( ... ) and while CONDITION ( ... ) both repeat while true.
 // for each NAME in LIST_OR_NUM_ARRAY ( ... ) visits each remaining item.
 // every INTERVAL ( ... ) schedules repeated work while the program remains active.
 // The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
@@ -1118,6 +1118,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "TRG-UI.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -1624,6 +1625,7 @@ struct UserFunction {
 struct UiBlock {
     std::string name;
     std::string group;
+    std::string parent;
     std::string color;
     std::string shape = "square";
     std::string glowColor = "";
@@ -1659,6 +1661,7 @@ struct Ui3DObject {
 struct UiSprite {
     std::string name;
     std::string group;
+    std::string parent;
     std::string path;
     double x = 0;
     double y = 0;
@@ -1704,6 +1707,7 @@ struct UiAnimation {
 struct UiButton {
     std::string name;
     std::string group;
+    std::string parent;
     std::string label;
     double x = 0;
     double y = 0;
@@ -1726,6 +1730,7 @@ struct UiButton {
 struct UiText {
     std::string name;
     std::string group;
+    std::string parent;
     std::string value;
     std::string color;
     std::string font = "sans";
@@ -1796,6 +1801,7 @@ std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
 std::vector<UiButton> uiButtons;
 std::vector<UiText> uiTexts;
+std::vector<trg::ui::LayoutSpec> uiLayouts;
 std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
@@ -1982,6 +1988,142 @@ bool uiNameIsVisible(const std::string& name) {
     for (const UiButton& item : uiButtons) if (item.name == name) return item.visible && uiGroupIsVisible(item.group);
     for (const UiText& item : uiTexts) if (item.name == name) return item.visible && uiGroupIsVisible(item.group);
     return false;
+}
+
+// Convert the established runtime UI vectors into the shared, validated widget model.
+// Legacy vectors remain authoritative so existing TRG scripts retain their behaviour.
+trg::ui::WidgetTree buildSharedUiTree() {
+    trg::ui::WidgetTree tree;
+    auto add = [&](trg::ui::Widget widget) {
+        if (widget.name.empty()) return;
+        if (widget.label.empty()) widget.label = widget.name;
+        std::string ignored;
+        tree.upsert(std::move(widget), &ignored);
+    };
+    for (const UiBlock& item : uiBlocks) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.radius=item.cornerRadius; w.opacity=item.opacity;
+        w.zIndex=std::clamp(item.z,-50000,50000);
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiPixelBuffer& item : uiPixelBuffers) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        w.x=item.x; w.y=item.y; w.width=item.displayWidth; w.height=item.displayHeight;
+        w.zIndex=100000; w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiSprite& item : uiSprites) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.opacity=item.opacity; w.zIndex=200000;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiText& item : uiTexts) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
+        w.value=item.value;
+        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
+        w.foreground=item.color; w.font=item.font; w.align=item.align;
+        w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
+        w.opacity=item.opacity; w.bold=item.bold; w.zIndex=300000;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiButton& item : uiButtons) {
+        trg::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
+        w.type=trg::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
+        w.background=item.color; w.foreground=item.textColor; w.font=item.font;
+        w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
+        w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.focused=valueFor("focused_widget", uiVariables)==item.name;
+        w.role="button"; w.accessibleLabel=item.label;
+        w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    if (!uiLayouts.empty()) {
+        trg::ui::LayoutEngine::GeometryMap geometry;
+        const trg::ui::LayoutResult result = trg::ui::LayoutEngine::apply(tree, uiLayouts, geometry);
+        if (result.ok) {
+            std::vector<std::string> names;
+            names.reserve(tree.size());
+            for (const trg::ui::Widget& widget : tree.all()) names.push_back(widget.name);
+            for (const std::string& name : names) {
+                const auto found = geometry.find(name);
+                if (found != geometry.end()) tree.upsert(found->second);
+            }
+            // Keep the established platform renderers and hit testing on the
+            // same computed geometry snapshot.
+            for (UiBlock& item : uiBlocks) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiSprite& item : uiSprites) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiText& item : uiTexts) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) { item.x=found->second.x; item.y=found->second.y; }
+            }
+            for (UiButton& item : uiButtons) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+        }
+    }
+    return tree;
+}
+
+const char* sharedUiEventName(trg::ui::EventType type) {
+    switch (type) {
+        case trg::ui::EventType::Click: return "click";
+        case trg::ui::EventType::Change: return "change";
+        case trg::ui::EventType::Submit: return "submit";
+        case trg::ui::EventType::Focus: return "focus";
+        case trg::ui::EventType::Blur: return "blur";
+        case trg::ui::EventType::Select: return "select";
+        case trg::ui::EventType::Open: return "open";
+        case trg::ui::EventType::Close: return "close";
+        case trg::ui::EventType::DragStart: return "drag_start";
+        case trg::ui::EventType::Drag: return "drag";
+        case trg::ui::EventType::DragEnd: return "drag_end";
+        case trg::ui::EventType::KeyDown: return "key_down";
+        case trg::ui::EventType::KeyUp: return "key_up";
+    }
+    return "unknown";
+}
+
+// Event values are exposed as ordinary TRG variables before a control's body runs.
+bool dispatchSharedUiEvent(const std::string& widgetName, trg::ui::EventType type,
+                           const std::string& value = {}, const std::string& key = {}) {
+    trg::ui::WidgetTree tree = buildSharedUiTree();
+    static trg::ui::EventDispatcher dispatcher(4096);
+    if (!dispatcher.dispatch(tree, {widgetName, type, value, {}, key, 0})) return false;
+    const auto event = dispatcher.pop();
+    if (!event) return false;
+    uiVariables["ui_event_widget"] = event->widgetName;
+    uiVariables["ui_event_type"] = sharedUiEventName(event->type);
+    uiVariables["ui_event_value"] = event->value;
+    uiVariables["ui_event_previous_value"] = event->previousValue;
+    uiVariables["ui_event_key"] = event->key;
+    uiVariables["ui_event_sequence"] = static_cast<double>(event->sequence);
+    uiTypes["ui_event_widget"] = "word";
+    uiTypes["ui_event_type"] = "word";
+    uiTypes["ui_event_value"] = "word";
+    uiTypes["ui_event_previous_value"] = "word";
+    uiTypes["ui_event_key"] = "word";
+    uiTypes["ui_event_sequence"] = "num";
+    return true;
 }
 
 #ifdef __ANDROID__
@@ -2512,6 +2654,7 @@ void showDesktopDictionary(HWND owner) {
         L"  else if CONDITION ( ... )\r\n"
         L"  else ( ... )\r\n"
         L"  loop CONDITION ( ... )\r\n"
+        L"  while CONDITION ( ... )  Same behaviour as loop\r\n"
         L"  break | continue | stop\r\n"
         L"  wait 250ms | wait 2s\r\n"
         L"  every 100ms ( ... )      Repeating timer block\r\n"
@@ -2713,7 +2856,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
         L"  var let num word code toggle color list default register registry dictionary\r\n"
-        L"  if else loop for each every wait break continue stop define call return\r\n"
+        L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
         L"  add subtract multiply divide random math stats units convert time\r\n"
@@ -3029,6 +3172,7 @@ public:
                    header.rfind("lambda ",0)==0 ||
                 header.rfind("lambda ",0)==0 ||
                 header=="loop" || header.rfind("loop ",0)==0 ||
+                header=="while" || header.rfind("while ",0)==0 ||
                 header=="every" || header.rfind("every ",0)==0 ||
                 header=="group" || header.rfind("group ",0)==0 ||
                 header=="record" || header.rfind("record ",0)==0 ||
@@ -3085,6 +3229,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                    header=="catch" || header.rfind("catch ",0)==0 ||
                    header.rfind("lambda ",0)==0 ||
                    header=="loop" || header.rfind("loop ",0)==0 ||
+                   header=="while" || header.rfind("while ",0)==0 ||
                    header=="every" || header.rfind("every ",0)==0 ||
                    header=="group" || header.rfind("group ",0)==0 ||
                    header=="record" || header.rfind("record ",0)==0 ||
@@ -9255,7 +9400,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "every" || cmd == "for") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "try") {
@@ -10324,9 +10469,75 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "layout") {
+            if (!uiMode || tokens.size() < 4 || !validName(tokens[1]) ||
+                (tokens.size() - 2) % 2 != 0) {
+                reportError(i + 1, "use layout PARENT mode horizontal|vertical|grid|absolute [gap N] [padding N] [columns N] [align start|center|end|stretch]");
+                continue;
+            }
+            trg::ui::LayoutSpec spec;
+            spec.parent = tokens[1];
+            const auto layoutParent = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == spec.parent; });
+            if (layoutParent == uiBlocks.end()) {
+                reportError(i + 1, "layout parent must be an existing named block", spec.parent);
+                continue;
+            }
+            bool validLayout = true, hasMode = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string value = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (key == "mode") {
+                    const std::string mode = lower(value);
+                    if (mode == "absolute") spec.mode = trg::ui::LayoutMode::Absolute;
+                    else if (mode == "horizontal" || mode == "row") spec.mode = trg::ui::LayoutMode::Horizontal;
+                    else if (mode == "vertical" || mode == "column") spec.mode = trg::ui::LayoutMode::Vertical;
+                    else if (mode == "grid") spec.mode = trg::ui::LayoutMode::Grid;
+                    else validLayout = false;
+                    hasMode = true;
+                } else if (key == "gap" || key == "padding" || key == "padding_left" ||
+                           key == "padding_right" || key == "padding_top" || key == "padding_bottom") {
+                    if (!parseNumber(value, number) || number < 0 || !std::isfinite(number)) validLayout = false;
+                    else if (key == "gap") spec.gap = number;
+                    else if (key == "padding") spec.paddingLeft = spec.paddingRight =
+                        spec.paddingTop = spec.paddingBottom = number;
+                    else if (key == "padding_left") spec.paddingLeft = number;
+                    else if (key == "padding_right") spec.paddingRight = number;
+                    else if (key == "padding_top") spec.paddingTop = number;
+                    else spec.paddingBottom = number;
+                } else if (key == "columns") {
+                    if (!parseNumber(value, number) || number < 1 || number > 64 ||
+                        std::floor(number) != number) validLayout = false;
+                    else spec.columns = static_cast<unsigned>(number);
+                } else if (key == "align" || key == "align_x" || key == "align_y") {
+                    const std::string align = lower(value);
+                    trg::ui::LayoutAlign parsed;
+                    if (align == "start" || align == "left" || align == "top") parsed = trg::ui::LayoutAlign::Start;
+                    else if (align == "center") parsed = trg::ui::LayoutAlign::Center;
+                    else if (align == "end" || align == "right" || align == "bottom") parsed = trg::ui::LayoutAlign::End;
+                    else if (align == "stretch" || align == "fill") parsed = trg::ui::LayoutAlign::Stretch;
+                    else { validLayout = false; continue; }
+                    if (key == "align_y") spec.vertical = parsed;
+                    else if (key == "align_x") spec.horizontal = parsed;
+                    else spec.horizontal = spec.vertical = parsed;
+                } else validLayout = false;
+                if (!validLayout) break;
+            }
+            if (!hasMode || !validLayout) {
+                reportError(i + 1, "invalid layout mode, spacing, columns, or alignment", spec.parent);
+                continue;
+            }
+            auto existing = std::find_if(uiLayouts.begin(), uiLayouts.end(),
+                [&](const trg::ui::LayoutSpec& item) { return item.parent == spec.parent; });
+            if (existing == uiLayouts.end()) uiLayouts.push_back(spec);
+            else *existing = spec;
+            continue;
+        }
+
         if (cmd == "text") {
             if (!uiMode || tokens.size() < 10) {
-                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]");
+                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
@@ -10351,7 +10562,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_align" || key == "text-align") key = "align";
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
-                if (key == "x") validText = parseNumber(value, text.x);
+                if (key == "parent") text.parent = value;
+                else if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
                 else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
@@ -10713,7 +10925,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (k == "rounding") k = "edges";
                 if (k == "text_bold") k = "bold";
                 double number = 0;
-                if (k == "name") button.name = property;
+                if (k == "parent") button.parent = property;
+                else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
                 else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
@@ -10807,6 +11020,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
+                else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
@@ -10874,7 +11088,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "image" || cmd == "sprite") {
             if (!uiMode || tokens.size() < 3 || !validName(tokens[1]) ||
                 (tokens.size() - 3) % 2 != 0) {
-                reportError(i + 1, "use image NAME FILE [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
+                reportError(i + 1, "use image NAME FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
                 continue;
             }
             UiSprite sprite;
@@ -10887,7 +11101,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string property = valueFor(tokens[a + 1], variables);
                 const std::string setting = lower(property);
                 double number = 0;
-                if (key == "x" || key == "y") {
+                if (key == "parent") sprite.parent = property;
+                else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
                     else if (!parseNumber(property, number)) valid = false;
                     if (key == "x") sprite.x = number;
@@ -12095,7 +12310,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
     batchWorkingDirectory = projectRoot;
-            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear();
+            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear(); uiLayouts.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
             collisionWatches.clear();
             updateEditorWindowTitle();
@@ -12103,6 +12318,34 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             InvalidateRect(window, nullptr, TRUE);
         }
         return 0;
+    }
+    if (message == WM_KEYDOWN && previewMode && !terminalInputActive &&
+        (wParam == VK_TAB || wParam == VK_RETURN || wParam == VK_SPACE)) {
+        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const std::string currentFocus = valueFor("focused_widget", uiVariables);
+        if (wParam == VK_TAB) {
+            const bool backwards = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            const trg::ui::Widget* next = sharedUi.nextFocusable(currentFocus, backwards);
+            if (next) {
+                uiVariables["focused_widget"] = next->name;
+                uiTypes["focused_widget"] = "word";
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        }
+        const trg::ui::Widget* focused = sharedUi.find(currentFocus);
+        if (focused && focused->type == trg::ui::WidgetType::Button) {
+            RECT client = {};
+            GetClientRect(window, &client);
+            const DesktopLayout layout = desktopLayout(window, client);
+            const double canvasWidth = static_cast<double>(std::max<LONG>(1, layout.width));
+            const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
+            const LONG x = static_cast<LONG>((focused->x + focused->width * 0.5 - viewportX) * canvasWidth / 100.0);
+            const LONG y = static_cast<LONG>(layout.headerHeight +
+                (100.0 - (focused->y + focused->height * 0.5 - viewportY)) * canvasHeight / 100.0);
+            SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+            return 0;
+        }
     }
     if (message == WM_KEYDOWN && desktop3DEngineActive && previewMode && !terminalInputActive) {
         const double step = (GetKeyState(VK_CONTROL) & 0x8000) ? 0.9 : 0.32;
@@ -12596,21 +12839,19 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const DesktopLayout layout = desktopLayout(window, client);
         const double canvasWidth = static_cast<double>(std::max<LONG>(1, layout.width));
         const double canvasHeight = static_cast<double>(layout.canvasHeight);
-        const LONG mouseX = static_cast<short>(LOWORD(lParam));
-        const LONG mouseY = static_cast<short>(HIWORD(lParam));
-        for (auto button = uiButtons.rbegin(); button != uiButtons.rend(); ++button) {
-            if (!button->visible || !uiGroupIsVisible(button->group)) continue;
-            const double buttonX = button->x - viewportX;
-            const double buttonY = button->y - viewportY;
-            const double buttonTop = 100.0 - buttonY - button->height;
-            RECT area = {
-                static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + buttonTop * canvasHeight / 100.0),
-                static_cast<LONG>((buttonX + button->width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight +
-                    (buttonTop + button->height) * canvasHeight / 100.0)
-            };
-            if (PtInRect(&area, POINT{mouseX, mouseY})) {
+        const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
+        const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
+        const double logicalX = mouseX * 100.0 / canvasWidth + viewportX;
+        const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
+        if (hit && hit->type == trg::ui::WidgetType::Button) {
+            auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) { return item.name == hit->name; });
+            if (button != uiButtons.end()) {
+                uiVariables["focused_widget"] = button->name;
+                uiTypes["focused_widget"] = "word";
+                dispatchSharedUiEvent(button->name, trg::ui::EventType::Click);
                 clearDesktopOutput();
                 appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
@@ -12708,6 +12949,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             DeleteObject(subtitleFont);
             EndPaint(window, &paint);
             return 0;
+        }
+        if (previewMode && !desktop3DEngineActive) {
+            const trg::ui::WidgetTree layoutSnapshot = buildSharedUiTree();
+            (void)layoutSnapshot;
         }
         HBRUSH background = CreateSolidBrush(RGB(17, 12, 27));
         FillRect(dc, &client, background);
@@ -13264,6 +13509,13 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetTextColor(dc, RGB(255, 255, 255));
             const std::wstring label = wideFromUtf8(button.label);
             DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (valueFor("focused_widget", uiVariables) == button.name) {
+                HBRUSH focusBrush = CreateSolidBrush(RGB(196, 181, 253));
+                RECT focusArea = area;
+                InflateRect(&focusArea, -2, -2);
+                FrameRect(dc, &focusArea, focusBrush);
+                DeleteObject(focusBrush);
+            }
         }
         for (const UiText& text : uiTexts) {
             if (!text.visible || !uiGroupIsVisible(text.group)) continue;
@@ -13583,6 +13835,7 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+    uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
     uiAutoNameCounter = 1;
@@ -13717,7 +13970,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
@@ -14320,17 +14573,3 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
-
-
-Shared UI event value validation
---------------------------------
-The shared C++ UI dispatcher validates control values before queuing a change or selection event. Checkbox and switch changes accept true, false, 1, 0, on, or off (case-insensitive); accepted values are stored and emitted canonically as true or false. Number fields and sliders accept finite numeric values within the widget's configured minimum and maximum. Range sliders use a comma-separated pair such as 20,80; both values must be within the configured range and the first must not exceed the second. Dropdown, combobox, segmented-control, radio-group, and tabs selections must match one of the widget's declared options when options are present. Invalid values are rejected and do not replace the previous widget value. This shared validation does not mean every control is already exposed by TRG syntax or rendered natively on every platform.
-
-
-Shared C++ UI layout engine
----------------------------
-TRG-UI.h includes a platform-independent layout pass for native renderers and tests. LayoutSpec identifies a parent widget and one of four modes: Absolute, Horizontal, Vertical, or Grid. Absolute leaves child geometry unchanged. Horizontal divides the parent's inner width between visible children; Vertical divides its inner height; Grid distributes children into the requested number of columns. gap and the four padding values are logical UI units and must be finite and non-negative. Grid columns must be greater than zero.
-
-Children opt into a layout by setting Widget.parent to the layout parent's name. LayoutEngine::apply(tree, layouts, geometry) creates a separate geometry snapshot, preserving the original WidgetTree declarations. Children are ordered by tabIndex; ties retain the stable runtime widget order. Visual z-index does not change layout flow order. The result reports the number of placed widgets or a validation error. Unknown parents, duplicate parent specifications, invalid spacing, zero grid columns, and assigning a child to more than one layout are rejected. Invisible children are not placed. TRG scripts can declare a layout with `layout PANEL mode vertical gap 2 padding 4 align stretch`. The parent must be a named block/container. Add `parent PANEL` to child `text`, `button`, `block`, or `image` declarations. Supported modes are `absolute`, `horizontal` (or `row`), `vertical` (or `column`), and `grid`; grid also accepts `columns N`. Spacing options are `gap`, `padding`, `padding_left`, `padding_right`, `padding_top`, and `padding_bottom`. Alignment accepts `start`, `center`, `end`, or `stretch`, using `align`, `align_x`, or `align_y`. Layout geometry is applied to the existing native render data and shared hit testing, so controls render and receive input at the same computed positions. Nested containers are laid out parent-first; cyclic parent hierarchies are rejected by the layout engine.
-
-Run test-ui-layout.bat from the repository root with MinGW g++ available on PATH to compile and execute the focused C++ regression tests.
