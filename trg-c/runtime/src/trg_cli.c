@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
         if (!compiled) return report(&diagnostic);
     }
     cli_set_project_directory(path);
-    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL};
+    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL, NULL};
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
     return ok ? 0 : report(&diagnostic);
