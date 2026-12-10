@@ -1341,7 +1341,7 @@ static bool vm_regex_class_match(const char **pattern,unsigned char ch,size_t *c
  *consumed=1;if(*p=='.'){*pattern=p+1;return true;}*pattern=p+1;return ch==(unsigned char)*p;
 }
 static bool vm_regex_here(const char *text,const char *pattern,size_t *match_length,size_t *budget){
- if(!(*budget)--)return false;if(*pattern=='char *name;uint32_t *pixels;size_t width,height;bool visible;} vm_pixel_buffer;
+ if(*budget==0)return false;--*budget;if(*pattern=='char *name;uint32_t *pixels;size_t width,height;bool visible;} vm_pixel_buffer;
 typedef struct vm_pixel_registry {vm_pixel_buffer *items;size_t count,capacity;} vm_pixel_registry;
 static void vm_pixel_registry_destroy(vm_pixel_registry *registry){if(!registry)return;for(size_t i=0;i<registry->count;i++){free(registry->items[i].name);free(registry->items[i].pixels);}free(registry->items);memset(registry,0,sizeof(*registry));}
 static vm_pixel_buffer *vm_pixel_find(vm_pixel_registry *registry,const char *name){for(size_t i=0;i<registry->count;i++)if(strcmp(registry->items[i].name,name)==0)return &registry->items[i];return NULL;}
