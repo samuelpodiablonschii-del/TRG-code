@@ -14620,3 +14620,94 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+
+============================================================
+TRG ANDROID FULL-COMPILE GAME HOST
+============================================================
+
+The TRG Workspace Android Full Compile template embeds the portable TRG-C
+runtime in libtrg_app.so. It includes a simple pixel-buffer game surface and
+touch input host. This section describes the Android game-host additions;
+these are not yet a replacement for the complete Windows/Linux 2D and 3D
+renderers.
+
+Enable the host modules:
+
+add (all)
+add (game)
+add (ui)
+add (manual)
+
+Game host queries (the final argument is the destination variable):
+
+game pointer_x RESULT
+game pointer_y RESULT
+game touching RESULT
+game pointer_down RESULT
+game screen_width RESULT
+game screen_height RESULT
+game delta_time RESULT
+
+pointer_x and pointer_y are screen coordinates. The game host reports Y
+from the bottom edge. screen_width and screen_height are the drawable game
+surface dimensions. touching/pointer_down are booleans. delta_time is the
+elapsed time in seconds since the previous delta_time query.
+
+Pixel-buffer commands require both add (ui) and add (manual):
+
+pixel_buffer create NAME WIDTH HEIGHT #RRGGBBAA
+pixel_buffer clear NAME #RRGGBBAA
+pixel_buffer fill NAME X Y WIDTH HEIGHT #RRGGBBAA
+pixel_buffer line NAME X0 Y0 X1 Y1 #RRGGBBAA
+pixel_buffer set NAME X Y #RRGGBBAA
+pixel_buffer get NAME X Y RESULT
+pixel_buffer present NAME
+pixel_buffer show NAME
+pixel_buffer hide NAME
+
+Numeric coordinates and dimensions can be literal values or numeric
+variables. Colour arguments can be literal eight-digit RGBA colours or word
+variables containing an eight-digit colour. Numeric values are rounded to the
+nearest pixel coordinate. Pixel-buffer row zero is the top row, unlike the
+game pointer's bottom-left coordinate system.
+
+Example: a touch-controlled square:
+
+add (all)
+add (game)
+add (ui)
+add (manual)
+pixel_buffer create screen 160 90 #101018FF
+num x = 70
+num y = 40
+num pointer_x = 0
+num pointer_y = 0
+num screen_w = 1
+num screen_h = 1
+bool touching = false
+loop true (
+    game pointer_x pointer_x
+    game pointer_y pointer_y
+    game screen_width screen_w
+    game screen_height screen_h
+    game touching touching
+    if touching (
+        x = pointer_x * 160 / screen_w
+        y = 90 - pointer_y * 90 / screen_h - 8
+    )
+    if x < 0 ( x = 0 )
+    if x > 152 ( x = 152 )
+    if y < 0 ( y = 0 )
+    if y > 82 ( y = 82 )
+    pixel_buffer clear screen #101018FF
+    pixel_buffer fill screen x y 8 8 #A78BFAFF
+    pixel_buffer present screen
+    wait 16ms
+)
+
+The Android Full Compile backend currently runs the portable C VM inside the
+native shared library. It supports the implemented C VM language subset, not
+every command in the legacy C++ interpreter. Full widget/scene rendering,
+legacy 2D/3D APIs, and some platform/standard-library integrations remain
+outside this Android game host. Unsupported commands produce diagnostics.
