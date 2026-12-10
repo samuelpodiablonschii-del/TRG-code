@@ -119,13 +119,11 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
         if (index) result << ',';
-        double drawX = block.x, drawY = block.y;
-        applyUiGroupAnimationOffset(block.name, drawX, drawY);
-        result << "{\"name\":" << jsonString(block.name)
+        result << "{\"name\":" << jsonString(block.name) << ",\"group\":" << jsonString(block.group)
                << ",\"color\":" << jsonString(block.color)
                << ",\"shape\":" << jsonString(block.shape)
                << ",\"z\":" << block.z
-               << ",\"x\":" << drawX << ",\"y\":" << drawY
+               << ",\"x\":" << block.x << ",\"y\":" << block.y
                << ",\"w\":" << block.width << ",\"h\":" << block.height
                << ",\"radius\":" << block.cornerRadius
                << ",\"opacity\":" << block.opacity
@@ -135,11 +133,9 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiSprites.size(); ++index) {
         const UiSprite& sprite = uiSprites[index];
         if (index) result << ',';
-        double drawX = sprite.x, drawY = sprite.y;
-        applyUiGroupAnimationOffset(sprite.name, drawX, drawY);
-        result << "{\"name\":" << jsonString(sprite.name)
+        result << "{\"name\":" << jsonString(sprite.name) << ",\"group\":" << jsonString(sprite.group)
                << ",\"path\":" << jsonString(sprite.path)
-               << ",\"x\":" << drawX << ",\"y\":" << drawY
+               << ",\"x\":" << sprite.x << ",\"y\":" << sprite.y
                << ",\"w\":" << sprite.width << ",\"h\":" << sprite.height
                << ",\"autoW\":" << (sprite.widthAuto ? "true" : "false")
                << ",\"autoH\":" << (sprite.heightAuto ? "true" : "false")
@@ -178,6 +174,14 @@ std::string serializeState() {
                << ",\"opacity\":" << model.opacity
                << ",\"visible\":" << (model.visible && uiGroupIsVisible(model.group) ? "true" : "false") << '}';
     }
+    result << "],\"groups\":[";
+    for (std::size_t index = 0; index < uiGroups.size(); ++index) {
+        const UiGroup& group = uiGroups[index];
+        if (index) result << ',';
+        result << "{\"name\":" << jsonString(group.name)
+               << ",\"parent\":" << jsonString(group.parent)
+               << ",\"visible\":" << (uiGroupIsVisible(group.name) ? "true" : "false") << '}';
+    }
     result << "],\"animations\":[";
     for (std::size_t index = 0; index < uiAnimations.size(); ++index) {
         const UiAnimation& animation = uiAnimations[index];
@@ -192,12 +196,10 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiButtons.size(); ++index) {
         const UiButton& button = uiButtons[index];
         if (index) result << ',';
-        double drawX = button.x, drawY = button.y;
-        applyUiGroupAnimationOffset(button.name, drawX, drawY);
-        result << "{\"name\":" << jsonString(button.name)
+        result << "{\"name\":" << jsonString(button.name) << ",\"group\":" << jsonString(button.group)
                << ",\"label\":" << jsonString(button.label)
                << ",\"index\":" << index
-               << ",\"x\":" << drawX << ",\"y\":" << drawY
+               << ",\"x\":" << button.x << ",\"y\":" << button.y
                << ",\"w\":" << button.width << ",\"h\":" << button.height
                << ",\"color\":" << jsonString(button.color)
                << ",\"opacity\":" << button.opacity
@@ -212,12 +214,10 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiTexts.size(); ++index) {
         const UiText& text = uiTexts[index];
         if (index) result << ',';
-        double drawX = text.x, drawY = text.y;
-        applyUiGroupAnimationOffset(text.name, drawX, drawY);
-        result << "{\"name\":" << jsonString(text.name)
+        result << "{\"name\":" << jsonString(text.name) << ",\"group\":" << jsonString(text.group)
                << ",\"value\":" << jsonString(text.value)
                << ",\"color\":" << jsonString(text.color)
-               << ",\"x\":" << drawX << ",\"y\":" << drawY
+               << ",\"x\":" << text.x << ",\"y\":" << text.y
                << ",\"size\":" << text.size
                << ",\"z\":" << text.z
                << ",\"font\":" << jsonString(text.font)
