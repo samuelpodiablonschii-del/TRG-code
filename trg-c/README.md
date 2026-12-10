@@ -156,9 +156,9 @@ Implemented in source, validation pending:
 - CLI runner and direct build integration.
 
 Not yet implemented in the C VM:
-- Nested lexical closures and anonymous function values.
+- Nested lexical closures and anonymous function values; source-file modules currently share predeclared global values, but do not yet export functions or provide isolated namespaces.
 - Multi-column dataframe aggregation, SQL integration and the wider standard library.
-- Bundled platform libraries. `add (...)` and generic library/UI commands are dispatched through explicit host callbacks in `trg_vm_io`; the embedding application supplies the module registry and command implementation.
+- Bundled platform libraries. Built-in `ai`, `binary`, and `compression` modules and sandboxed `.trg` source-module imports are handled in the C VM; remaining `add (...)` libraries and generic UI/platform commands are dispatched through explicit host callbacks in `trg_vm_io`.
 - Network, process, Git, Windows, Android and other platform libraries; richer file metadata and platform-specific file permissions.
 - UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
 - Cross-runtime `.trgb` compatibility with the existing C++ `TRGBYTE1` format.
