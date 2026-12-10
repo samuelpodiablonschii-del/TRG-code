@@ -1797,6 +1797,7 @@ public final class MainActivity extends Activity {
 
     private boolean hasRenderableOutput(JSONObject state) {
         return (state.optJSONArray("blocks") != null && state.optJSONArray("blocks").length() > 0) ||
+                (state.optJSONArray("joysticks") != null && state.optJSONArray("joysticks").length() > 0) ||
                 (state.optJSONArray("particles") != null && state.optJSONArray("particles").length() > 0) ||
                 (state.optJSONArray("sprites") != null && state.optJSONArray("sprites").length() > 0) ||
                 (state.optJSONArray("buttons") != null && state.optJSONArray("buttons").length() > 0) ||
@@ -2676,6 +2677,42 @@ public final class MainActivity extends Activity {
                     float centerX = (float) (px * width / 100.0);
                     float centerY = screenTopPercent(py, 0) * height / 100f;
                     canvas.drawCircle(centerX, centerY, radius, paint);
+                }
+            }
+            JSONArray joystickArray = state.optJSONArray("joysticks");
+            if (joystickArray != null) {
+                for (int i = 0; i < joystickArray.length(); i++) {
+                    JSONObject joystick = joystickArray.optJSONObject(i);
+                    if (joystick == null || !joystick.optBoolean("visible", true)) continue;
+                    float[] center = new float[] {(float) joystick.optDouble("x"), (float) joystick.optDouble("y")};
+                    applyGroupAnimation(joystick.optString("group"), center, elapsed);
+                    float radius = Math.max(dp(18), (float) joystick.optDouble("radius") * Math.min(width, height) / 100f);
+                    float centerX = center[0] * width / 100f;
+                    float centerY = (100f - center[1]) * height / 100f;
+                    int baseColor = parseColor(joystick.optString("color", "#29334AFF"));
+                    int thumbColor = parseColor(joystick.optString("thumb_color", "#FFFFFFFF"));
+                    paint.setShader(null);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(Color.argb(150, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor)));
+                    paint.setShadowLayer(dp(8), 0, dp(3), Color.argb(100, 0, 0, 0));
+                    canvas.drawCircle(centerX, centerY, radius, paint);
+                    paint.clearShadowLayer();
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(1.5f));
+                    paint.setColor(Color.argb(185, 225, 232, 255));
+                    canvas.drawCircle(centerX, centerY, radius, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    float knobX = centerX + (float) joystick.optDouble("value_x") * radius * 0.58f;
+                    float knobY = centerY - (float) joystick.optDouble("value_y") * radius * 0.58f;
+                    paint.setColor(thumbColor);
+                    paint.setShadowLayer(dp(5), 0, dp(2), Color.argb(110, 0, 0, 0));
+                    canvas.drawCircle(knobX, knobY, radius * 0.36f, paint);
+                    paint.clearShadowLayer();
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(1));
+                    paint.setColor(Color.argb(190, 255, 255, 255));
+                    canvas.drawCircle(knobX, knobY, radius * 0.36f, paint);
+                    paint.setStyle(Paint.Style.FILL);
                 }
             }
             if (editor3D) draw3DGrid(canvas, width, height);
