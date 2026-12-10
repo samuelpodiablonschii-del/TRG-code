@@ -1,0 +1,180 @@
+/*
+ * TRG native AOT source compiler (portable subset).
+ * Translates supported TRG statements directly into C11 expressions and
+ * control flow. It does not emit bytecode and does not link the TRG VM.
+ *
+ * Supported: num/var numeric declarations, numeric assignment, say of
+ * numeric expressions or string literals, if/else-if/else, while/loop,
+ * arithmetic, comparisons, and/or/not, parentheses and unary minus.
+ * Unsupported statements fail with a source line instead of falling back.
+ */
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+struct Line { std::string text; int number; };
+struct Aot {
+    std::vector<Line> lines;
+    size_t at=0;
+    std::map<std::string,std::string> vars;
+    std::ostringstream out;
+    std::string error;
+    int indent=1;
+
+    static std::string trim(std::string s) {
+        size_t a=s.find_first_not_of(" \t\r");
+        if(a==std::string::npos) return {};
+        size_t b=s.find_last_not_of(" \t\r");
+        return s.substr(a,b-a+1);
+    }
+    static bool starts(const std::string& s,const std::string& p) {
+        return s.size()>=p.size() && s.compare(0,p.size(),p)==0;
+    }
+    void emit(const std::string& s) {
+        for(int i=0;i<indent;i++) out<<"    ";
+        out<<s<<"\n";
+    }
+    bool fail(int line,const std::string& msg) {
+        std::ostringstream e; e<<"TRG AOT line "<<line<<": "<<msg; error=e.str(); return false;
+    }
+    static bool ident(const std::string& s) {
+        if(s.empty() || !(std::isalpha((unsigned char)s[0])||s[0]=='_')) return false;
+        for(char c:s) if(!(std::isalnum((unsigned char)c)||c=='_')) return false;
+        return true;
+    }
+    std::string expr(std::string s,int line) {
+        s=trim(s);
+        if(s.empty()){ fail(line,"expected an expression"); return {}; }
+        std::string r; bool quoted=false; char quote=0;
+        for(size_t i=0;i<s.size();) {
+            char c=s[i];
+            if(quoted) {
+                r+=c; i++;
+                if(c=='\\' && i<s.size()) r+=s[i++];
+                else if(c==quote) quoted=false;
+                continue;
+            }
+            if(c=='"'||c=='\''){ quoted=true; quote=c; r+=c; i++; continue; }
+            if(std::isalpha((unsigned char)c)||c=='_') {
+                size_t j=i+1; while(j<s.size()&&(std::isalnum((unsigned char)s[j])||s[j]=='_'))j++;
+                std::string w=s.substr(i,j-i);
+                if(w=="and") r+="&&";
+                else if(w=="or") r+="||";
+                else if(w=="not") r+="!";
+                else if(w=="true") r+="1";
+                else if(w=="false") r+="0";
+                else {
+                    if(!vars.count(w)){ fail(line,"unknown variable '"+w+"'"); return {}; }
+                    r+=w;
+                }
+                i=j; continue;
+            }
+            if(std::isdigit((unsigned char)c)||c=='.'||c==' '||c=='\t'||
+               c=='+'||c=='-'||c=='*'||c=='/'||c=='%'||c=='('||c==')'||
+               c=='<'||c=='>'||c=='='||c=='!'||c=='&'||c=='|' ) {
+                r+=c; i++; continue;
+            }
+            fail(line,std::string("unsupported character in expression: '")+c+"'"); return {};
+        }
+        if(quoted){ fail(line,"unterminated string literal"); return {}; }
+        return r;
+    }
+    bool block(int line) {
+        if(at>=lines.size()) return fail(line,"expected a block after '('");
+        while(at<lines.size()) {
+            std::string s=trim(lines[at].text);
+            if(s==")"){ at++; return true; }
+            if(s.empty()||starts(s,"//")){ at++; continue; }
+            if(!statement()) return false;
+        }
+        return fail(line,"unterminated block; expected ')'");
+    }
+    bool statement() {
+        Line ln=lines[at++]; std::string s=trim(ln.text);
+        if(s==")") return fail(ln.number,"unexpected ')'");
+        if(starts(s,"num ")||starts(s,"var ")) {
+            size_t p=s.find(' '),eq=s.find('=');
+            std::string name=trim(s.substr(p+1,eq==std::string::npos?std::string::npos:eq-p-1));
+            if(!ident(name)) return fail(ln.number,"invalid variable name");
+            if(vars.count(name)) return fail(ln.number,"duplicate variable '"+name+"'");
+            vars[name]="num";
+            std::string value=eq==std::string::npos?"0":expr(s.substr(eq+1),ln.number);
+            if(!error.empty()) return false;
+            emit("double "+name+" = "+value+";"); return true;
+        }
+        if(starts(s,"word ")) return fail(ln.number,"word variables are not yet supported by native AOT; use numeric values or a say string literal");
+        if(starts(s,"say ")) {
+            std::string v=trim(s.substr(4));
+            if(v.size()>=2&&(v[0]=='"'||v[0]=='\'')&&v.back()==v[0]) {
+                std::string raw=v.substr(1,v.size()-2),escaped;
+                for(char c:raw){ if(c=='\\'||c=='"')escaped+='\\'; if(c=='\n')escaped+="\\n"; else escaped+=c; }
+                emit("trg_say_word(\""+escaped+"\");");
+            } else {
+                std::string e=expr(v,ln.number); if(!error.empty())return false;
+                emit("trg_say_num((double)("+e+"));");
+            }
+            return true;
+        }
+        if(starts(s,"if ")||starts(s,"while ")||starts(s,"loop ")) {
+            bool is_if=starts(s,"if ");
+            size_t p=s.find('(');
+            if(p==std::string::npos) return fail(ln.number,"control statement requires '('");
+            std::string cond=expr(s.substr(is_if?3:(starts(s,"while ")?6:5),p-(is_if?3:(starts(s,"while ")?6:5))),ln.number);
+            if(!error.empty())return false;
+            if(trim(s.substr(p+1)).size()) return fail(ln.number,"put block contents on following lines");
+            emit(std::string(is_if?"if (":"while (")+cond+") {"); indent++;
+            if(!block(ln.number))return false;
+            indent--; emit("}"); return true;
+        }
+        if(starts(s,"else if ")) {
+            size_t p=s.find('('); if(p==std::string::npos)return fail(ln.number,"else if requires '('");
+            std::string cond=expr(s.substr(8,p-8),ln.number); if(!error.empty())return false;
+            emit("else if ("+cond+") {"); indent++;
+            if(!block(ln.number))return false;
+            indent--; emit("}"); return true;
+        }
+        if(s=="else (") {
+            emit("else {"); indent++;
+            if(!block(ln.number))return false;
+            indent--; emit("}"); return true;
+        }
+        size_t eq=s.find('=');
+        if(eq!=std::string::npos) {
+            std::string name=trim(s.substr(0,eq));
+            if(!vars.count(name))return fail(ln.number,"assignment to undeclared variable '"+name+"'");
+            std::string value=expr(s.substr(eq+1),ln.number); if(!error.empty())return false;
+            emit(name+" = "+value+";"); return true;
+        }
+        return fail(ln.number,"statement is outside the native AOT subset: "+s);
+    }
+    bool compile(const std::string& input,const std::string& output) {
+        std::ifstream f(input); if(!f)return fail(1,"cannot open input file");
+        std::string line; int n=0;
+        while(std::getline(f,line)){ ++n; lines.push_back({line,n}); }
+        out<<"#include <stdio.h>\n#include <math.h>\n";
+        out<<"static void trg_say_num(double v){ printf(\"%.15g\\\\n\",v); }\n";
+        out<<"static void trg_say_word(const char *v){ puts(v); }\n";
+        out<<"__attribute__((visibility(\"default\"))) int trg_app_main(void) {\n";
+        while(at<lines.size()) {
+            std::string s=trim(lines[at].text);
+            if(s.empty()||starts(s,"//")){at++;continue;}
+            if(!statement()) { std::cerr<<error<<"\n"; return false; }
+        }
+        out<<"    return 0;\n}\n";
+        std::ofstream o(output); if(!o)return fail(1,"cannot create generated C file");
+        o<<out.str(); if(!o)return fail(1,"failed writing generated C file");
+        return true;
+    }
+};
+int main(int argc,char**argv){
+    if(argc!=3){std::cerr<<"Usage: trg-aot <input.trg> <output.c>\n";return 2;}
+    Aot c; if(!c.compile(argv[1],argv[2]))return 1;
+    std::cout<<"Native AOT C generated: "<<argv[2]<<"\n"; return 0;
+}
