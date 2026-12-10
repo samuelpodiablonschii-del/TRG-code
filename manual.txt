@@ -14814,15 +14814,19 @@ Example C++ usage:
   scene.animateTo("rocket", 80, 20, 3.0);
   scene.update(1.0 / 60.0);
 
-IMPORTANT IMPLEMENTATION STATUS
--------------------------------
-These native C++ primitives and shared widget type declarations are present.
-The legacy TRG source parser, desktop renderer, Android renderer, and script
-syntax are separate integration layers. The existence of a native type does
-not by itself mean that a corresponding TRG command is already accepted by
-every runtime. The script-level group (...) syntax, art variable declarations,
-joystick drawing/touch event wiring, advanced visual effects, and platform
-rendering still require end-to-end integration and tests.
+IMPLEMENTATION STATUS
+---------------------
+The main C++ interpreter now includes TRG-Art.h in desktop, Android and
+standalone interpreter builds. TRG art declarations are registered in the
+shared native art Scene as well as the existing UI scene, and art property
+assignments are synchronized into that native scene.
+
+The TRG script parser already supports named art declarations, art properties,
+named/nested groups, group visibility and movement, timed animation, responsive
+measurements, mobile joystick widgets, and one-shot particles. The native
+Emitter API is available to C++ integrations; a script-level emitter command
+and complete cross-platform emitter rendering are not yet exposed. Always
+distinguish a native C++ API from a script command when checking support.
 
 
 TRG ART, GROUP ANIMATION, RESPONSIVE UNITS AND MOBILE JOYSTICKS
