@@ -1795,6 +1795,7 @@ public final class MainActivity extends Activity {
 
     private boolean hasRenderableOutput(JSONObject state) {
         return (state.optJSONArray("blocks") != null && state.optJSONArray("blocks").length() > 0) ||
+                (state.optJSONArray("particles") != null && state.optJSONArray("particles").length() > 0) ||
                 (state.optJSONArray("sprites") != null && state.optJSONArray("sprites").length() > 0) ||
                 (state.optJSONArray("buttons") != null && state.optJSONArray("buttons").length() > 0) ||
                 (state.optJSONArray("texts") != null && state.optJSONArray("texts").length() > 0) ||
@@ -2624,6 +2625,29 @@ public final class MainActivity extends Activity {
                             (float) ((bx + blockWidth) * width / 100),
                             blockTop + (float) (blockHeight * height / 100));
                     drawBlockShape(canvas, block, buttonRect);
+                }
+            }
+            JSONArray particleArray = state.optJSONArray("particles");
+            if (particleArray != null) {
+                for (int i = 0; i < particleArray.length(); i++) {
+                    JSONObject particle = particleArray.optJSONObject(i);
+                    if (particle == null) continue;
+                    double age = Math.max(0, elapsed - particle.optDouble("start"));
+                    double life = Math.max(0.001, particle.optDouble("life", 1));
+                    double remaining = life - age;
+                    if (remaining <= 0) continue;
+                    animating = true;
+                    double px = particle.optDouble("x") + particle.optDouble("vx") * age * 60.0;
+                    double py = particle.optDouble("y") + particle.optDouble("vy") * age * 60.0;
+                    int particleColor = parseColor(particle.optString("color", "#FFFFFF"));
+                    int alpha = Math.round(Color.alpha(particleColor) * (float) Math.max(0, Math.min(1, remaining / life)));
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setShader(null);
+                    paint.setColor(Color.argb(alpha, Color.red(particleColor), Color.green(particleColor), Color.blue(particleColor)));
+                    float radius = Math.max(0.5f, (float) particle.optDouble("size", 4) * width / 100f * 0.5f);
+                    float centerX = (float) (px * width / 100.0);
+                    float centerY = screenTopPercent(py, 0) * height / 100f;
+                    canvas.drawCircle(centerX, centerY, radius, paint);
                 }
             }
             if (editor3D) draw3DGrid(canvas, width, height);
