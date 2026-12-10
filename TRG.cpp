@@ -10382,7 +10382,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "animate") {
-            if (!uiMode || tokens.size() != 10) { reportError(i + 1, "use animate NAME x DX y DY fps RATE time SECONDS"); continue; }
+            if (!uiMode || (tokens.size() != 6 && tokens.size() != 10)) {
+                reportError(i + 1, "use animate NAME x DX y DY [fps RATE time SECONDS]");
+                continue;
+            }
             const std::string targetName = valueFor(tokens[1], variables);
             double startX = 0, startY = 0;
             bool targetFound = false;
@@ -10405,17 +10408,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (group != uiGroups.end()) { startX = 0; startY = 0; targetFound = true; }
             }
             if (!targetFound) { reportError(i + 1, "unknown UI object or group to animate", targetName); continue; }
-            double dx = 0, dy = 0, fps = 0, duration = 0;
+            double dx = 0, dy = 0, fps = 60, duration = 1;
             if (lower(tokens[2]) != "x" || lower(tokens[4]) != "y" ||
-                lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
-                !parseNumber(valueFor(tokens[3], variables), dx) || !parseNumber(valueFor(tokens[5], variables), dy) ||
-                !parseNumber(valueFor(tokens[7], variables), fps)) {
-                reportError(i + 1, "invalid animation");
+                !parseNumber(valueFor(tokens[3], variables), dx) ||
+                !parseNumber(valueFor(tokens[5], variables), dy)) {
+                reportError(i + 1, "animation needs numeric X and Y offsets");
                 continue;
             }
-            std::string durationText = valueFor(tokens[9], variables);
-            if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S')) durationText.pop_back();
-            if (!parseNumber(durationText, duration) || duration <= 0 || fps <= 0) {
+            if (tokens.size() == 10) {
+                if (lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
+                    !parseNumber(valueFor(tokens[7], variables), fps)) {
+                    reportError(i + 1, "use fps RATE time SECONDS after the X/Y offsets");
+                    continue;
+                }
+                std::string durationText = valueFor(tokens[9], variables);
+                if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S'))
+                    durationText.pop_back();
+                if (!parseNumber(durationText, duration)) {
+                    reportError(i + 1, "animation time must be numeric");
+                    continue;
+                }
+            }
+            if (duration <= 0 || fps <= 0) {
                 reportError(i + 1, "animation time and fps must be positive");
                 continue;
             }
