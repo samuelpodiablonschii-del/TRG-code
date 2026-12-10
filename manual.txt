@@ -179,6 +179,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   text
 //   button
 //   block
+//   background
 //   image
 //   sprite
 //   color
