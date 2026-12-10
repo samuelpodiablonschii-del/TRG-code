@@ -545,6 +545,7 @@ struct UserFunction {
 struct UiBlock {
     std::string name;
     std::string group;
+    std::string parent;
     std::string color;
     std::string shape = "square";
     std::string glowColor = "";
@@ -580,6 +581,7 @@ struct Ui3DObject {
 struct UiSprite {
     std::string name;
     std::string group;
+    std::string parent;
     std::string path;
     double x = 0;
     double y = 0;
@@ -625,6 +627,7 @@ struct UiAnimation {
 struct UiButton {
     std::string name;
     std::string group;
+    std::string parent;
     std::string label;
     double x = 0;
     double y = 0;
@@ -647,6 +650,7 @@ struct UiButton {
 struct UiText {
     std::string name;
     std::string group;
+    std::string parent;
     std::string value;
     std::string color;
     std::string font = "sans";
@@ -717,6 +721,7 @@ std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
 std::vector<UiButton> uiButtons;
 std::vector<UiText> uiTexts;
+std::vector<trg::ui::LayoutSpec> uiLayouts;
 std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
@@ -917,7 +922,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     };
     for (const UiBlock& item : uiBlocks) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.background=item.color;
+        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
         w.zIndex=std::clamp(item.z,-50000,50000);
@@ -931,7 +936,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     }
     for (const UiSprite& item : uiSprites) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.opacity=item.opacity; w.zIndex=200000;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
@@ -939,7 +944,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
     for (const UiText& item : uiTexts) {
         trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
         w.value=item.value;
-        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.role="text";
+        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
         w.foreground=item.color; w.font=item.font; w.align=item.align;
         w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
         w.opacity=item.opacity; w.bold=item.bold; w.zIndex=300000;
@@ -947,13 +952,54 @@ trg::ui::WidgetTree buildSharedUiTree() {
     }
     for (const UiButton& item : uiButtons) {
         trg::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
-        w.type=trg::ui::WidgetType::Button; w.group=item.group;
+        w.type=trg::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.focused=valueFor("focused_widget", uiVariables)==item.name;
         w.role="button"; w.accessibleLabel=item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    if (!uiLayouts.empty()) {
+        trg::ui::LayoutEngine::GeometryMap geometry;
+        const trg::ui::LayoutResult result = trg::ui::LayoutEngine::apply(tree, uiLayouts, geometry);
+        if (result.ok) {
+            std::vector<std::string> names;
+            names.reserve(tree.size());
+            for (const trg::ui::Widget& widget : tree.all()) names.push_back(widget.name);
+            for (const std::string& name : names) {
+                const auto found = geometry.find(name);
+                if (found != geometry.end()) tree.upsert(found->second);
+            }
+            // Keep the established platform renderers and hit testing on the
+            // same computed geometry snapshot.
+            for (UiBlock& item : uiBlocks) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiSprite& item : uiSprites) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+            for (UiText& item : uiTexts) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) { item.x=found->second.x; item.y=found->second.y; }
+            }
+            for (UiButton& item : uiButtons) {
+                const auto found = geometry.find(item.name);
+                if (found != geometry.end()) {
+                    item.x=found->second.x; item.y=found->second.y;
+                    item.width=found->second.width; item.height=found->second.height;
+                }
+            }
+        }
     }
     return tree;
 }
@@ -1528,6 +1574,7 @@ void showDesktopDictionary(HWND owner) {
         L"  else if CONDITION ( ... )\r\n"
         L"  else ( ... )\r\n"
         L"  loop CONDITION ( ... )\r\n"
+        L"  while CONDITION ( ... )  Same behaviour as loop\r\n"
         L"  break | continue | stop\r\n"
         L"  wait 250ms | wait 2s\r\n"
         L"  every 100ms ( ... )      Repeating timer block\r\n"
@@ -1729,7 +1776,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
         L"  var let num word code toggle color list default register registry dictionary\r\n"
-        L"  if else loop for each every wait break continue stop define call return\r\n"
+        L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
         L"  add subtract multiply divide random math stats units convert time\r\n"
@@ -2045,6 +2092,7 @@ public:
                    header.rfind("lambda ",0)==0 ||
                 header.rfind("lambda ",0)==0 ||
                 header=="loop" || header.rfind("loop ",0)==0 ||
+                header=="while" || header.rfind("while ",0)==0 ||
                 header=="every" || header.rfind("every ",0)==0 ||
                 header=="group" || header.rfind("group ",0)==0 ||
                 header=="record" || header.rfind("record ",0)==0 ||
@@ -2101,6 +2149,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                    header=="catch" || header.rfind("catch ",0)==0 ||
                    header.rfind("lambda ",0)==0 ||
                    header=="loop" || header.rfind("loop ",0)==0 ||
+                   header=="while" || header.rfind("while ",0)==0 ||
                    header=="every" || header.rfind("every ",0)==0 ||
                    header=="group" || header.rfind("group ",0)==0 ||
                    header=="record" || header.rfind("record ",0)==0 ||
@@ -8271,7 +8320,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "every" || cmd == "for") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "try") {
@@ -9340,9 +9389,75 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "layout") {
+            if (!uiMode || tokens.size() < 4 || !validName(tokens[1]) ||
+                (tokens.size() - 2) % 2 != 0) {
+                reportError(i + 1, "use layout PARENT mode horizontal|vertical|grid|absolute [gap N] [padding N] [columns N] [align start|center|end|stretch]");
+                continue;
+            }
+            trg::ui::LayoutSpec spec;
+            spec.parent = tokens[1];
+            const auto layoutParent = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == spec.parent; });
+            if (layoutParent == uiBlocks.end()) {
+                reportError(i + 1, "layout parent must be an existing named block", spec.parent);
+                continue;
+            }
+            bool validLayout = true, hasMode = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string value = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (key == "mode") {
+                    const std::string mode = lower(value);
+                    if (mode == "absolute") spec.mode = trg::ui::LayoutMode::Absolute;
+                    else if (mode == "horizontal" || mode == "row") spec.mode = trg::ui::LayoutMode::Horizontal;
+                    else if (mode == "vertical" || mode == "column") spec.mode = trg::ui::LayoutMode::Vertical;
+                    else if (mode == "grid") spec.mode = trg::ui::LayoutMode::Grid;
+                    else validLayout = false;
+                    hasMode = true;
+                } else if (key == "gap" || key == "padding" || key == "padding_left" ||
+                           key == "padding_right" || key == "padding_top" || key == "padding_bottom") {
+                    if (!parseNumber(value, number) || number < 0 || !std::isfinite(number)) validLayout = false;
+                    else if (key == "gap") spec.gap = number;
+                    else if (key == "padding") spec.paddingLeft = spec.paddingRight =
+                        spec.paddingTop = spec.paddingBottom = number;
+                    else if (key == "padding_left") spec.paddingLeft = number;
+                    else if (key == "padding_right") spec.paddingRight = number;
+                    else if (key == "padding_top") spec.paddingTop = number;
+                    else spec.paddingBottom = number;
+                } else if (key == "columns") {
+                    if (!parseNumber(value, number) || number < 1 || number > 64 ||
+                        std::floor(number) != number) validLayout = false;
+                    else spec.columns = static_cast<unsigned>(number);
+                } else if (key == "align" || key == "align_x" || key == "align_y") {
+                    const std::string align = lower(value);
+                    trg::ui::LayoutAlign parsed;
+                    if (align == "start" || align == "left" || align == "top") parsed = trg::ui::LayoutAlign::Start;
+                    else if (align == "center") parsed = trg::ui::LayoutAlign::Center;
+                    else if (align == "end" || align == "right" || align == "bottom") parsed = trg::ui::LayoutAlign::End;
+                    else if (align == "stretch" || align == "fill") parsed = trg::ui::LayoutAlign::Stretch;
+                    else { validLayout = false; continue; }
+                    if (key == "align_y") spec.vertical = parsed;
+                    else if (key == "align_x") spec.horizontal = parsed;
+                    else spec.horizontal = spec.vertical = parsed;
+                } else validLayout = false;
+                if (!validLayout) break;
+            }
+            if (!hasMode || !validLayout) {
+                reportError(i + 1, "invalid layout mode, spacing, columns, or alignment", spec.parent);
+                continue;
+            }
+            auto existing = std::find_if(uiLayouts.begin(), uiLayouts.end(),
+                [&](const trg::ui::LayoutSpec& item) { return item.parent == spec.parent; });
+            if (existing == uiLayouts.end()) uiLayouts.push_back(spec);
+            else *existing = spec;
+            continue;
+        }
+
         if (cmd == "text") {
             if (!uiMode || tokens.size() < 10) {
-                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]");
+                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
@@ -9367,7 +9482,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_align" || key == "text-align") key = "align";
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
-                if (key == "x") validText = parseNumber(value, text.x);
+                if (key == "parent") text.parent = value;
+                else if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
                 else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
@@ -9729,7 +9845,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (k == "rounding") k = "edges";
                 if (k == "text_bold") k = "bold";
                 double number = 0;
-                if (k == "name") button.name = property;
+                if (k == "parent") button.parent = property;
+                else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
                 else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
@@ -9823,6 +9940,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
+                else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
@@ -9890,7 +10008,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "image" || cmd == "sprite") {
             if (!uiMode || tokens.size() < 3 || !validName(tokens[1]) ||
                 (tokens.size() - 3) % 2 != 0) {
-                reportError(i + 1, "use image NAME FILE [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
+                reportError(i + 1, "use image NAME FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
                 continue;
             }
             UiSprite sprite;
@@ -9903,7 +10021,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string property = valueFor(tokens[a + 1], variables);
                 const std::string setting = lower(property);
                 double number = 0;
-                if (key == "x" || key == "y") {
+                if (key == "parent") sprite.parent = property;
+                else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
                     else if (!parseNumber(property, number)) valid = false;
                     if (key == "x") sprite.x = number;
@@ -11111,7 +11230,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
     batchWorkingDirectory = projectRoot;
-            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear();
+            uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear(); uiLayouts.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
             collisionWatches.clear();
             updateEditorWindowTitle();
@@ -11750,6 +11869,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             DeleteObject(subtitleFont);
             EndPaint(window, &paint);
             return 0;
+        }
+        if (previewMode && !desktop3DEngineActive) {
+            const trg::ui::WidgetTree layoutSnapshot = buildSharedUiTree();
+            (void)layoutSnapshot;
         }
         HBRUSH background = CreateSolidBrush(RGB(17, 12, 27));
         FillRect(dc, &client, background);
@@ -12632,6 +12755,7 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+    uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
     uiAutoNameCounter = 1;
@@ -12766,7 +12890,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
