@@ -1396,49 +1396,63 @@ static void vm_pixel_registry_destroy(vm_pixel_registry *registry){if(!registry)
 static vm_pixel_buffer *vm_pixel_find(vm_pixel_registry *registry,const char *name){for(size_t i=0;i<registry->count;i++)if(strcmp(registry->items[i].name,name)==0)return &registry->items[i];return NULL;}
 static bool vm_pixel_number(const char *text,long long *value){if(!text||!*text)return false;char *end=NULL;errno=0;long long n=strtoll(text,&end,0);if(errno==ERANGE||!end||*end)return false;*value=n;return true;}
 static bool vm_pixel_color(const char *text,uint32_t *value){if(!text)return false;char *end=NULL;errno=0;unsigned long n;if(*text=='#'){text++;if(strlen(text)!=8)return false;n=strtoul(text,&end,16);}else n=strtoul(text,&end,0);if(errno||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
+static bool vm_pixel_number_or_variable(const trg_vm_host_api *host,const char *text,long long *value){
+ if(vm_pixel_number(text,value))return true;
+ if(!host||!host->get||!text)return false;
+ trg_vm_host_value v={0};if(!host->get(host->context,text,strlen(text),&v))return false;
+ double n=0;if(v.kind==TRG_VM_HOST_NUMBER)n=v.number;else if(v.kind==TRG_VM_HOST_BOOL)n=v.boolean?1.0:0.0;else return false;
+ if(!isfinite(n)||floor(n)!=n||n<(double)LLONG_MIN||n>(double)LLONG_MAX)return false;
+ *value=(long long)n;return true;
+}
+static bool vm_pixel_color_or_variable(const trg_vm_host_api *host,const char *text,uint32_t *value){
+ if(vm_pixel_color(text,value))return true;
+ if(!host||!host->get||!text)return false;
+ trg_vm_host_value v={0};if(!host->get(host->context,text,strlen(text),&v)||v.kind!=TRG_VM_HOST_WORD||!v.text||v.text_length>=128)return false;
+ char buffer[128];memcpy(buffer,v.text,v.text_length);buffer[v.text_length]=0;return vm_pixel_color(buffer,value);
+}
 static bool vm_pixel_set_output(const trg_vm_host_api *host,const char *name,double number){trg_vm_host_value value={0};value.kind=TRG_VM_HOST_NUMBER;value.number=number;return host&&host->set&&host->set(host->context,name,strlen(name),&value);}
 static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,const trg_vm_host_api *host,trg_vm_pixel_present_fn present,void *context){
  char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_ai_next(&cursor),*op=vm_ai_next(&cursor),*name=vm_ai_next(&cursor);bool ok=false;
  if(!root||strcmp(root,"pixel_buffer")||!op||!name){free(line);return false;}
  vm_pixel_buffer *buffer=vm_pixel_find(registry,name);
  if(strcmp(op,"create")==0){
-  char *wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor),*initial=vm_ai_next(&cursor);long long w=0,h=0;uint32_t background=0;bool color_ok=!initial||vm_pixel_color(initial,&background);
-  if(wtext&&htext&&color_ok&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&w>0&&h>0&&w<=4096&&h<=4096&&(uint64_t)w*(uint64_t)h<=16777216u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
+  char *wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor),*initial=vm_ai_next(&cursor);long long w=0,h=0;uint32_t background=0;bool color_ok=!initial||vm_pixel_color_or_variable(host,initial,&background);
+  if(wtext&&htext&&color_ok&&vm_pixel_number_or_variable(host,wtext,&w)&&vm_pixel_number_or_variable(host,htext,&h)&&w>0&&h>0&&w<=4096&&h<=4096&&(uint64_t)w*(uint64_t)h<=16777216u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
    size_t pixel_count=(size_t)w*(size_t)h;uint32_t *pixels=(uint32_t*)malloc(pixel_count*sizeof(uint32_t));char *copy=slice(name,strlen(name));
    if(pixels&&copy){for(size_t i=0;i<pixel_count;i++)pixels[i]=background;buffer=&registry->items[registry->count++];*buffer=(vm_pixel_buffer){copy,pixels,(size_t)w,(size_t)h,true};ok=true;}else{free(pixels);free(copy);}
   }
  }else if(buffer&&strcmp(op,"address")==0){
   char *xtext=vm_ai_next(&cursor),*ytext=vm_ai_next(&cursor),*dest=vm_ai_next(&cursor);long long x=0,y=0;
-  if(xtext&&ytext&&dest&&vm_pixel_number(xtext,&x)&&vm_pixel_number(ytext,&y)&&x>=0&&y>=0&&(uint64_t)x<buffer->width&&(uint64_t)y<buffer->height)ok=vm_pixel_set_output(host,dest,(double)((size_t)y*buffer->width+(size_t)x));
+  if(xtext&&ytext&&dest&&vm_pixel_number_or_variable(host,xtext,&x)&&vm_pixel_number_or_variable(host,ytext,&y)&&x>=0&&y>=0&&(uint64_t)x<buffer->width&&(uint64_t)y<buffer->height)ok=vm_pixel_set_output(host,dest,(double)((size_t)y*buffer->width+(size_t)x));
  }else if(buffer&&strcmp(op,"row")==0){
   char *ytext=vm_ai_next(&cursor),*dest=vm_ai_next(&cursor);long long y=0;
-  if(ytext&&dest&&vm_pixel_number(ytext,&y)&&y>=0&&(uint64_t)y<buffer->height)ok=vm_pixel_set_output(host,dest,(double)((size_t)y*buffer->width));
+  if(ytext&&dest&&vm_pixel_number_or_variable(host,ytext,&y)&&y>=0&&(uint64_t)y<buffer->height)ok=vm_pixel_set_output(host,dest,(double)((size_t)y*buffer->width));
  }else if(buffer&&(strcmp(op,"read")==0||strcmp(op,"write")==0)){
   char *atext=vm_ai_next(&cursor),*value=vm_ai_next(&cursor);long long address=0;
-  if(atext&&value&&vm_pixel_number(atext,&address)&&address>=0&&(uint64_t)address<buffer->width*buffer->height){
+  if(atext&&value&&vm_pixel_number_or_variable(host,atext,&address)&&address>=0&&(uint64_t)address<buffer->width*buffer->height){
    if(strcmp(op,"read")==0){ok=vm_pixel_set_output(host,value,(double)buffer->pixels[address]);}
-   else{uint32_t color=0;if(vm_pixel_color(value,&color)){buffer->pixels[address]=color;ok=true;}}
+   else{uint32_t color=0;if(vm_pixel_color_or_variable(host,value,&color)){buffer->pixels[address]=color;ok=true;}}
   }
  }else if(buffer&&(strcmp(op,"get")==0||strcmp(op,"set")==0)){
   char *xtext=vm_ai_next(&cursor),*ytext=vm_ai_next(&cursor),*value=vm_ai_next(&cursor);long long x=0,y=0;
-  if(xtext&&ytext&&value&&vm_pixel_number(xtext,&x)&&vm_pixel_number(ytext,&y)&&x>=0&&y>=0&&(uint64_t)x<buffer->width&&(uint64_t)y<buffer->height){
+  if(xtext&&ytext&&value&&vm_pixel_number_or_variable(host,xtext,&x)&&vm_pixel_number_or_variable(host,ytext,&y)&&x>=0&&y>=0&&(uint64_t)x<buffer->width&&(uint64_t)y<buffer->height){
    size_t address=(size_t)y*buffer->width+(size_t)x;
    if(strcmp(op,"get")==0)ok=vm_pixel_set_output(host,value,(double)buffer->pixels[address]);
-   else{uint32_t color=0;if(vm_pixel_color(value,&color)){buffer->pixels[address]=color;ok=true;}}
+   else{uint32_t color=0;if(vm_pixel_color_or_variable(host,value,&color)){buffer->pixels[address]=color;ok=true;}}
   }
  }else if(buffer&&strcmp(op,"fill")==0){
   char *xtext=vm_ai_next(&cursor),*ytext=vm_ai_next(&cursor),*wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor),*color_text=vm_ai_next(&cursor);long long x=0,y=0,w=0,h=0;uint32_t color=0;
-  if(xtext&&ytext&&wtext&&htext&&color_text&&vm_pixel_number(xtext,&x)&&vm_pixel_number(ytext,&y)&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&vm_pixel_color(color_text,&color)&&x>=0&&y>=0&&w>0&&h>0&&(uint64_t)x+(uint64_t)w<=buffer->width&&(uint64_t)y+(uint64_t)h<=buffer->height){
+  if(xtext&&ytext&&wtext&&htext&&color_text&&vm_pixel_number_or_variable(host,xtext,&x)&&vm_pixel_number_or_variable(host,ytext,&y)&&vm_pixel_number_or_variable(host,wtext,&w)&&vm_pixel_number_or_variable(host,htext,&h)&&vm_pixel_color_or_variable(host,color_text,&color)&&x>=0&&y>=0&&w>0&&h>0&&(uint64_t)x+(uint64_t)w<=buffer->width&&(uint64_t)y+(uint64_t)h<=buffer->height){
    for(long long row=0;row<h;row++)for(long long col=0;col<w;col++)buffer->pixels[((size_t)y+(size_t)row)*buffer->width+(size_t)x+(size_t)col]=color;ok=true;
   }
  }else if(buffer&&strcmp(op,"line")==0){
   char *x0t=vm_ai_next(&cursor),*y0t=vm_ai_next(&cursor),*x1t=vm_ai_next(&cursor),*y1t=vm_ai_next(&cursor),*ct=vm_ai_next(&cursor);long long x0=0,y0=0,x1=0,y1=0;uint32_t color=0;
-  if(x0t&&y0t&&x1t&&y1t&&ct&&vm_pixel_number(x0t,&x0)&&vm_pixel_number(y0t,&y0)&&vm_pixel_number(x1t,&x1)&&vm_pixel_number(y1t,&y1)&&vm_pixel_color(ct,&color)&&x0>=0&&y0>=0&&x1>=0&&y1>=0&&(uint64_t)x0<buffer->width&&(uint64_t)x1<buffer->width&&(uint64_t)y0<buffer->height&&(uint64_t)y1<buffer->height){
+  if(x0t&&y0t&&x1t&&y1t&&ct&&vm_pixel_number_or_variable(host,x0t,&x0)&&vm_pixel_number_or_variable(host,y0t,&y0)&&vm_pixel_number_or_variable(host,x1t,&x1)&&vm_pixel_number_or_variable(host,y1t,&y1)&&vm_pixel_color_or_variable(host,ct,&color)&&x0>=0&&y0>=0&&x1>=0&&y1>=0&&(uint64_t)x0<buffer->width&&(uint64_t)x1<buffer->width&&(uint64_t)y0<buffer->height&&(uint64_t)y1<buffer->height){
    long long dx=llabs(x1-x0),sx=x0<x1?1:-1,dy=-llabs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
    for(;;){buffer->pixels[(size_t)y0*buffer->width+(size_t)x0]=color;if(x0==x1&&y0==y1)break;long long twice=2*err;if(twice>=dy){err+=dy;x0+=sx;}if(twice<=dx){err+=dx;y0+=sy;}}ok=true;
   }
  }else if(buffer&&strcmp(op,"clear")==0){
-  char *ct=vm_ai_next(&cursor);uint32_t color=0;if(ct&&vm_pixel_color(ct,&color)){for(size_t i=0;i<buffer->width*buffer->height;i++)buffer->pixels[i]=color;ok=true;}
+  char *ct=vm_ai_next(&cursor);uint32_t color=0;if(ct&&vm_pixel_color_or_variable(host,ct,&color)){for(size_t i=0;i<buffer->width*buffer->height;i++)buffer->pixels[i]=color;ok=true;}
  }else if(buffer&&(strcmp(op,"hide")==0||strcmp(op,"show")==0)){buffer->visible=strcmp(op,"show")==0;if(present)present(context,buffer->name,buffer->width,buffer->height,buffer->pixels,buffer->visible);ok=true;}
  else if(buffer&&strcmp(op,"present")==0){if(present)present(context,buffer->name,buffer->width,buffer->height,buffer->pixels,buffer->visible);ok=true;}
  free(line);return ok;
