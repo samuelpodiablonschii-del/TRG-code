@@ -9930,10 +9930,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
-        if (cmd == "block") {
-            if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
+        if (cmd == "block" || cmd == "background") {
+            if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
+            const bool isBackground = cmd == "background";
             UiBlock block;
             block.group = currentUiGroup;
+            if (isBackground) {
+                block.z = -100;
+                block.x = 0;
+                block.y = 0;
+                block.width = 100;
+                block.height = 100;
+                block.color = "#FFFFFFFF";
+            }
             bool validBlock = true;
             for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
@@ -9991,7 +10000,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
                 do {
-                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                    block.name = std::string(isBackground ? "background_" : "block_") +
+                                 std::to_string(uiAutoNameCounter++);
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
             }
