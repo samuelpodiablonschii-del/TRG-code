@@ -495,14 +495,13 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     const double px = std::clamp(static_cast<double>(x), 0.0, 100.0);
     const double py = std::clamp(static_cast<double>(y), 0.0, 100.0);
     const bool pressed = down == JNI_TRUE;
-    {
-        std::lock_guard<std::mutex> lock(androidInputMutex);
-        androidMobileInputs["pointer_x"] = std::to_string(px);
-        androidMobileInputs["pointer_y"] = std::to_string(py);
-        if (pressed) androidActivePointerIds.insert(pointerId);
-        else androidActivePointerIds.erase(pointerId);
-        androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
-    }
+    std::lock_guard<std::mutex> lock(androidInputMutex);
+    androidMobileInputs["pointer_x"] = std::to_string(px);
+    androidMobileInputs["pointer_y"] = std::to_string(py);
+    if (pressed) androidActivePointerIds.insert(pointerId);
+    else androidActivePointerIds.erase(pointerId);
+    androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
+
     for (UiJoystick& joystick : uiJoysticks) {
         if (!pressed) {
             if (joystick.pointerId == pointerId) {
@@ -534,15 +533,11 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
                 joystick.active = true;
             }
         }
-        uiVariables[joystick.name + "_x"] = joystick.valueX;
-        uiVariables[joystick.name + "_y"] = joystick.valueY;
-        uiVariables[joystick.name + "_active"] = joystick.active;
-        uiTypes[joystick.name + "_x"] = "num";
-        uiTypes[joystick.name + "_y"] = "num";
-        uiTypes[joystick.name + "_active"] = "toggle";
+        androidMobileInputs[joystick.name + "_x"] = std::to_string(joystick.valueX);
+        androidMobileInputs[joystick.name + "_y"] = std::to_string(joystick.valueY);
+        androidMobileInputs[joystick.name + "_active"] = joystick.active ? "press" : "released";
     }
 }
-
 extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeSetScreenSize(JNIEnv*, jclass, jint width, jint height) {
     trgScreenWidth = std::max(1, static_cast<int>(width));
