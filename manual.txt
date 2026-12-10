@@ -1091,8 +1091,8 @@ Security and platform notes: batch run executes the program named in the TRG sou
 //   background color #101820
 // The background starts at x 0, y 0, spans 100 by 100 percent, and uses
 // z -100 so ordinary UI elements render above it. Its default colour is
-// opaque white (#FFFFFFFF). The name is generated as background_1,
-// background_2, etc.; set name NAME to choose an explicit name.
+// opaque white (#FFFFFFFF). An omitted name is generated with a unique
+// background_N identifier; set name NAME to choose an explicit name.
 // Optional x, y, w, h, z, and opacity properties allow a partial or layered
 // background. The normal block colour and geometry validation also applies.
 //
