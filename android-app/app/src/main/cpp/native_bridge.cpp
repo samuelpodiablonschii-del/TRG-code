@@ -119,11 +119,13 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
         if (index) result << ',';
+        double drawX = block.x, drawY = block.y;
+        applyUiGroupAnimationOffset(block.name, drawX, drawY);
         result << "{\"name\":" << jsonString(block.name)
                << ",\"color\":" << jsonString(block.color)
                << ",\"shape\":" << jsonString(block.shape)
                << ",\"z\":" << block.z
-               << ",\"x\":" << block.x << ",\"y\":" << block.y
+               << ",\"x\":" << drawX << ",\"y\":" << drawY
                << ",\"w\":" << block.width << ",\"h\":" << block.height
                << ",\"radius\":" << block.cornerRadius
                << ",\"opacity\":" << block.opacity
@@ -133,9 +135,11 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiSprites.size(); ++index) {
         const UiSprite& sprite = uiSprites[index];
         if (index) result << ',';
+        double drawX = sprite.x, drawY = sprite.y;
+        applyUiGroupAnimationOffset(sprite.name, drawX, drawY);
         result << "{\"name\":" << jsonString(sprite.name)
                << ",\"path\":" << jsonString(sprite.path)
-               << ",\"x\":" << sprite.x << ",\"y\":" << sprite.y
+               << ",\"x\":" << drawX << ",\"y\":" << drawY
                << ",\"w\":" << sprite.width << ",\"h\":" << sprite.height
                << ",\"autoW\":" << (sprite.widthAuto ? "true" : "false")
                << ",\"autoH\":" << (sprite.heightAuto ? "true" : "false")
@@ -188,10 +192,12 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiButtons.size(); ++index) {
         const UiButton& button = uiButtons[index];
         if (index) result << ',';
+        double drawX = button.x, drawY = button.y;
+        applyUiGroupAnimationOffset(button.name, drawX, drawY);
         result << "{\"name\":" << jsonString(button.name)
                << ",\"label\":" << jsonString(button.label)
                << ",\"index\":" << index
-               << ",\"x\":" << button.x << ",\"y\":" << button.y
+               << ",\"x\":" << drawX << ",\"y\":" << drawY
                << ",\"w\":" << button.width << ",\"h\":" << button.height
                << ",\"color\":" << jsonString(button.color)
                << ",\"opacity\":" << button.opacity
@@ -206,10 +212,12 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiTexts.size(); ++index) {
         const UiText& text = uiTexts[index];
         if (index) result << ',';
+        double drawX = text.x, drawY = text.y;
+        applyUiGroupAnimationOffset(text.name, drawX, drawY);
         result << "{\"name\":" << jsonString(text.name)
                << ",\"value\":" << jsonString(text.value)
                << ",\"color\":" << jsonString(text.color)
-               << ",\"x\":" << text.x << ",\"y\":" << text.y
+               << ",\"x\":" << drawX << ",\"y\":" << drawY
                << ",\"size\":" << text.size
                << ",\"z\":" << text.z
                << ",\"font\":" << jsonString(text.font)
