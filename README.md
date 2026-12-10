@@ -97,24 +97,23 @@ The APK is written to `android-app\app\build\outputs\apk\debug\app-debug.apk`. T
 
 **Package .trgpack** saves the current source and a short readme in an importable archive. It is not a standalone native executable, an APK compiler, or machine-code compilation; open the package in TRG Studio to edit or run it. Android keyboard/controller controls and Windows-only features are not available in this mobile runtime.
 
-### TRG-authored mobile workbench
+### Android editor workspace
 
-The mobile workspace menu and toolbar are TRG UI programs in `android-app/app/src/main/assets`:
-- `Studio.trg` defines the persistent toolbar.
-- `StudioMenu.trg` defines the workspace menu.
-- `2DEditor.trg` and `3DEditor.trg` define the visual editor screens.
+The mobile toolbar and workspace menu are TRG UI programs in `android-app/app/src/main/assets`:
+- `Studio.trg` and `StudioMobile.trg` define the toolbar layouts.
+- `StudioMenu.trg` and `StudioMenuMobile.trg` define the workspace menus.
 
-Android hosts these TRG-authored screens in a drawing surface and handles platform actions such as document pickers and text input. The visual layout, buttons, editor controls, and object-editing behavior are TRG programs; they are not separate native Android editor screens. The toolbar provides direct Run, 2D, and 3D actions, and the workspace menu keeps the existing import, export, package, dictionary, settings, and preview actions.
+The Android editor now focuses on source editing, running programs, importing/exporting files, packaging projects, full-screen previews, the command dictionary, settings, error explanations, and bytecode tools. The dedicated 2D and 3D visual editor screens and their Android launch buttons have been removed. This does not remove the TRG `ui` or `3d` libraries: programs can still create and render 2D UI objects and 3D scene objects in their own previews.
 
-The 2D editor is a canvas editor: tap an object to select it, then drag it directly to reposition it. Its scene canvas is white by default, new objects use purple, and the Background control changes the canvas colour. It can create blocks, circles, UI buttons, and text labels; duplicate and delete items; rename objects with **Name**; resize an item with one **Resize** action; change colour and shape; and add position animations to blocks, buttons, text, and sprites. **Copy Code** copies a ready-to-paste creation command, including the required library line and the object's `name`, to the Android clipboard.
+The Android command dictionary documents the optional button `name` and `label` properties and the new `background` widget. A background is a full-canvas UI layer at z -100 by default:
 
-The 3D library also supports portable scene files: `3d save "scenes/level.trgscene"` writes the current 3D object list, and `3d load "scenes/level.trgscene"` restores it. Scene loading validates the complete file before replacing the current scene, and paths are restricted to the project directory. The versioned `.trgscene` format preserves object names, groups, primitive types, colours, transforms, opacity, and visibility. This is scene persistence for the current box/sphere renderer, not yet a full Unity-style editor or mesh/physics pipeline.
+```trg
+add (ui)
+background name page_bg color #171222
+text "Welcome" x 8 y 82 size 6 color #FFFFFF
+```
 
-The 3D editor creates box and sphere primitives on a white scene by default; its Background control changes the viewport colour. Drag a model to move it, drag empty viewport space to orbit the camera, and use two fingers to orbit and pinch-zoom together. **Reset View** restores the starting camera. It also supports selection, duplication, deletion, naming, resizing, rotation, colour changes, and **Copy Code** for the selected model, including the rotation command when needed. Both editors use the same dark, high-contrast visual theme and a fixed-width monospace typeface.
-
-These screens use the general-purpose UI and 3D libraries documented below. The mobile 3D view now has interactive camera orbit and zoom for the existing box/sphere renderer. It is still a lightweight primitive editor, not a general mesh importer, shader pipeline, or full 3D physics engine.
-
-The Android `studio menu` bridge connects TRG-authored toolbar and workspace-menu buttons to platform actions. Android handles platform operations such as document pickers and editor focus; the bundled TRG programs define the visible toolbar, workspace menu, and editor screens, while C++ interprets user programs and returns their output. The editor includes a black command dictionary with a purple outline and bold white monospace text, syntax colours and typo underlines, new-line indentation, `.trg`/`.txt` tabs, and settings for font size and the colour wheel. Program previews fill the screen and include a floating X control to return to code. The program UI preview fills the screen and keeps an on-screen menu button.
+The background defaults to opaque white, spans the full 100-by-100 UI canvas, and can accept optional `x`, `y`, `w`, `h`, `z`, `opacity`, and `name` properties. See `manual.txt` for the complete language reference and examples.
 
 UI text labels can be declared inside `add (ui)`:
 
