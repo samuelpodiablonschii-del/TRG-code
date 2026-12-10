@@ -860,6 +860,8 @@ bool statsEnabled = false;
 bool unitsEnabled = false;
 bool styleEnabled = false;
 bool artEnabled = false;
+// Shared native art scene used by desktop, Android and standalone interpreter builds.
+trg::art::Scene trgArtScene;
 bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
@@ -10398,6 +10400,24 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
                 continue;
             }
+            trg::art::Art nativeArt;
+            nativeArt.name = item.name;
+            nativeArt.kind = item.shape == "rocket" ? trg::art::Kind::Rocket :
+                item.shape == "circle" ? trg::art::Kind::Circle :
+                item.shape == "star" ? trg::art::Kind::Star : trg::art::Kind::Rectangle;
+            nativeArt.color = item.color;
+            nativeArt.x = item.x;
+            nativeArt.y = item.y;
+            nativeArt.width = item.width;
+            nativeArt.height = item.height;
+            nativeArt.rotation = item.angle;
+            nativeArt.opacity = item.opacity;
+            nativeArt.radius = item.cornerRadius;
+            nativeArt.visible = item.visible;
+            if (!trgArtScene.put(std::move(nativeArt))) {
+                reportError(i + 1, "could not register art object in native scene", item.name);
+                continue;
+            }
             uiBlocks.push_back(item);
             variables[item.name] = item.name;
             types[item.name] = "art";
@@ -10738,6 +10758,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     if (!valid) reportError(i + 1, "invalid value for art property", property);
+                    else if (trg::art::Art* nativeArt = trgArtScene.find(objectName)) {
+                        nativeArt->x = artObject->x;
+                        nativeArt->y = artObject->y;
+                        nativeArt->width = artObject->width;
+                        nativeArt->height = artObject->height;
+                        nativeArt->color = artObject->color;
+                        nativeArt->rotation = artObject->angle;
+                        nativeArt->opacity = artObject->opacity;
+                        nativeArt->radius = artObject->cornerRadius;
+                        nativeArt->visible = artObject->visible;
+                    }
                     continue;
                 }
             }
@@ -13422,6 +13453,7 @@ void executeProgram(const std::vector<std::string>& program) {
     uiJoysticks.clear();
 #endif
     particles.clear();
+    trgArtScene = trg::art::Scene{};
     uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
@@ -13758,6 +13790,10 @@ bool saveSourceFile() {
 }
 
 bool launchDesktopVisualEditor(const std::string& fileName) {
+#ifdef TRG_INTERPRETER_ONLY
+    (void)fileName;
+    return false;
+#else
     if (!codeEditor) return false;
     const char* embeddedSource = nullptr;
     if (fileName == "2DEditor.trg" || fileName == "2D Editor")
@@ -13812,6 +13848,7 @@ bool launchDesktopVisualEditor(const std::string& fileName) {
     if (mainWindow) SetFocus(mainWindow);
     InvalidateRect(mainWindow, nullptr, TRUE);
     return true;
+#endif
 }
 
 bool returnFromDesktopVisualEditor() {
