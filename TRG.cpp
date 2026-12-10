@@ -9448,6 +9448,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (UiBlock& item : uiBlocks) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -9537,6 +9543,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
                     if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
                     style.hasGlow = validStyle;
+                } else if (property == "gradient" && parts.size() == 2) {
+                    style.gradient = getValue(1); validStyle = parseColor(style.gradient, red, green, blue); style.hasGradient = validStyle;
+                } else if (property == "gradient_angle" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.gradientAngle); style.hasGradientAngle = validStyle;
+                } else if (property == "shadow" && parts.size() == 2) {
+                    style.shadow = getValue(1); validStyle = parseColor(style.shadow, red, green, blue); style.hasShadow = validStyle;
+                } else if (property == "shadow_blur" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowBlur) && style.shadowBlur >= 0 && style.shadowBlur <= 100; style.hasShadowBlur = validStyle;
+                } else if (property == "shadow_x" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowX) && std::abs(style.shadowX) <= 100; style.hasShadowX = validStyle;
+                } else if (property == "shadow_y" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowY) && std::abs(style.shadowY) <= 100; style.hasShadowY = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -10184,6 +10202,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (key == "rotation" || key == "rotate") {
                     valid = parseNumber(value, number);
                     if (valid) item.angle = number;
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 100;
+                    if (valid) item.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowX = number;
+                } else if (key == "shadow_y") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowY = number;
                 } else if (key == "radius") {
                     valid = parseNumber(value, number) && number >= 0;
                     if (valid) item.cornerRadius = number;
@@ -10273,6 +10311,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         block.glowIntensity = 0.5;
                     }
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
+                    block.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    if (!parseNumber(value, number)) { reportError(i + 1, "gradient angle must be numeric", value); validBlock = false; break; }
+                    block.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block shadow needs a valid color", value); validBlock = false; break; }
+                    block.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(i + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
+                    block.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowX = number;
+                } else if (key == "shadow_y") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowY = number;
                 } else if (key == "radius") {
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
