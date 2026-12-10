@@ -245,6 +245,12 @@ std::string serializeState() {
                << ",\"color\":" << jsonString(button.color)
                << ",\"opacity\":" << button.opacity
                << ",\"radius\":" << button.cornerRadius
+               << ",\"gradient\":" << jsonString(button.gradientColor)
+               << ",\"gradient_angle\":" << button.gradientAngle
+               << ",\"shadow\":" << jsonString(button.shadowColor)
+               << ",\"shadow_blur\":" << button.shadowBlur
+               << ",\"shadow_x\":" << button.shadowX
+               << ",\"shadow_y\":" << button.shadowY
                << ",\"font\":" << jsonString(button.font)
                << ",\"text_color\":" << jsonString(button.textColor)
                << ",\"text_size\":" << button.textSize
