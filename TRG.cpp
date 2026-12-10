@@ -10905,13 +10905,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 std::pair<double, double> animatedPosition(const UiBlock& block, double elapsed) {
     double x = block.x;
     double y = block.y;
-    for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != block.name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
-        x = animation.startX + animation.dx * progress;
-        y = animation.startY + animation.dy * progress;
-    }
+    (void)elapsed;
+    applyUiAnimationPosition(block.name, x, y);
     return {x, y};
 }
 
@@ -12715,10 +12710,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     drawHeight *= fit;
                 }
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
+                double spriteX = sprite.x, spriteY = sprite.y;
+                applyUiAnimationPosition(sprite.name, spriteX, spriteY);
                 const Gdiplus::RectF destination(
-                    static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
+                    static_cast<Gdiplus::REAL>(spriteX * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
+                        (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -13002,8 +12999,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (sceneClipSave) RestoreDC(dc, sceneClipSave);
         for (const UiButton& button : uiButtons) {
             if (!button.visible || !uiGroupIsVisible(button.group)) continue;
-            const double buttonX = button.x - viewportX;
-            const double buttonY = button.y - viewportY;
+            double buttonX = button.x;
+            double buttonY = button.y;
+            applyUiAnimationPosition(button.name, buttonX, buttonY);
+            buttonX -= viewportX;
+            buttonY -= viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
@@ -13054,9 +13054,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(red, green, blue));
             const std::wstring value = wideFromUtf8(text.value);
-            const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
+            double textX = text.x, textY = text.y;
+            applyUiAnimationPosition(text.name, textX, textY);
+            const LONG x = static_cast<LONG>(textX * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(dc, previousFont);
