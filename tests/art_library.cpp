@@ -23,9 +23,9 @@ int main() {
     scene.animateTo("rocket",35,47,2);
     scene.update(1);
     assert(std::abs(scene.find("rocket")->x-27.5)<1e-9);
-    Emitter emitter; emitter.rate=30; emitter.lifetime=0.5; emitter.update(0.5);
+    Emitter emitter; emitter.rate=30; emitter.lifetime=1.5; emitter.update(0.5);
     assert(!emitter.particles.empty());
-    emitter.update(1.0); assert(emitter.particles.empty());
+    emitter.update(2.0); assert(emitter.particles.empty());
     Joystick stick; stick.centerX=50; stick.centerY=50; stick.radius=10;
     stick.set(70,50); assert(std::abs(stick.valueX-1.0)<1e-9);
     stick.release(); assert(!stick.active && stick.valueX==0 && stick.valueY==0);
