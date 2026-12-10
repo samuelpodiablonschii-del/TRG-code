@@ -66,6 +66,31 @@ int main() {
     result=LayoutEngine::apply(tree,{row,duplicate},geometry);
     assert(!result.ok);
 
+    Widget joystick;
+    joystick.name="move";
+    joystick.label="Movement";
+    joystick.type=WidgetType::Joystick;
+    joystick.width=20;
+    joystick.height=20;
+    assert(tree.upsert(joystick));
+    EventDispatcher events;
+    Event drag;
+    drag.widgetName="move";
+    drag.type=EventType::Drag;
+    drag.value="0.6,-0.4";
+    assert(events.dispatch(tree,drag));
+    const Widget* activeStick=tree.find("move");
+    assert(activeStick && activeStick->joystickActive);
+    assert(std::abs(activeStick->joystickX-0.6)<1e-9);
+    assert(std::abs(activeStick->joystickY+0.4)<1e-9);
+    Event release;
+    release.widgetName="move";
+    release.type=EventType::DragEnd;
+    assert(events.dispatch(tree,release));
+    const Widget* releasedStick=tree.find("move");
+    assert(releasedStick && !releasedStick->joystickActive);
+    assert(releasedStick->joystickX==0 && releasedStick->joystickY==0);
+
     std::cout << "TRG UI layout tests passed\n";
     return 0;
 }
