@@ -961,7 +961,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
         w.focused=valueFor("focused_widget", uiVariables)==item.name;
-        w.role="button"; w.accessibleLabel=item.label;
+        w.role="button"; w.accessibleLabel=item.label.empty() ? item.name : item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     if (!uiLayouts.empty()) {
@@ -1630,7 +1630,7 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
-        L"  button name NAME label LABEL x X y Y w W h H color COLOR ( ... )\r\n"
+        L"  button [name NAME] [label LABEL] [x X y Y w W h H] [color COLOR] ( ... )\r\n"
         L"  button style NAME           Create from a style's label and properties\r\n"
         L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
@@ -9894,21 +9894,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 button.name = referencedStyle;
                 std::replace(button.name.begin(), button.name.end(), '-', '_');
             }
-            if (button.name.empty() && button.label.empty()) {
-                reportError(i + 1, "button needs name NAME and a visible label, or a named style with a label");
+            // Names and visible labels are optional. Generate a deterministic,
+            // unique identifier so every button remains addressable by TRG code.
+            if (button.name.empty()) {
+                std::size_t generatedIndex = 1;
+                do {
+                    button.name = "button_" + std::to_string(generatedIndex++);
+                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                    [&](const UiButton& item) { return item.name == button.name; }));
+            }
+            if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
                 validButton = false;
-            } else {
-                if (button.name.empty()) {
-                    reportError(i + 1, "button needs name NAME or a named style");
-                    validButton = false;
-                } else if (!validName(button.name)) {
-                    reportError(i + 1, "button name must be a valid identifier", button.name);
-                    validButton = false;
-                }
-                if (button.label.empty()) {
-                    reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
-                    validButton = false;
-                }
             }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
