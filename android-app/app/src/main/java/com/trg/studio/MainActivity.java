@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
     private static native String nativeClickButton(int index);
     private static native String nativeSetFocusedWidget(String name);
     private static native void nativeSetMobileInput(String name, String state);
-    private static native void nativeSetPointer(float x, float y, boolean down);
+    private static native void nativeSetPointer(int pointerId, float x, float y, boolean down);
     private static native void nativeSetScreenSize(int width, int height);
     private static native void nativeStop();
     private static native String nativeSetEditorSelection(String name);
@@ -2900,13 +2900,31 @@ public final class MainActivity extends Activity {
                 releaseSwipes();
                 nativeSetMobileInput("mobile_tap", "press");
                 nativeSetMobileInput("mobile_hold", "press");
-                nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
+                nativeSetPointer(event.getPointerId(0),
+                        getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
                 return true;
             }
+            if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                int index = event.getActionIndex();
+                nativeSetPointer(event.getPointerId(index),
+                        getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
+                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), true);
+                return true;
+            }
+            if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
+                int index = event.getActionIndex();
+                nativeSetPointer(event.getPointerId(index),
+                        getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
+                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
+                return true;
+            }
             if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
+                for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
+                    nativeSetPointer(event.getPointerId(pointer),
+                            getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
+                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
+                }
                 if (swipeDetected) return true;
                 float deltaX = event.getX() - touchStartX;
                 float deltaY = event.getY() - touchStartY;
@@ -2921,7 +2939,8 @@ public final class MainActivity extends Activity {
                 return true;
             }
             if (event.getAction() == MotionEvent.ACTION_UP) {
-                nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
+                nativeSetPointer(event.getPointerId(0),
+                        getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
@@ -2972,8 +2991,11 @@ public final class MainActivity extends Activity {
                 return true;
             }
             if (event.getAction() == MotionEvent.ACTION_CANCEL) {
-                nativeSetPointer(getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
+                for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
+                    nativeSetPointer(event.getPointerId(pointer),
+                            getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
+                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
+                }
                 touchSequence++;
                 nativeSetMobileInput("mobile_hold", "released");
                 nativeSetMobileInput("mobile_tap", "released");
