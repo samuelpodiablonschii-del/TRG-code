@@ -9936,7 +9936,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UiBlock block;
             block.group = currentUiGroup;
             if (isBackground) {
-                block.name = "background";
                 block.z = -100;
                 block.x = 0;
                 block.y = 0;
@@ -10001,7 +10000,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
                 do {
-                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                    block.name = std::string(isBackground ? "background_" : "block_") +
+                                 std::to_string(uiAutoNameCounter++);
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
             }
