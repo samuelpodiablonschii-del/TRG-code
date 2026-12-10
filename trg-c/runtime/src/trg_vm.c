@@ -1795,7 +1795,7 @@ case BC_IMPORT:{
  if(strcmp(module_name,"manual")==0)break;
  if(strcmp(module_name,"ui")==0){state->ui_loaded=true;break;}
  if(strcmp(module_name,"math")==0||strcmp(module_name,"string")==0||strcmp(module_name,"text")==0||strcmp(module_name,"data")==0||strcmp(module_name,"collections")==0||strcmp(module_name,"files")==0){if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;break;}
- if(strcmp(module_name,"all")==0){if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;state->ai_registry.loaded=true;state->compression_loaded=true;state->binary_loaded=true;state->ui_loaded=true;break;}
+ if(strcmp(module_name,"all")==0){state->ai_registry.loaded=true;state->compression_loaded=true;state->binary_loaded=true;state->ui_loaded=true;if(io&&io->load_module) (void)io->load_module(io->context,module_name,module_length);break;}
  if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;
  if(module_length>=4&&strcmp(module_name+module_length-4,".trg")==0){
   char *module_path=vm_project_path(module_name);if(!module_path){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"source module path must remain inside the project directory");goto raise_error;}
