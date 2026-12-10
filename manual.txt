@@ -14848,8 +14848,7 @@ Create named artwork as a first-class UI object:
 
 Supported art shapes currently map to the native UI shape renderer:
   square, circle, triangle, pentagon, hexagon, star
-  rocket is accepted as a triangle-shaped placeholder until a dedicated
-  multi-part rocket primitive is added.
+  rocket is a dedicated procedural multi-part shape in the Android preview.
 
 Art values share the existing UI scene graph. They can be placed inside
 named groups, styled with style apply, animated with animate, and used by
@@ -14955,3 +14954,11 @@ IMPLEMENTATION NOTES
 - The C++ art scene API in TRG-Art.h remains available to native integrations.
 - A TRG script-level particle-emitter authoring API, dedicated rocket mesh,
   and complete Windows/Linux gradient/shadow parity are not included yet.
+
+
+BUTTON DECLARATIONS
+-------------------
+Every button must explicitly declare both a unique name and a visible label:
+  button name launch label "Launch" x 20 y 70 w 60 h 12
+
+Missing names or labels are errors. TRG does not silently generate either.
