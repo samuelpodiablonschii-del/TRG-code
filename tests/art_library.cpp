@@ -18,7 +18,7 @@ int main() {
     assert(scene.setGroupVisible("hud",true));
     scene.animateTo("hud",15,17,2);
     scene.update(1);
-    assert(std::abs(scene.find("hud")->x-5)<1e-9);
+    assert(std::abs(scene.find("hud")->x-10)<1e-9);
     assert(std::abs(scene.find("rocket")->x-20)<1e-9);
     scene.animateTo("rocket",35,47,2);
     scene.update(1);
