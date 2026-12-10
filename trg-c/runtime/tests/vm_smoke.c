@@ -10,7 +10,7 @@ static bool load_module(void *ctx,const char *name,size_t n){output *o=(output*)
 static bool execute_command(void *ctx,const char *source,size_t n,const trg_vm_host_api *host){output *o=(output*)ctx;o->length=(size_t)snprintf(o->text,sizeof(o->text),"command:%.*s ",(int)n,source);trg_vm_host_value current={0},width={TRG_VM_HOST_NUMBER,800.0,NULL,0,false};return host&&host->get&&host->set&&host->get(host->context,"window_width",12,&current)&&current.kind==TRG_VM_HOST_NUMBER&&current.number==0.0&&host->set(host->context,"window_width",12,&width);}
 int main(void){
  output o={{0},0};trg_vm_io io={write_out,read_in,&o,NULL,NULL,NULL};trg_diagnostic d;trg_vm_program *p=NULL;
- const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\n";
+ const char serialized_source[]="define multiply num value (\n return value * 7\n)\nnum value = 6\nmultiply value -> result\nsay result\nwait 1ms\n";
  p=compile(serialized_source);assert(p);assert(trg_vm_program_write(p,"trg-c-smoke.trgc",&d));trg_vm_program_destroy(p);p=NULL;assert(trg_vm_program_read("trg-c-smoke.trgc",&p,&d));memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("trg-c-smoke.trgc");
  FILE *file_fixture=fopen("trg-c-file-source.txt","wb");assert(file_fixture);fputs("alpha",file_fixture);fclose(file_fixture);
  const char directory_commands[]="file is_directory \".\" root_dir\nfile list \".\" entries\nlength entries entry_count\nfile mkdir \"trg-c-smoke-dir\"\nfile is_directory \"trg-c-smoke-dir\" made_dir\nfile rmdir \"trg-c-smoke-dir\"\ntest assert root_dir = true\ntest assert made_dir = true\ntest assert entry_count > 0\n";
