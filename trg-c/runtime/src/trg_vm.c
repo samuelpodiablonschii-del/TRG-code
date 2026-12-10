@@ -1224,7 +1224,7 @@ typedef struct vm_ai_model {
     vm_ai_example *examples; size_t example_count,example_capacity;
 } vm_ai_model;
 typedef struct vm_ai_registry { vm_ai_model *models; size_t count,capacity; bool loaded; } vm_ai_registry;
-typedef struct vm_runtime_state { vm_ai_registry ai_registry; vm_pixel_registry pixel_registry; bool ui_loaded,compression_loaded,binary_loaded,regex_loaded; } vm_runtime_state;
+typedef struct vm_runtime_state { vm_ai_registry ai_registry; vm_pixel_registry pixel_registry; trg_vm_database *database; bool ui_loaded,manual_loaded,compression_loaded,binary_loaded,regex_loaded,database_loaded; } vm_runtime_state;
 static void vm_ai_model_destroy(vm_ai_model *m){
     if(!m)return;free(m->name);if(m->weights)for(size_t i=1;i<m->layer_count;i++)free(m->weights[i]);if(m->biases)for(size_t i=1;i<m->layer_count;i++)free(m->biases[i]);for(size_t i=0;i<m->example_count;i++)free(m->examples[i].inputs);free(m->examples);free(m->weights);free(m->biases);free(m->sizes);memset(m,0,sizeof(*m));
 }
@@ -1514,7 +1514,7 @@ case BC_IMPORT:{
  if(strcmp(module_name,"ai")==0){state->ai_registry.loaded=true;break;}
  if(strcmp(module_name,"compression")==0){state->compression_loaded=true;break;}
  if(strcmp(module_name,"binary")==0){state->binary_loaded=true;break;}
- if(strcmp(module_name,"manual")==0)break;
+ if(strcmp(module_name,"manual")==0){state->manual_loaded=true;break;}
  if(strcmp(module_name,"ui")==0){state->ui_loaded=true;break;}
  if(strcmp(module_name,"database")==0){state->database_loaded=true;break;}
  if(strcmp(module_name,"regex")==0){state->regex_loaded=true;break;}
