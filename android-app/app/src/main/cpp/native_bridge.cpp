@@ -507,20 +507,25 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
             }
         } else {
             if (joystick.pointerId < 0) {
-                const double dx = px - joystick.x;
-                const double dy = py - joystick.y;
-                if (dx * dx + dy * dy <= joystick.radius * joystick.radius)
+                const double dx = (px - joystick.x) * std::max(1, trgScreenWidth) / 100.0;
+                const double dy = (py - joystick.y) * std::max(1, trgScreenHeight) / 100.0;
+                const double radiusPixels = joystick.radius *
+                    std::min(std::max(1, trgScreenWidth), std::max(1, trgScreenHeight)) / 100.0;
+                if (dx * dx + dy * dy <= radiusPixels * radiusPixels)
                     joystick.pointerId = pointerId;
             }
             if (joystick.pointerId == pointerId) {
-                double dx = px - joystick.x, dy = py - joystick.y;
+                double dx = (px - joystick.x) * std::max(1, trgScreenWidth) / 100.0;
+                double dy = (py - joystick.y) * std::max(1, trgScreenHeight) / 100.0;
+                const double radiusPixels = joystick.radius *
+                    std::min(std::max(1, trgScreenWidth), std::max(1, trgScreenHeight)) / 100.0;
                 const double length = std::sqrt(dx * dx + dy * dy);
-                if (length > joystick.radius && length > 0) {
-                    dx *= joystick.radius / length;
-                    dy *= joystick.radius / length;
+                if (length > radiusPixels && length > 0) {
+                    dx *= radiusPixels / length;
+                    dy *= radiusPixels / length;
                 }
-                joystick.valueX = joystick.radius > 0 ? dx / joystick.radius : 0;
-                joystick.valueY = joystick.radius > 0 ? dy / joystick.radius : 0;
+                joystick.valueX = radiusPixels > 0 ? dx / radiusPixels : 0;
+                joystick.valueY = radiusPixels > 0 ? dy / radiusPixels : 0;
                 joystick.active = true;
             }
         }
