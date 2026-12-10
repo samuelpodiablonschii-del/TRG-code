@@ -19,7 +19,9 @@ jobs:
       - name: Generate native C
         run: ./trg-aot trg-c/aot/tests/control-flow.trg generated.c
       - name: Compile generated native code
-        run: gcc -std=c11 -O2 -Wall -Wextra -Werror -DTRG_AOT_TEST generated.c -o aot-test
+        run: |
+          printf '\\nint main(void) { return trg_app_main(); }\\n' >> generated.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror generated.c -o aot-test
       - name: Execute native output
         run: |
           ./aot-test > output.txt
