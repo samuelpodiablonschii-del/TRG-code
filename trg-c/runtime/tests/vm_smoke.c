@@ -82,9 +82,9 @@ int main(void){
  const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
  p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
  remove("trg-c-vm-smoke.trgdb");
- FILE *module_fixture=fopen("trg-c-module-test.trg","wb");assert(module_fixture);fputs("num answer = 42\nexport answer\n",module_fixture);fclose(module_fixture);
- const char source_module_variables[]="num private_factor\nnum answer\nnum module_answer\nimport \"trg-c-module-test.trg\" as math\ndict_get math \"answer\" module_answer\nsay module_answer\n";
- p=compile(source_module_variables);assert(p);memset(&o,0,sizeof(o));if(!trg_vm_run(p,&io,&d)){fprintf(stderr,"MODULE VM ERROR line %zu: %s\\n",d.line,d.message);return 1;}assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("trg-c-module-test.trg");
+ FILE *module_fixture=fopen("module.trg","wb");assert(module_fixture);fputs("num answer = 42\nexport answer\n",module_fixture);fclose(module_fixture);
+ const char source_module_variables[]="num private_factor\nnum answer\nnum module_answer\nimport \"module.trg\" as math\ndict_get math \"answer\" module_answer\nsay module_answer\n";
+ p=compile(source_module_variables);assert(p);memset(&o,0,sizeof(o));if(!trg_vm_run(p,&io,&d)){fprintf(stderr,"MODULE VM ERROR line %zu: %s\\n",d.line,d.message);return 1;}assert(strcmp(o.text,"42")==0);trg_vm_program_destroy(p);remove("module.trg");
  const char async_http[]="add (network)\nword request = \"\"\nword response = \"\"\nword status = pending\nhttp_get_async not-a-valid-url request\nloop status = pending (\n http_result request response status\n if status = pending (\n  wait 5ms\n )\n)\nif status = error (\n say \"TRG_ASYNC_HTTP_PASSED\"\n)\nelse (\n say \"ERROR asynchronous HTTP did not reach a completed error state\"\n)\nhttp_forget request\n";
  p=compile(async_http);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"TRG_ASYNC_HTTP_PASSED")==0);trg_vm_program_destroy(p);
  const char wait_command[]="wait 1ms\nsay waited\n";
