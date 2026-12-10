@@ -13,6 +13,9 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #endif
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 static void cli_output(void *context, const char *text, size_t length) {
     (void)context;
@@ -81,6 +84,7 @@ static void usage(const char *program) {
     fprintf(stderr, "TRG C runtime (experimental core)\n");
     fprintf(stderr, "Usage: %s run <program.trg|program.trgc>\n", program);
     fprintf(stderr, "       %s compile <program.trg> -o <program.trgc>\n", program);
+    fprintf(stderr, "       %s build <program.trg> -o <program.exe>\n", program);
     fprintf(stderr, "       %s <program.trg>\n", program);
     fprintf(stderr, "       %s --version\n", program);
 }
@@ -115,23 +119,32 @@ static bool cli_build_executable(const char *self,const char *source_path,const 
     if(!ok){remove(output_path);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
     return true;
 }
-static bool cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic *diagnostic){
-    FILE *file=fopen(self,"rb");if(!file)return false;if(fseek(file,0,SEEK_END)!=0){fclose(file);return false;}long end=ftell(file);if(end<16||fseek(file,end-16,SEEK_SET)!=0){fclose(file);return false;}
-    unsigned char magic[8];uint64_t length=0;bool embedded=fread(magic,1,8,file)==8&&memcmp(magic,"TRGEXE01",8)==0&&cli_read_u64(file,&length)&&length<=64u*1024u*1024u&&length<=(uint64_t)end-16u;
-    if(!embedded){fclose(file);return false;}
-    uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);return false;}
-    char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return true;}
-    bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return true;}source[length]=0;
-    trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return true;
-    cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);if(!ok)(void)0;return true;
+static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic *diagnostic){
+    FILE *file=fopen(self,"rb");if(!file)return -1;if(fseek(file,0,SEEK_END)!=0){fclose(file);return -1;}long end=ftell(file);if(end<16||fseek(file,end-16,SEEK_SET)!=0){fclose(file);return -1;}
+    unsigned char magic[8];uint64_t length=0;if(fread(magic,1,8,file)!=8||memcmp(magic,"TRGEXE01",8)!=0){fclose(file);return -1;}
+    if(!cli_read_u64(file,&length)||length>64u*1024u*1024u||length>(uint64_t)end-16u){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG executable footer");return report(diagnostic);}
+    uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG source offset");return report(diagnostic);}
+    char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return report(diagnostic);}
+    bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return report(diagnostic);}source[length]=0;
+    trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
+    cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);return ok?0:report(diagnostic);
 }
 int main(int argc, char **argv) {
+    trg_diagnostic diagnostic;
+    trg_vm_program *program = NULL;
+    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL, NULL};
+    char self_path[PATH_MAX];
+    bool have_self=cli_executable_path(argc>0?argv[0]:NULL,self_path,sizeof(self_path));
+    if(argc==1&&have_self){int embedded=cli_run_embedded(self_path,&io,&diagnostic);if(embedded>=0)return embedded;}
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("TRG-C 0.3.0 (C11 compiler, bytecode VM and CPU AI)");
         return 0;
     }
-    trg_diagnostic diagnostic;
-    trg_vm_program *program = NULL;
+    if (argc == 5 && strcmp(argv[1], "build") == 0 && strcmp(argv[3], "-o") == 0) {
+        if(!have_self){trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[0],1,1,"cannot locate the current TRG-C executable");return report(&diagnostic);}
+        if(!cli_build_executable(self_path,argv[2],argv[4],&diagnostic))return report(&diagnostic);
+        printf("Built standalone TRG executable %s\n",argv[4]);return 0;
+    }
     if (argc == 5 && strcmp(argv[1], "compile") == 0 && strcmp(argv[3], "-o") == 0) {
         trg_string source;
         if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
@@ -161,7 +174,7 @@ int main(int argc, char **argv) {
         if (!compiled) return report(&diagnostic);
     }
     cli_set_project_directory(path);
-    trg_vm_io io = {cli_output, cli_input, NULL, NULL, NULL, NULL};
+    cli_set_project_directory(path);
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
     return ok ? 0 : report(&diagnostic);
