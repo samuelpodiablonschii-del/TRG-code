@@ -54,4 +54,12 @@ if [[ "$bytecode_output" != "23" ]]; then
 fi
 rm -f build/trg-c-runtime/cli-smoke.trgc
 
+./build/trg-c-runtime/trg-c build trg-c/runtime/tests/cli/smoke.trg -o build/trg-c-runtime/standalone
+standalone_output="$(./build/trg-c-runtime/standalone)"
+if [[ "$standalone_output" != "23" ]]; then
+    echo "Standalone executable smoke test failed: expected '23', received '$standalone_output'" >&2
+    exit 1
+fi
+rm -f build/trg-c-runtime/standalone
+
 echo "TRG C runtime, frontend, bytecode VM and CLI tests passed."
