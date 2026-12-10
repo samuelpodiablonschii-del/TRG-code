@@ -8,7 +8,10 @@ group lebleb (
 )
 
 art rocket = create star x 10vw y 20vh w 8vw h 8vh color #33AAFFFF
+rocket.rotation = 15
+rocket.opacity = 0.9
 animate lebleb x 10 y 5
 animate rocket x 40 y 10 fps 60 time 2s
+particle rocket_trail 15 25 #55CCFFFF 0.4 1.5 2
 
 say "TRG_ART_GROUPS_PASSED"
