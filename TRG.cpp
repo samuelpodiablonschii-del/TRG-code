@@ -10256,10 +10256,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 item.shape = lower(valueFor(tokens[2], variables));
                 propertyStart = 3;
             }
-            if (item.shape == "rocket") item.shape = "triangle";
             if (item.shape == "rect") item.shape = "square";
             const std::unordered_set<std::string> shapes = {
-                "square", "circle", "triangle", "pentagon", "hexagon", "star"
+                "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"
             };
             bool valid = shapes.count(item.shape) != 0;
             bool hasX = false, hasY = false, hasWidth = false, hasHeight = false;
