@@ -10542,6 +10542,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::string name = trim(line.substr(0, eqPos));
             std::string rawValue = trim(line.substr(eqPos + 1));
 
+            const std::size_t artDot = name.find('.');
+            if (artDot != std::string::npos) {
+                const std::string artVariable = name.substr(0, artDot);
+                const std::string property = lower(name.substr(artDot + 1));
+                if (types.count(artVariable) && types[artVariable] == "art" && variables.count(artVariable)) {
+                    const std::string objectName = valueFor(artVariable, variables);
+                    auto artObject = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                        [&](const UiBlock& item) { return item.name == objectName; });
+                    if (artObject == uiBlocks.end()) {
+                        reportError(i + 1, "art object no longer exists", objectName);
+                        continue;
+                    }
+                    const std::string value = valueFor(rawValue, variables);
+                    double number = 0;
+                    bool valid = true;
+                    if (property == "x" || property == "y" || property == "width" ||
+                        property == "height" || property == "w" || property == "h") {
+                        const int axis = (property == "x" || property == "width" || property == "w") ? 0 : 1;
+                        valid = parseUiMeasurement(value, axis, number);
+                        if (valid && property == "x") artObject->x = number;
+                        else if (valid && property == "y") artObject->y = number;
+                        else if (valid && (property == "width" || property == "w")) { valid = number > 0; if (valid) artObject->width = number; }
+                        else if (valid && (property == "height" || property == "h")) { valid = number > 0; if (valid) artObject->height = number; }
+                    } else if (property == "color" || property == "background") {
+                        unsigned red = 0, green = 0, blue = 0;
+                        valid = parseColor(value, red, green, blue);
+                        if (valid) artObject->color = value;
+                    } else if (property == "rotation" || property == "angle") {
+                        valid = parseNumber(value, number);
+                        if (valid) artObject->angle = number;
+                    } else if (property == "opacity") {
+                        valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                        if (valid) artObject->opacity = number;
+                    } else if (property == "radius") {
+                        valid = parseNumber(value, number) && number >= 0;
+                        if (valid) artObject->cornerRadius = number;
+                    } else if (property == "visible") {
+                        const std::string flag = lower(value);
+                        valid = flag == "true" || flag == "false";
+                        if (valid) artObject->visible = flag == "true";
+                    } else {
+                        reportError(i + 1, "unknown art property", property);
+                        continue;
+                    }
+                    if (!valid) reportError(i + 1, "invalid value for art property", property);
+                    continue;
+                }
+            }
+
             if (validVariablePath(name) && variables.count(name)) {
                 const std::string type = types.count(name) ? types[name] : "word";
                 const std::string value = valueFor(rawValue, variables);
