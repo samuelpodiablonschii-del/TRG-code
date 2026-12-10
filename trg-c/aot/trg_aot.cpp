@@ -61,7 +61,7 @@ struct Aot {
                 else if(c==quote) quoted=false;
                 continue;
             }
-            if(c=='"'||c=='\\''){ quoted=true; quote=c; r+=c; i++; continue; }
+            if(c=='"'||c=='\''){ quoted=true; quote=c; r+=c; i++; continue; }
             if(std::isalpha((unsigned char)c)||c=='_') {
                 size_t j=i+1; while(j<s.size()&&(std::isalnum((unsigned char)s[j])||s[j]=='_'))j++;
                 std::string w=s.substr(i,j-i);
@@ -112,7 +112,7 @@ struct Aot {
         if(starts(s,"word ")) return fail(ln.number,"word variables are not yet supported by native AOT; use numeric values or a say string literal");
         if(starts(s,"say ")) {
             std::string v=trim(s.substr(4));
-            if(v.size()>=2&&(v[0]=='"'||v[0]=='\\'')&&v.back()==v[0]) {
+            if(v.size()>=2&&(v[0]=='"'||v[0]=='\'')&&v.back()==v[0]) {
                 std::string raw=v.substr(1,v.size()-2),escaped;
                 for(char c:raw){ if(c=='\\'||c=='"')escaped+='\\'; if(c=='\n')escaped+="\\n"; else escaped+=c; }
                 emit("trg_say_word(\""+escaped+"\");");
