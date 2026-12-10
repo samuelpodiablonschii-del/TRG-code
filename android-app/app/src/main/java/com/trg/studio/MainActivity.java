@@ -277,6 +277,7 @@ public final class MainActivity extends Activity {
             return;
         }
         buildInterface();
+        saveWorkspace();
         executor.execute(() -> {
             String result = nativeRun(studioSource);
             runOnUiThread(() -> applyState(result));
