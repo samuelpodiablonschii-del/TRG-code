@@ -158,9 +158,9 @@ struct Aot {
         std::ifstream f(input); if(!f)return fail(1,"cannot open input file");
         std::string line; int n=0;
         while(std::getline(f,line)){ ++n; lines.push_back({line,n}); }
-        out<<"#include <stdio.h>\n#include <math.h>\n";
-        out<<"static void trg_say_num(double v){ printf(\"%.15g\\n\",v); }\n";
-        out<<"static void trg_say_word(const char *v){ puts(v); }\n";
+        out<<"#include <stdio.h>\n#include <math.h>\n#ifdef __ANDROID__\n#include <android/log.h>\n#endif\n";
+        out<<"static void trg_say_num(double v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%.15g\", v);\n#else\n printf(\"%.15g\\n\",v);\n#endif\n}\n";
+        out<<"static void trg_say_word(const char *v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%s\", v);\n#else\n puts(v);\n#endif\n}\n";
         out<<"__attribute__((visibility(\"default\"))) int trg_app_main(void) {\n";
         while(at<lines.size()) {
             std::string s=trim(lines[at].text);
