@@ -2301,7 +2301,13 @@ bool parseUiMeasurement(const std::string& source, int axis, double& value) {
     }
     if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
         raw.pop_back();
-        return parseNumber(raw, value) && std::isfinite(value);
+        if (!parseNumber(raw, value) || !std::isfinite(value)) return false;
+        // Text uses the viewport's shorter axis for pixel sizing, but s is
+        // explicitly a fraction of screen height (10s on a 10 cm-tall screen
+        // therefore represents 1 cm).
+        if (axis == 2) value *= static_cast<double>(std::max(1, trgScreenHeight)) /
+            static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        return std::isfinite(value);
     }
     return parseNumber(raw, value) && std::isfinite(value);
 }
