@@ -172,9 +172,9 @@ Implemented in source, validation pending:
 Not yet implemented in the C VM:
 - Nested lexical closures and anonymous function values; source-file modules currently share predeclared global values, but do not yet export functions or provide isolated namespaces.
 - Multi-column dataframe aggregation, SQL integration and the wider standard library.
-- Bundled platform libraries. Built-in `math`, `string`/`text`, `data`, `collections`, `files`, `ai`, `binary`, and `compression` imports are handled in the C VM, as are sandboxed `.trg` source-module imports; remaining `add (...)` libraries and generic UI/platform commands are dispatched through explicit host callbacks in `trg_vm_io`.
+- Bundled platform libraries. Built-in `math`, `string`/`text`, `data`, `collections`, `files`, `database`, `regex`, `ui`/`manual` pixel-buffer support, `ai`, `binary`, and `compression` imports are handled in the C VM, as are sandboxed `.trg` source-module imports; remaining `add (...)` libraries and generic UI/platform commands are dispatched through explicit host callbacks in `trg_vm_io`.
 - Network, process, Git, Windows, Android and other platform libraries; richer file metadata and platform-specific file permissions.
-- UI, graphics, Studio/editor integration, Android JNI integration and native executable generation.
+- Full UI widget/scene rendering, graphics windows, Studio/editor integration, Android JNI integration and native executable generation. The pixel-buffer API is implemented, but requires a host `present_pixel_buffer` callback to display frames.
 - Cross-runtime `.trgb` compatibility with the existing C++ `TRGBYTE1` format.
 - Differential testing against the C++ interpreter and TRGVM regression corpus.
 
