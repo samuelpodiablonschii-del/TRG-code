@@ -277,7 +277,8 @@ public:
             return false;
 
         const bool changesValue = event.type == EventType::Change || event.type == EventType::Select ||
-            (event.type == EventType::Drag && (widget->type == WidgetType::Joystick ||
+            ((event.type == EventType::Drag || event.type == EventType::DragStart) &&
+             (widget->type == WidgetType::Joystick ||
              widget->type == WidgetType::Gamepad || widget->type == WidgetType::VirtualDPad ||
              widget->type == WidgetType::TouchPad));
         if (changesValue && !validValue(*widget, event.value)) return false;
@@ -303,7 +304,8 @@ public:
                 parseNumber(newValue.substr(separator + 1), axisY);
                 widget->joystickX = axisX;
                 widget->joystickY = axisY;
-                widget->joystickActive = acceptedType == EventType::Drag;
+                widget->joystickActive = acceptedType == EventType::Drag ||
+                    acceptedType == EventType::DragStart;
             }
         }
         if (acceptedType == EventType::DragEnd &&
