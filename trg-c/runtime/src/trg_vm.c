@@ -258,7 +258,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         const trg_token *alias_token=NULL;if(isword(c,"as")){c->at++;alias_token=cur(c);if(!alias_token||alias_token->kind!=TRG_TOKEN_IDENTIFIER){free(decoded);free(resolved);return fail(c,"import alias must be an identifier");}c->at++;}
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
         if(!resolved||module_id<0){free(decoded);free(resolved);return fail(c,"unable to resolve imported module path");}
-        FILE *module_file=fopen(resolved,"rb");if(!module_file){free(decoded);free(resolved);return fail(c,"unable to open imported module during compilation");}
+        FILE *module_file=fopen(resolved,"rb");if(!module_file){char import_error[256];snprintf(import_error,sizeof(import_error),"unable to open imported module: %.170s (errno %d)",resolved,errno);free(decoded);free(resolved);return fail(c,import_error);}
         if(fseek(module_file,0,SEEK_END)!=0){fclose(module_file);free(decoded);free(resolved);return fail(c,"unable to inspect imported module");}
         long module_size=ftell(module_file);if(module_size<0||module_size>64L*1024L*1024L||fseek(module_file,0,SEEK_SET)!=0){fclose(module_file);free(decoded);free(resolved);return fail(c,"imported module exceeds the 64 MiB limit");}
         char *module_source=(char*)malloc((size_t)module_size+1);if(!module_source){fclose(module_file);free(decoded);free(resolved);return fail(c,"out of memory loading imported module");}
