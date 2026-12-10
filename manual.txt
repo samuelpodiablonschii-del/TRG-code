@@ -1084,7 +1084,23 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // align/text-align, radius, and opacity. Explicit button properties override
 // values supplied by the style.
 //
-// STANDALONE INTERPRETER
+// BACKGROUND WIDGET
+// Enable UI support, then create a full-canvas background layer:
+//   add (ui)
+//   background color #101820
+// The background starts at x 0, y 0, spans 100 by 100 percent, and uses
+// z -100 so ordinary UI elements render above it. Its default colour is
+// opaque white (#FFFFFFFF). The name is generated as background_1,
+// background_2, etc.; set name NAME to choose an explicit name.
+// Optional x, y, w, h, z, and opacity properties allow a partial or layered
+// background. The normal block colour and geometry validation also applies.
+//
+// Example:
+//   add (ui)
+//   background name page_bg color #171222
+//   text "Welcome" x 8 y 82 size 6 color #FFFFFF
+//
+// // STANDALONE INTERPRETER
 // Windows: run build-interpreter.bat to create TRG-interpreter.exe.
 // Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
 // trg-interpreter. The target runs .trg programs without opening TRG Studio,
@@ -11024,10 +11040,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
-        if (cmd == "block") {
-            if (!uiMode) { reportError(i + 1, "block needs add (ui)"); continue; }
+        if (cmd == "block" || cmd == "background") {
+            if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
+            const bool isBackground = cmd == "background";
             UiBlock block;
             block.group = currentUiGroup;
+            if (isBackground) {
+                block.z = -100;
+                block.x = 0;
+                block.y = 0;
+                block.width = 100;
+                block.height = 100;
+                block.color = "#FFFFFFFF";
+            }
             bool validBlock = true;
             for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
@@ -11085,7 +11110,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
                 do {
-                    block.name = "block_" + std::to_string(uiAutoNameCounter++);
+                    block.name = std::string(isBackground ? "background_" : "block_") +
+                                 std::to_string(uiAutoNameCounter++);
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
             }
