@@ -43,6 +43,12 @@ set "BYTECODE_OUTPUT="
 for /f "delims=" %%A in ('build\trg-c-runtime\trg-c.exe run build\trg-c-runtime\cli-smoke.trgc') do set "BYTECODE_OUTPUT=%%A"
 if not "%BYTECODE_OUTPUT%"=="23" ( echo TRG-C bytecode execution test failed: "%BYTECODE_OUTPUT%" & popd & exit /b 1 )
 del /q build\trg-c-runtime\cli-smoke.trgc 2>nul
+build\trg-c-runtime\trg-c.exe build trg-c\runtime\tests\cli\smoke.trg -o build\trg-c-runtime\standalone.exe
+if errorlevel 1 ( echo Standalone executable build failed. & popd & exit /b 1 )
+set "STANDALONE_OUTPUT="
+for /f "delims=" %%A in ('build\trg-c-runtime\standalone.exe') do set "STANDALONE_OUTPUT=%%A"
+if not "%STANDALONE_OUTPUT%"=="23" ( echo Standalone executable smoke test failed: "%STANDALONE_OUTPUT%" & popd & exit /b 1 )
+del /q build\trg-c-runtime\standalone.exe 2>nul
 
 echo TRG C runtime, frontend, bytecode VM and CLI tests passed.
 popd
