@@ -59,6 +59,7 @@ struct trg_vm_program {
     vm_const *strings; size_t string_count, string_capacity;
     vm_function *functions; size_t function_count, function_capacity;
     vm_alias *aliases; size_t alias_count, alias_capacity;
+    char **exports; size_t export_count, export_capacity;
 };
 typedef struct compiler {
     const char *source; size_t source_length; const char *source_name;
@@ -151,6 +152,8 @@ static int declare_var(compiler *c,const char *name,size_t n,int type){
     return id;
 }
 static int add_string(compiler *c,const char *s,size_t n){trg_vm_program *p=c->out;if(p->string_count>=VM_MAX_CONSTS||!grow((void**)&p->strings,&p->string_capacity,p->string_count,sizeof(*p->strings)))return -1;char *copy=slice(s,n);if(!copy)return -1;p->strings[p->string_count]=(vm_const){copy,n};return (int)p->string_count++;}
+static bool add_export(compiler *c,const char *name,size_t length){trg_vm_program *p=c->out;for(size_t i=0;i<p->export_count;i++)if(strlen(p->exports[i])==length&&!memcmp(p->exports[i],name,length))return true;if(!grow((void**)&p->exports,&p->export_capacity,p->export_count,sizeof(*p->exports)))return fail(c,"out of memory storing module exports");char *copy=slice(name,length);if(!copy)return fail(c,"out of memory storing module export");p->exports[p->export_count++]=copy;return true;}
+static _Thread_local unsigned module_compile_depth=0;
 static bool expect(compiler *c,trg_token_kind k,const char *message){if(match(c,k))return true;return fail(c,message);}
 static int precedence(trg_token_kind k){switch(k){case TRG_TOKEN_OR:return 1;case TRG_TOKEN_AND:return 2;case TRG_TOKEN_EQUAL_EQUAL:case TRG_TOKEN_BANG_EQUAL:case TRG_TOKEN_EQUAL:return 3;case TRG_TOKEN_LESS:case TRG_TOKEN_LESS_EQUAL:case TRG_TOKEN_GREATER:case TRG_TOKEN_GREATER_EQUAL:return 4;case TRG_TOKEN_PLUS:case TRG_TOKEN_MINUS:return 5;case TRG_TOKEN_STAR:case TRG_TOKEN_SLASH:case TRG_TOKEN_PERCENT:return 6;case TRG_TOKEN_CARET:return 7;default:return 0;}}
 static trg_token_kind expression_operator(compiler *c){const trg_token *t=cur(c);if(t&&t->kind==TRG_TOKEN_IDENTIFIER){if(trg_token_text_equals(c->source,t,"and"))return TRG_TOKEN_AND;if(trg_token_text_equals(c->source,t,"or"))return TRG_TOKEN_OR;}return t?t->kind:TRG_TOKEN_EOF;}
@@ -244,16 +247,39 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
     }
     if(isword(c,"export")){
-        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"export requires a variable or function name");c->at++;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"export requires a variable or function name");if(!add_export(c,c->source+name->offset,name->length))return false;c->at++;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
     }
     if(isword(c,"import")){
+        if(c->current_function>=0)return fail(c,"source modules can only be imported at top level");
         c->at++;const trg_token *module=cur(c);if(!module||module->kind!=TRG_TOKEN_STRING||module->length<2)return fail(c,"import requires a quoted .trg module path");
         char *decoded=(char*)malloc(module->length);if(!decoded)return fail(c,"out of memory parsing import path");size_t n=0;
         for(size_t i=1;i+1<module->length;i++){char ch=c->source[module->offset+i];if(ch=='\\'&&i+2<module->length){char e=c->source[module->offset+(++i)];switch(e){case 'n':ch='\\n';break;case 't':ch='\\t';break;case 'r':ch='\\r';break;default:ch=e;break;}}decoded[n++]=ch;}
-        int module_id=add_string(c,decoded,n);free(decoded);c->at++;
-        if(isword(c,"as")){c->at++;const trg_token *alias=cur(c);if(!alias||alias->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"import alias must be an identifier");c->at++;}
+        char *resolved=trg_vm_resolve_project_path(decoded);int module_id=add_string(c,decoded,n);c->at++;
+        const trg_token *alias_token=NULL;if(isword(c,"as")){c->at++;alias_token=cur(c);if(!alias_token||alias_token->kind!=TRG_TOKEN_IDENTIFIER){free(decoded);free(resolved);return fail(c,"import alias must be an identifier");}c->at++;}
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
-        return module_id>=0&&emit(c,BC_IMPORT,module_id,0,NULL);
+        if(!resolved||module_id<0){free(decoded);free(resolved);return fail(c,"unable to resolve imported module path");}
+        FILE *module_file=fopen(resolved,"rb");if(!module_file){free(decoded);free(resolved);return fail(c,"unable to open imported module during compilation");}
+        if(fseek(module_file,0,SEEK_END)!=0){fclose(module_file);free(decoded);free(resolved);return fail(c,"unable to inspect imported module");}
+        long module_size=ftell(module_file);if(module_size<0||module_size>64L*1024L*1024L||fseek(module_file,0,SEEK_SET)!=0){fclose(module_file);free(decoded);free(resolved);return fail(c,"imported module exceeds the 64 MiB limit");}
+        char *module_source=(char*)malloc((size_t)module_size+1);if(!module_source){fclose(module_file);free(decoded);free(resolved);return fail(c,"out of memory loading imported module");}
+        bool read_ok=!module_size||fread(module_source,1,(size_t)module_size,module_file)==(size_t)module_size;fclose(module_file);module_source[module_size]=0;
+        if(!read_ok||module_compile_depth>=16){free(module_source);free(decoded);free(resolved);return fail(c,"failed reading imported module or import nesting limit reached");}
+        trg_vm_program *module_program=NULL;module_compile_depth++;bool module_compiled=trg_vm_compile(module_source,(size_t)module_size,resolved,&module_program,c->diag);module_compile_depth--;free(module_source);
+        if(!module_compiled){free(decoded);free(resolved);return false;}
+        for(size_t i=0;i<module_program->var_count;i++)if(module_program->vars[i].owner_function<0&&strncmp(module_program->vars[i].name,"__trg_",6)!=0){
+            int existing=find_var(c,module_program->vars[i].name,strlen(module_program->vars[i].name));
+            if(existing<0){if(declare_var(c,module_program->vars[i].name,strlen(module_program->vars[i].name),module_program->vars[i].declared_type)<0){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return fail(c,"unable to import module global");}}
+            else if(c->out->vars[existing].declared_type!=module_program->vars[i].declared_type&&c->out->vars[existing].declared_type!=DECL_DYNAMIC){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return fail(c,"imported module global has an incompatible declaration");}
+        }
+        int namespace_id=-1;if(alias_token){namespace_id=declare_var(c,c->source+alias_token->offset,alias_token->length,DECL_DICT);if(namespace_id<0){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return fail(c,"duplicate module namespace alias");}}
+        if(!emit(c,BC_IMPORT,module_id,0,NULL)){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return false;}
+        if(namespace_id>=0){
+            if(!emit(c,BC_MAKE_DICT,0,0,NULL)||!emit(c,BC_STORE,namespace_id,0,NULL)){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return false;}
+            for(size_t e=0;e<module_program->export_count;e++){const char *export_name=module_program->exports[e];int global=-1;for(size_t v=0;v<module_program->var_count;v++)if(module_program->vars[v].owner_function<0&&strcmp(module_program->vars[v].name,export_name)==0){global=find_var(c,export_name,strlen(export_name));break;}if(global<0)continue;
+                int key=add_string(c,export_name,strlen(export_name));if(key<0||!emit(c,BC_LOAD,namespace_id,0,NULL)||!emit(c,BC_PUSH_STR,key,0,NULL)||!emit(c,BC_LOAD,global,0,NULL)||!emit(c,BC_DICT_SET,0,0,NULL)){trg_vm_program_destroy(module_program);free(decoded);free(resolved);return fail(c,"unable to compile exported module value");}
+            }
+        }
+        trg_vm_program_destroy(module_program);free(decoded);free(resolved);return true;
     }
     if(isword(c,"add")||isword(c,"use")){c->at++;size_t begin=0,end=0;const trg_token *first=NULL,*last=NULL;if(match(c,TRG_TOKEN_LEFT_PAREN)){first=cur(c);if(!first||first->kind==TRG_TOKEN_RIGHT_PAREN)return fail(c,"module import requires a name");last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add module"))return false;begin=first->offset;end=last->offset+last->length;}else{first=cur(c);if(!first||first->kind==TRG_TOKEN_NEWLINE||first->kind==TRG_TOKEN_EOF)return fail(c,"module import requires a name");last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}begin=first->offset;end=last->offset+last->length;}int module=-1;if(first==last&&first->kind==TRG_TOKEN_STRING){if(first->length<2)return fail(c,"invalid quoted module name");char *decoded=(char*)malloc(first->length);if(!decoded)return fail(c,"out of memory");size_t n=0;for(size_t i=1;i+1<first->length;i++){char ch=c->source[first->offset+i];if(ch=='\\'&&i+2<first->length){char e=c->source[first->offset+(++i)];switch(e){case 'n':ch='\n';break;case 't':ch='\t';break;case 'r':ch='\r';break;default:ch=e;break;}}decoded[n++]=ch;}module=add_string(c,decoded,n);free(decoded);}else module=add_string(c,c->source+begin,end-begin);if(module<0||!emit(c,BC_IMPORT,module,0,NULL))return fail(c,"unable to compile module import");while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"register")){
@@ -954,7 +980,7 @@ bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg
         if(!exists){if(!grow((void**)&p->functions,&p->function_capacity,p->function_count,sizeof(*p->functions))){free(tokens);trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,name->line,name->column,"unable to predeclare function");return false;}vm_function *f=&p->functions[p->function_count++];memset(f,0,sizeof(*f));f->name=slice(source+name->offset,name->length);if(!f->name){free(tokens);trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,name->line,name->column,"unable to store forward function name");return false;}}
     }
     while(cur(&c)&&cur(&c)->kind!=TRG_TOKEN_EOF){size_t before=c.at;if(!statement(&c)){for(size_t si=0;si<c.struct_count;si++){free(c.structs[si].name);for(size_t fi=0;fi<c.structs[si].field_count;fi++)free(c.structs[si].fields[fi].name);free(c.structs[si].fields);}free(c.structs);free(tokens);trg_vm_program_destroy(p);return false;}if(c.at==before){for(size_t si=0;si<c.struct_count;si++){free(c.structs[si].name);for(size_t fi=0;fi<c.structs[si].field_count;fi++)free(c.structs[si].fields[fi].name);free(c.structs[si].fields);}free(c.structs);free(tokens);trg_vm_program_destroy(p);return false;}skip_nl(&c);}if(!emit(&c,BC_HALT,0,0,NULL)){for(size_t si=0;si<c.struct_count;si++){free(c.structs[si].name);for(size_t fi=0;fi<c.structs[si].field_count;fi++)free(c.structs[si].fields[fi].name);free(c.structs[si].fields);}free(c.structs);free(tokens);trg_vm_program_destroy(p);return false;}for(size_t si=0;si<c.struct_count;si++){free(c.structs[si].name);for(size_t fi=0;fi<c.structs[si].field_count;fi++)free(c.structs[si].fields[fi].name);free(c.structs[si].fields);}free(c.structs);free(tokens);*out=p;return true;}
-void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;if(p->vars)for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);if(p->strings)for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);if(p->functions)for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}if(p->aliases)for(size_t i=0;i<p->alias_count;i++)free(p->aliases[i].name);free(p->aliases);free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
+void trg_vm_program_destroy(trg_vm_program *p){if(!p)return;if(p->vars)for(size_t i=0;i<p->var_count;i++)free(p->vars[i].name);if(p->strings)for(size_t i=0;i<p->string_count;i++)free(p->strings[i].text);if(p->functions)for(size_t i=0;i<p->function_count;i++){free(p->functions[i].name);free(p->functions[i].parameters);free(p->functions[i].locals);}if(p->aliases)for(size_t i=0;i<p->alias_count;i++)free(p->aliases[i].name);free(p->aliases);for(size_t i=0;i<p->export_count;i++)free(p->exports[i]);free(p->exports);free(p->functions);free(p->vars);free(p->strings);free(p->code);free(p);}
 size_t trg_vm_instruction_count(const trg_vm_program *p){return p?p->code_count:0;}
 
 static bool vm_write_u32(FILE *file,uint32_t value){unsigned char b[4]={(unsigned char)value,(unsigned char)(value>>8),(unsigned char)(value>>16),(unsigned char)(value>>24)};return fwrite(b,1,4,file)==4;}
