@@ -6,16 +6,12 @@ import android.app.Dialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.AppOpsManager;
-import android.app.usage.UsageEvents;
-import android.app.usage.UsageStatsManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 import android.os.BatteryManager;
 import android.os.Build;
-import android.os.Process;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.database.Cursor;
@@ -1517,14 +1513,6 @@ public final class MainActivity extends Activity {
 
     private static String decodeAndroidArgument(String value) {
         return Uri.decode(value == null ? "" : value);
-    }
-
-    private boolean hasUsageAccess() {
-        try {
-            AppOpsManager appOps = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
-            return appOps != null && appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
-                    Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
-        } catch (Exception ignored) { return false; }
     }
 
     public String queryTrgAndroid(String query) {
