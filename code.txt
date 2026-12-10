@@ -662,6 +662,7 @@ struct UiText {
     double y = 0;
     double size = 5;
     double opacity = 1.0;
+    int z = 300000;
     bool bold = true;
     bool visible = true;
 };
@@ -950,7 +951,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
         w.foreground=item.color; w.font=item.font; w.align=item.align;
         w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
-        w.opacity=item.opacity; w.bold=item.bold; w.zIndex=300000;
+        w.opacity=item.opacity; w.bold=item.bold; w.zIndex=std::clamp(item.z,-50000,50000);
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiButton& item : uiButtons) {
@@ -9459,14 +9460,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "text") {
-            if (!uiMode || tokens.size() < 10) {
-                reportError(i + 1, "use text NAME VALUE x X y Y size SIZE color COLOR [parent PANEL] [font sans|serif|mono] [align left|center|right]");
+            if (!uiMode || tokens.size() < 2) {
+                reportError(i + 1, "use text [NAME] VALUE [x X] [y Y] [size SIZE] [z LAYER] [color COLOR] [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
             text.group = currentUiGroup;
             std::size_t firstProperty = 2;
-            const bool named = tokens.size() > 10 && validName(tokens[1]) && lower(tokens[2]) != "x";
+            const bool named = tokens.size() >= 3 && validName(tokens[1]) &&
+                lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
+                lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
+                lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
+                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z";
             if (named) {
                 text.name = tokens[1];
                 text.value = valueFor(tokens[2], variables);
@@ -9477,8 +9482,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 firstProperty = 2;
             }
             unsigned red = 0, green = 0, blue = 0;
-            bool validText = true;
-            for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
+            bool validText = ((tokens.size() - firstProperty) % 2 == 0);
+            for (std::size_t part = firstProperty; validText && part + 1 < tokens.size(); part += 2) {
                 std::string key = lower(tokens[part]);
                 if (key == "font_color" || key == "font-color") key = "color";
                 if (key == "font_size" || key == "font-size") key = "size";
@@ -9489,6 +9494,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (key == "x") validText = parseNumber(value, text.x);
                 else if (key == "y") validText = parseNumber(value, text.y);
                 else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
+                else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
                 else if (key == "font") {
                     text.font = lower(value);
