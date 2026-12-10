@@ -701,7 +701,7 @@ struct UiStyle {
     std::string align = "left";
 };
 
-struct UiGroup { std::string name; bool visible = false; std::string parent = "default"; };
+struct UiGroup { std::string name; bool visible = true; std::string parent = "default"; };
 
 using Defaults = std::unordered_map<std::string, std::string>;
 
@@ -2290,6 +2290,16 @@ bool parseUiMeasurement(const std::string& source, int axis, double& value) {
     std::string raw = trim(source);
     if (raw.empty()) return false;
     const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
+    if (suffix == "vw" || suffix == "vh") {
+        raw.resize(raw.size() - 2);
+        double amount = 0;
+        if (!parseNumber(raw, amount) || !std::isfinite(amount)) return false;
+        const double width = static_cast<double>(std::max(1, trgScreenWidth));
+        const double height = static_cast<double>(std::max(1, trgScreenHeight));
+        if (suffix == "vw") value = axis == 1 ? amount * width / height : amount;
+        else value = axis == 0 ? amount * height / width : amount;
+        return std::isfinite(value);
+    }
     if (suffix == "px") {
         raw.resize(raw.size() - 2);
         double pixels = 0;
@@ -8450,7 +8460,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string previousGroup = currentUiGroup;
                 Defaults localDefaults = defaults;
                 if (namedGroup && uiMode) {
-                    bool initiallyVisible = false;
+                    bool initiallyVisible = true;
                     for (std::size_t part = 2; part + 1 < tokens.size(); part += 2)
                         if (lower(tokens[part]) == "visible") initiallyVisible = lower(valueFor(tokens[part + 1], variables)) == "true";
                     auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == groupName; });
@@ -10297,7 +10307,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == targetName; });
                 if (text != uiTexts.end()) { startX = text->x; startY = text->y; targetFound = true; }
             }
-            if (!targetFound) { reportError(i + 1, "unknown UI object to animate", targetName); continue; }
+            if (!targetFound) {
+                auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == targetName; });
+                if (group != uiGroups.end()) { startX = 0; startY = 0; targetFound = true; }
+            }
+            if (!targetFound) { reportError(i + 1, "unknown UI object or group to animate", targetName); continue; }
             double dx = 0, dy = 0, fps = 0, duration = 0;
             if (lower(tokens[2]) != "x" || lower(tokens[4]) != "y" ||
                 lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
@@ -10369,12 +10383,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
 void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
-    for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
-        x = animation.startX + animation.dx * progress;
-        y = animation.startY + animation.dy * progress;
+    auto applyNamed = [&](const std::string& target, bool absolute) {
+        for (const UiAnimation& animation : uiAnimations) {
+            if (animation.name != target || animation.duration <= 0) continue;
+            if (elapsed < animation.startTime) continue;
+            const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
+            if (absolute) {
+                x = animation.startX + animation.dx * progress;
+                y = animation.startY + animation.dy * progress;
+            } else {
+                x += animation.dx * progress;
+                y += animation.dy * progress;
+            }
+        }
+    };
+    applyNamed(name, true);
+
+    // Every object inherits the movement of its containing group and all
+    // ancestor groups. Coordinates remain in the existing viewport units.
+    std::string groupName;
+    for (const UiBlock& item : uiBlocks) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiSprite& item : uiSprites) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiButton& item : uiButtons) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiText& item : uiTexts) if (item.name == name) { groupName = item.group; break; }
+
+    std::unordered_set<std::string> visited;
+    while (!groupName.empty() && groupName != "default" && visited.insert(groupName).second) {
+        applyNamed(groupName, false);
+        const auto group = std::find_if(uiGroups.begin(), uiGroups.end(),
+            [&](const UiGroup& item) { return item.name == groupName; });
+        if (group == uiGroups.end()) break;
+        groupName = group->parent;
     }
 }
 
