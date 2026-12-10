@@ -10311,13 +10311,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     valid = parseNumber(value, number);
                     if (valid) item.angle = number;
                 } else if (key == "grid") {
-                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
-                    block.gridSize = number;
-                } else if (key == "grid_color") {
-                    unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
-                    block.gridColor = value;
-                } else if (key == "grid") {
                     valid = parseUiMeasurement(value, 2, number) && number > 0 && number <= 50;
                     if (valid) item.gridSize = number;
                 } else if (key == "grid_color") {
@@ -10433,6 +10426,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         block.glowIntensity = 0.5;
                     }
+                } else if (key == "grid") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    block.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    block.gridColor = value;
                 } else if (key == "gradient") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
