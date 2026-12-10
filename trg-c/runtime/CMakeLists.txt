@@ -18,6 +18,7 @@ add_library(trg_runtime STATIC
     src/trg_vm.c
     src/trg_regex.c
     src/trg_database.c
+    src/trg_network.c
 )
 target_include_directories(trg_runtime PUBLIC include)
 
