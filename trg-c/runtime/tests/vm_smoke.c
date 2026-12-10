@@ -73,6 +73,8 @@ int main(void){
  p=compile(caught_division);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"division by zero")==0);trg_vm_program_destroy(p);
  const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
  p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
+ const char register_manual[]="use manual\nregister total num\nregister_add total 7\nsay total\n";
+ p=compile(register_manual);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"7")==0);trg_vm_program_destroy(p);
  const char structs[]="struct Player (\n word name = \"Ada\"\n num score = 4\n toggle active\n)\nnew Player hero\nif hero.score = 4 (\n say hero.name\n)\nhero.score = 9\nsay hero.score / hero.active\n";
  p=compile(structs);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Ada 9 false")==0);trg_vm_program_destroy(p);
  const char function_alias[]="define multiply num a num b (\n return a * b\n)\nfunction product = multiply\nproduct 3 4 -> result\nsay result\n";
