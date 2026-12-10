@@ -1,6 +1,7 @@
 #ifndef TRG_VM_H
 #define TRG_VM_H
 #include "trg_frontend.h"
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,6 +19,8 @@ typedef bool (*trg_vm_host_set_fn)(void *context, const char *name, size_t name_
 /* Host variable access is synchronous and scoped to the currently executing function plus globals. */
 typedef struct trg_vm_host_api { void *context; trg_vm_host_get_fn get; trg_vm_host_set_fn set; } trg_vm_host_api;
 typedef bool (*trg_vm_command_fn)(void *context, const char *source, size_t source_length, const trg_vm_host_api *host);
+/* Optional renderer callback for the portable pixel-buffer UI core. Pixel memory is borrowed for the callback only. */
+typedef void (*trg_vm_pixel_present_fn)(void *context, const char *name, size_t width, size_t height, const uint32_t *pixels, bool visible);
 typedef struct trg_vm_io {
     trg_vm_output_fn output;
     trg_vm_input_fn input;
@@ -25,6 +28,7 @@ typedef struct trg_vm_io {
     /* Optional host integration for add(...) imports and extension commands. */
     trg_vm_module_fn load_module;
     trg_vm_command_fn execute_command;
+    trg_vm_pixel_present_fn present_pixel_buffer;
 } trg_vm_io;
 
 /* Compiles the portable core subset of TRG to architecture-neutral bytecode.
