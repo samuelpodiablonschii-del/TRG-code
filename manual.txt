@@ -649,6 +649,11 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // connect FILE.trg loads another TRG source file into a project.
 // Keep file paths inside the project directory unless a platform-specific
 // command explicitly documents a different scope.
+// Android TRG Studio maintains projects/default/ with src/, assets/, data/,
+// and build/ folders. Source files are saved in src/ and imported media is
+// placed in assets/. Use project-relative paths such as assets/player.png.
+// The PROJECT toolbar displays the folder tree, creates nested folders, and
+// opens source files already stored in src/.
 //
 // 12. DATABASE
 // The embedded database stores project-local .trgdb files.
@@ -665,13 +670,24 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
 // COORDINATE SYSTEM — BOTTOM-LEFT ORIGIN
-// TRG 2D UI coordinates use a 0–100 canvas with the origin at the bottom-left.
-// x 0 is the left edge; x 100 is the right edge.
-// y 0 is the bottom edge; y 100 is the top edge.
-// X increases to the right. Y increases upwards.
+// TRG 2D UI coordinates use a screen-relative canvas with the origin at the
+// bottom-left. Plain numeric values retain the original 0–100 percentage scale.
+// x 0 is the left edge; y 0 is the bottom edge; Y increases upwards.
 // For blocks, buttons, images, and sprites, x/y identifies the bottom-left
-// corner of the object. Width extends right; height extends upwards.
-// Keep the full object inside the canvas: x + w <= 100 and y + h <= 100.
+// corner. Width extends right; height extends upwards.
+// Coordinates and dimensions are not clamped to 0–100. Objects may extend
+// beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
+// Measurements support:
+//   x 20       = 20% of screen width
+//   y 10       = 10% of screen height
+//   w 120      = 120% of screen width (allowed)
+//   h 300px    = 300 physical pixels high
+//   x 10px     = 10 physical pixels from the left
+//   y 10s      = 10% of screen height
+// x/w use screen width; y/h use screen height. Text size uses the shorter
+// screen axis. px is converted to the internal percentage scale; s means
+// screen-relative percentage. A 10s vertical measurement is 10% of screen
+// height (for a 10 cm display, approximately 1 cm).
 // For text objects, y is the text baseline measured upwards from the bottom;
 // it is not the top edge of the glyphs. Increase y to move text higher.
 // Pointer/touch input coordinates, pointer_y, UI movement, and physics
@@ -709,6 +725,15 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // than 2048 characters. Android downloads it asynchronously (8 MB maximum),
 // so the editor remains responsive. A failed download leaves the GIF hidden.
 // Local image/sprite commands continue to use project files.
+// UI transforms:
+//   move NAME x +10       move an object right by 10 percentage points
+//   move NAME y +10px     move it by 10 physical pixels on the vertical axis
+//   dupe NAME y +10       duplicate an object with an offset and auto-name it
+//   center NAME           center the object on the screen
+//   center screen NAME    explicit screen-centering form
+// These commands work with blocks, sprites, buttons, and text. Oversized
+// content keeps its requested size; the viewport clips only the off-screen
+// portion. Text align center also centers glyphs around the supplied x value.
 // Physics commands include physics, collides, touching, and watch_collision.
 // UI geometry and event details are runtime-specific; consult the matching
 // example programs and the command handlers in the source below.
