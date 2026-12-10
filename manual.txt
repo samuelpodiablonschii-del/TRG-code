@@ -1660,7 +1660,7 @@ struct UiBlock {
     std::string name;
     std::string group;
     std::string parent;
-    std::string color;
+    std::string color = "#FFFFFFFF";
     std::string shape = "square";
     std::string glowColor = "";
     double glowIntensity = 0;
@@ -1683,7 +1683,7 @@ struct Ui3DObject {
     std::string name;
     std::string group;
     std::string shape = "box";
-    std::string color = "#8B5CF6";
+    std::string color = "#FFFFFFFF";
     double x = 0, y = 0, z = 0;
     double width = 2, height = 2, depth = 2;
     double rotateX = 0, rotateY = 0, rotateZ = 0;
@@ -1766,7 +1766,7 @@ struct UiText {
     std::string group;
     std::string parent;
     std::string value;
-    std::string color;
+    std::string color = "#FFFFFFFF";
     std::string font = "sans";
     std::string align = "left";
     double x = 0;
@@ -10922,7 +10922,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UiButton button;
             button.group = currentUiGroup;
             button.manualMode = manualMode;
-            button.color = "#7043BE";
+            button.color = "#FFFFFFFF";
             button.textColor = "#FFFFFF";
             // The opening parenthesis belongs to the block syntax, not to
             // the button's key/value property list.
