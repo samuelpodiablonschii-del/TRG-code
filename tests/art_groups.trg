@@ -1,5 +1,6 @@
 add (ui)
 add (style)
+add (art)
 
 group lebleb (
     block name panel x 5 y 5 w 50 h 30 color #20243AFF radius 3
