@@ -1,0 +1,26 @@
+name: TRG Native AOT tests
+on:
+  push:
+    paths:
+      - 'trg-c/aot/**'
+      - '.github/workflows/trg-aot.yml'
+  pull_request:
+    paths:
+      - 'trg-c/aot/**'
+      - '.github/workflows/trg-aot.yml'
+  workflow_dispatch:
+jobs:
+  aot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build AOT compiler
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror trg-c/aot/trg_aot.cpp -o trg-aot
+      - name: Generate native C
+        run: ./trg-aot trg-c/aot/tests/control-flow.trg generated.c
+      - name: Compile generated native code
+        run: gcc -std=c11 -O2 -Wall -Wextra -Werror -DTRG_AOT_TEST generated.c -o aot-test
+      - name: Execute native output
+        run: |
+          ./aot-test > output.txt
+          diff -u trg-c/aot/tests/control-flow.expected output.txt
