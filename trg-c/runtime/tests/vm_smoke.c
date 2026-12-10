@@ -80,6 +80,8 @@ int main(void){
  const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
  p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
  remove("trg-c-vm-smoke.trgdb");
+ const char wait_command[]="wait 1ms\nsay waited\n";
+ p=compile(wait_command);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"waited")==0);trg_vm_program_destroy(p);
  const char database[]="add (database)\ndatabase open \"trg-c-vm-smoke.trgdb\"\ntable create players name score\nrow add players name \"Alex\" score 10\nrecord add players name \"Jordan\" score 25\nrow get players 1 name found_name\nsay \"Second player:\" found_name\nquery players score >= 20 winners\nsay \"Matching rows:\" query_count\nrow update players 0 score 15\nrow delete players 1\ntable count players remaining\nsay \"Remaining rows:\" remaining\ndatabase save\n";
  p=compile(database);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Second player: Jordan Matching rows: 1 Remaining rows: 1")==0);trg_vm_program_destroy(p);
  const char database_reload[]="add (database)\\ndatabase open \\"trg-c-vm-smoke.trgdb\\"\\ntable count players loaded_count\\nsay loaded_count\\n";
