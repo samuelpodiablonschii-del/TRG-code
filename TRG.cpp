@@ -10277,7 +10277,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"
             };
             bool valid = shapes.count(item.shape) != 0;
-            bool hasX = false, hasY = false, hasWidth = false, hasHeight = false;
             for (std::size_t part = propertyStart; valid && part + 1 < tokens.size(); part += 2) {
                 const std::string key = lower(tokens[part]);
                 const std::string value = valueFor(tokens[part + 1], variables);
@@ -10285,10 +10284,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
                     const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
                     valid = parseUiMeasurement(value, axis, number);
-                    if (valid && key == "x") { item.x = number; hasX = true; }
-                    else if (valid && key == "y") { item.y = number; hasY = true; }
-                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; item.width = number; hasWidth = valid; }
-                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; item.height = number; hasHeight = valid; }
+                    if (valid && key == "x") item.x = number;
+                    else if (valid && key == "y") item.y = number;
+                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; if (valid) item.width = number; }
+                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; if (valid) item.height = number; }
                 } else if (key == "color" || key == "background") {
                     unsigned red = 0, green = 0, blue = 0;
                     valid = parseColor(value, red, green, blue);
@@ -10347,7 +10346,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 [&](const UiButton& other) { return other.name == item.name; }) ||
                 std::any_of(uiTexts.begin(), uiTexts.end(),
                 [&](const UiText& other) { return other.name == item.name; });
-            if (!valid || exists || (hasWidth && item.width <= 0) || (hasHeight && item.height <= 0)) {
+            if (!valid || exists) {
                 reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
                 continue;
             }
