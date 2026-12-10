@@ -1,8 +1,9 @@
-name: TRG Native AOT tests
+name: TRG Compiler and Runtime Tests
 on:
   push:
     paths:
       - 'trg-c/aot/**'
+      - 'trg-c/runtime/**'
       - '.github/workflows/trg-aot.yml'
   pull_request:
     paths:
@@ -14,6 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build and test the portable C runtime
+        run: |
+          cmake -S trg-c/runtime -B build/trg-c-runtime -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/trg-c-runtime --parallel 2
+          ctest --test-dir build/trg-c-runtime --output-on-failure
       - name: Build AOT compiler
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror trg-c/aot/trg_aot.cpp -o trg-aot
       - name: Generate native C++
