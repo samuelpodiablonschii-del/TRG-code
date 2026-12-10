@@ -18,7 +18,7 @@
 namespace trg::ui {
 
 enum class WidgetType : std::uint8_t {
-    Container, Text, Button, Joystick, Gamepad, VirtualDPad, TouchPad, TriggerButton, TextField, PasswordField, NumberField, SearchField,
+    Container, Text, Button, TextField, PasswordField, NumberField, SearchField,
     TextArea, Checkbox, RadioGroup, Switch, Slider, RangeSlider, Dropdown,
     Combobox, SegmentedControl, DatePicker, TimePicker, ColorPicker, FilePicker,
     IconButton, Menu, ContextMenu, Navbar, Sidebar, Tabs, Breadcrumbs, Pagination,
@@ -28,7 +28,7 @@ enum class WidgetType : std::uint8_t {
     Badge, Chip, Tag, Avatar, Tooltip, Alert, Toast, Dialog, Modal, Spinner,
     Skeleton, Divider, Image, ImageGallery, Carousel, VideoPlayer, AudioPlayer,
     MarkdownView, MapView, Grid, Stack, ScrollArea, SplitPanel, ResponsiveColumns,
-    Spacer, ResizablePanel
+    Spacer, ResizablePanel, Joystick, Gamepad, VirtualDPad, TouchPad, TriggerButton
 };
 
 enum class EventType : std::uint8_t {
