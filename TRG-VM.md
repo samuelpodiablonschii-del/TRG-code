@@ -33,7 +33,7 @@ Implemented:
 - `set` only targets variables declared earlier in the program; undeclared targets fail compilation.
 - Arithmetic, right-associative `^`, `sqrt(...)`, comparisons, and boolean operators.
 - Short-circuit `and` / `or`: the unused expression is not evaluated.
-- `if`, `else if`, `else`, `while`, and `repeat` blocks using TRG parentheses.
+- `if`, `else if`, `else`, `while` / `loop` (equivalent condition-controlled loops), and `repeat` blocks using TRG parentheses.
 - `break` and `continue` inside `while` / `repeat` / `for each` loops.
 - Named `define` and `lambda` functions, positional parameters, `return`, nested calls, recursion, local variable frames, and `->` result assignment.
 - `ask` prompts with the final token as the destination variable (CLI stdin or host callback).
