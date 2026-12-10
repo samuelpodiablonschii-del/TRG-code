@@ -14823,3 +14823,135 @@ not by itself mean that a corresponding TRG command is already accepted by
 every runtime. The script-level group (...) syntax, art variable declarations,
 joystick drawing/touch event wiring, advanced visual effects, and platform
 rendering still require end-to-end integration and tests.
+
+
+TRG ART, GROUP ANIMATION, RESPONSIVE UNITS AND MOBILE JOYSTICKS
+==============================================================
+
+Enable the systems:
+  add (ui)
+  add (art)
+  add (controls)
+
+ART VALUES
+----------
+Create named artwork as a first-class UI object:
+  art rocket = create star x 10vw y 20vh w 8vw h 8vh color #33AAFFFF
+  art badge = create circle
+  rocket.x = 35vw
+  rocket.y = 42vh
+  rocket.rotation = 15
+  rocket.opacity = 0.9
+  rocket.color = #55CCFFFF
+  rocket.radius = 3
+  rocket.visible = true
+
+Supported art shapes currently map to the native UI shape renderer:
+  square, circle, triangle, pentagon, hexagon, star
+  rocket is accepted as a triangle-shaped placeholder until a dedicated
+  multi-part rocket primitive is added.
+
+Art values share the existing UI scene graph. They can be placed inside
+named groups, styled with style apply, animated with animate, and used by
+collision queries where the existing UI object supports collision bounds.
+
+GROUPS
+------
+Use a named group to collect blocks, buttons, text and art:
+  group lebleb (
+      block name panel x 5 y 5 w 50 h 30 color #20243AFF
+      button name launch label "Launch" x 10 y 45 w 30 h 12
+      art star = create star x 12 y 20 w 8 h 8 color #FFFFFFFF
+  )
+
+Groups are visible by default. Nested groups inherit parent visibility and
+movement. Animate a group with:
+  animate lebleb x 10 y 5
+or specify timing:
+  animate lebleb x 10 y 5 fps 60 time 2s
+
+Animation X/Y values are offsets. A child receives the combined offsets of
+its own animation and all animated ancestor groups.
+
+RESPONSIVE UNITS
+----------------
+UI measurements support:
+  25       25 percent of the relevant viewport axis
+  25px     25 logical pixels converted to viewport units
+  25s      25 screen-relative units (height-based)
+  25vw     25 percent of viewport width
+  25vh     25 percent of viewport height
+
+For x/width, vw is the direct viewport-width percentage and vh is converted
+to the equivalent viewport-height percentage. For y/height, vh is direct
+and vw is converted to the equivalent viewport-height percentage. Screen
+orientation variables are refreshed from the current display dimensions:
+  orientation, screen_orientation, portrait, landscape,
+  is_portrait, is_landscape, screen_width, screen_height, aspect_ratio
+
+MOBILE JOYSTICKS
+----------------
+Create a virtual analog joystick:
+  joystick movement x 12vw y 20vh size 18s color #29334AFF thumb #FFFFFFFF
+
+The Android preview renders the joystick and supports simultaneous touch
+pointers. Each joystick exposes three live variables:
+  movement_x       normalized horizontal value from -1 to 1
+  movement_y       normalized vertical value from -1 to 1
+  movement_active  true while a pointer is controlling it
+
+Use these values in game logic, for example:
+  if movement_active (
+      player_x = player_x + movement_x
+      player_y = player_y + movement_y
+  )
+
+PARTICLES
+---------
+The existing one-shot particle command renders animated, fading particles:
+  particle engine_flame 15 25 #FF8800FF 0.4 1.5 2
+
+Arguments are NAME, X, Y, COLOR, SPEED-PER-FRAME, LIFETIME-SECONDS,
+and optional SIZE. Android previews now serialize and draw particles with
+the same initial position, velocity, lifetime and fade timing. Windows
+continues to update and draw particles in its native renderer.
+
+STYLING
+-------
+Reusable block styles now accept:
+  gradient #SECOND_COLOR
+  gradient_angle DEGREES
+  glow #COLOR INTENSITY
+  shadow #COLOR
+  shadow_blur NUMBER
+  shadow_x NUMBER
+  shadow_y NUMBER
+  radius NUMBER
+  opacity 0..1
+
+Example:
+  style neon_panel (
+      background #11182AFF
+      gradient #542A8AFF
+      gradient_angle 35
+      shadow #8B5CF6AA
+      shadow_blur 18
+      shadow_y 4
+      radius 4
+      opacity 0.96
+  )
+  style apply panel neon_panel
+
+Gradient and shadow rendering is currently implemented in the Android preview.
+Other platform renderers retain their existing drawing support and need parity
+work before these effects can be claimed as cross-platform.
+
+IMPLEMENTATION NOTES
+--------------------
+- The Android preview clips drawing to the viewport, so off-screen portions
+  are not painted; object geometry is not destructively resized.
+- Orientation is based on the live preview dimensions and is recalculated
+  when the view changes size.
+- The C++ art scene API in TRG-Art.h remains available to native integrations.
+- A TRG script-level particle-emitter authoring API, dedicated rocket mesh,
+  and complete Windows/Linux gradient/shadow parity are not included yet.
