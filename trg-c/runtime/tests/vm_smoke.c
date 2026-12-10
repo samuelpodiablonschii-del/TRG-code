@@ -112,7 +112,7 @@ int main(void){
  p=compile(nested_values);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"2 value")==0);trg_vm_program_destroy(p);
  const char dictionaries[]="dictionary inventory\ndict_set inventory \"apples\" 4\ndict_get inventory \"apples\" count\ndict_has inventory \"oranges\" exists\ndict_set inventory \"pears\" 8\ndict_remove inventory \"pears\"\ndict_set inventory display.theme \"purple\"\ndict_get inventory display.theme theme\ndict_count inventory size\nset_create tags\nset_add tags \"one\"\nset_add tags \"two\"\nset_add tags \"one\"\nset_has tags \"two\" has_two\nset_count tags tag_count\nsay count / exists / size / has_two / tag_count / theme\n";
  p=compile(dictionaries);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"4 false 2 true 2 purple")==0);trg_vm_program_destroy(p);
- const char builtin_imports[]="add (math)\nadd (string)\nadd (text)\nadd (data)\nadd (collections)\nadd (files)\nadd (all)\n";
+ const char builtin_imports[]="add (math)\nadd (string)\nadd (text)\nadd (data)\nadd (collections)\nadd (files)\nadd (database)\nadd (regex)\nadd (ui)\nadd (manual)\nadd (all)\n";
  p=compile(builtin_imports);assert(p);assert(trg_vm_run(p,&io,&d));trg_vm_program_destroy(p);
  const char import_source[]="add (regex)\n";
  p=compile(import_source);assert(p);memset(&o,0,sizeof(o));assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"module loader")!=NULL);trg_vm_program_destroy(p);
