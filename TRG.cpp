@@ -591,6 +591,7 @@ struct UiSprite {
     double width = 10;
     double height = 10;
     double opacity = 1.0;
+    int z = 0;
     bool widthAuto = true;
     bool heightAuto = true;
     bool visible = true;
@@ -3873,7 +3874,7 @@ void stripProjectDirectives(const std::vector<std::string>& program,
 
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
-        "text", "button", "block", "rectangle", "circle", "image", "sprite",
+        "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
         "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
@@ -10064,6 +10065,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (key == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) valid = false;
                     else sprite.opacity = number;
+                } else if (key == "z") {
+                    if (!parseNumber(property, number) || std::floor(number) != number ||
+                        number < -100000 || number > 100000) valid = false;
+                    else sprite.z = static_cast<int>(number);
                 } else {
                     valid = false;
                 }
@@ -10076,6 +10081,53 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             sprite.path = imagePath.u8string();
+            uiSprites.push_back(std::move(sprite));
+            continue;
+        }
+        if (cmd == "gif") {
+            if (!uiMode || tokens.size() != 12) {
+                reportError(i + 1, "use gif \"https://example.com/animation.gif\" x X y Y h H w W z Z inside add (ui)");
+                continue;
+            }
+            UiSprite sprite;
+            sprite.group = currentUiGroup;
+            sprite.path = valueFor(tokens[1], variables);
+            bool valid = sprite.path.size() <= 2048 &&
+                sprite.path.rfind("https://", 0) == 0;
+            bool hasX = false, hasY = false, hasH = false, hasW = false, hasZ = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string property = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (!parseNumber(property, number)) { valid = false; break; }
+                if (key == "x") { sprite.x = number; hasX = true; }
+                else if (key == "y") { sprite.y = number; hasY = true; }
+                else if (key == "h") {
+                    if (number <= 0 || number > 100) valid = false;
+                    else { sprite.height = number; sprite.heightAuto = false; hasH = true; }
+                } else if (key == "w") {
+                    if (number <= 0 || number > 100) valid = false;
+                    else { sprite.width = number; sprite.widthAuto = false; hasW = true; }
+                } else if (key == "z") {
+                    if (std::floor(number) != number || number < -100000 || number > 100000) valid = false;
+                    else { sprite.z = static_cast<int>(number); hasZ = true; }
+                } else { valid = false; }
+                if (!valid) break;
+            }
+            if (!valid || !hasX || !hasY || !hasH || !hasW || !hasZ ||
+                sprite.x < 0 || sprite.y < 0 || sprite.x + sprite.width > 100 ||
+                sprite.y + sprite.height > 100) {
+                reportError(i + 1, "gif requires an HTTPS URL and valid x/y/h/w/z values inside the 0-100 UI canvas", sprite.path);
+                continue;
+            }
+            do {
+                sprite.name = "gif_" + std::to_string(uiAutoNameCounter++);
+            } while (std::any_of(uiSprites.begin(), uiSprites.end(),
+                         [&](const UiSprite& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                         [&](const UiBlock& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiButtons.begin(), uiButtons.end(),
+                         [&](const UiButton& item) { return item.name == sprite.name; }));
             uiSprites.push_back(std::move(sprite));
             continue;
         }
@@ -12112,8 +12164,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (gdiplusToken != 0) {
             Gdiplus::Graphics graphics(dc);
             graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-            for (const UiSprite& sprite : uiSprites) {
-                if (!sprite.visible || !uiGroupIsVisible(sprite.group)) continue;
+            std::vector<const UiSprite*> orderedSprites;
+            for (const UiSprite& sprite : uiSprites) orderedSprites.push_back(&sprite);
+            std::stable_sort(orderedSprites.begin(), orderedSprites.end(),
+                [](const UiSprite* a, const UiSprite* b) { return a->z < b->z; });
+            for (const UiSprite* spritePointer : orderedSprites) {
+                const UiSprite& sprite = *spritePointer;
+                if (!sprite.visible || !uiGroupIsVisible(sprite.group) ||
+                    sprite.path.rfind("https://", 0) == 0) continue;
                 auto& image = desktopSpriteCache[sprite.path];
                 if (!image) {
                     const std::wstring path = std::filesystem::u8path(sprite.path).wstring();
