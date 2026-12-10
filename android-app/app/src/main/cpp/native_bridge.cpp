@@ -320,7 +320,8 @@ Java_com_trg_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobject a
     jmethodID getAbsolutePath = fileClass ? env->GetMethodID(fileClass, "getAbsolutePath", "()Ljava/lang/String;") : nullptr;
     auto absolutePath = getAbsolutePath ? static_cast<jstring>(env->CallObjectMethod(directory, getAbsolutePath)) : nullptr;
     if (absolutePath) {
-        projectRoot = std::filesystem::u8path(fromJavaString(env, absolutePath));
+        projectRoot = std::filesystem::u8path(fromJavaString(env, absolutePath)) /
+            "projects" / "default";
         env->DeleteLocalRef(absolutePath);
     }
     if (fileClass) env->DeleteLocalRef(fileClass);
