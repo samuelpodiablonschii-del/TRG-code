@@ -2882,10 +2882,28 @@ public final class MainActivity extends Activity {
                             (float) button.optDouble("opacity", 1.0)))), Color.red(buttonColor),
                             Color.green(buttonColor), Color.blue(buttonColor)));
                     buttonRect.set(left, top, right, bottom);
+                    String buttonGradient = button.optString("gradient", "");
+                    if (!buttonGradient.isEmpty()) {
+                        double angle = Math.toRadians(button.optDouble("gradient_angle", 90));
+                        float dx = (float) Math.cos(angle) * buttonRect.width() * 0.5f;
+                        float dy = (float) Math.sin(angle) * buttonRect.height() * 0.5f;
+                        paint.setShader(new LinearGradient(buttonRect.centerX() - dx,
+                                buttonRect.centerY() - dy, buttonRect.centerX() + dx,
+                                buttonRect.centerY() + dy, buttonColor, parseColor(buttonGradient),
+                                Shader.TileMode.CLAMP));
+                    } else paint.setShader(null);
+                    String buttonShadow = button.optString("shadow", "");
+                    if (!buttonShadow.isEmpty()) {
+                        paint.setShadowLayer(dp((float) button.optDouble("shadow_blur", 0)),
+                                dp((float) button.optDouble("shadow_x", 0)),
+                                dp((float) button.optDouble("shadow_y", 0)), parseColor(buttonShadow));
+                    }
                     float radius = (float) Math.max(0, button.optDouble("radius", 7));
                     radius = Math.min(dp(radius), Math.min(buttonRect.width(), buttonRect.height()) / 2f);
                     if (radius > 0) canvas.drawRoundRect(buttonRect, radius, radius, paint);
                     else canvas.drawRect(buttonRect, paint);
+                    paint.clearShadowLayer();
+                    paint.setShader(null);
                     int labelColor = parseColor(button.optString("text_color", "#FFFFFF"));
                     paint.setColor(Color.argb(Math.round(Color.alpha(labelColor) * Math.max(0f,
                             Math.min(1f, (float) button.optDouble("opacity", 1.0)))), Color.red(labelColor),
