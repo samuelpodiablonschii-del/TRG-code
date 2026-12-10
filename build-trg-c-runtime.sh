@@ -20,6 +20,7 @@ runtime_sources=(
   trg-c/runtime/src/trg_vm.c
   trg-c/runtime/src/trg_regex.c
   trg-c/runtime/src/trg_database.c
+  trg-c/runtime/src/trg_network.c
 )
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
