@@ -8,6 +8,7 @@ extern "C" {
 
 typedef struct trg_vm_program trg_vm_program;
 typedef struct trg_vm_database trg_vm_database;
+typedef struct trg_vm_network_state trg_vm_network_state;
 typedef void (*trg_vm_output_fn)(void *context, const char *text, size_t length);
 typedef bool (*trg_vm_input_fn)(void *context, const char *prompt, size_t prompt_length,
                                 char *buffer, size_t buffer_capacity, size_t *written);
@@ -47,6 +48,8 @@ bool trg_vm_regex_command(const char *source, const trg_vm_host_api *host);
 char *trg_vm_resolve_project_path(const char *path);
 bool trg_vm_database_command(trg_vm_database **state, const char *source, const trg_vm_host_api *host);
 void trg_vm_database_destroy(trg_vm_database **state);
+int trg_vm_network_command(trg_vm_network_state **state, const char *source, const trg_vm_host_api *host);
+void trg_vm_network_destroy(trg_vm_network_state **state);
 #ifdef __cplusplus
 }
 #endif
