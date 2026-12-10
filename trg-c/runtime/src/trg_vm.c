@@ -1321,7 +1321,7 @@ static vm_pixel_buffer *vm_pixel_find(vm_pixel_registry *registry,const char *na
 static bool vm_pixel_number(const char *text,long long *value){if(!text||!*text)return false;char *end=NULL;errno=0;long long n=strtoll(text,&end,0);if(errno==ERANGE||!end||*end)return false;*value=n;return true;}
 static bool vm_pixel_color(const char *text,uint32_t *value){if(!text)return false;char *end=NULL;errno=0;unsigned long n;if(*text=='#'){text++;if(strlen(text)!=8)return false;n=strtoul(text,&end,16);}else n=strtoul(text,&end,0);if(errno||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
 static bool vm_pixel_set_output(const trg_vm_host_api *host,const char *name,double number){trg_vm_host_value value={0};value.kind=TRG_VM_HOST_NUMBER;value.number=number;return host&&host->set&&host->set(host->context,name,strlen(name),&value);}
-static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,const trg_vm_host_api *host){
+static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,const trg_vm_host_api *host,trg_vm_pixel_present_fn present,void *context){
  char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_ai_next(&cursor),*op=vm_ai_next(&cursor),*name=vm_ai_next(&cursor);bool ok=false;
  if(!root||strcmp(root,"pixel_buffer")||!op||!name){free(line);return false;}
  vm_pixel_buffer *buffer=vm_pixel_find(registry,name);
@@ -1363,8 +1363,8 @@ static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,cons
   }
  }else if(buffer&&strcmp(op,"clear")==0){
   char *ct=vm_ai_next(&cursor);uint32_t color=0;if(ct&&vm_pixel_color(ct,&color)){for(size_t i=0;i<buffer->width*buffer->height;i++)buffer->pixels[i]=color;ok=true;}
- }else if(buffer&&(strcmp(op,"hide")==0||strcmp(op,"show")==0)){buffer->visible=strcmp(op,"show")==0;ok=true;}
- else if(buffer&&strcmp(op,"present")==0){ok=true;}
+ }else if(buffer&&(strcmp(op,"hide")==0||strcmp(op,"show")==0)){buffer->visible=strcmp(op,"show")==0;if(present)present(context,buffer->name,buffer->width,buffer->height,buffer->pixels,buffer->visible);ok=true;}
+ else if(buffer&&strcmp(op,"present")==0){if(present)present(context,buffer->name,buffer->width,buffer->height,buffer->pixels,buffer->visible);ok=true;}
  free(line);return ok;
 }
 static bool vm_ai_command(vm_ai_registry *registry,const char *source,const trg_vm_host_api *host){
