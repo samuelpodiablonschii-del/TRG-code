@@ -29,7 +29,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive and forward calls, calls inside expressions, function aliases, local variable frames and `->` result assignment. Top-level lambdas can capture and update global variables.
 - `code` variables and `run`/`execute` dynamic source compilation, with shared global variables, typed write-back checks and a nested-execution depth limit.
 - `struct` declarations with typed fields/defaults, `new` instances, dotted member reads and writes backed by dictionaries; `register`/`register_add` and the built-in `manual` module.
-- Memory-backed `add (ui)` pixel buffers with bounded dimensions, address/row lookup, pixel read/write, fill, line, clear, visibility state and optional host `present_pixel_buffer` rendering callback.
+- Memory-backed `add (ui)` pixel buffers with bounded dimensions, address/row lookup, pixel read/write, fill, line, clear, visibility state and optional host `present_pixel_buffer` rendering callback. Drawing coordinates, dimensions, and colours may be supplied as literals or variables; numeric variables are rounded to the nearest pixel coordinate.
 - List literals, append, indexed get, insert, pop, length, reverse, sort, unique, for-each, `map` and `filter`.
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
@@ -183,3 +183,8 @@ Not yet implemented in the C VM:
 - Differential testing against the C++ interpreter and TRGVM regression corpus.
 
 See TRG-C-MIGRATION.md in the repository root for phase tracking. Do not remove the C++ implementation until the C implementation passes the complete compatibility suite.
+
+
+### Android Full Compile game host
+
+The TRG Android Full Compile adapter builds the portable C VM and its support modules into each ABI-specific `.so`, embeds the project's TRG source, and supplies a small Android game host. The game host supports `add (game)` commands for `pointer_x`, `pointer_y`, `touching`, `screen_width`, `screen_height`, and `delta_time`. The UI/manual pixel-buffer API can draw to the Android game surface. This is native runtime packaging, not full machine-code AOT for every TRG statement; the C VM's documented feature gaps still apply.
