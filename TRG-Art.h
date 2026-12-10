@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -80,7 +81,13 @@ public:
             a.animationTime+=dt;
             double t=a.animationTime/a.animationDuration;
             if(a.looping) t=std::fmod(t,1.0); else t=std::min(t,1.0);
+            const double oldX=a.x, oldY=a.y;
             a.x=a.fromX+(a.toX-a.fromX)*t; a.y=a.fromY+(a.toY-a.fromY)*t;
+            if(a.kind==Kind::Group){
+                const double dx=a.x-oldX, dy=a.y-oldY;
+                if(dx!=0 || dy!=0) for(auto& child:items_)
+                    if(descendantOf(child,a.name)){ child.x+=dx; child.y+=dy; }
+            }
             if(!a.looping && t>=1) a.animationDuration=0;
         }
     }
@@ -108,7 +115,8 @@ struct Emitter {
     void update(double dt) {
         if(!std::isfinite(dt)||dt<=0) return;
         accumulator+=dt*std::max(0.0,rate);
-        const auto count=std::min<std::size_t>(static_cast<std::size_t>(accumulator),maxParticles-particles.size());
+        const std::size_t available=particles.size()>=maxParticles?0:maxParticles-particles.size();
+        const auto count=std::min<std::size_t>(static_cast<std::size_t>(accumulator),available);
         accumulator-=static_cast<double>(count);
         for(std::size_t i=0;i<count;++i){
             const double a=(static_cast<double>(i)*2.399963229728653)+spread*0.017453292519943295;
