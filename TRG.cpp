@@ -8804,7 +8804,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         
         // Short UI transforms: move NAME y +10, dupe NAME y +10,
         // and center NAME (or center screen NAME).
-        if (uiMode && (cmd == "move" || cmd == "dupe" || cmd == "center")) {
+        if (uiMode && ((cmd == "move" && tokens.size() == 4 &&
+                (lower(tokens[2]) == "x" || lower(tokens[2]) == "y")) ||
+                cmd == "dupe" || cmd == "center")) {
             const bool centerCommand = cmd == "center";
             const std::string objectName = centerCommand
                 ? (tokens.size() == 3 && lower(tokens[1]) == "screen" ? tokens[2] :
