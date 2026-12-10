@@ -117,7 +117,7 @@ static char *vm_project_path(const char *path){
 #else
     char *root=realpath(".",NULL);if(!root)return NULL;size_t root_n=strlen(root),path_n=strlen(path);
     if(root_n>SIZE_MAX-path_n-2){free(root);return NULL;}char *joined=(char*)malloc(root_n+path_n+2);if(!joined){free(root);return NULL;}memcpy(joined,root,root_n);joined[root_n]='/';memcpy(joined+root_n+1,path,path_n+1);
-    char *resolved=realpath(joined,NULL);
+    char *resolved=realpath(joined,NULL);if(resolved)free(joined);
     if(!resolved){char *slash=strrchr(joined,'/');if(!slash||!slash[1]){free(joined);free(root);return NULL;}char *leaf=slice(slash+1,strlen(slash+1));*slash=0;char *parent=realpath(joined,NULL);free(joined);if(!leaf||!parent){free(leaf);free(parent);free(root);return NULL;}size_t parent_n=strlen(parent),leaf_n=strlen(leaf);resolved=(char*)malloc(parent_n+leaf_n+2);if(resolved){memcpy(resolved,parent,parent_n);resolved[parent_n]='/';memcpy(resolved+parent_n+1,leaf,leaf_n+1);}free(parent);free(leaf);}
     if(!resolved){free(root);return NULL;}bool inside=vm_path_inside_root(root,resolved);free(root);if(!inside){free(resolved);return NULL;}return resolved;
 #endif
