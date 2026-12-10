@@ -548,21 +548,28 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // )
 //
 // 6. LOOPS
-// loop CONDITION ( ... ) and while CONDITION ( ... ) both repeat while true.
+// while CONDITION ( ... ) repeats the block while CONDITION is true.
+// loop CONDITION ( ... ) is an exact alias for while; both forms behave identically.
+// Conditions support comparisons and logical operators, just like if conditions.
+// Use parentheses around every loop body. Nested while and loop blocks are supported.
+// Example using while:
+// num index = 0
+// while index < 3 (
+//     increase index
+//     say index
+// )
+// The same loop can be written with loop:
+// num index = 0
+// loop index < 3 (
+//     increase index
+//     say index
+// )
 // for each NAME in LIST_OR_NUM_ARRAY ( ... ) visits each remaining item.
 // every INTERVAL ( ... ) schedules repeated work while the program remains active.
 // The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
 // non-negative integer; set it to 0 to disable the iteration cap for trusted programs.
-// Use break to leave a loop and continue to skip to its next iteration.
+// Use break to leave the nearest loop and continue to skip to its next iteration.
 // wait 250ms pauses briefly; wait 2s pauses for two seconds.
-// Example:
-// num index = 0
-// num total = 0
-// loop index < 20 (
-//     set index = index + 1
-//     set total = total + index
-// )
-// say "Sum of the first twenty integers:" / total
 //
 // 7. FUNCTIONS
 // define NAME PARAMETERS ( ... ) declares a reusable function.
