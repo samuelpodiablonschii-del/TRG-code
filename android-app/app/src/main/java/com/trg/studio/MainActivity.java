@@ -22,6 +22,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Movie;
 import android.graphics.Path;
+import android.graphics.Shader;
+import android.graphics.LinearGradient;
 import android.graphics.RectF;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -2624,7 +2626,33 @@ public final class MainActivity extends Activity {
                     buttonRect.set((float) (bx * width / 100), blockTop,
                             (float) ((bx + blockWidth) * width / 100),
                             blockTop + (float) (blockHeight * height / 100));
+                    int blockSave = canvas.save();
+                    float blockAngle = (float) block.optDouble("angle", 0);
+                    if (Math.abs(blockAngle) > 0.001f)
+                        canvas.rotate(blockAngle, buttonRect.centerX(), buttonRect.centerY());
+                    String gradientColor = block.optString("gradient", "");
+                    if (!gradientColor.isEmpty()) {
+                        double angle = Math.toRadians(block.optDouble("gradient_angle", 90));
+                        float dx = (float) Math.cos(angle) * buttonRect.width() * 0.5f;
+                        float dy = (float) Math.sin(angle) * buttonRect.height() * 0.5f;
+                        paint.setShader(new LinearGradient(buttonRect.centerX() - dx,
+                                buttonRect.centerY() - dy, buttonRect.centerX() + dx,
+                                buttonRect.centerY() + dy, blockColor, parseColor(gradientColor),
+                                Shader.TileMode.CLAMP));
+                    } else paint.setShader(null);
+                    String shadowColor = block.optString("shadow", "");
+                    if (!shadowColor.isEmpty()) {
+                        paint.setShadowLayer(dp((float) block.optDouble("shadow_blur", 0)),
+                                dp((float) block.optDouble("shadow_x", 0)),
+                                dp((float) block.optDouble("shadow_y", 0)), parseColor(shadowColor));
+                    } else if (!block.optString("glow", "").isEmpty()) {
+                        float intensity = (float) Math.max(0, Math.min(1, block.optDouble("glow_intensity", 0.5)));
+                        paint.setShadowLayer(dp(4 + 16 * intensity), 0, 0, parseColor(block.optString("glow")));
+                    }
                     drawBlockShape(canvas, block, buttonRect);
+                    paint.clearShadowLayer();
+                    paint.setShader(null);
+                    canvas.restoreToCount(blockSave);
                 }
             }
             JSONArray particleArray = state.optJSONArray("particles");
