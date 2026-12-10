@@ -101,7 +101,12 @@ std::string serializeState() {
                << ",\"radius\":" << widget.radius << ",\"opacity\":" << widget.opacity
                << ",\"font_size\":" << widget.fontSize << ",\"padding\":" << widget.padding
                << ",\"minimum\":" << widget.minimum << ",\"maximum\":" << widget.maximum
-               << ",\"step\":" << widget.step << ",\"bold\":" << (widget.bold ? "true" : "false")
+               << ",\"step\":" << widget.step
+               << ",\"joystick_x\":" << widget.joystickX
+               << ",\"joystick_y\":" << widget.joystickY
+               << ",\"joystick_radius\":" << widget.joystickRadius
+               << ",\"joystick_active\":" << (widget.joystickActive ? "true" : "false")
+               << ",\"bold\":" << (widget.bold ? "true" : "false")
                << ",\"z\":" << widget.zIndex << ",\"tab_index\":" << widget.tabIndex
                << ",\"visible\":" << (widget.visible ? "true" : "false")
                << ",\"enabled\":" << (widget.enabled ? "true" : "false")
