@@ -2017,6 +2017,7 @@ public final class MainActivity extends Activity {
         private final HashSet<String> gifLoading = new HashSet<>();
         private final HashSet<String> gifFailed = new HashSet<>();
         private final HashMap<String, JSONObject> animationByName = new HashMap<>();
+        private final HashMap<String, String> groupParents = new HashMap<>();
         private final HashMap<String, Integer> colorCache = new HashMap<>();
         private final float[] animatedPositionScratch = new float[2];
         private JSONObject state = new JSONObject();
@@ -2160,6 +2161,14 @@ public final class MainActivity extends Activity {
             state = next;
             updatedAt = SystemClock.uptimeMillis();
             animationByName.clear();
+            groupParents.clear();
+            JSONArray nextGroups = state.optJSONArray("groups");
+            if (nextGroups != null) {
+                for (int i = 0; i < nextGroups.length(); i++) {
+                    JSONObject group = nextGroups.optJSONObject(i);
+                    if (group != null) groupParents.put(group.optString("name"), group.optString("parent", "default"));
+                }
+            }
             JSONArray nextAnimations = state.optJSONArray("animations");
             if (nextAnimations != null) {
                 for (int i = 0; i < nextAnimations.length(); i++) {
@@ -2534,6 +2543,23 @@ public final class MainActivity extends Activity {
             return animatedPositionScratch;
         }
 
+        private void applyGroupAnimation(String group, float[] position, double elapsed) {
+            HashSet<String> visited = new HashSet<>();
+            String current = group;
+            while (current != null && !current.isEmpty() && !"default".equals(current)
+                    && visited.add(current)) {
+                JSONObject animation = animationByName.get(current);
+                if (animation != null) {
+                    double start = animation.optDouble("start");
+                    double duration = Math.max(0.001, animation.optDouble("duration", 1));
+                    double progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
+                    position[0] += (float) (animation.optDouble("dx") * progress);
+                    position[1] += (float) (animation.optDouble("dy") * progress);
+                }
+                current = groupParents.get(current);
+            }
+        }
+
         private String rotationSource(JSONObject model, String name) {
             double rx = model.optDouble("rx"), ry = model.optDouble("ry"), rz = model.optDouble("rz");
             if (Math.abs(rx) < 0.001 && Math.abs(ry) < 0.001 && Math.abs(rz) < 0.001) return "";
@@ -2582,6 +2608,10 @@ public final class MainActivity extends Activity {
                         bx = animation.optDouble("x") + animation.optDouble("dx") * progress;
                         by = animation.optDouble("y") + animation.optDouble("dy") * progress;
                     }
+                    float[] groupPosition = new float[] {(float) bx, (float) by};
+                    applyGroupAnimation(block.optString("group"), groupPosition, elapsed);
+                    bx = groupPosition[0];
+                    by = groupPosition[1];
                     int blockColor = parseColor(block.optString("color"));
                     paint.setColor(Color.argb(Math.round(Color.alpha(blockColor) * Math.max(0f,
                             Math.min(1f, (float) block.optDouble("opacity", 1.0)))), Color.red(blockColor),
@@ -2603,6 +2633,7 @@ public final class MainActivity extends Activity {
                 String path = sprite.optString("path");
                 float[] spritePosition = animatedPosition(sprite.optString("name"),
                         (float) sprite.optDouble("x"), (float) sprite.optDouble("y"), elapsed, animations);
+                applyGroupAnimation(sprite.optString("group"), spritePosition, elapsed);
                 if (path.startsWith("https://")) {
                     Movie movie = gifMovies.get(path);
                     if (movie == null) {
@@ -2692,6 +2723,7 @@ public final class MainActivity extends Activity {
                 paint.setTextSize(Math.max(0.1f, textSize));
                 float[] textPosition = animatedPosition(text.optString("name"),
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
+                applyGroupAnimation(text.optString("group"), textPosition, elapsed);
                 float textX = textPosition[0] * width / 100;
                 float textY = (float) ((100.0 - textPosition[1]) * height / 100.0);
                 // Do not auto-shrink oversized text to fit. The viewport clip
@@ -2709,6 +2741,7 @@ public final class MainActivity extends Activity {
                     if (button == null || !button.optBoolean("visible", true)) continue;
                     float[] buttonPosition = animatedPosition(button.optString("name"),
                             (float) button.optDouble("x"), (float) button.optDouble("y"), elapsed, animations);
+                    applyGroupAnimation(button.optString("group"), buttonPosition, elapsed);
                     float left = buttonPosition[0] * width / 100;
                     float top = screenTopPercent(buttonPosition[1], button.optDouble("h")) * height / 100;
                     float right = (buttonPosition[0] + (float) button.optDouble("w")) * width / 100;
