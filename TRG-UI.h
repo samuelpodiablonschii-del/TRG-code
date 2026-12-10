@@ -18,7 +18,7 @@
 namespace trg::ui {
 
 enum class WidgetType : std::uint8_t {
-    Container, Text, Button, Joystick, Gamepad, TextField, PasswordField, NumberField, SearchField,
+    Container, Text, Button, Joystick, Gamepad, VirtualDPad, TouchPad, TriggerButton, TextField, PasswordField, NumberField, SearchField,
     TextArea, Checkbox, RadioGroup, Switch, Slider, RangeSlider, Dropdown,
     Combobox, SegmentedControl, DatePicker, TimePicker, ColorPicker, FilePicker,
     IconButton, Menu, ContextMenu, Navbar, Sidebar, Tabs, Breadcrumbs, Pagination,
@@ -275,7 +275,10 @@ public:
         if (!widget || !widget->visible || !widget->enabled || !supports(*widget, event.type))
             return false;
 
-        const bool changesValue = event.type == EventType::Change || event.type == EventType::Select;
+        const bool changesValue = event.type == EventType::Change || event.type == EventType::Select ||
+            (event.type == EventType::Drag && (widget->type == WidgetType::Joystick ||
+             widget->type == WidgetType::Gamepad || widget->type == WidgetType::VirtualDPad ||
+             widget->type == WidgetType::TouchPad));
         if (changesValue && !validValue(*widget, event.value)) return false;
         if (changesValue &&
             (widget->type == WidgetType::Checkbox || widget->type == WidgetType::Switch)) {
@@ -289,7 +292,27 @@ public:
         const EventType acceptedType = event.type;
         const std::string acceptedName = event.widgetName;
         if (!queue_.push(std::move(event))) return false;
-        if (changesValue) widget->value = newValue;
+        if (changesValue) {
+            widget->value = newValue;
+            if (widget->type == WidgetType::Joystick || widget->type == WidgetType::Gamepad ||
+                widget->type == WidgetType::VirtualDPad || widget->type == WidgetType::TouchPad) {
+                const std::size_t separator = newValue.find(',');
+                double axisX = 0, axisY = 0;
+                parseNumber(newValue.substr(0, separator), axisX);
+                parseNumber(newValue.substr(separator + 1), axisY);
+                widget->joystickX = axisX;
+                widget->joystickY = axisY;
+                widget->joystickActive = acceptedType == EventType::Drag;
+            }
+        }
+        if (acceptedType == EventType::DragEnd &&
+            (widget->type == WidgetType::Joystick || widget->type == WidgetType::Gamepad ||
+             widget->type == WidgetType::VirtualDPad || widget->type == WidgetType::TouchPad)) {
+            widget->joystickX = 0;
+            widget->joystickY = 0;
+            widget->joystickActive = false;
+            widget->value = "0,0";
+        }
         if (acceptedType == EventType::Focus) tree.setFocused(acceptedName);
         else if (acceptedType == EventType::Blur) tree.clearFocus(acceptedName);
         return true;
@@ -327,6 +350,18 @@ private:
                 double number = 0.0;
                 return parseNumber(value, number) &&
                     number >= widget.minimum && number <= widget.maximum;
+            }
+            case WidgetType::Joystick:
+            case WidgetType::Gamepad:
+            case WidgetType::VirtualDPad:
+            case WidgetType::TouchPad: {
+                const std::size_t separator = value.find(',');
+                if (separator == std::string::npos ||
+                    value.find(',', separator + 1) != std::string::npos) return false;
+                double x = 0.0, y = 0.0;
+                return parseNumber(value.substr(0, separator), x) &&
+                    parseNumber(value.substr(separator + 1), y) &&
+                    x >= -1.0 && x <= 1.0 && y >= -1.0 && y <= 1.0;
             }
             case WidgetType::RangeSlider: {
                 const std::size_t separator = value.find(',');
@@ -390,7 +425,11 @@ private:
                     widget.type == WidgetType::Dialog ||
                     widget.type == WidgetType::Modal;
             case EventType::DragStart: case EventType::Drag: case EventType::DragEnd:
-                return widget.type == WidgetType::Slider ||
+                return widget.type == WidgetType::Joystick ||
+                    widget.type == WidgetType::Gamepad ||
+                    widget.type == WidgetType::VirtualDPad ||
+                    widget.type == WidgetType::TouchPad ||
+                    widget.type == WidgetType::Slider ||
                     widget.type == WidgetType::RangeSlider ||
                     widget.type == WidgetType::Image ||
                     widget.type == WidgetType::ImageGallery ||
