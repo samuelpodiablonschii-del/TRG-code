@@ -2282,6 +2282,30 @@ bool parseNumber(const std::string& text, double& value) {
     return input && (input >> std::ws).eof();
 }
 
+// UI measurements are stored as viewport percentages. px converts from
+// physical pixels to the selected axis; s explicitly means screen-relative
+// percentage (for example, 10s is one tenth of the relevant screen axis).
+bool parseUiMeasurement(const std::string& source, int axis, double& value) {
+    std::string raw = trim(source);
+    if (raw.empty()) return false;
+    const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
+    if (suffix == "px") {
+        raw.resize(raw.size() - 2);
+        double pixels = 0;
+        if (!parseNumber(raw, pixels)) return false;
+        const double dimension = axis == 0 ? static_cast<double>(std::max(1, trgScreenWidth))
+            : axis == 1 ? static_cast<double>(std::max(1, trgScreenHeight))
+            : static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        value = pixels * 100.0 / dimension;
+        return std::isfinite(value);
+    }
+    if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
+        raw.pop_back();
+        return parseNumber(raw, value) && std::isfinite(value);
+    }
+    return parseNumber(raw, value) && std::isfinite(value);
+}
+
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
     std::string value = lower(trim(source));
     bool useMilliseconds = false;
@@ -4637,7 +4661,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
-                if (!parseNumber(raw, number)) { reportError(i + 1, "UI position and size need a number", raw); continue; }
+                if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
+                      property == "y" ? parseUiMeasurement(raw, 1, number) :
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
+                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
                     else if (property == "y") block->y = relative ? block->y + number : number;
@@ -8876,26 +8904,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool created = false;
                 for (const UiBlock& source : uiBlocks) if (source.name == sourceName) {
                     UiBlock copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiBlocks.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiSprite& source : uiSprites) if (source.name == sourceName) {
                     UiSprite copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiSprites.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiButton& source : uiButtons) if (source.name == sourceName) {
                     UiButton copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiButtons.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiText& source : uiTexts) if (source.name == sourceName) {
                     UiText copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.size);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.size);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiTexts.push_back(copy); created = true; break;
                 }
                 if (!created) reportError(i + 1, "ui duplicate needs an existing UI object", sourceName);
@@ -9492,9 +9520,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "parent") text.parent = value;
-                else if (key == "x") validText = parseNumber(value, text.x);
-                else if (key == "y") validText = parseNumber(value, text.y);
-                else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
+                else if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
+                else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
+                else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
                 else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
                 else if (key == "font") {
@@ -9897,8 +9925,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else button.cornerRadius = number;
                 } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
                     if (lower(property) != "auto") {
-                        if (!parseNumber(property, number)) { reportError(i + 1, "invalid button coordinate", tokens[a + 1]); validButton = false; }
-                        else if (k == "x") { button.x = number; hasX = true; }
+                        if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
+                              k == "y" ? parseUiMeasurement(property, 1, number) :
+                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                        } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w" || k == "width") button.width = number;
                         else button.height = number;
@@ -10004,7 +10035,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
+                    if (!(key == "z" ? parseNumber(value, number) :
+                          parseUiMeasurement(value, key == "x" || key == "w" || key == "width" ? 0 : 1, number))) {
+                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                    }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
@@ -10051,16 +10085,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "parent") sprite.parent = property;
                 else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
-                    else if (!parseNumber(property, number)) valid = false;
+                    else if (!parseUiMeasurement(property, key == "x" ? 0 : 1, number)) valid = false;
                     if (key == "x") sprite.x = number;
                     else sprite.y = number;
                 } else if (key == "w" || key == "width") {
                     if (setting == "auto") sprite.widthAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 0, number) || number <= 0) valid = false;
                     else { sprite.width = number; sprite.widthAuto = false; }
                 } else if (key == "h" || key == "height") {
                     if (setting == "auto") sprite.heightAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 1, number) || number <= 0) valid = false;
                     else { sprite.height = number; sprite.heightAuto = false; }
                 } else if (key == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) valid = false;
