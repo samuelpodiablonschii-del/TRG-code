@@ -1439,7 +1439,7 @@ static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,cons
  vm_pixel_buffer *buffer=vm_pixel_find(registry,name);
  if(strcmp(op,"create")==0){
   char *wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor),*initial=vm_ai_next(&cursor);long long w=0,h=0;uint32_t background=0;bool color_ok=!initial||vm_pixel_color(initial,&background);
-  if(wtext&&htext&&color_ok&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&w>0&&h>0&&w<=4096&&h<=4096&&(uint64_t)w*(uint64_t)h<=16777216u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
+  if(wtext&&htext&&color_ok&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&w>0&&h>0&&w<=2048&&h<=2048&&(uint64_t)w*(uint64_t)h<=262144u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
    size_t pixel_count=(size_t)w*(size_t)h;uint32_t *pixels=(uint32_t*)malloc(pixel_count*sizeof(uint32_t));char *copy=slice(name,strlen(name));
    if(pixels&&copy){for(size_t i=0;i<pixel_count;i++)pixels[i]=background;buffer=&registry->items[registry->count++];*buffer=(vm_pixel_buffer){copy,pixels,(size_t)w,(size_t)h,true};ok=true;}else{free(pixels);free(copy);}
   }
