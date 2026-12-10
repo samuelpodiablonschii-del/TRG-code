@@ -159,7 +159,7 @@ struct Aot {
         std::string line; int n=0;
         while(std::getline(f,line)){ ++n; lines.push_back({line,n}); }
         out<<"#include <stdio.h>\n#include <math.h>\n";
-        out<<"static void trg_say_num(double v){ printf(\"%.15g\\\\n\",v); }\n";
+        out<<"static void trg_say_num(double v){ printf(\"%.15g\\n\",v); }\n";
         out<<"static void trg_say_word(const char *v){ puts(v); }\n";
         out<<"__attribute__((visibility(\"default\"))) int trg_app_main(void) {\n";
         while(at<lines.size()) {
