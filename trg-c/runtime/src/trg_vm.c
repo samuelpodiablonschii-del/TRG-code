@@ -253,7 +253,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(c->current_function>=0)return fail(c,"source modules can only be imported at top level");
         c->at++;const trg_token *module=cur(c);if(!module||module->kind!=TRG_TOKEN_STRING||module->length<2)return fail(c,"import requires a quoted .trg module path");
         char *decoded=(char*)malloc(module->length);if(!decoded)return fail(c,"out of memory parsing import path");size_t n=0;
-        for(size_t i=1;i+1<module->length;i++){char ch=c->source[module->offset+i];if(ch=='\\'&&i+2<module->length){char e=c->source[module->offset+(++i)];switch(e){case 'n':ch='\\n';break;case 't':ch='\\t';break;case 'r':ch='\\r';break;default:ch=e;break;}}decoded[n++]=ch;}
+        for(size_t i=1;i+1<module->length;i++){char ch=c->source[module->offset+i];if(ch=='\\'&&i+2<module->length){char e=c->source[module->offset+(++i)];switch(e){case 'n':ch='\n';break;case 't':ch='\t';break;case 'r':ch='\r';break;default:ch=e;break;}}decoded[n++]=ch;}
         char *resolved=trg_vm_resolve_project_path(decoded);int module_id=add_string(c,decoded,n);c->at++;
         const trg_token *alias_token=NULL;if(isword(c,"as")){c->at++;alias_token=cur(c);if(!alias_token||alias_token->kind!=TRG_TOKEN_IDENTIFIER){free(decoded);free(resolved);return fail(c,"import alias must be an identifier");}c->at++;}
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
@@ -295,7 +295,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(declared==DECL_CODE){
             size_t begin=value?value->offset:0,scan=c->at,end=begin;
             while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN){end=c->tokens[scan].offset+c->tokens[scan].length;scan++;}
-            while(end>begin&&(c->source[end-1]==' '||c->source[end-1]=='\\t'))end--;
+            while(end>begin&&(c->source[end-1]==' '||c->source[end-1]=='\t'))end--;
             int code_id=add_string(c,c->source+begin,end-begin);if(code_id<0||!emit(c,BC_PUSH_STR,code_id,0,NULL))return fail(c,"unable to compile code initializer");c->at=scan;
         }else if(declared==DECL_LIST){
             size_t count=0;
@@ -578,10 +578,10 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
             return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,group_key,0,NULL)&&emit(c,BC_PUSH_STR,value_key,0,NULL)&&emit(c,BC_PUSH_STR,aggregation_id,0,NULL)&&emit(c,BC_DATA_AGGREGATE,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"pivot")){
-            const row_name=cur(c);if(!row_name||row_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a row-group column");int row_key=add_string(c,c->source+row_name->offset,row_name->length);c->at++;
-            const column_name=cur(c);if(!column_name||column_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a column-group column");int column_key=add_string(c,c->source+column_name->offset,column_name->length);c->at++;
-            const value_name=cur(c);if(!value_name||value_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a numeric value column");int value_key=add_string(c,c->source+value_name->offset,value_name->length);c->at++;
-            const target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DATAFRAME);if(dest<0||row_key<0||column_key<0||value_key<0)return fail(c,"unable to allocate pivot destination");c->at++;
+            const trg_token *row_name=cur(c);if(!row_name||row_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a row-group column");int row_key=add_string(c,c->source+row_name->offset,row_name->length);c->at++;
+            const trg_token *column_name=cur(c);if(!column_name||column_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a column-group column");int column_key=add_string(c,c->source+column_name->offset,column_name->length);c->at++;
+            const trg_token *value_name=cur(c);if(!value_name||value_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a numeric value column");int value_key=add_string(c,c->source+value_name->offset,value_name->length);c->at++;
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data pivot requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DATAFRAME);if(dest<0||row_key<0||column_key<0||value_key<0)return fail(c,"unable to allocate pivot destination");c->at++;
             return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,row_key,0,NULL)&&emit(c,BC_PUSH_STR,column_key,0,NULL)&&emit(c,BC_PUSH_STR,value_key,0,NULL)&&emit(c,BC_DATA_PIVOT,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"filter")){
