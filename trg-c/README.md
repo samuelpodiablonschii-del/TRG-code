@@ -28,6 +28,8 @@ This is the portable C11 implementation being developed alongside the existing C
 - say (including unquoted text), callback-backed ask, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
 - Named `define`/`lambda` functions, positional typed parameters, return values, recursive and forward calls, calls inside expressions, function aliases, local variable frames and `->` result assignment. Top-level lambdas can capture and update global variables.
 - `code` variables and `run`/`execute` dynamic source compilation, with shared global variables, typed write-back checks and a nested-execution depth limit.
+- `struct` declarations with typed fields/defaults, `new` instances, dotted member reads and writes backed by dictionaries; `register`/`register_add` and the built-in `manual` module.
+- Memory-backed `add (ui)` pixel buffers with bounded dimensions, address/row lookup, pixel read/write, fill, line, clear, visibility state and optional host `present_pixel_buffer` rendering callback.
 - List literals, append, indexed get, insert, pop, length, reverse, sort, unique, for-each, `map` and `filter`.
 - Stack push/pop/peek and queue enqueue/dequeue/peek using list-backed storage.
 - String interpolation (`${name}`), `format`, fixed-decimal `format_number`, trim, contains, index_of, substring, replace, split, join, starts_with, ends_with and count_text.
