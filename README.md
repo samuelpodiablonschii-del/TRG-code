@@ -874,7 +874,7 @@ block name panel x 10 y 30 w 40 h 20 color #FFFFFF
 style apply panel action-style
 ```
 
-A style-backed button takes its visible label and appearance from the style. Its stable name is derived from the style name (hyphens become underscores); an explicit `name NAME` property can override it. A style used to create a button must contain a non-empty `label`. Explicit button properties override the matching style properties.
+A style-backed button takes its label and appearance from the style when those properties are present. Its stable name is derived from the style name (hyphens become underscores); an explicit `name NAME` property can override it. A style may omit its label. Direct buttons may omit both `name` and `label`; omitted names are generated as `button_1`, `button_2`, and so on, and an omitted label creates an unlabeled button. Explicit button properties override matching style properties.
 
 Supported style properties are `label`, `x`, `y`, `width`/`height`, `background`/`color`, `text`/`text_color`/`font-color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`/`font-size`, `bold`/`text-bold`, and `align`/`text-align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
 
@@ -982,7 +982,7 @@ button name greet label "Say hello" x 10 y 10 w 30 h 12 color #7043BE opacity 0.
 )
 ```
 
-Direct button declarations require both a unique `NAME` and a visible `LABEL` in the `button name NAME label LABEL ...` form. Style-backed buttons use the style's label and derive their name from the style unless an explicit name overrides it. Buttons and text support simple properties with CSS-like aliases:
+Button names and labels are optional. If `name` is omitted, TRG generates a unique name; if `label` is omitted, the button has no visible text. Style-backed buttons derive their default name from the style name and use its label only when one is defined. Buttons and text support simple properties with CSS-like aliases:
 
 ```trg
 add (ui)
@@ -1002,6 +1002,14 @@ text heading "Welcome" x 10 y 30 size 6 font_color #FFFFFF font serif align cent
 - `rounding round|square`: button corners (alias for `edges`).
 - `text_align left|center|right`: text alignment (alias for `align`).
 - `opacity 0..1`: transparency.
+
+The `background` widget creates a full-canvas background layer (z -100 by default). Its default colour is opaque white; specify `color` to change it. Optional `x`, `y`, `w`, `h`, `z`, `opacity`, and `name` properties are supported:
+
+```trg
+add (ui)
+background name page_bg color #171222
+text "Welcome" x 8 y 82 size 6 color #FFFFFF
+```
 
 You can change styles after creation with `start font_color #FFE080` or `start background #30243F`. Both desktop and Android previews use the shared TRG style properties.
 
@@ -1104,7 +1112,7 @@ Enable use batch to launch native programs without writing .bat syntax or echo c
 
 The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` and Linux Studio editor assets, and uses function/data section garbage collection so unreachable IDE-only code is discarded from the interpreter executable and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
 
-Every button must have a stable name and a visible label. Direct declarations use `button name NAME label LABEL ...`; style-backed declarations use `button style NAME`, which takes the label from the style and derives the button name from the style name. Buttons use the purple default fill and white text unless overridden. Reusable styles use `style my-style ( ... )`; the older `style name my-style` spelling remains accepted.
+Buttons always receive a stable runtime name, but source declarations do not need to specify one. Missing names are generated automatically, and labels may be omitted. Direct declarations can use `button`, `button name NAME`, or `button label LABEL`; style-backed declarations use `button style NAME`. Buttons use the purple default fill and white text unless overridden. Reusable styles use `style my-style ( ... )`; the older `style name my-style` spelling remains accepted.
 
 
 ### Declarative UI layouts
