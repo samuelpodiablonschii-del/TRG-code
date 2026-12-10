@@ -2416,6 +2416,8 @@ public final class MainActivity extends Activity {
             canvas.drawColor(Color.rgb(13, 11, 18));
             float width = getWidth();
             float height = getHeight();
+            canvas.save();
+            canvas.clipRect(0f, 0f, width, height);
             JSONArray blocks = state.optJSONArray("blocks");
             boolean animating = false;
             boolean gifAnimating = false;
@@ -2556,13 +2558,9 @@ public final class MainActivity extends Activity {
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
                 float textX = textPosition[0] * width / 100;
                 float textY = (float) ((100.0 - textPosition[1]) * height / 100.0);
-                float availableTextWidth = paint.getTextAlign() == Paint.Align.RIGHT
-                        ? textX : paint.getTextAlign() == Paint.Align.CENTER
-                        ? 2f * Math.min(textX, width - textX) : width - textX;
-                float measuredTextWidth = paint.measureText(textValue);
-                if (measuredTextWidth > availableTextWidth && availableTextWidth > dp(6)) {
-                    paint.setTextSize(paint.getTextSize() * availableTextWidth / measuredTextWidth);
-                }
+                // Do not auto-shrink oversized text to fit. The viewport clip
+                // removes only the pixels outside the preview; the requested
+                // font size and position remain unchanged.
                 canvas.drawText(textValue, textX, textY, paint);
             }
             drawSelected2DOutline(canvas, width, height);
@@ -2599,11 +2597,6 @@ public final class MainActivity extends Activity {
                     paint.setTextSize((float) (button.optDouble("text_size", 0.34)
                             * Math.min(buttonRect.height(), buttonRect.width())));
                     String[] labelLines = button.optString("label").split("\\n", -1);
-                    float widestLine = 0;
-                    for (String line : labelLines) widestLine = Math.max(widestLine, paint.measureText(line));
-                    float labelLimit = buttonRect.width() * 0.88f;
-                    if (widestLine > labelLimit && widestLine > 0)
-                        paint.setTextSize(paint.getTextSize() * labelLimit / widestLine);
                     float lineHeight = paint.getTextSize() * 1.12f;
                     float firstBaseline = (top + bottom) * 0.5f
                             - (labelLines.length - 1) * lineHeight * 0.5f
@@ -2629,6 +2622,7 @@ public final class MainActivity extends Activity {
                 paint.setTextSize(dp(14));
                 canvas.drawText("Run a program containing add (ui) to preview it", width / 2, height / 2, paint);
             }
+            canvas.restore();
         }
 
         @Override
