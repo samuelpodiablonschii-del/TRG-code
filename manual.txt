@@ -14925,6 +14925,8 @@ Reusable block styles now accept:
   shadow_blur NUMBER
   shadow_x NUMBER
   shadow_y NUMBER
+  grid SIZE
+  grid_color #COLOR
   radius NUMBER
   opacity 0..1
 
