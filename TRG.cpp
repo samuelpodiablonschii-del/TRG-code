@@ -8781,6 +8781,84 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "stop" || cmd == "exit") { flow.stopped = true; return; }
 
         
+        // Short UI transforms: move NAME y +10, dupe NAME y +10,
+        // and center NAME (or center screen NAME).
+        if (uiMode && (cmd == "move" || cmd == "dupe" || cmd == "center")) {
+            const bool centerCommand = cmd == "center";
+            const std::string objectName = centerCommand
+                ? (tokens.size() == 3 && lower(tokens[1]) == "screen" ? tokens[2] :
+                   tokens.size() == 2 ? tokens[1] : "")
+                : tokens.size() == 4 ? tokens[1] : "";
+            if (objectName.empty()) {
+                reportError(i + 1, centerCommand ? "use center NAME or center screen NAME" :
+                    (cmd == "move" ? "use move NAME x|y OFFSET" : "use dupe NAME x|y OFFSET"));
+                continue;
+            }
+            auto block = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == objectName; });
+            auto sprite = std::find_if(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == objectName; });
+            auto button = std::find_if(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == objectName; });
+            auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == objectName; });
+            const bool exists = block != uiBlocks.end() || sprite != uiSprites.end() ||
+                button != uiButtons.end() || text != uiTexts.end();
+            if (!exists) { reportError(i + 1, "unknown UI object", objectName); continue; }
+            if (centerCommand) {
+                if (block != uiBlocks.end()) { block->x = (100.0 - block->width) * 0.5; block->y = (100.0 - block->height) * 0.5; }
+                else if (sprite != uiSprites.end()) { sprite->x = (100.0 - sprite->width) * 0.5; sprite->y = (100.0 - sprite->height) * 0.5; }
+                else if (button != uiButtons.end()) { button->x = (100.0 - button->width) * 0.5; button->y = (100.0 - button->height) * 0.5; button->autoLayout = false; }
+                else { text->x = 50.0; text->y = 50.0; text->align = "center"; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            const std::string axis = lower(tokens[2]);
+            if (axis != "x" && axis != "y") {
+                reportError(i + 1, "move/dupe axis must be x or y", axis);
+                continue;
+            }
+            double offset = 0;
+            if (!parseUiMeasurement(valueFor(tokens[3], variables), axis == "x" ? 0 : 1, offset)) {
+                reportError(i + 1, "move/dupe offset must be a number, px, or s measurement", tokens[3]);
+                continue;
+            }
+            if (cmd == "move") {
+                if (block != uiBlocks.end()) { if (axis == "x") block->x += offset; else block->y += offset; }
+                else if (sprite != uiSprites.end()) { if (axis == "x") sprite->x += offset; else sprite->y += offset; }
+                else if (button != uiButtons.end()) { if (axis == "x") button->x += offset; else button->y += offset; button->autoLayout = false; }
+                else { if (axis == "x") text->x += offset; else text->y += offset; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            std::string newName = objectName + "_copy";
+            for (int suffix = 2; ; ++suffix) {
+                const bool used = std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == newName; }) ||
+                    std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == newName; }) ||
+                    std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == newName; }) ||
+                    std::any_of(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == newName; });
+                if (!used) break;
+                newName = objectName + "_copy" + std::to_string(suffix);
+            }
+            if (block != uiBlocks.end()) {
+                UiBlock copy = *block; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiBlocks.push_back(std::move(copy));
+            } else if (sprite != uiSprites.end()) {
+                UiSprite copy = *sprite; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiSprites.push_back(std::move(copy));
+            } else if (button != uiButtons.end()) {
+                UiButton copy = *button; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.autoLayout = false; copy.visible = true; uiButtons.push_back(std::move(copy));
+            } else {
+                UiText copy = *text; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiTexts.push_back(std::move(copy));
+            }
+            variables["last_ui_object"] = newName;
+            types["last_ui_object"] = "word";
+            refreshCollisionWatches(variables, types);
+            continue;
+        }
+
         if (cmd == "register" || cmd == "registry" || cmd == "move" ||
             cmd == "register_add" || cmd == "add" || cmd == "subtract" ||
             cmd == "multiply" || cmd == "divide") {
