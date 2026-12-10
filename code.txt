@@ -39,6 +39,7 @@
 #include <regex>
 #include <cerrno>
 #include "TRG-UI.h"
+#include "TRG-Art.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -861,6 +862,12 @@ struct Particle {
 };
 
 std::vector<Particle> particles;
+
+// First-class art scene and emitters. The existing legacy particle command
+// remains compatible; the reusable art engine lives in TRG-Art.h.
+trg::art::Scene trgArtScene;
+std::unordered_map<std::string, trg::art::Emitter> trgArtEmitters;
+std::unordered_map<std::string, trg::art::Joystick> trgArtJoysticks;
 double viewportX = 0;
 double viewportY = 0;
 bool networkEnabled = false;
