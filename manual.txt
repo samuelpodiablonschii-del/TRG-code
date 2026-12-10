@@ -700,7 +700,15 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // The button's x, y, w, and h properties can use the normal intrinsic defaults
 // when omitted; the code block still defines what happens when it is clicked.
 // use ui enables UI commands. Common elements include text, button, block,
-// image, sprite, color, move_ui, animate, particle, pixel_buffer, and style.
+// image, sprite, gif, color, move_ui, animate, particle, pixel_buffer, and style.
+// GIF WIDGET — ANDROID PREVIEW
+//   gif "https://example.com/animation.gif" x 10 y 20 h 30 w 40 z 5
+// Displays an animated GIF loaded from an HTTPS URL. x/y are the bottom-left
+// position on the 0–100 canvas; h/w are percentages; z controls draw order.
+// All five properties are required. The URL must use HTTPS and be no longer
+// than 2048 characters. Android downloads it asynchronously (8 MB maximum),
+// so the editor remains responsive. A failed download leaves the GIF hidden.
+// Local image/sprite commands continue to use project files.
 // Physics commands include physics, collides, touching, and watch_collision.
 // UI geometry and event details are runtime-specific; consult the matching
 // example programs and the command handlers in the source below.
