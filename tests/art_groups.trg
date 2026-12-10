@@ -8,7 +8,7 @@ group lebleb (
     text title "Grouped UI" x 10 y 15 size 5 color #FFFFFFFF
 )
 
-art rocket = create star x 10vw y 20vh w 8vw h 8vh color #33AAFFFF
+art rocket = create rocket x 10vw y 20vh w 8vw h 8vh color #33AAFFFF
 rocket.rotation = 15
 rocket.opacity = 0.9
 animate lebleb x 10 y 5
