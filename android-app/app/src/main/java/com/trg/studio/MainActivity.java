@@ -169,7 +169,7 @@ public final class MainActivity extends Activity {
     private float editorFontSize = 14;
     private boolean formattingEditor;
     private final LinkedHashMap<String, String> openDocuments = new LinkedHashMap<>();
-    private String currentDocumentName = "program.trg";
+    private String currentDocumentName = "src/program.trg";
     private LinearLayout fileTabs;
     private MediaPlayer activeAudio;
     private Dialog programPreviewDialog;
@@ -248,6 +248,7 @@ public final class MainActivity extends Activity {
         enableImmersiveMode();
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
+        ensureProjectFolders();
         nativeInitialize(this);
         try (InputStream input = getAssets().open("Studio.trg")) {
             studioSource = readText(input);
@@ -269,7 +270,7 @@ public final class MainActivity extends Activity {
                 }
             }
             sourceText = exampleSource;
-            openDocuments.put("program.trg", sourceText);
+            openDocuments.put("src/program.trg", sourceText);
             restoreWorkspace();
         } catch (Exception exception) {
             showError("Could not load the TRG Studio app", exception);
@@ -356,6 +357,8 @@ public final class MainActivity extends Activity {
         addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
         addEditorToolbarAction(editorToolbar, "SAVE", Color.rgb(45, 33, 66),
                 () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
+        addEditorToolbarAction(editorToolbar, "PROJECT", Color.rgb(61, 43, 88),
+                this::showProjectFolders, 1f);
         editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
@@ -939,6 +942,133 @@ public final class MainActivity extends Activity {
         return (format.startsWith("##") ? "##" : "#") + body;
     }
 
+    private File projectRootDirectory() {
+        return new File(new File(getFilesDir(), "projects"), "default");
+    }
+
+    private void ensureProjectFolders() {
+        File root = projectRootDirectory();
+        new File(root, "src").mkdirs();
+        new File(root, "assets").mkdirs();
+        new File(root, "data").mkdirs();
+        new File(root, "build").mkdirs();
+    }
+
+    private File safeProjectFile(String relativePath) throws IOException {
+        if (relativePath == null || relativePath.trim().isEmpty()) throw new IOException("Project path is empty.");
+        File root = projectRootDirectory().getCanonicalFile();
+        File target = new File(root, relativePath).getCanonicalFile();
+        String rootPath = root.getPath() + File.separator;
+        if (!target.getPath().startsWith(rootPath)) throw new IOException("Project paths must stay inside the project folder.");
+        return target;
+    }
+
+    private String normalizeSourceName(String name) throws IOException {
+        String clean = name.replace('\\', '/').trim();
+        if (clean.startsWith("/")) throw new IOException("Source file path must be relative.");
+        if (!clean.toLowerCase(Locale.ROOT).endsWith(".trg")) clean += ".trg";
+        File target = safeProjectFile(clean.startsWith("src/") ? clean : "src/" + clean);
+        return projectRootDirectory().getCanonicalFile().toPath().relativize(target.toPath()).toString().replace('\\', '/');
+    }
+
+    private void saveProjectSource(String name, String content) throws IOException {
+        String relative = name.startsWith("src/") ? name : "src/" + name;
+        File target = safeProjectFile(relative);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("Could not create source folder.");
+        try (OutputStream output = new java.io.FileOutputStream(target)) {
+            output.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private void showProjectFolders() {
+        ensureProjectFolders();
+        StringBuilder listing = new StringBuilder("projects/default/\n");
+        appendProjectTree(projectRootDirectory(), "", listing, 0);
+        new AlertDialog.Builder(this)
+                .setTitle("TRG project")
+                .setMessage(listing.toString())
+                .setPositiveButton("CREATE FOLDER", (dialog, which) -> promptCreateProjectFolder())
+                .setNeutralButton("OPEN SOURCE", (dialog, which) -> showProjectSourcePicker())
+                .setNegativeButton("IMPORT FILE", (dialog, which) -> openDocument())
+                .show();
+    }
+
+    private void appendProjectTree(File directory, String prefix, StringBuilder output, int depth) {
+        if (depth > 3) return;
+        File[] entries = directory.listFiles();
+        if (entries == null) return;
+        java.util.Arrays.sort(entries, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        for (File entry : entries) {
+            output.append(prefix).append(entry.isDirectory() ? "[DIR] " : "      ")
+                    .append(entry.getName()).append('\n');
+            if (entry.isDirectory()) appendProjectTree(entry, prefix + "  ", output, depth + 1);
+        }
+    }
+
+    private void promptCreateProjectFolder() {
+        EditText folderInput = new EditText(this);
+        folderInput.setSingleLine(true);
+        folderInput.setHint("assets/sprites or levels");
+        new AlertDialog.Builder(this)
+                .setTitle("Create project folder")
+                .setView(folderInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE", (dialog, which) -> {
+                    try {
+                        File folder = safeProjectFile(folderInput.getText().toString().trim());
+                        if (!folder.exists() && !folder.mkdirs()) throw new IOException("Could not create the folder.");
+                        status.setText("Project folder created: " + folder.getName());
+                    } catch (Exception exception) {
+                        showError("Folder creation failed", exception);
+                    }
+                })
+                .show();
+    }
+
+    private void showProjectSourcePicker() {
+        java.util.ArrayList<File> files = new java.util.ArrayList<>();
+        collectProjectSources(new File(projectRootDirectory(), "src"), files);
+        if (files.isEmpty()) {
+            Toast.makeText(this, "No project source files yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            String path = projectRootDirectory().toURI().relativize(files.get(i).toURI()).getPath();
+            labels[i] = path == null ? files.get(i).getName() : path;
+        }
+        new AlertDialog.Builder(this).setTitle("Open project source")
+                .setItems(labels, (dialog, which) -> openProjectSource(files.get(which), labels[which])).show();
+    }
+
+    private void collectProjectSources(File directory, java.util.List<File> files) {
+        File[] entries = directory.listFiles();
+        if (entries == null) return;
+        for (File entry : entries) {
+            if (entry.isDirectory()) collectProjectSources(entry, files);
+            else if (entry.getName().toLowerCase(Locale.ROOT).endsWith(".trg")) files.add(entry);
+        }
+    }
+
+    private void openProjectSource(File file, String relativeName) {
+        try {
+            String content;
+            try (InputStream input = new java.io.FileInputStream(file)) { content = readText(input); }
+            openDocuments.put(currentDocumentName, editor.getText().toString());
+            currentDocumentName = relativeName;
+            sourceText = content;
+            openDocuments.put(currentDocumentName, sourceText);
+            editor.setText(sourceText);
+            editor.setSelection(0);
+            refreshFileTabs();
+            showCodeScreen();
+            status.setText("Project source opened: " + relativeName);
+        } catch (Exception exception) {
+            showError("Could not open project source", exception);
+        }
+    }
+
     private void restoreWorkspace() {
         android.content.SharedPreferences preferences = getPreferences(MODE_PRIVATE);
         String savedDocuments = preferences.getString("workspace_documents", null);
@@ -981,8 +1111,11 @@ public final class MainActivity extends Activity {
         }
         try {
             JSONObject stored = new JSONObject();
-            for (java.util.Map.Entry<String, String> entry : openDocuments.entrySet())
+            for (java.util.Map.Entry<String, String> entry : openDocuments.entrySet()) {
                 stored.put(entry.getKey(), entry.getValue());
+                try { saveProjectSource(entry.getKey(), entry.getValue()); }
+                catch (IOException ignored) { /* Keep autosave available if a project path is invalid. */ }
+            }
             getPreferences(MODE_PRIVATE).edit()
                     .putString("workspace_documents", stored.toString())
                     .putString("workspace_current_document", currentDocumentName)
@@ -1050,7 +1183,8 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("CREATE", (dialog, which) -> {
                     String name = nameInput.getText().toString().trim();
                     if (name.isEmpty()) name = "program.trg";
-                    if (!name.toLowerCase(Locale.ROOT).endsWith(".trg")) name += ".trg";
+                    try { name = normalizeSourceName(name); }
+                    catch (IOException exception) { showError("Invalid project source path", exception); return; }
                     openDocuments.put(currentDocumentName, editor.getText().toString());
                     currentDocumentName = name;
                     sourceText = "";
@@ -1726,7 +1860,7 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(request == REQUEST_PACKAGE ? "application/zip" : "text/plain");
-        intent.putExtra(Intent.EXTRA_TITLE, name);
+        intent.putExtra(Intent.EXTRA_TITLE, new File(name).getName());
         startActivityForResult(intent, request);
     }
 
@@ -1755,7 +1889,8 @@ public final class MainActivity extends Activity {
             if (input == null) throw new IllegalStateException("The selected document could not be opened.");
             String displayName = getDocumentName(uri);
             if (isProjectAsset(displayName)) {
-                File projectCopy = new File(getFilesDir(), new File(displayName).getName());
+                File projectCopy = safeProjectFile("assets/" + new File(displayName).getName());
+                if (projectCopy.getParentFile() != null) projectCopy.getParentFile().mkdirs();
                 try (OutputStream copy = new java.io.FileOutputStream(projectCopy)) {
                     byte[] buffer = new byte[8192];
                     int count;
@@ -1766,9 +1901,10 @@ public final class MainActivity extends Activity {
             }
             boolean packaged = displayName.toLowerCase(Locale.ROOT).endsWith(".trgpack");
             sourceText = packaged ? readPackagedSource(input) : readText(input);
-            currentDocumentName = packaged ? "program.trg" : displayName;
+            currentDocumentName = normalizeSourceName(packaged ? "program.trg" : displayName);
             openDocuments.put(currentDocumentName, sourceText);
-            File projectCopy = new File(getFilesDir(), new File(currentDocumentName).getName());
+            File projectCopy = safeProjectFile(currentDocumentName);
+            if (projectCopy.getParentFile() != null) projectCopy.getParentFile().mkdirs();
             try (OutputStream copy = new java.io.FileOutputStream(projectCopy)) {
                 copy.write(sourceText.getBytes(StandardCharsets.UTF_8));
             }
