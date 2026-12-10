@@ -10199,7 +10199,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "joystick needs a unique name, x, y, and positive size", joystick.name);
                 continue;
             }
-            uiJoysticks.push_back(std::move(joystick));
+            uiJoysticks.push_back(joystick);
             uiVariables[joystick.name + "_x"] = 0.0;
             uiVariables[joystick.name + "_y"] = 0.0;
             uiVariables[joystick.name + "_active"] = false;
