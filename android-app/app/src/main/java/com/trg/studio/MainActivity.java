@@ -738,7 +738,7 @@ public final class MainActivity extends Activity {
                 + "add (manual) | add (ui) | add (3d) | add (animation) | add (controls)\n"
                 + "add (style) — define reusable UI styles\n"
                 + "style NAME ( ... ) | older form: style name NAME ( ... )\n"
-                + "button — create a plain white, inert button in automatic flow; name and label are optional\n"
+                + "button — create a button in automatic flow; omitted names are generated and labels may be empty\n"
                 + "button style NAME — create a button using a reusable style; properties can be overridden\n"
                 + "style apply OBJECT NAME — apply a style to an existing UI object\n"
                 + "Style properties: label, x, y, width, height, background, text/font-color, radius, opacity, font, size/font-size, bold/text-bold, align/text-align\n"
