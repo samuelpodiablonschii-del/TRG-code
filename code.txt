@@ -554,6 +554,13 @@ struct UiBlock {
     std::string shape = "square";
     std::string glowColor = "";
     double glowIntensity = 0;
+    std::string gradientColor = "";
+    double gradientAngle = 90;
+    std::string shadowColor = "";
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     int z = 0;
     double x = 0;
     double y = 0;
@@ -566,6 +573,19 @@ struct UiBlock {
     bool stopsMomentum = false;
     bool noClip = false;
     bool isFlipped = false;
+    bool visible = true;
+};
+
+struct UiJoystick {
+    std::string name;
+    std::string group;
+    double x = 12, y = 18, radius = 9;
+    double valueX = 0, valueY = 0;
+    std::string color = "#29334AFF";
+    std::string thumbColor = "#FFFFFFFF";
+    int pointerId = -1;
+    int z = 200000;
+    bool active = false;
     bool visible = true;
 };
 
@@ -592,6 +612,7 @@ struct UiSprite {
     double width = 10;
     double height = 10;
     double opacity = 1.0;
+    int z = 0;
     bool widthAuto = true;
     bool heightAuto = true;
     bool visible = true;
@@ -640,6 +661,10 @@ struct UiButton {
     bool autoLayout = true;
     std::string color = "#FFFFFF";
     std::string textColor = "#FFFFFF";
+    std::string gradientColor;
+    double gradientAngle = 90;
+    std::string shadowColor;
+    double shadowBlur = 0, shadowX = 0, shadowY = 0;
     std::string font = "sans";
     double opacity = 1.0;
     double cornerRadius = 7;
@@ -683,6 +708,14 @@ struct UiStyle {
     bool hasY = false;
     bool hasWidth = false;
     bool hasHeight = false;
+    bool hasGradient = false;
+    bool hasGradientAngle = false;
+    bool hasShadow = false;
+    bool hasShadowBlur = false;
+    bool hasShadowX = false;
+    bool hasShadowY = false;
+    bool hasGrid = false;
+    bool hasGridColor = false;
     std::string background;
     std::string text;
     std::string label;
@@ -692,6 +725,13 @@ struct UiStyle {
     double height = 10;
     std::string glow;
     double glowIntensity = 0.5;
+    std::string gradient;
+    double gradientAngle = 90;
+    std::string shadow;
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
@@ -700,7 +740,7 @@ struct UiStyle {
     std::string align = "left";
 };
 
-struct UiGroup { std::string name; bool visible = false; std::string parent = "default"; };
+struct UiGroup { std::string name; bool visible = true; std::string parent = "default"; };
 
 using Defaults = std::unordered_map<std::string, std::string>;
 
@@ -714,6 +754,7 @@ std::unordered_map<std::string, std::unordered_set<std::string>> trgModuleFuncti
 
 std::unordered_map<std::string, UserFunction> userFunctions;
 std::vector<UiBlock> uiBlocks;
+std::vector<UiJoystick> uiJoysticks;
 std::vector<Ui3DObject> ui3DObjects;
 int uiAutoNameCounter = 1;
 int threeDAutoNameCounter = 1;
@@ -818,6 +859,9 @@ bool convertEnabled = false;
 bool statsEnabled = false;
 bool unitsEnabled = false;
 bool styleEnabled = false;
+bool artEnabled = false;
+// Shared native art scene used by desktop, Android and standalone interpreter builds.
+trg::art::Scene trgArtScene;
 bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
@@ -856,18 +900,13 @@ struct Particle {
     double vx = 0, vy = 0;
     double life = 0;
     double maxLife = 0;
+    double startTime = 0;
     std::string color = "#FFFFFF";
     double size = 4;
     bool active = true;
 };
 
 std::vector<Particle> particles;
-
-// First-class art scene and emitters. The existing legacy particle command
-// remains compatible; the reusable art engine lives in TRG-Art.h.
-trg::art::Scene trgArtScene;
-std::unordered_map<std::string, trg::art::Emitter> trgArtEmitters;
-std::unordered_map<std::string, trg::art::Joystick> trgArtJoysticks;
 double viewportX = 0;
 double viewportY = 0;
 bool networkEnabled = false;
@@ -938,6 +977,26 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.radius=item.cornerRadius; w.opacity=item.opacity;
         w.zIndex=std::clamp(item.z,-50000,50000);
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiJoystick& item : uiJoysticks) {
+        trg::ui::Widget w;
+        w.name = item.name;
+        w.label = item.name;
+        w.type = trg::ui::WidgetType::Joystick;
+        w.group = item.group;
+        w.x = item.x - item.radius;
+        w.y = item.y - item.radius;
+        w.width = item.radius * 2;
+        w.height = item.radius * 2;
+        w.background = item.color;
+        w.joystickX = item.valueX;
+        w.joystickY = item.valueY;
+        w.joystickRadius = item.radius;
+        w.joystickActive = item.active;
+        w.value = std::to_string(item.valueX) + "," + std::to_string(item.valueY);
+        w.visible = item.visible && uiGroupIsVisible(item.group);
+        w.zIndex = std::clamp(item.z, -50000, 50000);
+        add(std::move(w));
     }
     for (const UiPixelBuffer& item : uiPixelBuffers) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
@@ -2286,6 +2345,46 @@ bool parseNumber(const std::string& text, double& value) {
     std::istringstream input(text);
     input >> value;
     return input && (input >> std::ws).eof();
+}
+
+// UI measurements are stored as viewport percentages. px converts from
+// physical pixels to the selected axis; s explicitly means screen-relative
+// percentage (for example, 10s is one tenth of the relevant screen axis).
+bool parseUiMeasurement(const std::string& source, int axis, double& value) {
+    std::string raw = trim(source);
+    if (raw.empty()) return false;
+    const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
+    if (suffix == "vw" || suffix == "vh") {
+        raw.resize(raw.size() - 2);
+        double amount = 0;
+        if (!parseNumber(raw, amount) || !std::isfinite(amount)) return false;
+        const double width = static_cast<double>(std::max(1, trgScreenWidth));
+        const double height = static_cast<double>(std::max(1, trgScreenHeight));
+        if (suffix == "vw") value = axis == 1 ? amount * width / height : amount;
+        else value = axis == 0 ? amount * height / width : amount;
+        return std::isfinite(value);
+    }
+    if (suffix == "px") {
+        raw.resize(raw.size() - 2);
+        double pixels = 0;
+        if (!parseNumber(raw, pixels)) return false;
+        const double dimension = axis == 0 ? static_cast<double>(std::max(1, trgScreenWidth))
+            : axis == 1 ? static_cast<double>(std::max(1, trgScreenHeight))
+            : static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        value = pixels * 100.0 / dimension;
+        return std::isfinite(value);
+    }
+    if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
+        raw.pop_back();
+        if (!parseNumber(raw, value) || !std::isfinite(value)) return false;
+        // Text uses the viewport's shorter axis for pixel sizing, but s is
+        // explicitly a fraction of screen height (10s on a 10 cm-tall screen
+        // therefore represents 1 cm).
+        if (axis == 2) value *= static_cast<double>(std::max(1, trgScreenHeight)) /
+            static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        return std::isfinite(value);
+    }
+    return parseNumber(raw, value) && std::isfinite(value);
 }
 
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
@@ -3787,6 +3886,7 @@ struct LibraryState {
     bool stats = false;
     bool units = false;
     bool style = false;
+    bool art = false;
     bool physics = false;
     bool threeD = false;
     bool android = false;
@@ -3880,8 +3980,8 @@ void stripProjectDirectives(const std::vector<std::string>& program,
 
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
-        "text", "button", "block", "rectangle", "circle", "image", "sprite",
-        "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
+        "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
+        "art", "joystick", "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
     bool sawUiDisplayCommand = false;
@@ -3909,6 +4009,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.data = true;
             libraries.physics = true;
             libraries.style = true;
+            libraries.art = true;
             libraries.threeD = true;
             libraries.android = true;
         } else if (name == "files") libraries.files = true;
@@ -3944,6 +4045,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "stats") libraries.stats = true;
         else if (name == "units") libraries.units = true;
         else if (name == "style") libraries.style = true;
+        else if (name == "art") libraries.art = true;
         else if (name == "android") libraries.android = true;
     }
     if (libraries.ui && sawUiDisplayCommand) libraries.standaloneUi = true;
@@ -4326,6 +4428,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
+#ifdef __ANDROID__
+        if (controlsEnabled) {
+            std::lock_guard<std::mutex> inputLock(androidInputMutex);
+            for (const auto& input : androidMobileInputs) {
+                const std::string& inputName = input.first;
+                const bool numericAxis = inputName == "pointer_x" || inputName == "pointer_y" ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_x") == 0) ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_y") == 0);
+                if (numericAxis) {
+                    double number = 0;
+                    if (parseNumber(input.second, number)) {
+                        variables[inputName] = number;
+                        types[inputName] = "num";
+                    }
+                } else if (inputName.size() > 7 &&
+                    inputName.compare(inputName.size() - 7, 7, "_active") == 0) {
+                    variables[inputName] = input.second == "press";
+                    types[inputName] = "toggle";
+                } else {
+                    variables[inputName] = input.second;
+                    types[inputName] = "word";
+                }
+            }
+        }
+#endif
 
         // Expose the interpreter's cumulative diagnostics count to TRG code.
         variables["error_count"] = static_cast<double>(errorCount);
@@ -4606,17 +4733,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->color = raw;
                 continue;
             }
-            if (property == "opacity" || property == "size") {
+            if (property == "opacity") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number < 0 || number > (property == "opacity" ? 1.0 : 100.0)) {
-                    reportError(i + 1, "opacity must be 0..1 and text size must be 0..100", raw); continue;
+                if (!parseNumber(raw, number) || number < 0 || number > 1) {
+                    reportError(i + 1, "opacity must be between 0 and 1", raw); continue;
                 }
-                if (block != uiBlocks.end() && property == "opacity") block->opacity = number;
-                else if (sprite != uiSprites.end() && property == "opacity") sprite->opacity = number;
-                else if (button != uiButtons.end() && property == "opacity") button->opacity = number;
-                else if (text != uiTexts.end() && property == "opacity") text->opacity = number;
-                else if (text != uiTexts.end()) text->size = number;
-                else { reportError(i + 1, "opacity or size is not supported by this UI object", property); continue; }
+                if (block != uiBlocks.end()) block->opacity = number;
+                else if (sprite != uiSprites.end()) sprite->opacity = number;
+                else if (button != uiButtons.end()) button->opacity = number;
+                else if (text != uiTexts.end()) text->opacity = number;
+                continue;
+            }
+            if (property == "size" && text != uiTexts.end()) {
+                double number = 0;
+                if (!parseUiMeasurement(raw, 2, number) || number <= 0) {
+                    reportError(i + 1, "text size must be positive and may use px or s", raw); continue;
+                }
+                text->size = number;
                 continue;
             }
             if (text != uiTexts.end() && property == "bold") { text->bold = lower(raw) == "true" || raw == "1"; continue; }
@@ -4634,16 +4767,29 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && property == "text_size") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number <= 0 || number > 1)
-                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
-                else button->textSize = number;
+                const bool screenUnit = raw.size() > 1 &&
+                    (lower(raw.substr(raw.size() - 2)) == "px" ||
+                     lower(raw.substr(raw.size() - 1)) == "s");
+                if (screenUnit && parseUiMeasurement(raw, 2, number) && number > 0) {
+                    const double targetPixels = number * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                    const double buttonPixels = std::max(1.0, std::min(
+                        button->width * trgScreenWidth / 100.0,
+                        button->height * trgScreenHeight / 100.0));
+                    button->textSize = targetPixels / buttonPixels;
+                } else if (!screenUnit && parseNumber(raw, number) && number > 0 && number <= 1) {
+                    button->textSize = number;
+                } else reportError(i + 1, "button text_size needs a 0..1 scale, px, or s measurement", raw);
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
-                if (!parseNumber(raw, number)) { reportError(i + 1, "UI position and size need a number", raw); continue; }
+                if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
+                      property == "y" ? parseUiMeasurement(raw, 1, number) :
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
+                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
                     else if (property == "y") block->y = relative ? block->y + number : number;
@@ -5176,6 +5322,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             p.vy = p.vx;
             if (!evaluateExpression(valueFor(tokens[6], variables), variables, p.maxLife)) p.maxLife = 1;
             p.life = p.maxLife;
+            p.startTime = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
             p.size = 4;
             if (tokens.size() >= 8) {
                 if (!evaluateExpression(valueFor(tokens[7], variables), variables, p.size)) p.size = 4;
@@ -5478,6 +5625,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
+                if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
                 if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
@@ -5492,6 +5640,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     dataEnabled = true;
                     gitEnabled = batchEnabled = true;
                     styleEnabled = true;
+                    artEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
 #endif
@@ -5581,6 +5730,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             statsEnabled = statsEnabled || moduleLibraries.stats;
             unitsEnabled = unitsEnabled || moduleLibraries.units;
             styleEnabled = styleEnabled || moduleLibraries.style;
+            artEnabled = artEnabled || moduleLibraries.art;
             physicsEnabled = physicsEnabled || moduleLibraries.physics;
             threeDEnabled = threeDEnabled || moduleLibraries.threeD;
 
@@ -8406,7 +8556,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string previousGroup = currentUiGroup;
                 Defaults localDefaults = defaults;
                 if (namedGroup && uiMode) {
-                    bool initiallyVisible = false;
+                    bool initiallyVisible = true;
                     for (std::size_t part = 2; part + 1 < tokens.size(); part += 2)
                         if (lower(tokens[part]) == "visible") initiallyVisible = lower(valueFor(tokens[part + 1], variables)) == "true";
                     auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == groupName; });
@@ -8759,6 +8909,86 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "stop" || cmd == "exit") { flow.stopped = true; return; }
 
         
+        // Short UI transforms: move NAME y +10, dupe NAME y +10,
+        // and center NAME (or center screen NAME).
+        if (uiMode && ((cmd == "move" && tokens.size() == 4 &&
+                (lower(tokens[2]) == "x" || lower(tokens[2]) == "y")) ||
+                cmd == "dupe" || cmd == "center")) {
+            const bool centerCommand = cmd == "center";
+            const std::string objectName = centerCommand
+                ? (tokens.size() == 3 && lower(tokens[1]) == "screen" ? tokens[2] :
+                   tokens.size() == 2 ? tokens[1] : "")
+                : tokens.size() == 4 ? tokens[1] : "";
+            if (objectName.empty()) {
+                reportError(i + 1, centerCommand ? "use center NAME or center screen NAME" :
+                    (cmd == "move" ? "use move NAME x|y OFFSET" : "use dupe NAME x|y OFFSET"));
+                continue;
+            }
+            auto block = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == objectName; });
+            auto sprite = std::find_if(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == objectName; });
+            auto button = std::find_if(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == objectName; });
+            auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == objectName; });
+            const bool exists = block != uiBlocks.end() || sprite != uiSprites.end() ||
+                button != uiButtons.end() || text != uiTexts.end();
+            if (!exists) { reportError(i + 1, "unknown UI object", objectName); continue; }
+            if (centerCommand) {
+                if (block != uiBlocks.end()) { block->x = (100.0 - block->width) * 0.5; block->y = (100.0 - block->height) * 0.5; }
+                else if (sprite != uiSprites.end()) { sprite->x = (100.0 - sprite->width) * 0.5; sprite->y = (100.0 - sprite->height) * 0.5; }
+                else if (button != uiButtons.end()) { button->x = (100.0 - button->width) * 0.5; button->y = (100.0 - button->height) * 0.5; button->autoLayout = false; }
+                else { text->x = 50.0; text->y = 50.0 - text->size * 0.3; text->align = "center"; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            const std::string axis = lower(tokens[2]);
+            if (axis != "x" && axis != "y") {
+                reportError(i + 1, "move/dupe axis must be x or y", axis);
+                continue;
+            }
+            double offset = 0;
+            if (!parseUiMeasurement(valueFor(tokens[3], variables), axis == "x" ? 0 : 1, offset)) {
+                reportError(i + 1, "move/dupe offset must be a number, px, or s measurement", tokens[3]);
+                continue;
+            }
+            if (cmd == "move") {
+                if (block != uiBlocks.end()) { if (axis == "x") block->x += offset; else block->y += offset; }
+                else if (sprite != uiSprites.end()) { if (axis == "x") sprite->x += offset; else sprite->y += offset; }
+                else if (button != uiButtons.end()) { if (axis == "x") button->x += offset; else button->y += offset; button->autoLayout = false; }
+                else { if (axis == "x") text->x += offset; else text->y += offset; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            std::string newName = objectName + "_copy";
+            for (int suffix = 2; ; ++suffix) {
+                const bool used = std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == newName; }) ||
+                    std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == newName; }) ||
+                    std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == newName; }) ||
+                    std::any_of(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == newName; });
+                if (!used) break;
+                newName = objectName + "_copy" + std::to_string(suffix);
+            }
+            if (block != uiBlocks.end()) {
+                UiBlock copy = *block; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiBlocks.push_back(std::move(copy));
+            } else if (sprite != uiSprites.end()) {
+                UiSprite copy = *sprite; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiSprites.push_back(std::move(copy));
+            } else if (button != uiButtons.end()) {
+                UiButton copy = *button; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.autoLayout = false; copy.visible = true; uiButtons.push_back(std::move(copy));
+            } else {
+                UiText copy = *text; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiTexts.push_back(std::move(copy));
+            }
+            variables["last_ui_object"] = newName;
+            types["last_ui_object"] = "word";
+            refreshCollisionWatches(variables, types);
+            continue;
+        }
+
         if (cmd == "register" || cmd == "registry" || cmd == "move" ||
             cmd == "register_add" || cmd == "add" || cmd == "subtract" ||
             cmd == "multiply" || cmd == "divide") {
@@ -8882,26 +9112,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool created = false;
                 for (const UiBlock& source : uiBlocks) if (source.name == sourceName) {
                     UiBlock copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiBlocks.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiSprite& source : uiSprites) if (source.name == sourceName) {
                     UiSprite copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiSprites.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiButton& source : uiButtons) if (source.name == sourceName) {
                     UiButton copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiButtons.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiText& source : uiTexts) if (source.name == sourceName) {
                     UiText copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.size);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.size);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiTexts.push_back(copy); created = true; break;
                 }
                 if (!created) reportError(i + 1, "ui duplicate needs an existing UI object", sourceName);
@@ -9289,6 +9519,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (UiBlock& item : uiBlocks) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
+                    if (style.hasGrid) item.gridSize = style.gridSize;
+                    if (style.hasGridColor) item.gridColor = style.gridColor;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -9300,6 +9538,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasText) item.textColor = style.text;
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasLabel) item.label = style.label;
                     if (style.hasX) { item.x = style.x; item.autoLayout = false; }
                     if (style.hasY) { item.y = style.y; item.autoLayout = false; }
@@ -9378,6 +9622,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
                     if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
                     style.hasGlow = validStyle;
+                } else if (property == "gradient" && parts.size() == 2) {
+                    style.gradient = getValue(1); validStyle = parseColor(style.gradient, red, green, blue); style.hasGradient = validStyle;
+                } else if (property == "gradient_angle" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.gradientAngle); style.hasGradientAngle = validStyle;
+                } else if (property == "shadow" && parts.size() == 2) {
+                    style.shadow = getValue(1); validStyle = parseColor(style.shadow, red, green, blue); style.hasShadow = validStyle;
+                } else if (property == "shadow_blur" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowBlur) && style.shadowBlur >= 0 && style.shadowBlur <= 100; style.hasShadowBlur = validStyle;
+                } else if (property == "shadow_x" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowX) && std::abs(style.shadowX) <= 100; style.hasShadowX = validStyle;
+                } else if (property == "shadow_y" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowY) && std::abs(style.shadowY) <= 100; style.hasShadowY = validStyle;
+                } else if (property == "grid" && parts.size() == 2) {
+                    validStyle = parseUiMeasurement(getValue(1), 2, style.gridSize) && style.gridSize > 0; style.hasGrid = validStyle;
+                } else if (property == "grid_color" && parts.size() == 2) {
+                    style.gridColor = getValue(1); validStyle = parseColor(style.gridColor, red, green, blue); style.hasGridColor = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -9498,9 +9758,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "parent") text.parent = value;
-                else if (key == "x") validText = parseNumber(value, text.x);
-                else if (key == "y") validText = parseNumber(value, text.y);
-                else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
+                else if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
+                else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
+                else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
                 else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
                 else if (key == "font") {
@@ -9882,6 +10142,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button text_color must be a color", property); validButton = false; }
                     else button.textColor = property;
+                } else if (k == "gradient" || k == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button gradient or shadow must be a color", property); validButton = false; }
+                    else if (k == "gradient") button.gradientColor = property;
+                    else button.shadowColor = property;
+                } else if (k == "gradient_angle" || k == "shadow_blur" || k == "shadow_x" || k == "shadow_y") {
+                    if (!parseNumber(property, number)) validButton = false;
+                    else if (k == "gradient_angle") button.gradientAngle = number;
+                    else if (k == "shadow_blur" && number >= 0 && number <= 100) button.shadowBlur = number;
+                    else if (k == "shadow_x" && std::abs(number) <= 100) button.shadowX = number;
+                    else if (k == "shadow_y" && std::abs(number) <= 100) button.shadowY = number;
+                    else validButton = false;
                 } else if (k == "font") {
                     button.font = lower(property); if (button.font == "monospace") button.font = "mono";
                     if (button.font != "sans" && button.font != "serif" && button.font != "mono") validButton = false;
@@ -9890,7 +10162,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
                     else button.textBold = flag == "true" || flag == "1";
                 } else if (k == "text_size") {
-                    if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false; else button.textSize = number;
+                    const bool screenUnit = property.size() > 1 &&
+                        (lower(property.substr(property.size() - 2)) == "px" ||
+                         lower(property.substr(property.size() - 1)) == "s");
+                    if (screenUnit) {
+                        double measured = 0;
+                        if (!parseUiMeasurement(property, 2, measured) || measured <= 0) validButton = false;
+                        else {
+                            const double targetPixels = measured * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                            const double buttonPixels = std::max(1.0, std::min(
+                                button.width * trgScreenWidth / 100.0,
+                                button.height * trgScreenHeight / 100.0));
+                            button.textSize = targetPixels / buttonPixels;
+                        }
+                    } else if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false;
+                    else button.textSize = number;
                 } else if (k == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) validButton = false; else button.opacity = number;
                 } else if (k == "edges" || k == "shape") {
@@ -9903,8 +10189,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else button.cornerRadius = number;
                 } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
                     if (lower(property) != "auto") {
-                        if (!parseNumber(property, number)) { reportError(i + 1, "invalid button coordinate", tokens[a + 1]); validButton = false; }
-                        else if (k == "x") { button.x = number; hasX = true; }
+                        if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
+                              k == "y" ? parseUiMeasurement(property, 1, number) :
+                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                        } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w" || k == "width") button.width = number;
                         else button.height = number;
@@ -9912,19 +10201,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
                 a += 2;
             }
-            if (button.name.empty() && !referencedStyle.empty()) {
-                // Keep style-backed buttons easy to address without requiring a name.
-                button.name = referencedStyle;
-                std::replace(button.name.begin(), button.name.end(), '-', '_');
-            }
-            // Names and visible labels are optional. Generate a deterministic,
-            // unique identifier so every button remains addressable by TRG code.
             if (button.name.empty()) {
-                std::size_t generatedIndex = 1;
-                do {
-                    button.name = "button_" + std::to_string(generatedIndex++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
+                reportError(i + 1, "button name is required");
+                validButton = false;
+            }
+            if (button.label.empty()) {
+                reportError(i + 1, "button label is required");
+                validButton = false;
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
@@ -9953,6 +10236,194 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
+        if (cmd == "joystick") {
+            if (!uiMode || !controlsEnabled || tokens.size() < 8 || !validName(tokens[1])) {
+                reportError(i + 1, "use joystick NAME x X y Y size SIZE [color COLOR] [thumb COLOR] inside add (ui) and add (controls)");
+                continue;
+            }
+            UiJoystick joystick;
+            joystick.name = valueFor(tokens[1], variables);
+            joystick.group = currentUiGroup;
+            bool valid = true, hasX = false, hasY = false, hasSize = false;
+            for (std::size_t part = 2; part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "size" || key == "radius") {
+                    const int axis = key == "x" ? 0 : key == "y" ? 1 : 2;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") { joystick.x = number; hasX = true; }
+                    else if (valid && key == "y") { joystick.y = number; hasY = true; }
+                    else if (valid && key == "size") { valid = number > 0 && number <= 80; joystick.radius = number * 0.5; hasSize = valid; }
+                    else if (valid && key == "radius") { valid = number > 0 && number <= 40; joystick.radius = number; hasSize = valid; }
+                } else if (key == "color" || key == "thumb") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid && key == "color") joystick.color = value;
+                    if (valid && key == "thumb") joystick.thumbColor = value;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) joystick.z = static_cast<int>(number);
+                } else valid = false;
+                if (!valid) break;
+            }
+            const bool exists = std::any_of(uiJoysticks.begin(), uiJoysticks.end(),
+                [&](const UiJoystick& item) { return item.name == joystick.name; });
+            if (!valid || !hasX || !hasY || !hasSize || exists) {
+                reportError(i + 1, "joystick needs a unique name, x, y, and positive size", joystick.name);
+                continue;
+            }
+#ifdef __ANDROID__
+            { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.push_back(joystick); }
+#else
+            uiJoysticks.push_back(joystick);
+#endif
+            uiVariables[joystick.name + "_x"] = 0.0;
+            uiVariables[joystick.name + "_y"] = 0.0;
+            uiVariables[joystick.name + "_active"] = false;
+            uiTypes[joystick.name + "_x"] = "num";
+            uiTypes[joystick.name + "_y"] = "num";
+            uiTypes[joystick.name + "_active"] = "toggle";
+            continue;
+        }
+
+        if (cmd == "art") {
+            if (!uiMode || !artEnabled || tokens.size() < 3) {
+                reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
+                continue;
+            }
+            UiBlock item;
+            item.group = currentUiGroup;
+            item.color = "#FFFFFFFF";
+            item.width = 10;
+            item.height = 10;
+            item.z = 100;
+            item.name = valueFor(tokens[1], variables);
+            if (!validName(item.name)) {
+                reportError(i + 1, "art needs a valid object name", item.name);
+                continue;
+            }
+            std::size_t propertyStart = 2;
+            if (tokens.size() >= 5 && tokens[2] == "=" && lower(tokens[3]) == "create") {
+                item.shape = lower(valueFor(tokens[4], variables));
+                propertyStart = 5;
+            } else if (tokens.size() >= 4 && lower(tokens[2]) == "shape") {
+                item.shape = lower(valueFor(tokens[3], variables));
+                propertyStart = 4;
+            } else {
+                item.shape = lower(valueFor(tokens[2], variables));
+                propertyStart = 3;
+            }
+            if (item.shape == "rect") item.shape = "square";
+            const std::unordered_set<std::string> shapes = {
+                "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"
+            };
+            bool valid = shapes.count(item.shape) != 0;
+            for (std::size_t part = propertyStart; valid && part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
+                    const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") item.x = number;
+                    else if (valid && key == "y") item.y = number;
+                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; if (valid) item.width = number; }
+                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; if (valid) item.height = number; }
+                } else if (key == "color" || key == "background") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.color = value;
+                } else if (key == "opacity") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                    if (valid) item.opacity = number;
+                } else if (key == "rotation" || key == "rotate") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.angle = number;
+                } else if (key == "grid") {
+                    valid = parseUiMeasurement(value, 2, number) && number > 0 && number <= 50;
+                    if (valid) item.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gridColor = value;
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 100;
+                    if (valid) item.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowX = number;
+                } else if (key == "shadow_y") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowY = number;
+                } else if (key == "radius") {
+                    valid = parseNumber(value, number) && number >= 0;
+                    if (valid) item.cornerRadius = number;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) item.z = static_cast<int>(number);
+                } else if (key == "glow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) {
+                        item.glowColor = value;
+                        if (part + 2 < tokens.size()) {
+                            double intensity = 0;
+                            if (parseNumber(valueFor(tokens[part + 2], variables), intensity)) {
+                                item.glowIntensity = std::clamp(intensity, 0.0, 1.0);
+                                ++part;
+                            } else item.glowIntensity = 0.5;
+                        } else item.glowIntensity = 0.5;
+                    }
+                } else valid = false;
+            }
+            const bool exists = std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& other) { return other.name == item.name; }) ||
+                std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& other) { return other.name == item.name; }) ||
+                std::any_of(uiTexts.begin(), uiTexts.end(),
+                [&](const UiText& other) { return other.name == item.name; });
+            if (!valid || exists) {
+                reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
+                continue;
+            }
+            trg::art::Art nativeArt;
+            nativeArt.name = item.name;
+            nativeArt.kind = item.shape == "rocket" ? trg::art::Kind::Rocket :
+                item.shape == "circle" ? trg::art::Kind::Circle :
+                item.shape == "star" ? trg::art::Kind::Star : trg::art::Kind::Rectangle;
+            nativeArt.color = item.color;
+            nativeArt.x = item.x;
+            nativeArt.y = item.y;
+            nativeArt.width = item.width;
+            nativeArt.height = item.height;
+            nativeArt.rotation = item.angle;
+            nativeArt.opacity = item.opacity;
+            nativeArt.radius = item.cornerRadius;
+            nativeArt.visible = item.visible;
+            if (!trgArtScene.put(std::move(nativeArt))) {
+                reportError(i + 1, "could not register art object in native scene", item.name);
+                continue;
+            }
+            uiBlocks.push_back(item);
+            variables[item.name] = item.name;
+            types[item.name] = "art";
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
@@ -10004,13 +10475,43 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         block.glowIntensity = 0.5;
                     }
+                } else if (key == "grid") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    block.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    block.gridColor = value;
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
+                    block.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    if (!parseNumber(value, number)) { reportError(i + 1, "gradient angle must be numeric", value); validBlock = false; break; }
+                    block.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block shadow needs a valid color", value); validBlock = false; break; }
+                    block.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(i + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
+                    block.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowX = number;
+                } else if (key == "shadow_y") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowY = number;
                 } else if (key == "radius") {
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
+                    if (!(key == "z" ? parseNumber(value, number) :
+                          parseUiMeasurement(value, key == "x" || key == "w" || key == "width" ? 0 : 1, number))) {
+                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                    }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
@@ -10057,20 +10558,24 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "parent") sprite.parent = property;
                 else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
-                    else if (!parseNumber(property, number)) valid = false;
+                    else if (!parseUiMeasurement(property, key == "x" ? 0 : 1, number)) valid = false;
                     if (key == "x") sprite.x = number;
                     else sprite.y = number;
                 } else if (key == "w" || key == "width") {
                     if (setting == "auto") sprite.widthAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 0, number) || number <= 0) valid = false;
                     else { sprite.width = number; sprite.widthAuto = false; }
                 } else if (key == "h" || key == "height") {
                     if (setting == "auto") sprite.heightAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 1, number) || number <= 0) valid = false;
                     else { sprite.height = number; sprite.heightAuto = false; }
                 } else if (key == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) valid = false;
                     else sprite.opacity = number;
+                } else if (key == "z") {
+                    if (!parseNumber(property, number) || std::floor(number) != number ||
+                        number < -100000 || number > 100000) valid = false;
+                    else sprite.z = static_cast<int>(number);
                 } else {
                     valid = false;
                 }
@@ -10086,8 +10591,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             uiSprites.push_back(std::move(sprite));
             continue;
         }
+        if (cmd == "gif") {
+            if (!uiMode || tokens.size() != 12) {
+                reportError(i + 1, "use gif \"https://example.com/animation.gif\" x X y Y h H w W z Z inside add (ui)");
+                continue;
+            }
+            UiSprite sprite;
+            sprite.group = currentUiGroup;
+            sprite.path = valueFor(tokens[1], variables);
+            bool valid = sprite.path.size() <= 2048 &&
+                sprite.path.rfind("https://", 0) == 0;
+            bool hasX = false, hasY = false, hasH = false, hasW = false, hasZ = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string property = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (key == "x") { valid = parseUiMeasurement(property, 0, number); if (valid) { sprite.x = number; hasX = true; } }
+                else if (key == "y") { valid = parseUiMeasurement(property, 1, number); if (valid) { sprite.y = number; hasY = true; } }
+                else if (key == "h") {
+                    valid = parseUiMeasurement(property, 1, number) && number > 0;
+                    if (valid) { sprite.height = number; sprite.heightAuto = false; hasH = true; }
+                } else if (key == "w") {
+                    valid = parseUiMeasurement(property, 0, number) && number > 0;
+                    if (valid) { sprite.width = number; sprite.widthAuto = false; hasW = true; }
+                } else if (key == "z") {
+                    if (std::floor(number) != number || number < -100000 || number > 100000) valid = false;
+                    else { sprite.z = static_cast<int>(number); hasZ = true; }
+                } else { valid = false; }
+                if (!valid) break;
+            }
+            if (!valid || !hasX || !hasY || !hasH || !hasW || !hasZ) {
+                reportError(i + 1, "gif requires an HTTPS URL and valid x/y/h/w/z measurements", sprite.path);
+                continue;
+            }
+            do {
+                sprite.name = "gif_" + std::to_string(uiAutoNameCounter++);
+            } while (std::any_of(uiSprites.begin(), uiSprites.end(),
+                         [&](const UiSprite& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                         [&](const UiBlock& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiButtons.begin(), uiButtons.end(),
+                         [&](const UiButton& item) { return item.name == sprite.name; }));
+            uiSprites.push_back(std::move(sprite));
+            continue;
+        }
         if (cmd == "animate") {
-            if (!uiMode || tokens.size() != 10) { reportError(i + 1, "use animate NAME x DX y DY fps RATE time SECONDS"); continue; }
+            if (!uiMode || (tokens.size() != 6 && tokens.size() != 10)) {
+                reportError(i + 1, "use animate NAME x DX y DY [fps RATE time SECONDS]");
+                continue;
+            }
             const std::string targetName = valueFor(tokens[1], variables);
             double startX = 0, startY = 0;
             bool targetFound = false;
@@ -10105,18 +10657,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == targetName; });
                 if (text != uiTexts.end()) { startX = text->x; startY = text->y; targetFound = true; }
             }
-            if (!targetFound) { reportError(i + 1, "unknown UI object to animate", targetName); continue; }
-            double dx = 0, dy = 0, fps = 0, duration = 0;
+            if (!targetFound) {
+                auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == targetName; });
+                if (group != uiGroups.end()) { startX = 0; startY = 0; targetFound = true; }
+            }
+            if (!targetFound) { reportError(i + 1, "unknown UI object or group to animate", targetName); continue; }
+            double dx = 0, dy = 0, fps = 60, duration = 1;
             if (lower(tokens[2]) != "x" || lower(tokens[4]) != "y" ||
-                lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
-                !parseNumber(valueFor(tokens[3], variables), dx) || !parseNumber(valueFor(tokens[5], variables), dy) ||
-                !parseNumber(valueFor(tokens[7], variables), fps)) {
-                reportError(i + 1, "invalid animation");
+                !parseNumber(valueFor(tokens[3], variables), dx) ||
+                !parseNumber(valueFor(tokens[5], variables), dy)) {
+                reportError(i + 1, "animation needs numeric X and Y offsets");
                 continue;
             }
-            std::string durationText = valueFor(tokens[9], variables);
-            if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S')) durationText.pop_back();
-            if (!parseNumber(durationText, duration) || duration <= 0 || fps <= 0) {
+            if (tokens.size() == 10) {
+                if (lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
+                    !parseNumber(valueFor(tokens[7], variables), fps)) {
+                    reportError(i + 1, "use fps RATE time SECONDS after the X/Y offsets");
+                    continue;
+                }
+                std::string durationText = valueFor(tokens[9], variables);
+                if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S'))
+                    durationText.pop_back();
+                if (!parseNumber(durationText, duration)) {
+                    reportError(i + 1, "animation time must be numeric");
+                    continue;
+                }
+            }
+            if (duration <= 0 || fps <= 0) {
                 reportError(i + 1, "animation time and fps must be positive");
                 continue;
             }
@@ -10145,6 +10712,66 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (eqPos != std::string::npos) {
             std::string name = trim(line.substr(0, eqPos));
             std::string rawValue = trim(line.substr(eqPos + 1));
+
+            const std::size_t artDot = name.find('.');
+            if (artDot != std::string::npos) {
+                const std::string artVariable = name.substr(0, artDot);
+                const std::string property = lower(name.substr(artDot + 1));
+                if (types.count(artVariable) && types[artVariable] == "art" && variables.count(artVariable)) {
+                    const std::string objectName = valueFor(artVariable, variables);
+                    auto artObject = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                        [&](const UiBlock& item) { return item.name == objectName; });
+                    if (artObject == uiBlocks.end()) {
+                        reportError(i + 1, "art object no longer exists", objectName);
+                        continue;
+                    }
+                    const std::string value = valueFor(rawValue, variables);
+                    double number = 0;
+                    bool valid = true;
+                    if (property == "x" || property == "y" || property == "width" ||
+                        property == "height" || property == "w" || property == "h") {
+                        const int axis = (property == "x" || property == "width" || property == "w") ? 0 : 1;
+                        valid = parseUiMeasurement(value, axis, number);
+                        if (valid && property == "x") artObject->x = number;
+                        else if (valid && property == "y") artObject->y = number;
+                        else if (valid && (property == "width" || property == "w")) { valid = number > 0; if (valid) artObject->width = number; }
+                        else if (valid && (property == "height" || property == "h")) { valid = number > 0; if (valid) artObject->height = number; }
+                    } else if (property == "color" || property == "background") {
+                        unsigned red = 0, green = 0, blue = 0;
+                        valid = parseColor(value, red, green, blue);
+                        if (valid) artObject->color = value;
+                    } else if (property == "rotation" || property == "angle") {
+                        valid = parseNumber(value, number);
+                        if (valid) artObject->angle = number;
+                    } else if (property == "opacity") {
+                        valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                        if (valid) artObject->opacity = number;
+                    } else if (property == "radius") {
+                        valid = parseNumber(value, number) && number >= 0;
+                        if (valid) artObject->cornerRadius = number;
+                    } else if (property == "visible") {
+                        const std::string flag = lower(value);
+                        valid = flag == "true" || flag == "false";
+                        if (valid) artObject->visible = flag == "true";
+                    } else {
+                        reportError(i + 1, "unknown art property", property);
+                        continue;
+                    }
+                    if (!valid) reportError(i + 1, "invalid value for art property", property);
+                    else if (trg::art::Art* nativeArt = trgArtScene.find(objectName)) {
+                        nativeArt->x = artObject->x;
+                        nativeArt->y = artObject->y;
+                        nativeArt->width = artObject->width;
+                        nativeArt->height = artObject->height;
+                        nativeArt->color = artObject->color;
+                        nativeArt->rotation = artObject->angle;
+                        nativeArt->opacity = artObject->opacity;
+                        nativeArt->radius = artObject->cornerRadius;
+                        nativeArt->visible = artObject->visible;
+                    }
+                    continue;
+                }
+            }
 
             if (validVariablePath(name) && variables.count(name)) {
                 const std::string type = types.count(name) ? types[name] : "word";
@@ -10175,15 +10802,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
     }
 }
 
+void applyUiGroupAnimationOffset(const std::string& name, double& x, double& y) {
+    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
+    std::string groupName;
+    for (const UiBlock& item : uiBlocks) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiSprite& item : uiSprites) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiButton& item : uiButtons) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiText& item : uiTexts) if (item.name == name) { groupName = item.group; break; }
+
+    std::unordered_set<std::string> visited;
+    while (!groupName.empty() && groupName != "default" && visited.insert(groupName).second) {
+        for (const UiAnimation& animation : uiAnimations) {
+            if (animation.name != groupName || animation.duration <= 0 || elapsed < animation.startTime) continue;
+            const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
+            x += animation.dx * progress;
+            y += animation.dy * progress;
+        }
+        const auto group = std::find_if(uiGroups.begin(), uiGroups.end(),
+            [&](const UiGroup& item) { return item.name == groupName; });
+        if (group == uiGroups.end()) break;
+        groupName = group->parent;
+    }
+}
+
 void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
     for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
+        if (animation.name != name || animation.duration <= 0 || elapsed < animation.startTime) continue;
+        const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
         x = animation.startX + animation.dx * progress;
         y = animation.startY + animation.dy * progress;
     }
+    // Children inherit every animated ancestor group transform.
+    applyUiGroupAnimationOffset(name, x, y);
 }
 
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height) {
@@ -10340,13 +10991,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 std::pair<double, double> animatedPosition(const UiBlock& block, double elapsed) {
     double x = block.x;
     double y = block.y;
-    for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != block.name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
-        x = animation.startX + animation.dx * progress;
-        y = animation.startY + animation.dy * progress;
-    }
+    (void)elapsed;
+    applyUiAnimationPosition(block.name, x, y);
     return {x, y};
 }
 
@@ -12119,8 +12765,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (gdiplusToken != 0) {
             Gdiplus::Graphics graphics(dc);
             graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-            for (const UiSprite& sprite : uiSprites) {
-                if (!sprite.visible || !uiGroupIsVisible(sprite.group)) continue;
+            std::vector<const UiSprite*> orderedSprites;
+            for (const UiSprite& sprite : uiSprites) orderedSprites.push_back(&sprite);
+            std::stable_sort(orderedSprites.begin(), orderedSprites.end(),
+                [](const UiSprite* a, const UiSprite* b) { return a->z < b->z; });
+            for (const UiSprite* spritePointer : orderedSprites) {
+                const UiSprite& sprite = *spritePointer;
+                if (!sprite.visible || !uiGroupIsVisible(sprite.group) ||
+                    sprite.path.rfind("https://", 0) == 0) continue;
                 auto& image = desktopSpriteCache[sprite.path];
                 if (!image) {
                     const std::wstring path = std::filesystem::u8path(sprite.path).wstring();
@@ -12144,10 +12796,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     drawHeight *= fit;
                 }
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
+                double spriteX = sprite.x, spriteY = sprite.y;
+                applyUiAnimationPosition(sprite.name, spriteX, spriteY);
                 const Gdiplus::RectF destination(
-                    static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
+                    static_cast<Gdiplus::REAL>(spriteX * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
+                        (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -12431,8 +13085,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (sceneClipSave) RestoreDC(dc, sceneClipSave);
         for (const UiButton& button : uiButtons) {
             if (!button.visible || !uiGroupIsVisible(button.group)) continue;
-            const double buttonX = button.x - viewportX;
-            const double buttonY = button.y - viewportY;
+            double buttonX = button.x;
+            double buttonY = button.y;
+            applyUiAnimationPosition(button.name, buttonX, buttonY);
+            buttonX -= viewportX;
+            buttonY -= viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
@@ -12483,9 +13140,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(red, green, blue));
             const std::wstring value = wideFromUtf8(text.value);
-            const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
+            double textX = text.x, textY = text.y;
+            applyUiAnimationPosition(text.name, textX, textY);
+            const LONG x = static_cast<LONG>(textX * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(dc, previousFont);
@@ -12788,6 +13447,13 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+#ifdef __ANDROID__
+    { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.clear(); }
+#else
+    uiJoysticks.clear();
+#endif
+    particles.clear();
+    trgArtScene = trg::art::Scene{};
     uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
@@ -12855,6 +13521,7 @@ void executeProgram(const std::vector<std::string>& program) {
     statsEnabled = libraries.stats;
     unitsEnabled = libraries.units;
     styleEnabled = libraries.style;
+    artEnabled = libraries.art;
     uiStyles.clear();
     threeDEnabled = libraries.threeD;
     aiModels.clear();
@@ -13123,6 +13790,10 @@ bool saveSourceFile() {
 }
 
 bool launchDesktopVisualEditor(const std::string& fileName) {
+#ifdef TRG_INTERPRETER_ONLY
+    (void)fileName;
+    return false;
+#else
     if (!codeEditor) return false;
     const char* embeddedSource = nullptr;
     if (fileName == "2DEditor.trg" || fileName == "2D Editor")
@@ -13177,6 +13848,7 @@ bool launchDesktopVisualEditor(const std::string& fileName) {
     if (mainWindow) SetFocus(mainWindow);
     InvalidateRect(mainWindow, nullptr, TRUE);
     return true;
+#endif
 }
 
 bool returnFromDesktopVisualEditor() {
