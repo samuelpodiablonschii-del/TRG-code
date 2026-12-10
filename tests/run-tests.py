@@ -58,7 +58,7 @@ def main():
     for name, source in cpp_tests:
         binary = BUILD_DIR / (name.replace(".cpp", ".exe") if os.name == "nt" else name.replace(".cpp", ""))
         compiled = run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                        "-pedantic", str(source), "-o", str(binary)])
+                        "-pedantic", "-Wno-missing-field-initializers", str(source), "-o", str(binary)])
         if compiled.returncode:
             print(f"\nC++ TEST BUILD FAILED: {name}")
             return compiled.returncode
