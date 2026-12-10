@@ -122,6 +122,7 @@ bool trg_lex(const char *source, size_t source_length,
             case ',': kind=TRG_TOKEN_COMMA; break;
             case '.': kind=TRG_TOKEN_DOT; break;
             case ':': kind=TRG_TOKEN_COLON; break;
+            case ';': kind=TRG_TOKEN_SEMICOLON; break;
             case '+': kind=TRG_TOKEN_PLUS; break;
             case '-': kind=peek(&s,0)=='>' ? (advance(&s),TRG_TOKEN_ARROW) : TRG_TOKEN_MINUS; break;
             case '*': kind=TRG_TOKEN_STAR; break;
@@ -145,7 +146,7 @@ bool trg_lex(const char *source, size_t source_length,
 
 const char *trg_token_kind_name(trg_token_kind kind) {
     static const char *names[] = {
-        "eof","newline","identifier","number","string","(",")",",",".",":",
+        "eof","newline","identifier","number","string","(",")",",",".",":",";",
         "+","-","*","/","%","^","=","==","!","!=","<","<=",">",">=","and","or","->"
     };
     return (unsigned)kind < sizeof(names)/sizeof(names[0]) ? names[kind] : "invalid";
