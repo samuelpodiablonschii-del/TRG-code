@@ -39,6 +39,7 @@
 #include <regex>
 #include <cerrno>
 #include "TRG-UI.h"
+#include "TRG-Art.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
