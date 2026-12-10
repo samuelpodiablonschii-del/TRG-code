@@ -2,6 +2,8 @@
 add (ui)
 add (style)
 
+background name demo_background color #171222
+
 style my-style
 (
     label "Styled button"
@@ -20,4 +22,10 @@ button
 button name action_button label "Run action" x 7 y 65
 (
     say "The named button was clicked."
+)
+
+// A visible label is optional too:
+button name icon_action
+(
+    say "This button has no visible text."
 )
