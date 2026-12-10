@@ -1498,12 +1498,13 @@ case BC_INTERPOLATE:{if(!sp)goto stack_error;a=stack[--sp];if(a.type!=V_STRING){
 case BC_IMPORT:{
  if(in.a<0||(size_t)in.a>=p->string_count)goto stack_error;
  const char *module_name=p->strings[in.a].text;size_t module_length=p->strings[in.a].length;
+ if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;
  if(strcmp(module_name,"ai")==0){state->ai_registry.loaded=true;break;}
  if(strcmp(module_name,"compression")==0){state->compression_loaded=true;break;}
  if(strcmp(module_name,"binary")==0){state->binary_loaded=true;break;}
- if(strcmp(module_name,"manual")==0)break;
+ if(strcmp(module_name,"manual")==0||strcmp(module_name,"math")==0||strcmp(module_name,"string")==0||strcmp(module_name,"text")==0||strcmp(module_name,"data")==0||strcmp(module_name,"collections")==0||strcmp(module_name,"files")==0)break;
  if(strcmp(module_name,"ui")==0){state->ui_loaded=true;break;}
- if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;
+ if(strcmp(module_name,"all")==0){state->ai_registry.loaded=true;state->compression_loaded=true;state->binary_loaded=true;state->ui_loaded=true;break;}
  if(module_length>=4&&strcmp(module_name+module_length-4,".trg")==0){
   char *module_path=vm_project_path(module_name);if(!module_path){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"source module path must remain inside the project directory");goto raise_error;}
   FILE *module_file=fopen(module_path,"rb");if(!module_file){free(module_path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to open source module");goto raise_error;}
