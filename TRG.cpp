@@ -659,6 +659,10 @@ struct UiButton {
     bool autoLayout = true;
     std::string color = "#FFFFFF";
     std::string textColor = "#FFFFFF";
+    std::string gradientColor;
+    double gradientAngle = 90;
+    std::string shadowColor;
+    double shadowBlur = 0, shadowX = 0, shadowY = 0;
     std::string font = "sans";
     double opacity = 1.0;
     double cornerRadius = 7;
@@ -9499,6 +9503,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasText) item.textColor = style.text;
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasLabel) item.label = style.label;
                     if (style.hasX) { item.x = style.x; item.autoLayout = false; }
                     if (style.hasY) { item.y = style.y; item.autoLayout = false; }
@@ -10093,6 +10103,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button text_color must be a color", property); validButton = false; }
                     else button.textColor = property;
+                } else if (k == "gradient" || k == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button gradient or shadow must be a color", property); validButton = false; }
+                    else if (k == "gradient") button.gradientColor = property;
+                    else button.shadowColor = property;
+                } else if (k == "gradient_angle" || k == "shadow_blur" || k == "shadow_x" || k == "shadow_y") {
+                    if (!parseNumber(property, number)) validButton = false;
+                    else if (k == "gradient_angle") button.gradientAngle = number;
+                    else if (k == "shadow_blur" && number >= 0 && number <= 100) button.shadowBlur = number;
+                    else if (k == "shadow_x" && std::abs(number) <= 100) button.shadowX = number;
+                    else if (k == "shadow_y" && std::abs(number) <= 100) button.shadowY = number;
+                    else validButton = false;
                 } else if (k == "font") {
                     button.font = lower(property); if (button.font == "monospace") button.font = "mono";
                     if (button.font != "sans" && button.font != "serif" && button.font != "mono") validButton = false;
