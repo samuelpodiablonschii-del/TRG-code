@@ -41,6 +41,18 @@ This is the portable C11 implementation being developed alongside the existing C
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
 
+### Source-file modules
+
+A quoted add path ending in .trg loads a source module from inside the project directory. Module code runs with the importer and can update global variables that the importer declared in advance.
+
+~~~trg
+num shared_value
+add ("modules/settings.trg")
+say shared_value
+~~~
+
+The module file can assign shared_value. Source modules are sandboxed to the project root and may import other modules. Function exports and isolated namespaces are not implemented in this C runtime yet; modules containing function definitions are rejected explicitly.
+
 ### Built-in binary module
 
 The add (binary) module provides binary text conversion, hexadecimal, Base64, unsigned 32-bit bitwise operations, and non-cryptographic checksums.
