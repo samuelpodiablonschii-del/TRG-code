@@ -4426,6 +4426,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
+#ifdef __ANDROID__
+        if (controlsEnabled) {
+            std::lock_guard<std::mutex> inputLock(androidInputMutex);
+            for (const auto& input : androidMobileInputs) {
+                const std::string& inputName = input.first;
+                const bool numericAxis = inputName == "pointer_x" || inputName == "pointer_y" ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_x") == 0) ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_y") == 0);
+                if (numericAxis) {
+                    double number = 0;
+                    if (parseNumber(input.second, number)) {
+                        variables[inputName] = number;
+                        types[inputName] = "num";
+                    }
+                } else if (inputName.size() > 7 &&
+                    inputName.compare(inputName.size() - 7, 7, "_active") == 0) {
+                    variables[inputName] = input.second == "press";
+                    types[inputName] = "toggle";
+                } else {
+                    variables[inputName] = input.second;
+                    types[inputName] = "word";
+                }
+            }
+        }
+#endif
 
         // Expose the interpreter's cumulative diagnostics count to TRG code.
         variables["error_count"] = static_cast<double>(errorCount);
