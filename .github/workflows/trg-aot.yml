@@ -19,7 +19,7 @@ jobs:
       - name: Generate native C++
         run: ./trg-aot trg-c/aot/tests/control-flow.trg generated.cpp
       - name: Compile generated C++ directly
-        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror generated.cpp -o aot-test
+        run: |\n          printf 'int main() { return trg_app_main(); }\\n' >> generated.cpp\n          g++ -std=c++17 -O2 -Wall -Wextra -Werror generated.cpp -o aot-test
       - name: Execute native output
         run: |
           ./aot-test > output.txt
