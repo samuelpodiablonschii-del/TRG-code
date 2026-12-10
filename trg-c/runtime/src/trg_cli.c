@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
     bool have_self=cli_executable_path(argc>0?argv[0]:NULL,self_path,sizeof(self_path));
     if(argc==1&&have_self){int embedded=cli_run_embedded(self_path,&io,&diagnostic);if(embedded>=0)return embedded;}
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("TRG-C 0.3.0 (C11 compiler, bytecode VM and CPU AI)");
+        puts("TRG-C 0.4.0 (C11 compiler, bytecode VM, libraries and standalone packager)");
         return 0;
     }
     if (argc == 5 && strcmp(argv[1], "build") == 0 && strcmp(argv[3], "-o") == 0) {
