@@ -1562,28 +1562,8 @@ public final class MainActivity extends Activity {
                 return battery == null ? "-1" : String.valueOf(
                         battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
             }
-            if ("foreground".equals(operation) || "events".equals(operation)) {
-                if (!hasUsageAccess()) return "Usage Access not granted. Run android_monitor first.";
-                UsageStatsManager usage = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
-                if (usage == null) return "";
-                long now = System.currentTimeMillis();
-                UsageEvents events = usage.queryEvents(now - 5 * 60 * 1000L, now);
-                UsageEvents.Event event = new UsageEvents.Event();
-                String foreground = "";
-                StringBuilder result = new StringBuilder();
-                while (events != null && events.hasNextEvent()) {
-                    events.getNextEvent(event);
-                    int type = event.getEventType();
-                    boolean opened = type == UsageEvents.Event.MOVE_TO_FOREGROUND;
-                    boolean closed = type == UsageEvents.Event.MOVE_TO_BACKGROUND;
-                    if (opened) foreground = event.getPackageName();
-                    if ("events".equals(operation) && (opened || closed)) {
-                        if (result.length() > 0) result.append("\n");
-                        result.append(event.getPackageName()).append(opened ? " opened" : " closed");
-                    }
-                }
-                return "foreground".equals(operation) ? foreground : result.toString();
-            }
+            if ("foreground".equals(operation) || "events".equals(operation))
+                return "Disabled: TRG Studio does not collect other apps' usage or activity history.";
         } catch (Exception exception) { return "ERROR: " + exception.getMessage(); }
         return "";
     }
@@ -1657,7 +1637,7 @@ public final class MainActivity extends Activity {
                     }
                     break;
                 case "usage_access":
-                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                    Toast.makeText(this, "App-usage monitoring is disabled in TRG Studio to protect privacy.", Toast.LENGTH_LONG).show();
                     break;
                 case "accessibility_settings":
                     Toast.makeText(this, "Accessibility automation is disabled in TRG Studio to protect device privacy.", Toast.LENGTH_LONG).show();
