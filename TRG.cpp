@@ -10187,9 +10187,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 [&](const UiButton& other) { return other.name == item.name; }) ||
                 std::any_of(uiTexts.begin(), uiTexts.end(),
                 [&](const UiText& other) { return other.name == item.name; });
-            if (!valid || exists || (!hasX && propertyStart < tokens.size()) ||
-                (!hasY && propertyStart < tokens.size()) ||
-                (hasWidth && item.width <= 0) || (hasHeight && item.height <= 0)) {
+            if (!valid || exists || (hasWidth && item.width <= 0) || (hasHeight && item.height <= 0)) {
                 reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
                 continue;
             }
