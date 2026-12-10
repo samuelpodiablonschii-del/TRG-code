@@ -71,6 +71,8 @@ int main(void){
  p=compile(exceptions);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"boom 1")==0);trg_vm_program_destroy(p);
  const char caught_division[]="try (\n num bad = 1 / 0\n)\ncatch problem (\n say problem\n)\n";
  p=compile(caught_division);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"division by zero")==0);trg_vm_program_destroy(p);
+ const char lambda_global_capture[]="num total = 10\nlambda add_global num amount (\n increase total amount\n return total\n)\nnum first = add_global(5)\nnum second = add_global(2)\nsay first / second / total\n";
+ p=compile(lambda_global_capture);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"15 17 17")==0);trg_vm_program_destroy(p);
  const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
  p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
  const char regex_tools[]="add (regex)\nregex match \"TRG language\" \"^TRG\" regex_match\nregex search \"version 4.2\" \"[0-9]+.[0-9]+\" regex_position\nregex replace \"TRG language\" \"language\" \"runtime\" replaced_text\nsay regex_match / regex_position / replaced_text\n";
