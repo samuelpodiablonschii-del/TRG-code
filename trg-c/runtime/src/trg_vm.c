@@ -1401,7 +1401,7 @@ static bool vm_pixel_number_or_variable(const trg_vm_host_api *host,const char *
  if(!host||!host->get||!text)return false;
  trg_vm_host_value v={0};if(!host->get(host->context,text,strlen(text),&v))return false;
  double n=0;if(v.kind==TRG_VM_HOST_NUMBER)n=v.number;else if(v.kind==TRG_VM_HOST_BOOL)n=v.boolean?1.0:0.0;else return false;
- if(!isfinite(n)||n<(double)LLONG_MIN||n>(double)LLONG_MAX)return false;
+ if(!isfinite(n)||n<(double)LLONG_MIN||n>=(double)LLONG_MAX)return false;
  *value=(long long)llround(n);return true;
 }
 static bool vm_pixel_color_or_variable(const trg_vm_host_api *host,const char *text,uint32_t *value){
