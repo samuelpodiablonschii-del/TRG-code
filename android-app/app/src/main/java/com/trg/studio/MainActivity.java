@@ -2690,7 +2690,7 @@ public final class MainActivity extends Activity {
                         : text.optBoolean("bold", true) ? fixedUiFontBold : fixedUiFont);
                 String textValue = text.optString("value");
                 float textSize = (float) (Math.min(width, height) * text.optDouble("size") / 100);
-                paint.setTextSize(Math.max(dp(6), textSize));
+                paint.setTextSize(Math.max(0.1f, textSize));
                 float[] textPosition = animatedPosition(text.optString("name"),
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
                 float textX = textPosition[0] * width / 100;
