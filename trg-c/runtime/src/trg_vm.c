@@ -1275,6 +1275,8 @@ typedef struct vm_ai_model {
     vm_ai_example *examples; size_t example_count,example_capacity;
 } vm_ai_model;
 typedef struct vm_ai_registry { vm_ai_model *models; size_t count,capacity; bool loaded; } vm_ai_registry;
+typedef struct vm_pixel_buffer {char *name;uint32_t *pixels;size_t width,height;bool visible;} vm_pixel_buffer;
+typedef struct vm_pixel_registry {vm_pixel_buffer *items;size_t count,capacity;} vm_pixel_registry;
 typedef struct vm_runtime_state { vm_ai_registry ai_registry; vm_pixel_registry pixel_registry; trg_vm_database *database; trg_vm_network_state *network; bool ui_loaded,manual_loaded,compression_loaded,binary_loaded,regex_loaded,database_loaded,network_loaded; } vm_runtime_state;
 static void vm_ai_model_destroy(vm_ai_model *m){
     if(!m)return;free(m->name);if(m->weights)for(size_t i=1;i<m->layer_count;i++)free(m->weights[i]);if(m->biases)for(size_t i=1;i<m->layer_count;i++)free(m->biases[i]);for(size_t i=0;i<m->example_count;i++)free(m->examples[i].inputs);free(m->examples);free(m->weights);free(m->biases);free(m->sizes);memset(m,0,sizeof(*m));
@@ -1390,8 +1392,6 @@ static bool vm_ai_write_u32(FILE *f,uint32_t value){unsigned char b[4]={(unsigne
 static bool vm_ai_read_u32(FILE *f,uint32_t *value){unsigned char b[4];if(fread(b,1,4,f)!=4)return false;*value=(uint32_t)b[0]|((uint32_t)b[1]<<8)|((uint32_t)b[2]<<16)|((uint32_t)b[3]<<24);return true;}
 static bool vm_ai_write_f64(FILE *f,double value){uint64_t bits=0;unsigned char b[8];memcpy(&bits,&value,8);for(size_t i=0;i<8;i++)b[i]=(unsigned char)(bits>>(i*8));return fwrite(b,1,8,f)==8;}
 static bool vm_ai_read_f64(FILE *f,double *value){unsigned char b[8];uint64_t bits=0;if(fread(b,1,8,f)!=8)return false;for(size_t i=0;i<8;i++)bits|=(uint64_t)b[i]<<(i*8);memcpy(value,&bits,8);return isfinite(*value);}
-typedef struct vm_pixel_buffer {char *name;uint32_t *pixels;size_t width,height;bool visible;} vm_pixel_buffer;
-typedef struct vm_pixel_registry {vm_pixel_buffer *items;size_t count,capacity;} vm_pixel_registry;
 static void vm_pixel_registry_destroy(vm_pixel_registry *registry){if(!registry)return;for(size_t i=0;i<registry->count;i++){free(registry->items[i].name);free(registry->items[i].pixels);}free(registry->items);memset(registry,0,sizeof(*registry));}
 static vm_pixel_buffer *vm_pixel_find(vm_pixel_registry *registry,const char *name){for(size_t i=0;i<registry->count;i++)if(strcmp(registry->items[i].name,name)==0)return &registry->items[i];return NULL;}
 static bool vm_pixel_number(const char *text,long long *value){if(!text||!*text)return false;char *end=NULL;errno=0;long long n=strtoll(text,&end,0);if(errno==ERANGE||!end||*end)return false;*value=n;return true;}
