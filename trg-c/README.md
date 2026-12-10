@@ -131,7 +131,7 @@ trg-c program.trg
 trg-c --version
 ```
 
-The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. The `build` command creates a standalone native launcher by copying the C runtime executable and appending the validated TRG source with a length-checked footer; the launcher runs the embedded source without requiring a separate `.trg` or `.trgc` file. On run, the source/bytecode file's containing directory becomes the project root for file, CSV and model operations. `.trgc` version 3 is versioned and portable but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
+The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. The `build` command creates a standalone native launcher by copying the C runtime executable and appending the validated TRG source with a length-checked footer; the launcher runs the embedded source without requiring a separate `.trg` or `.trgc` file. On run, the source/bytecode file's containing directory becomes the project root for file, CSV and model operations. `.trgc` version 4 is versioned and portable (the reader remains backward-compatible with version 3) but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
 
 ## Build and test
 
