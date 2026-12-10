@@ -9498,6 +9498,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
                     if (style.hasShadowX) item.shadowX = style.shadowX;
                     if (style.hasShadowY) item.shadowY = style.shadowY;
+                    if (style.hasGrid) item.gridSize = style.gridSize;
+                    if (style.hasGridColor) item.gridColor = style.gridColor;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -9605,6 +9607,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     validStyle = parseNumber(getValue(1), style.shadowX) && std::abs(style.shadowX) <= 100; style.hasShadowX = validStyle;
                 } else if (property == "shadow_y" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.shadowY) && std::abs(style.shadowY) <= 100; style.hasShadowY = validStyle;
+                } else if (property == "grid" && parts.size() == 2) {
+                    validStyle = parseUiMeasurement(getValue(1), 2, style.gridSize) && style.gridSize > 0; style.hasGrid = validStyle;
+                } else if (property == "grid_color" && parts.size() == 2) {
+                    style.gridColor = getValue(1); validStyle = parseColor(style.gridColor, red, green, blue); style.hasGridColor = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -10304,6 +10310,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (key == "rotation" || key == "rotate") {
                     valid = parseNumber(value, number);
                     if (valid) item.angle = number;
+                } else if (key == "grid") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    block.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    block.gridColor = value;
+                } else if (key == "grid") {
+                    valid = parseUiMeasurement(value, 2, number) && number > 0 && number <= 50;
+                    if (valid) item.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gridColor = value;
                 } else if (key == "gradient") {
                     unsigned red = 0, green = 0, blue = 0;
                     valid = parseColor(value, red, green, blue);
