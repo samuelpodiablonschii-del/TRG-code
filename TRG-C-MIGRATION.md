@@ -14,7 +14,7 @@ Move the TRG language implementation to portable C without changing the language
 | 5 | Complete language implementation | In progress: core functions, expressions, collections, loops, strings and exceptions implemented; full parity remains |
 | 6 | Standard libraries | Expanded: math, text, collections, CSV/dataframe, persistent database, regex, pixel buffers, AI, binary/bitwise/checksum and RLE compression; remaining platform libraries still require host integrations |
 | 7 | UI and platform backends | Partial: bounded memory pixel buffers and optional host presentation callback; full widget/scene rendering and platform backends remain |
-| 8 | Toolchain and compilation | Partial: C CLI source runner and versioned `.trgc` bytecode compile/run; native executable generation remains |
+| 8 | Toolchain and compilation | Partial: C CLI source runner and versioned `.trgc` bytecode compile/run; standalone native launcher packaging embeds validated source in the C runtime executable; ahead-of-time native code generation remains |
 | 9 | Compatibility and regression testing | Regression tests authored for runtime, frontend, VM, callbacks, CSV dataframes, structs, executable code variables, pixel buffers, regex, database persistence and `.trgc` round-trip; local execution and C++ differential testing pending |
 | 10 | Final migration and C++ production removal | Not started |
 
