@@ -73,7 +73,7 @@ int main(void){
  p=compile(caught_division);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"division by zero")==0);trg_vm_program_destroy(p);
  const char factorial[]="define factorial num n (\n if n <= 1 (\n  return 1\n )\n return n * factorial(n - 1)\n)\nnum answer = factorial(5)\nsay answer\n";
  p=compile(factorial);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"120")==0);trg_vm_program_destroy(p);
- const char regex_tools[]="add (regex)\nregex match \"TRG language\" \"^TRG\" regex_match\nregex search \"version 4.2\" \"[0-9]+\\\\\\\\.[0-9]+\" regex_position\nregex replace \"TRG language\" \"language\" \"runtime\" replaced_text\nsay regex_match / regex_position / replaced_text\n";
+ const char regex_tools[]="add (regex)\nregex match \"TRG language\" \"^TRG\" regex_match\nregex search \"version 4.2\" \"[0-9]+.[0-9]+\" regex_position\nregex replace \"TRG language\" \"language\" \"runtime\" replaced_text\nsay regex_match / regex_position / replaced_text\n";
  p=compile(regex_tools);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"true 8 TRG runtime")==0);trg_vm_program_destroy(p);
  const char code_variables[]="code lebleb = say \"lebleb\"\nword mk = hi\nlebleb mk\nsay \"lebleb\" / hi\n";
  p=compile(code_variables);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"lebleb lebleb hi")==0);trg_vm_program_destroy(p);
