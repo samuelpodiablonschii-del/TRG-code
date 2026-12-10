@@ -141,6 +141,8 @@ std::string serializeState() {
                << ",\"shadow_blur\":" << block.shadowBlur
                << ",\"shadow_x\":" << block.shadowX
                << ",\"shadow_y\":" << block.shadowY
+               << ",\"grid\":" << block.gridSize
+               << ",\"grid_color\":" << jsonString(block.gridColor)
                << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false") << '}';
     }
     result << "],\"joysticks\":[";
