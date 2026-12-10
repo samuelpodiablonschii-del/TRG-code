@@ -105,7 +105,7 @@ int main(void){
  p=compile(structs);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"Ada9 false")==0);trg_vm_program_destroy(p);
  const char function_alias[]="define multiply num a num b (\n return a * b\n)\nfunction product = multiply\nproduct 3 4 -> result\nsay result\n";
  p=compile(function_alias);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"12")==0);trg_vm_program_destroy(p);
- const char diagnostics[]="num value = 12\nassert value > 0\nassert_equal value 12\ntype_of value kind\nformat_number value rendered\nsay kind / rendered\n";
+ const char diagnostics[]="num value = 12\nword kind\nword rendered\nassert value > 0\nassert_equal value 12\ntype_of value kind\nformat_number value rendered\nsay kind / rendered\n";
  p=compile(diagnostics);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"number 12")==0);trg_vm_program_destroy(p);
  const char failed_assert[]="assert false\n";p=compile(failed_assert);assert(p);assert(!trg_vm_run(p,&io,&d));assert(d.code==TRG_ERROR_RUNTIME);trg_vm_program_destroy(p);
  const char text_queries[]="word phrase = \"hello hello\"\nstarts_with phrase \"he\" begins\nends_with phrase \"lo\" ends\ncount_text phrase \"hello\" occurrences\nsay begins / ends / occurrences\n";
