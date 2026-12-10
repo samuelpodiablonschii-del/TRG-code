@@ -15,9 +15,14 @@ int main() {
     assert(scene.find("flame")->x==13 && scene.find("flame")->y==31);
     assert(scene.setGroupVisible("hud",false));
     assert(!scene.find("rocket")->visible && !scene.find("flame")->visible);
+    assert(scene.setGroupVisible("hud",true));
+    scene.animateTo("hud",15,17,2);
+    scene.update(1);
+    assert(std::abs(scene.find("hud")->x-5)<1e-9);
+    assert(std::abs(scene.find("rocket")->x-20)<1e-9);
     scene.animateTo("rocket",35,47,2);
     scene.update(1);
-    assert(std::abs(scene.find("rocket")->x-25)<1e-9);
+    assert(std::abs(scene.find("rocket")->x-27.5)<1e-9);
     Emitter emitter; emitter.rate=30; emitter.lifetime=0.5; emitter.update(0.5);
     assert(!emitter.particles.empty());
     emitter.update(1.0); assert(emitter.particles.empty());
