@@ -34,10 +34,10 @@ static bool db_load(trg_vm_database *db){
  if(fgetc(f)!=EOF)ok=false;fclose(f);return ok;
 }
 static bool db_save(trg_vm_database *db){
- if(!db||!db->opened||!db->path)return false;size_t n=strlen(db->path);char *tmp=(char*)malloc(n+5);if(!tmp)return false;memcpy(tmp,db->path,n);memcpy(tmp+n,".tmp",5);FILE *f=fopen(tmp,"wb");if(!f){free(tmp);return false;}
+ if(!db||!db->opened||!db->path)return false;FILE *f=fopen(db->path,"wb");if(!f)return false;
  bool ok=fwrite("TRGDB001",1,8,f)==8&&db_u32_write(f,(uint32_t)db->count);
  for(size_t i=0;ok&&i<db->count;i++){db_table *t=&db->tables[i];ok=db_text_write(f,t->name)&&db_u32_write(f,(uint32_t)t->column_count)&&db_u32_write(f,(uint32_t)t->row_count);for(size_t j=0;ok&&j<t->column_count;j++)ok=db_text_write(f,t->columns[j]);for(size_t j=0;ok&&j<t->row_count;j++)for(size_t k=0;ok&&k<t->column_count;k++)ok=db_text_write(f,t->rows[j][k]?t->rows[j][k]:"");}
- if(fflush(f)!=0)ok=false;if(fclose(f)!=0)ok=false;if(ok){remove(db->path);if(rename(tmp,db->path)!=0)ok=false;}if(!ok)remove(tmp);free(tmp);return ok;
+ if(fflush(f)!=0)ok=false;if(fclose(f)!=0)ok=false;return ok;
 }
 static bool db_set(const trg_vm_host_api *host,const char *name,trg_vm_host_value_kind kind,const char *text,double number){
  if(!host||!host->set)return false;trg_vm_host_value v={0};v.kind=kind;v.number=number;v.text=text;v.text_length=text?strlen(text):0;return host->set(host->context,name,strlen(name),&v);
