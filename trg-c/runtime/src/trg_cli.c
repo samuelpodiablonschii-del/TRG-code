@@ -91,7 +91,7 @@ static void usage(const char *program) {
 
 static bool cli_executable_path(const char *argv0,char *buffer,size_t capacity){
 #ifdef _WIN32
-    DWORD n=GetModuleFileNameA(NULL,buffer,(DWORD)capacity);if(!n||n>=capacity)return false;buffer[n]='\0';return true;
+    (void)argv0;DWORD n=GetModuleFileNameA(NULL,buffer,(DWORD)capacity);if(!n||n>=capacity)return false;buffer[n]='\0';return true;
 #else
     ssize_t n=readlink("/proc/self/exe",buffer,capacity-1);if(n>0&&(size_t)n<capacity){buffer[n]='\0';return true;}
     if(!argv0||!realpath(argv0,buffer))return false;return true;
