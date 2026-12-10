@@ -55,6 +55,7 @@ std::string jsonString(const std::string& value) {
 }
 
 std::string serializeState() {
+    std::lock_guard<std::mutex> joystickStateLock(androidInputMutex);
     std::ostringstream result;
     result << std::setprecision(15);
     result << "{\"output\":" << jsonString(androidOutput)
