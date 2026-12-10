@@ -10623,9 +10623,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "invalid text position, size, color, font, alignment, or opacity", text.name);
                 continue;
             }
-            if (std::any_of(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == text.name; })) {
-                reportError(i + 1, "duplicate text name", text.name);
-                continue;
+            // Text labels are allowed to repeat (for example, multiple objects named
+            // "title"). Keep internal object identifiers unique by suffixing later
+            // occurrences instead of rejecting an otherwise valid UI declaration.
+            const std::string requestedName = text.name;
+            auto textNameExists = [&](const std::string& candidate) {
+                return std::any_of(uiTexts.begin(), uiTexts.end(),
+                    [&](const UiText& item) { return item.name == candidate; });
+            };
+            if (textNameExists(text.name)) {
+                std::size_t suffix = 2;
+                do {
+                    text.name = requestedName + "_" + std::to_string(suffix++);
+                } while (textNameExists(text.name));
             }
             uiTexts.push_back(std::move(text));
             continue;
