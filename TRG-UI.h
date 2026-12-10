@@ -62,7 +62,7 @@ struct Widget {
     bool valid(std::string* reason = nullptr) const {
         auto fail = [&](const char* message) { if (reason) *reason = message; return false; };
         if (name.empty()) return fail("widget name is required");
-        if (label.empty()) return fail("widget label is required");
+        if (label.empty() && !(type == WidgetType::Button && !accessibleLabel.empty())) return fail("widget label is required");
         if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
             !std::isfinite(minWidth) || !std::isfinite(minHeight) ||
             !std::isfinite(maxWidth) || !std::isfinite(maxHeight))
