@@ -1,12 +1,12 @@
 /*
  * TRG native AOT source compiler (portable subset).
- * Translates supported TRG statements directly into C11 expressions and
- * control flow. It does not emit bytecode and does not link the TRG VM.
+ * Translates supported TRG statements directly into C++17 source.
+ * It does not emit bytecode and does not link the TRG VM.
  *
  * Supported: num/var numeric declarations, numeric assignment, say of
  * numeric expressions or string literals, if/else-if/else, while/loop,
  * arithmetic, comparisons, and/or/not, parentheses and unary minus.
- * Unsupported statements fail with a source line instead of falling back.
+ * Unsupported statements fail with a source line instead of interpreter fallback.
  */
 #include <algorithm>
 #include <cctype>
@@ -61,7 +61,7 @@ struct Aot {
                 else if(c==quote) quoted=false;
                 continue;
             }
-            if(c=='"'||c=='\''){ quoted=true; quote=c; r+=c; i++; continue; }
+            if(c=='"'||c=='\\''){ quoted=true; quote=c; r+=c; i++; continue; }
             if(std::isalpha((unsigned char)c)||c=='_') {
                 size_t j=i+1; while(j<s.size()&&(std::isalnum((unsigned char)s[j])||s[j]=='_'))j++;
                 std::string w=s.substr(i,j-i);
@@ -112,7 +112,7 @@ struct Aot {
         if(starts(s,"word ")) return fail(ln.number,"word variables are not yet supported by native AOT; use numeric values or a say string literal");
         if(starts(s,"say ")) {
             std::string v=trim(s.substr(4));
-            if(v.size()>=2&&(v[0]=='"'||v[0]=='\'')&&v.back()==v[0]) {
+            if(v.size()>=2&&(v[0]=='"'||v[0]=='\\'')&&v.back()==v[0]) {
                 std::string raw=v.substr(1,v.size()-2),escaped;
                 for(char c:raw){ if(c=='\\'||c=='"')escaped+='\\'; if(c=='\n')escaped+="\\n"; else escaped+=c; }
                 emit("trg_say_word(\""+escaped+"\");");
@@ -126,7 +126,8 @@ struct Aot {
             bool is_if=starts(s,"if ");
             size_t p=s.find('(');
             if(p==std::string::npos) return fail(ln.number,"control statement requires '('");
-            std::string cond=expr(s.substr(is_if?3:(starts(s,"while ")?6:5),p-(is_if?3:(starts(s,"while ")?6:5))),ln.number);
+            size_t start=is_if?3:(starts(s,"while ")?6:5);
+            std::string cond=expr(s.substr(start,p-start),ln.number);
             if(!error.empty())return false;
             if(trim(s.substr(p+1)).size()) return fail(ln.number,"put block contents on following lines");
             emit(std::string(is_if?"if (":"while (")+cond+") {"); indent++;
@@ -158,23 +159,23 @@ struct Aot {
         std::ifstream f(input); if(!f)return fail(1,"cannot open input file");
         std::string line; int n=0;
         while(std::getline(f,line)){ ++n; lines.push_back({line,n}); }
-        out<<"#include <stdio.h>\n#include <math.h>\n#ifdef __ANDROID__\n#include <android/log.h>\n#endif\n";
-        out<<"static void __attribute__((unused)) trg_say_num(double v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%.15g\", v);\n#else\n printf(\"%.15g\\n\",v);\n#endif\n}\n";
-        out<<"static void __attribute__((unused)) trg_say_word(const char *v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%s\", v);\n#else\n puts(v);\n#endif\n}\n";
-        out<<"__attribute__((visibility(\"default\"))) int trg_app_main(void) {\n";
+        out<<"#include <cstdio>\n#include <cmath>\n#ifdef __ANDROID__\n#include <android/log.h>\n#endif\n";
+        out<<"static void __attribute__((unused)) trg_say_num(double v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%.15g\", v);\n#else\n std::printf(\"%.15g\\n\",v);\n#endif\n}\n";
+        out<<"static void __attribute__((unused)) trg_say_word(const char *v){\n#ifdef __ANDROID__\n __android_log_print(ANDROID_LOG_INFO, \"TRG\", \"%s\", v);\n#else\n std::puts(v);\n#endif\n}\n";
+        out<<"extern \"C\" __attribute__((visibility(\"default\"))) int trg_app_main() {\n";
         while(at<lines.size()) {
             std::string s=trim(lines[at].text);
             if(s.empty()||starts(s,"//")){at++;continue;}
             if(!statement()) { std::cerr<<error<<"\n"; return false; }
         }
         out<<"    return 0;\n}\n";
-        std::ofstream o(output); if(!o)return fail(1,"cannot create generated C file");
-        o<<out.str(); if(!o)return fail(1,"failed writing generated C file");
+        std::ofstream o(output); if(!o)return fail(1,"cannot create generated C++ file");
+        o<<out.str(); if(!o)return fail(1,"failed writing generated C++ file");
         return true;
     }
 };
 int main(int argc,char**argv){
-    if(argc!=3){std::cerr<<"Usage: trg-aot <input.trg> <output.c>\n";return 2;}
+    if(argc!=3){std::cerr<<"Usage: trg-aot <input.trg> <output.cpp>\n";return 2;}
     Aot c; if(!c.compile(argv[1],argv[2]))return 1;
-    std::cout<<"Native AOT C generated: "<<argv[2]<<"\n"; return 0;
+    std::cout<<"Native AOT C++ generated: "<<argv[2]<<"\n"; return 0;
 }
