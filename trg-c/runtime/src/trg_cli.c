@@ -3,10 +3,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
+#include <limits.h>
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include <direct.h>
 #else
 #include <unistd.h>
+#include <sys/stat.h>
 #endif
 
 static void cli_output(void *context, const char *text, size_t length) {
@@ -80,6 +85,46 @@ static void usage(const char *program) {
     fprintf(stderr, "       %s --version\n", program);
 }
 
+static bool cli_executable_path(const char *argv0,char *buffer,size_t capacity){
+#ifdef _WIN32
+    DWORD n=GetModuleFileNameA(NULL,buffer,(DWORD)capacity);if(!n||n>=capacity)return false;buffer[n]='\0';return true;
+#else
+    ssize_t n=readlink("/proc/self/exe",buffer,capacity-1);if(n>0&&(size_t)n<capacity){buffer[n]='\0';return true;}
+    if(!argv0||!realpath(argv0,buffer))return false;return true;
+#endif
+}
+static bool cli_write_u64(FILE *f,uint64_t value){unsigned char bytes[8];for(unsigned i=0;i<8;i++)bytes[i]=(unsigned char)(value>>(i*8));return fwrite(bytes,1,8,f)==8;}
+static bool cli_read_u64(FILE *f,uint64_t *value){unsigned char bytes[8];if(fread(bytes,1,8,f)!=8)return false;*value=0;for(unsigned i=0;i<8;i++)*value|=(uint64_t)bytes[i]<<(i*8);return true;}
+static bool cli_copy_stream(FILE *input,FILE *output){
+    unsigned char buffer[65536];for(;;){size_t n=fread(buffer,1,sizeof(buffer),input);if(n&&fwrite(buffer,1,n,output)!=n)return false;if(n<sizeof(buffer))return !ferror(input);} 
+}
+static bool cli_build_executable(const char *self,const char *source_path,const char *output_path,trg_diagnostic *diagnostic){
+    if(!self||!source_path||!output_path||strcmp(self,output_path)==0){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
+    trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic))return false;
+    if(source.length>64u*1024u*1024u){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
+    trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);return false;}trg_vm_program_destroy(check);
+    FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
+    FILE *output=fopen(output_path,"wb");if(!output){fclose(input);trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
+    static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
+    bool ok=cli_copy_stream(input,output)&&(!source.length||fwrite(source.data,1,source.length,output)==source.length)&&fwrite(magic,1,8,output)==8&&cli_write_u64(output,(uint64_t)source.length);
+    if(fflush(output)!=0)ok=false;if(fclose(input)!=0)ok=false;if(fclose(output)!=0)ok=false;
+#ifndef _WIN32
+    if(ok){struct stat info;if(stat(self,&info)==0)(void)chmod(output_path,info.st_mode&0777);}
+#endif
+    trg_string_destroy(&source);
+    if(!ok){remove(output_path);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
+    return true;
+}
+static bool cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic *diagnostic){
+    FILE *file=fopen(self,"rb");if(!file)return false;if(fseek(file,0,SEEK_END)!=0){fclose(file);return false;}long end=ftell(file);if(end<16||fseek(file,end-16,SEEK_SET)!=0){fclose(file);return false;}
+    unsigned char magic[8];uint64_t length=0;bool embedded=fread(magic,1,8,file)==8&&memcmp(magic,"TRGEXE01",8)==0&&cli_read_u64(file,&length)&&length<=64u*1024u*1024u&&length<=(uint64_t)end-16u;
+    if(!embedded){fclose(file);return false;}
+    uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);return false;}
+    char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return true;}
+    bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return true;}source[length]=0;
+    trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return true;
+    cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);if(!ok)(void)0;return true;
+}
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("TRG-C 0.3.0 (C11 compiler, bytecode VM and CPU AI)");
