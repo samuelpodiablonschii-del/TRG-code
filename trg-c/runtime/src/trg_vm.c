@@ -243,6 +243,18 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         }
         while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
     }
+    if(isword(c,"export")){
+        c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"export requires a variable or function name");c->at++;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;
+    }
+    if(isword(c,"import")){
+        c->at++;const trg_token *module=cur(c);if(!module||module->kind!=TRG_TOKEN_STRING||module->length<2)return fail(c,"import requires a quoted .trg module path");
+        char *decoded=(char*)malloc(module->length);if(!decoded)return fail(c,"out of memory parsing import path");size_t n=0;
+        for(size_t i=1;i+1<module->length;i++){char ch=c->source[module->offset+i];if(ch=='\\'&&i+2<module->length){char e=c->source[module->offset+(++i)];switch(e){case 'n':ch='\\n';break;case 't':ch='\\t';break;case 'r':ch='\\r';break;default:ch=e;break;}}decoded[n++]=ch;}
+        int module_id=add_string(c,decoded,n);free(decoded);c->at++;
+        if(isword(c,"as")){c->at++;const trg_token *alias=cur(c);if(!alias||alias->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"import alias must be an identifier");c->at++;}
+        while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;
+        return module_id>=0&&emit(c,BC_IMPORT,module_id,0,NULL);
+    }
     if(isword(c,"add")||isword(c,"use")){c->at++;size_t begin=0,end=0;const trg_token *first=NULL,*last=NULL;if(match(c,TRG_TOKEN_LEFT_PAREN)){first=cur(c);if(!first||first->kind==TRG_TOKEN_RIGHT_PAREN)return fail(c,"module import requires a name");last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}if(!expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' after add module"))return false;begin=first->offset;end=last->offset+last->length;}else{first=cur(c);if(!first||first->kind==TRG_TOKEN_NEWLINE||first->kind==TRG_TOKEN_EOF)return fail(c,"module import requires a name");last=first;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF){last=cur(c);c->at++;}begin=first->offset;end=last->offset+last->length;}int module=-1;if(first==last&&first->kind==TRG_TOKEN_STRING){if(first->length<2)return fail(c,"invalid quoted module name");char *decoded=(char*)malloc(first->length);if(!decoded)return fail(c,"out of memory");size_t n=0;for(size_t i=1;i+1<first->length;i++){char ch=c->source[first->offset+i];if(ch=='\\'&&i+2<first->length){char e=c->source[first->offset+(++i)];switch(e){case 'n':ch='\n';break;case 't':ch='\t';break;case 'r':ch='\r';break;default:ch=e;break;}}decoded[n++]=ch;}module=add_string(c,decoded,n);free(decoded);}else module=add_string(c,c->source+begin,end-begin);if(module<0||!emit(c,BC_IMPORT,module,0,NULL))return fail(c,"unable to compile module import");while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"register")){
         c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"register requires a variable name");c->at++;
@@ -1547,7 +1559,7 @@ case BC_IMPORT:{
   char *module_source=(char*)malloc((size_t)module_size+1);if(!module_source){fclose(module_file);free(module_path);goto oom;}bool read_ok=!module_size||fread(module_source,1,(size_t)module_size,module_file)==(size_t)module_size;fclose(module_file);module_source[module_size]=0;
   if(!read_ok){free(module_source);free(module_path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"failed reading source module");goto raise_error;}
   trg_vm_program *module_program=NULL;if(!trg_vm_compile(module_source,(size_t)module_size,module_path,&module_program,d)){free(module_source);free(module_path);goto raise_error;}free(module_source);
-  if(module_program->function_count){trg_vm_program_destroy(module_program);free(module_path);trg_diagnostic_set(d,TRG_ERROR_UNSUPPORTED,"TRGVM",active_line,1,"C source modules currently export shared global values only; function exports are not yet supported");goto raise_error;}
+  
   bool globals_match=true;for(size_t mi=0;mi<module_program->var_count;mi++)if(module_program->vars[mi].owner_function<0&&strncmp(module_program->vars[mi].name,"__trg_",6)!=0){bool found=false;for(size_t pi=0;pi<p->var_count;pi++)if(p->vars[pi].owner_function<0&&strcmp(module_program->vars[mi].name,p->vars[pi].name)==0){found=true;break;}if(!found){globals_match=false;break;}}
   if(!globals_match){trg_vm_program_destroy(module_program);free(module_path);trg_diagnostic_set(d,TRG_ERROR_UNSUPPORTED,"TRGVM",active_line,1,"declare each source-module global in the importing program before add");goto raise_error;}
   bool module_ok=vm_run_internal(module_program,io,d,p,vars,depth+1,state);trg_vm_program_destroy(module_program);free(module_path);if(!module_ok)goto raise_error;break;
