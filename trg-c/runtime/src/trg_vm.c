@@ -1318,17 +1318,17 @@ typedef struct vm_pixel_registry {vm_pixel_buffer *items;size_t count,capacity;}
 static void vm_pixel_registry_destroy(vm_pixel_registry *registry){if(!registry)return;for(size_t i=0;i<registry->count;i++){free(registry->items[i].name);free(registry->items[i].pixels);}free(registry->items);memset(registry,0,sizeof(*registry));}
 static vm_pixel_buffer *vm_pixel_find(vm_pixel_registry *registry,const char *name){for(size_t i=0;i<registry->count;i++)if(strcmp(registry->items[i].name,name)==0)return &registry->items[i];return NULL;}
 static bool vm_pixel_number(const char *text,long long *value){if(!text||!*text)return false;char *end=NULL;errno=0;long long n=strtoll(text,&end,0);if(errno==ERANGE||!end||*end)return false;*value=n;return true;}
-static bool vm_pixel_color(const char *text,uint32_t *value){if(!text)return false;if(*text=='#')text++;if(strlen(text)!=8)return false;char *end=NULL;errno=0;unsigned long n=strtoul(text,&end,16);if(errno||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
+static bool vm_pixel_color(const char *text,uint32_t *value){if(!text)return false;char *end=NULL;errno=0;unsigned long n;if(*text=='#'){text++;if(strlen(text)!=8)return false;n=strtoul(text,&end,16);}else n=strtoul(text,&end,0);if(errno||!end||*end||n>UINT32_MAX)return false;*value=(uint32_t)n;return true;}
 static bool vm_pixel_set_output(const trg_vm_host_api *host,const char *name,double number){trg_vm_host_value value={0};value.kind=TRG_VM_HOST_NUMBER;value.number=number;return host&&host->set&&host->set(host->context,name,strlen(name),&value);}
 static bool vm_pixel_command(vm_pixel_registry *registry,const char *source,const trg_vm_host_api *host){
  char *line=slice(source,strlen(source));if(!line)return false;char *cursor=line;char *root=vm_ai_next(&cursor),*op=vm_ai_next(&cursor),*name=vm_ai_next(&cursor);bool ok=false;
  if(!root||strcmp(root,"pixel_buffer")||!op||!name){free(line);return false;}
  vm_pixel_buffer *buffer=vm_pixel_find(registry,name);
  if(strcmp(op,"create")==0){
-  char *wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor);long long w=0,h=0;
-  if(wtext&&htext&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&w>0&&h>0&&w<=4096&&h<=4096&&(uint64_t)w*(uint64_t)h<=16777216u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
-   uint32_t *pixels=(uint32_t*)calloc((size_t)w*(size_t)h,sizeof(uint32_t));char *copy=slice(name,strlen(name));
-   if(pixels&&copy){buffer=&registry->items[registry->count++];*buffer=(vm_pixel_buffer){copy,pixels,(size_t)w,(size_t)h,true};ok=true;}else{free(pixels);free(copy);}
+  char *wtext=vm_ai_next(&cursor),*htext=vm_ai_next(&cursor),*initial=vm_ai_next(&cursor);long long w=0,h=0;uint32_t background=0;bool color_ok=!initial||vm_pixel_color(initial,&background);
+  if(wtext&&htext&&color_ok&&vm_pixel_number(wtext,&w)&&vm_pixel_number(htext,&h)&&w>0&&h>0&&w<=4096&&h<=4096&&(uint64_t)w*(uint64_t)h<=16777216u&&!buffer&&registry->count<64&&grow((void**)&registry->items,&registry->capacity,registry->count,sizeof(*registry->items))){
+   size_t pixel_count=(size_t)w*(size_t)h;uint32_t *pixels=(uint32_t*)malloc(pixel_count*sizeof(uint32_t));char *copy=slice(name,strlen(name));
+   if(pixels&&copy){for(size_t i=0;i<pixel_count;i++)pixels[i]=background;buffer=&registry->items[registry->count++];*buffer=(vm_pixel_buffer){copy,pixels,(size_t)w,(size_t)h,true};ok=true;}else{free(pixels);free(copy);}
   }
  }else if(buffer&&strcmp(op,"address")==0){
   char *xtext=vm_ai_next(&cursor),*ytext=vm_ai_next(&cursor),*dest=vm_ai_next(&cursor);long long x=0,y=0;
