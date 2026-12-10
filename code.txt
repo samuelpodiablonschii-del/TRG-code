@@ -358,6 +358,9 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
+// Used by the shared UI helpers before its interpreter implementation below.
+std::string valueFor(const std::string& word, const Vars& variables);
+
 struct TrgFunctionClosure {
     Vars values;
     Types types;
@@ -2524,7 +2527,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
     thread_local std::vector<double> stack;
     stack.clear();
     if (stack.capacity() < program.code.size()) stack.reserve(program.code.size());
-    const auto pop = [&stack](double& value) {
+    const auto pop = [](double& value) {
         if (stack.empty()) return false;
         value = stack.back();
         stack.pop_back();
