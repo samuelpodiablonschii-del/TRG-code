@@ -55,7 +55,8 @@ struct Widget {
     double maxWidth = 100.0, maxHeight = 100.0;
     double radius = 0.0, opacity = 1.0, fontSize = 1.0, padding = 0.0;
     double minimum = 0.0, maximum = 100.0, step = 1.0;
-    double joystickX = 0.0, joystickY = 0.0, joystickRadius = 48.0;\n    bool joystickActive = false;
+    double joystickX = 0.0, joystickY = 0.0, joystickRadius = 48.0;
+    bool joystickActive = false;
     int zIndex = 0, tabIndex = 0;
     bool visible = true, enabled = true, bold = false, focusable = false, focused = false;
     std::vector<std::string> options;
