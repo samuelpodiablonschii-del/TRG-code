@@ -14706,10 +14706,18 @@ loop true (
         x = pointer_x * 160 / screen_w
         y = 90 - pointer_y * 90 / screen_h - 8
     )
-    if x < 0 ( x = 0 )
-    if x > 152 ( x = 152 )
-    if y < 0 ( y = 0 )
-    if y > 82 ( y = 82 )
+    if x < 0 (
+        x = 0
+    )
+    if x > 152 (
+        x = 152
+    )
+    if y < 0 (
+        y = 0
+    )
+    if y > 82 (
+        y = 82
+    )
     pixel_buffer clear screen #101018FF
     pixel_buffer fill screen x y 8 8 #A78BFAFF
     pixel_buffer present screen
