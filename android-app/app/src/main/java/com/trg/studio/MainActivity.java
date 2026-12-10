@@ -1133,7 +1133,7 @@ public final class MainActivity extends Activity {
             String result = nativeRun(source);
             runOnUiThread(() -> {
                 applyState(result);
-                showProgramPreview();
+                showProgramPreviewDialog();
             });
         });
     }
@@ -1157,7 +1157,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void showProgramPreview() {
+    private void showProgramPreviewDialog() {
         PreviewView programPreview = new PreviewView(false, false, false);
         JSONObject previewSnapshot;
         try { previewSnapshot = new JSONObject(lastRunState.toString()); }
