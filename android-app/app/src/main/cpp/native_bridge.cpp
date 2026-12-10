@@ -140,6 +140,7 @@ std::string serializeState() {
                << ",\"autoW\":" << (sprite.widthAuto ? "true" : "false")
                << ",\"autoH\":" << (sprite.heightAuto ? "true" : "false")
                << ",\"opacity\":" << sprite.opacity
+               << ",\"z\":" << sprite.z
                << ",\"visible\":" << (sprite.visible && uiGroupIsVisible(sprite.group) ? "true" : "false") << '}';
     }
     result << "],\"pixel_buffers\":[";
