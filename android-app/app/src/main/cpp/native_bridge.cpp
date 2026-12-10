@@ -138,6 +138,21 @@ std::string serializeState() {
                << ",\"shadow_y\":" << block.shadowY
                << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false") << '}';
     }
+    result << "],\"joysticks\":[";
+    for (std::size_t index = 0; index < uiJoysticks.size(); ++index) {
+        const UiJoystick& joystick = uiJoysticks[index];
+        if (index) result << ',';
+        result << "{\"name\":" << jsonString(joystick.name)
+               << ",\"group\":" << jsonString(joystick.group)
+               << ",\"x\":" << joystick.x << ",\"y\":" << joystick.y
+               << ",\"radius\":" << joystick.radius
+               << ",\"value_x\":" << joystick.valueX << ",\"value_y\":" << joystick.valueY
+               << ",\"color\":" << jsonString(joystick.color)
+               << ",\"thumb_color\":" << jsonString(joystick.thumbColor)
+               << ",\"z\":" << joystick.z
+               << ",\"active\":" << (joystick.active ? "true" : "false")
+               << ",\"visible\":" << (joystick.visible && uiGroupIsVisible(joystick.group) ? "true" : "false") << '}';
+    }
     result << "],\"particles\":[";
     for (std::size_t index = 0; index < particles.size(); ++index) {
         const Particle& particle = particles[index];
@@ -461,11 +476,50 @@ Java_com_trg_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, jstri
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jfloat x, jfloat y, jboolean down) {
-    std::lock_guard<std::mutex> lock(androidInputMutex);
-    androidMobileInputs["pointer_x"] = std::to_string(std::clamp(static_cast<double>(x), 0.0, 100.0));
-    androidMobileInputs["pointer_y"] = std::to_string(std::clamp(static_cast<double>(y), 0.0, 100.0));
-    androidMobileInputs["pointer_down"] = down == JNI_TRUE ? "press" : "released";
+Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerId,
+    jfloat x, jfloat y, jboolean down) {
+    const double px = std::clamp(static_cast<double>(x), 0.0, 100.0);
+    const double py = std::clamp(static_cast<double>(y), 0.0, 100.0);
+    const bool pressed = down == JNI_TRUE;
+    {
+        std::lock_guard<std::mutex> lock(androidInputMutex);
+        androidMobileInputs["pointer_x"] = std::to_string(px);
+        androidMobileInputs["pointer_y"] = std::to_string(py);
+        androidMobileInputs["pointer_down"] = pressed ? "press" : "released";
+    }
+    for (UiJoystick& joystick : uiJoysticks) {
+        if (!pressed) {
+            if (joystick.pointerId == pointerId) {
+                joystick.pointerId = -1;
+                joystick.valueX = joystick.valueY = 0;
+                joystick.active = false;
+            }
+        } else {
+            if (joystick.pointerId < 0) {
+                const double dx = px - joystick.x;
+                const double dy = py - joystick.y;
+                if (dx * dx + dy * dy <= joystick.radius * joystick.radius)
+                    joystick.pointerId = pointerId;
+            }
+            if (joystick.pointerId == pointerId) {
+                double dx = px - joystick.x, dy = py - joystick.y;
+                const double length = std::sqrt(dx * dx + dy * dy);
+                if (length > joystick.radius && length > 0) {
+                    dx *= joystick.radius / length;
+                    dy *= joystick.radius / length;
+                }
+                joystick.valueX = joystick.radius > 0 ? dx / joystick.radius : 0;
+                joystick.valueY = joystick.radius > 0 ? dy / joystick.radius : 0;
+                joystick.active = true;
+            }
+        }
+        uiVariables[joystick.name + "_x"] = joystick.valueX;
+        uiVariables[joystick.name + "_y"] = joystick.valueY;
+        uiVariables[joystick.name + "_active"] = joystick.active;
+        uiTypes[joystick.name + "_x"] = "num";
+        uiTypes[joystick.name + "_y"] = "num";
+        uiTypes[joystick.name + "_active"] = "toggle";
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL
