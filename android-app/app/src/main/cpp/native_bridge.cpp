@@ -11,6 +11,7 @@ JavaVM* trgJavaVm = nullptr;
 jobject trgActivity = nullptr;
 std::string androidOutput;
 std::unordered_map<std::string, std::string> androidMobileInputs;
+std::unordered_set<int> androidActivePointerIds;
 std::atomic<bool> androidStopRequested{false};
 std::mutex androidInputMutex;
 
@@ -498,7 +499,9 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
         std::lock_guard<std::mutex> lock(androidInputMutex);
         androidMobileInputs["pointer_x"] = std::to_string(px);
         androidMobileInputs["pointer_y"] = std::to_string(py);
-        androidMobileInputs["pointer_down"] = pressed ? "press" : "released";
+        if (pressed) androidActivePointerIds.insert(pointerId);
+        else androidActivePointerIds.erase(pointerId);
+        androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
     }
     for (UiJoystick& joystick : uiJoysticks) {
         if (!pressed) {
