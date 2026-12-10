@@ -10140,19 +10140,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
                 a += 2;
             }
-            if (button.name.empty() && !referencedStyle.empty()) {
-                // Keep style-backed buttons easy to address without requiring a name.
-                button.name = referencedStyle;
-                std::replace(button.name.begin(), button.name.end(), '-', '_');
-            }
-            // Names and visible labels are optional. Generate a deterministic,
-            // unique identifier so every button remains addressable by TRG code.
             if (button.name.empty()) {
-                std::size_t generatedIndex = 1;
-                do {
-                    button.name = "button_" + std::to_string(generatedIndex++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
+                reportError(i + 1, "button name is required");
+                validButton = false;
+            }
+            if (button.label.empty()) {
+                reportError(i + 1, "button label is required");
+                validButton = false;
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
