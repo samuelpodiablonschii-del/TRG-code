@@ -2731,9 +2731,13 @@ public final class MainActivity extends Activity {
                         double angle = Math.toRadians(block.optDouble("gradient_angle", 90));
                         float dx = (float) Math.cos(angle) * buttonRect.width() * 0.5f;
                         float dy = (float) Math.sin(angle) * buttonRect.height() * 0.5f;
+                        int gradientEnd = parseColor(gradientColor);
+                        float blockOpacity = (float) Math.max(0f, Math.min(1f, block.optDouble("opacity", 1.0)));
+                        gradientEnd = Color.argb(Math.round(Color.alpha(gradientEnd) * blockOpacity),
+                                Color.red(gradientEnd), Color.green(gradientEnd), Color.blue(gradientEnd));
                         paint.setShader(new LinearGradient(buttonRect.centerX() - dx,
                                 buttonRect.centerY() - dy, buttonRect.centerX() + dx,
-                                buttonRect.centerY() + dy, blockColor, parseColor(gradientColor),
+                                buttonRect.centerY() + dy, paint.getColor(), gradientEnd,
                                 Shader.TileMode.CLAMP));
                     } else paint.setShader(null);
                     String shadowColor = block.optString("shadow", "");
@@ -2949,18 +2953,21 @@ public final class MainActivity extends Activity {
                     float right = (buttonPosition[0] + (float) button.optDouble("w")) * width / 100;
                     float bottom = top + (float) button.optDouble("h") * height / 100;
                     int buttonColor = parseColor(button.optString("color", "#7043BE"));
-                    paint.setColor(Color.argb(Math.round(255 * Math.max(0f, Math.min(1f,
-                            (float) button.optDouble("opacity", 1.0)))), Color.red(buttonColor),
-                            Color.green(buttonColor), Color.blue(buttonColor)));
+                    float buttonOpacity = (float) Math.max(0f, Math.min(1f, button.optDouble("opacity", 1.0)));
+                    paint.setColor(Color.argb(Math.round(Color.alpha(buttonColor) * buttonOpacity),
+                            Color.red(buttonColor), Color.green(buttonColor), Color.blue(buttonColor)));
                     buttonRect.set(left, top, right, bottom);
                     String buttonGradient = button.optString("gradient", "");
                     if (!buttonGradient.isEmpty()) {
                         double angle = Math.toRadians(button.optDouble("gradient_angle", 90));
                         float dx = (float) Math.cos(angle) * buttonRect.width() * 0.5f;
                         float dy = (float) Math.sin(angle) * buttonRect.height() * 0.5f;
+                        int gradientEnd = parseColor(buttonGradient);
+                        gradientEnd = Color.argb(Math.round(Color.alpha(gradientEnd) * buttonOpacity),
+                                Color.red(gradientEnd), Color.green(gradientEnd), Color.blue(gradientEnd));
                         paint.setShader(new LinearGradient(buttonRect.centerX() - dx,
                                 buttonRect.centerY() - dy, buttonRect.centerX() + dx,
-                                buttonRect.centerY() + dy, buttonColor, parseColor(buttonGradient),
+                                buttonRect.centerY() + dy, paint.getColor(), gradientEnd,
                                 Shader.TileMode.CLAMP));
                     } else paint.setShader(null);
                     String buttonShadow = button.optString("shadow", "");
