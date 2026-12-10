@@ -1,4 +1,4 @@
-#if !defined(TRG_INTERPRETER_ONLY)
+#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
 #include <iostream>
