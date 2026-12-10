@@ -49,6 +49,24 @@ def main():
     if built.returncode:
         print("\nBUILD FAILED")
         return built.returncode
+
+    cpp_tests = [
+        ("ui_contract.cpp", ROOT / "tests" / "ui_contract.cpp"),
+        ("ui_layout.cpp", ROOT / "TRG-UI-layout-tests.cpp"),
+        ("art_library.cpp", ROOT / "tests" / "art_library.cpp"),
+    ]
+    for name, source in cpp_tests:
+        binary = BUILD_DIR / (name.replace(".cpp", ".exe") if os.name == "nt" else name.replace(".cpp", ""))
+        compiled = run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                        "-pedantic", str(source), "-o", str(binary)])
+        if compiled.returncode:
+            print(f"\nC++ TEST BUILD FAILED: {name}")
+            return compiled.returncode
+        tested = run([str(binary)])
+        if tested.returncode:
+            print(f"\nC++ TEST FAILED: {name}")
+            return tested.returncode
+
     failures = []
     for test in TESTS:
         filename, markers = test[0], test[1]
