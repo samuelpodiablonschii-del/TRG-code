@@ -16,12 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build AOT compiler
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror trg-c/aot/trg_aot.cpp -o trg-aot
-      - name: Generate native C
-        run: ./trg-aot trg-c/aot/tests/control-flow.trg generated.c
-      - name: Compile generated native code
-        run: |
-          echo 'int main(void) { return trg_app_main(); }' >> generated.c
-          gcc -std=c11 -O2 -Wall -Wextra -Werror generated.c -o aot-test
+      - name: Generate native C++
+        run: ./trg-aot trg-c/aot/tests/control-flow.trg generated.cpp
+      - name: Compile generated C++ directly
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror generated.cpp -o aot-test
       - name: Execute native output
         run: |
           ./aot-test > output.txt
