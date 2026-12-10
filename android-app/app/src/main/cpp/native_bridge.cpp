@@ -127,6 +127,15 @@ std::string serializeState() {
                << ",\"w\":" << block.width << ",\"h\":" << block.height
                << ",\"radius\":" << block.cornerRadius
                << ",\"opacity\":" << block.opacity
+               << ",\"angle\":" << block.angle
+               << ",\"gradient\":" << jsonString(block.gradientColor)
+               << ",\"gradient_angle\":" << block.gradientAngle
+               << ",\"glow\":" << jsonString(block.glowColor)
+               << ",\"glow_intensity\":" << block.glowIntensity
+               << ",\"shadow\":" << jsonString(block.shadowColor)
+               << ",\"shadow_blur\":" << block.shadowBlur
+               << ",\"shadow_x\":" << block.shadowX
+               << ",\"shadow_y\":" << block.shadowY
                << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false") << '}';
     }
     result << "],\"particles\":[";
