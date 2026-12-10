@@ -104,6 +104,11 @@ static bool cli_copy_stream(FILE *input,FILE *output){
 }
 static bool cli_build_executable(const char *self,const char *source_path,const char *output_path,trg_diagnostic *diagnostic){
     if(!self||!source_path||!output_path||strcmp(self,output_path)==0){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
+#ifdef _WIN32
+    char self_full[PATH_MAX],output_full[PATH_MAX];if(_fullpath(self_full,self,sizeof(self_full))&&_fullpath(output_full,output_path,sizeof(output_full))&&_stricmp(self_full,output_full)==0){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+#else
+    struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(output_path,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+#endif
     trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic))return false;
     if(source.length>64u*1024u*1024u){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
     trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);return false;}trg_vm_program_destroy(check);
@@ -173,7 +178,6 @@ int main(int argc, char **argv) {
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
     }
-    cli_set_project_directory(path);
     cli_set_project_directory(path);
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
