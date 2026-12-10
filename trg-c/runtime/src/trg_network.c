@@ -1,5 +1,6 @@
 #include "trg_vm.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 typedef struct net_request {char *id;char *response;char *status;} net_request;
@@ -24,9 +25,9 @@ int trg_vm_network_command(trg_vm_network_state **state,const char *source,const
   char id[48];snprintf(id,sizeof(id),"trg-http-%zu",++s->serial);char *id_copy=net_copy(id),*response=net_copy(""),*status=net_copy("error");if(!id_copy||!response||!status){free(id_copy);free(response);free(status);goto done;}
   s->items[s->count++]=(net_request){id_copy,response,status};result=net_set(host,second,id)?1:-1;
  }else if(strcmp(command,"http_result")==0){
-  second=net_next(&cursor);third=net_next(&cursor);char *status_name=net_next(&cursor);if(!first||!second||!third||!status_name){free(status_name);goto done;}
-  char *id=NULL;if(!net_get(host,first,&id)){free(status_name);goto done;}net_request *request=*state?net_find(*state,id):NULL;free(id);
-  if(request){bool a=net_set(host,second,request->response),b=net_set(host,status_name,request->status);result=a&&b?1:-1;}else result=0;free(status_name);
+  second=net_next(&cursor);third=net_next(&cursor);if(!first||!second||!third)goto done;
+  char *id=NULL;if(!net_get(host,first,&id))goto done;net_request *request=*state?net_find(*state,id):NULL;free(id);
+  if(request){bool a=net_set(host,second,request->response),b=net_set(host,third,request->status);result=a&&b?1:-1;}else result=0;
  }else if(strcmp(command,"http_forget")==0){
   if(!first)goto done;char *id=NULL;if(!net_get(host,first,&id))goto done;
   if(*state){for(size_t i=0;i<(*state)->count;i++)if(strcmp((*state)->items[i].id,id)==0){free((*state)->items[i].id);free((*state)->items[i].response);free((*state)->items[i].status);if(i+1<(*state)->count)memmove(&(*state)->items[i],&(*state)->items[i+1],((*state)->count-i-1)*sizeof(net_request));(*state)->count--;result=1;break;}}
