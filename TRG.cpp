@@ -4664,7 +4664,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && property == "text_size") {
                 double number = 0;
-                const bool screenUnit = raw.size() > 2 &&
+                const bool screenUnit = raw.size() > 1 &&
                     (lower(raw.substr(raw.size() - 2)) == "px" ||
                      lower(raw.substr(raw.size() - 1)) == "s");
                 if (screenUnit && parseUiMeasurement(raw, 2, number) && number > 0) {
@@ -10011,7 +10011,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
                     else button.textBold = flag == "true" || flag == "1";
                 } else if (k == "text_size") {
-                    const bool screenUnit = property.size() > 2 &&
+                    const bool screenUnit = property.size() > 1 &&
                         (lower(property.substr(property.size() - 2)) == "px" ||
                          lower(property.substr(property.size() - 1)) == "s");
                     if (screenUnit) {
