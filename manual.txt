@@ -721,8 +721,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // image, sprite, gif, color, move_ui, animate, particle, pixel_buffer, and style.
 // GIF WIDGET — ANDROID PREVIEW
 //   gif "https://example.com/animation.gif" x 10 y 20 h 30 w 40 z 5
-// Displays an animated GIF loaded from an HTTPS URL. x/y are the bottom-left
-// position on the 0–100 canvas; h/w are percentages; z orders image/GIF layers.
+// Displays an animated GIF loaded from an HTTPS URL. x/y are bottom-left
+// screen-relative coordinates; h/w accept percentages, px, or s; z orders
+// image/GIF layers. GIFs may extend beyond the viewport and are clipped there.
 // All five properties are required. The URL must use HTTPS and be no longer
 // than 2048 characters. Android downloads it asynchronously (8 MB maximum),
 // so the editor remains responsive. A failed download leaves the GIF hidden.
