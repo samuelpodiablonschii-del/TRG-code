@@ -1656,7 +1656,7 @@ success:
     while(sp) value_free(&stack[--sp]);
     return true;
 stack_error:trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"bytecode stack underflow or overflow");goto raise_error;
-type_error:trg_diagnostic_set(d,TRG_ERROR_TYPE,"TRGVM",active_line,1,"value cannot be used with this operator");goto raise_error;
+type_error:{char type_error_message[160];snprintf(type_error_message,sizeof(type_error_message),"value cannot be used with this operator (opcode %d)",(int)in.op);trg_diagnostic_set(d,TRG_ERROR_TYPE,"TRGVM",active_line,1,type_error_message);}goto raise_error;
 assertion_error:trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"TRG assertion failed");goto raise_error;
 bounds_error:trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"list index is outside the valid range");goto raise_error;
 divzero:trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"division by zero");goto raise_error;
