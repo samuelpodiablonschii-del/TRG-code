@@ -4624,17 +4624,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->color = raw;
                 continue;
             }
-            if (property == "opacity" || property == "size") {
+            if (property == "opacity") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number < 0 || number > (property == "opacity" ? 1.0 : 100.0)) {
-                    reportError(i + 1, "opacity must be 0..1 and text size must be 0..100", raw); continue;
+                if (!parseNumber(raw, number) || number < 0 || number > 1) {
+                    reportError(i + 1, "opacity must be between 0 and 1", raw); continue;
                 }
-                if (block != uiBlocks.end() && property == "opacity") block->opacity = number;
-                else if (sprite != uiSprites.end() && property == "opacity") sprite->opacity = number;
-                else if (button != uiButtons.end() && property == "opacity") button->opacity = number;
-                else if (text != uiTexts.end() && property == "opacity") text->opacity = number;
-                else if (text != uiTexts.end()) text->size = number;
-                else { reportError(i + 1, "opacity or size is not supported by this UI object", property); continue; }
+                if (block != uiBlocks.end()) block->opacity = number;
+                else if (sprite != uiSprites.end()) sprite->opacity = number;
+                else if (button != uiButtons.end()) button->opacity = number;
+                else if (text != uiTexts.end()) text->opacity = number;
+                continue;
+            }
+            if (property == "size" && text != uiTexts.end()) {
+                double number = 0;
+                if (!parseUiMeasurement(raw, 2, number) || number <= 0) {
+                    reportError(i + 1, "text size must be positive and may use px or s", raw); continue;
+                }
+                text->size = number;
                 continue;
             }
             if (text != uiTexts.end() && property == "bold") { text->bold = lower(raw) == "true" || raw == "1"; continue; }
@@ -10211,25 +10217,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[a]);
                 const std::string property = valueFor(tokens[a + 1], variables);
                 double number = 0;
-                if (!parseNumber(property, number)) { valid = false; break; }
-                if (key == "x") { sprite.x = number; hasX = true; }
-                else if (key == "y") { sprite.y = number; hasY = true; }
+                if (key == "x") { valid = parseUiMeasurement(property, 0, number); if (valid) { sprite.x = number; hasX = true; } }
+                else if (key == "y") { valid = parseUiMeasurement(property, 1, number); if (valid) { sprite.y = number; hasY = true; } }
                 else if (key == "h") {
-                    if (number <= 0 || number > 100) valid = false;
-                    else { sprite.height = number; sprite.heightAuto = false; hasH = true; }
+                    valid = parseUiMeasurement(property, 1, number) && number > 0;
+                    if (valid) { sprite.height = number; sprite.heightAuto = false; hasH = true; }
                 } else if (key == "w") {
-                    if (number <= 0 || number > 100) valid = false;
-                    else { sprite.width = number; sprite.widthAuto = false; hasW = true; }
+                    valid = parseUiMeasurement(property, 0, number) && number > 0;
+                    if (valid) { sprite.width = number; sprite.widthAuto = false; hasW = true; }
                 } else if (key == "z") {
                     if (std::floor(number) != number || number < -100000 || number > 100000) valid = false;
                     else { sprite.z = static_cast<int>(number); hasZ = true; }
                 } else { valid = false; }
                 if (!valid) break;
             }
-            if (!valid || !hasX || !hasY || !hasH || !hasW || !hasZ ||
-                sprite.x < 0 || sprite.y < 0 || sprite.x + sprite.width > 100 ||
-                sprite.y + sprite.height > 100) {
-                reportError(i + 1, "gif requires an HTTPS URL and valid x/y/h/w/z values inside the 0-100 UI canvas", sprite.path);
+            if (!valid || !hasX || !hasY || !hasH || !hasW || !hasZ) {
+                reportError(i + 1, "gif requires an HTTPS URL and valid x/y/h/w/z measurements", sprite.path);
                 continue;
             }
             do {
