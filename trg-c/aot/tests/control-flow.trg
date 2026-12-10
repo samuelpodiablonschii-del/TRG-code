@@ -1,4 +1,4 @@
-// Native AOT smoke fixture
+// Native AOT smoke fixture with Android logging support
 num count = 2
 loop count < 4 (
  say count
