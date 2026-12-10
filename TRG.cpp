@@ -574,6 +574,19 @@ struct UiBlock {
     bool visible = true;
 };
 
+struct UiJoystick {
+    std::string name;
+    std::string group;
+    double x = 12, y = 18, radius = 9;
+    double valueX = 0, valueY = 0;
+    std::string color = "#29334AFF";
+    std::string thumbColor = "#FFFFFFFF";
+    int pointerId = -1;
+    int z = 200000;
+    bool active = false;
+    bool visible = true;
+};
+
 struct Ui3DObject {
     std::string name;
     std::string group;
@@ -731,6 +744,7 @@ std::unordered_map<std::string, std::unordered_set<std::string>> trgModuleFuncti
 
 std::unordered_map<std::string, UserFunction> userFunctions;
 std::vector<UiBlock> uiBlocks;
+std::vector<UiJoystick> uiJoysticks;
 std::vector<Ui3DObject> ui3DObjects;
 int uiAutoNameCounter = 1;
 int threeDAutoNameCounter = 1;
@@ -10147,6 +10161,48 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
+        if (cmd == "joystick") {
+            if (!uiMode || !controlsEnabled || tokens.size() < 8 || !validName(tokens[1])) {
+                reportError(i + 1, "use joystick NAME x X y Y size SIZE [color COLOR] [thumb COLOR] inside add (ui) and add (controls)");
+                continue;
+            }
+            UiJoystick joystick;
+            joystick.name = valueFor(tokens[1], variables);
+            joystick.group = currentUiGroup;
+            bool valid = true, hasX = false, hasY = false, hasSize = false;
+            for (std::size_t part = 2; part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "size" || key == "radius") {
+                    const int axis = key == "x" ? 0 : key == "y" ? 1 : 2;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") { joystick.x = number; hasX = true; }
+                    else if (valid && key == "y") { joystick.y = number; hasY = true; }
+                    else if (valid && key == "size") { valid = number > 0 && number <= 80; joystick.radius = number * 0.5; hasSize = valid; }
+                    else if (valid && key == "radius") { valid = number > 0 && number <= 40; joystick.radius = number; hasSize = valid; }
+                } else if (key == "color" || key == "thumb") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid && key == "color") joystick.color = value;
+                    if (valid && key == "thumb") joystick.thumbColor = value;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) joystick.z = static_cast<int>(number);
+                } else valid = false;
+                if (!valid) break;
+            }
+            const bool exists = std::any_of(uiJoysticks.begin(), uiJoysticks.end(),
+                [&](const UiJoystick& item) { return item.name == joystick.name; });
+            if (!valid || !hasX || !hasY || !hasSize || exists) {
+                reportError(i + 1, "joystick needs a unique name, x, y, and positive size", joystick.name);
+                continue;
+            }
+            uiJoysticks.push_back(std::move(joystick));
+            continue;
+        }
+
         if (cmd == "art") {
             if (!uiMode || !artEnabled || tokens.size() < 3) {
                 reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
