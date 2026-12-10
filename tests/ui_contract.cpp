@@ -282,4 +282,25 @@ int main() {
     assert(!layoutResult.ok && layoutResult.error == "cyclic widget parent hierarchy");
     layoutResult = trg::ui::LayoutEngine::apply(cyclicTree, {cycleLayout}, geometry);
     assert(!layoutResult.ok);
+
+    trg::ui::WidgetTree joystickTree;
+    trg::ui::Widget joystick;
+    joystick.name = "movement";
+    joystick.label = "Movement";
+    joystick.type = trg::ui::WidgetType::Joystick;
+    assert(joystickTree.upsert(joystick, &error));
+    trg::ui::EventDispatcher joystickEvents;
+    assert(joystickEvents.dispatch(joystickTree,
+        {"movement", trg::ui::EventType::Drag, "0.75,-0.5"}));
+    assert(std::abs(joystickTree.find("movement")->joystickX - 0.75) < 1e-9);
+    assert(std::abs(joystickTree.find("movement")->joystickY + 0.5) < 1e-9);
+    assert(joystickTree.find("movement")->joystickActive);
+    assert(!joystickEvents.dispatch(joystickTree,
+        {"movement", trg::ui::EventType::Drag, "1.5,0"}));
+    assert(joystickEvents.dispatch(joystickTree,
+        {"movement", trg::ui::EventType::DragEnd}));
+    assert(!joystickTree.find("movement")->joystickActive);
+    assert(joystickTree.find("movement")->joystickX == 0.0);
+    assert(joystickTree.find("movement")->joystickY == 0.0);
+
 }
