@@ -10104,6 +10104,101 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
+        if (cmd == "art") {
+            if (!uiMode || tokens.size() < 3) {
+                reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
+                continue;
+            }
+            UiBlock item;
+            item.group = currentUiGroup;
+            item.color = "#FFFFFFFF";
+            item.width = 10;
+            item.height = 10;
+            item.z = 100;
+            item.name = valueFor(tokens[1], variables);
+            if (!validName(item.name)) {
+                reportError(i + 1, "art needs a valid object name", item.name);
+                continue;
+            }
+            std::size_t propertyStart = 2;
+            if (tokens.size() >= 5 && tokens[2] == "=" && lower(tokens[3]) == "create") {
+                item.shape = lower(valueFor(tokens[4], variables));
+                propertyStart = 5;
+            } else if (tokens.size() >= 4 && lower(tokens[2]) == "shape") {
+                item.shape = lower(valueFor(tokens[3], variables));
+                propertyStart = 4;
+            } else {
+                item.shape = lower(valueFor(tokens[2], variables));
+                propertyStart = 3;
+            }
+            if (item.shape == "rocket") item.shape = "triangle";
+            if (item.shape == "rect") item.shape = "square";
+            const std::unordered_set<std::string> shapes = {
+                "square", "circle", "triangle", "pentagon", "hexagon", "star"
+            };
+            bool valid = shapes.count(item.shape) != 0;
+            bool hasX = false, hasY = false, hasWidth = false, hasHeight = false;
+            for (std::size_t part = propertyStart; valid && part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
+                    const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") { item.x = number; hasX = true; }
+                    else if (valid && key == "y") { item.y = number; hasY = true; }
+                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; item.width = number; hasWidth = valid; }
+                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; item.height = number; hasHeight = valid; }
+                } else if (key == "color" || key == "background") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.color = value;
+                } else if (key == "opacity") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                    if (valid) item.opacity = number;
+                } else if (key == "rotation" || key == "rotate") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.angle = number;
+                } else if (key == "radius") {
+                    valid = parseNumber(value, number) && number >= 0;
+                    if (valid) item.cornerRadius = number;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) item.z = static_cast<int>(number);
+                } else if (key == "glow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) {
+                        item.glowColor = value;
+                        if (part + 2 < tokens.size()) {
+                            double intensity = 0;
+                            if (parseNumber(valueFor(tokens[part + 2], variables), intensity)) {
+                                item.glowIntensity = std::clamp(intensity, 0.0, 1.0);
+                                ++part;
+                            } else item.glowIntensity = 0.5;
+                        } else item.glowIntensity = 0.5;
+                    }
+                } else valid = false;
+            }
+            const bool exists = std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& other) { return other.name == item.name; }) ||
+                std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& other) { return other.name == item.name; }) ||
+                std::any_of(uiTexts.begin(), uiTexts.end(),
+                [&](const UiText& other) { return other.name == item.name; });
+            if (!valid || exists || (!hasX && propertyStart < tokens.size()) ||
+                (!hasY && propertyStart < tokens.size()) ||
+                (hasWidth && item.width <= 0) || (hasHeight && item.height <= 0)) {
+                reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
+                continue;
+            }
+            uiBlocks.push_back(item);
+            variables[item.name] = item.name;
+            types[item.name] = "art";
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
