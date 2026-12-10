@@ -1574,6 +1574,7 @@ void showDesktopDictionary(HWND owner) {
         L"  else if CONDITION ( ... )\r\n"
         L"  else ( ... )\r\n"
         L"  loop CONDITION ( ... )\r\n"
+        L"  while CONDITION ( ... )  Same behaviour as loop\r\n"
         L"  break | continue | stop\r\n"
         L"  wait 250ms | wait 2s\r\n"
         L"  every 100ms ( ... )      Repeating timer block\r\n"
@@ -1775,7 +1776,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
         L"  var let num word code toggle color list default register registry dictionary\r\n"
-        L"  if else loop for each every wait break continue stop define call return\r\n"
+        L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
         L"  add subtract multiply divide random math stats units convert time\r\n"
@@ -2091,6 +2092,7 @@ public:
                    header.rfind("lambda ",0)==0 ||
                 header.rfind("lambda ",0)==0 ||
                 header=="loop" || header.rfind("loop ",0)==0 ||
+                header=="while" || header.rfind("while ",0)==0 ||
                 header=="every" || header.rfind("every ",0)==0 ||
                 header=="group" || header.rfind("group ",0)==0 ||
                 header=="record" || header.rfind("record ",0)==0 ||
@@ -2147,6 +2149,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                    header=="catch" || header.rfind("catch ",0)==0 ||
                    header.rfind("lambda ",0)==0 ||
                    header=="loop" || header.rfind("loop ",0)==0 ||
+                   header=="while" || header.rfind("while ",0)==0 ||
                    header=="every" || header.rfind("every ",0)==0 ||
                    header=="group" || header.rfind("group ",0)==0 ||
                    header=="record" || header.rfind("record ",0)==0 ||
@@ -8317,7 +8320,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "every" || cmd == "for") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "try") {
@@ -12887,7 +12890,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
