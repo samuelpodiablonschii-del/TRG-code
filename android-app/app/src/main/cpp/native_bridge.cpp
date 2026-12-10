@@ -210,6 +210,7 @@ std::string serializeState() {
                << ",\"color\":" << jsonString(text.color)
                << ",\"x\":" << text.x << ",\"y\":" << text.y
                << ",\"size\":" << text.size
+               << ",\"z\":" << text.z
                << ",\"font\":" << jsonString(text.font)
                << ",\"align\":" << jsonString(text.align)
                << ",\"opacity\":" << text.opacity
