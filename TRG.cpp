@@ -554,6 +554,11 @@ struct UiBlock {
     std::string shape = "square";
     std::string glowColor = "";
     double glowIntensity = 0;
+    std::string gradientColor = "";
+    double gradientAngle = 90;
+    std::string shadowColor = "";
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
     int z = 0;
     double x = 0;
     double y = 0;
@@ -684,6 +689,12 @@ struct UiStyle {
     bool hasY = false;
     bool hasWidth = false;
     bool hasHeight = false;
+    bool hasGradient = false;
+    bool hasGradientAngle = false;
+    bool hasShadow = false;
+    bool hasShadowBlur = false;
+    bool hasShadowX = false;
+    bool hasShadowY = false;
     std::string background;
     std::string text;
     std::string label;
@@ -693,6 +704,11 @@ struct UiStyle {
     double height = 10;
     std::string glow;
     double glowIntensity = 0.5;
+    std::string gradient;
+    double gradientAngle = 90;
+    std::string shadow;
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
