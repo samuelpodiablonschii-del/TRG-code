@@ -15,6 +15,10 @@ int main(void){
  FILE *file_fixture=fopen("trg-c-file-source.txt","wb");assert(file_fixture);fputs("alpha",file_fixture);fclose(file_fixture);
  const char directory_commands[]="file is_directory \".\" root_dir\nfile list \".\" entries\nlength entries entry_count\nfile mkdir \"trg-c-smoke-dir\"\nfile is_directory \"trg-c-smoke-dir\" made_dir\nfile rmdir \"trg-c-smoke-dir\"\ntest assert root_dir = true\ntest assert made_dir = true\ntest assert entry_count > 0\n";
  p=compile(directory_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));trg_vm_program_destroy(p);
+ const char pixel_buffer_commands[]="use ui\nuse manual\npixel_buffer create frame 16 8 #FF101018\npixel_buffer set frame 13 4 #FF40C0FF\npixel_buffer get frame 13 4 pixel_value\npixel_buffer address frame 13 4 address\npixel_buffer row frame 4 row_address\npixel_buffer fill frame 0 0 2 2 #FFFFFFFF\npixel_buffer get frame 0 0 white\nbool matches = pixel_value = 4282433791\nsay address / row_address / matches / white\n";
+ p=compile(pixel_buffer_commands);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"77 64 true 4294967295")==0);trg_vm_program_destroy(p);
+ const char pixel_requires_manual[]="use ui\npixel_buffer create frame 1 1\n";
+ p=compile(pixel_requires_manual);assert(p);assert(!trg_vm_run(p,&io,&d));assert(strstr(d.message,"UI and manual")!=NULL);trg_vm_program_destroy(p);
  const char source_module[]="num module_value\nfile write \"trg-c-module-smoke.trg\" \"num module_value = 41\n\"\nadd (\"trg-c-module-smoke.trg\")\nsay module_value\nfile delete \"trg-c-module-smoke.trg\"\n";
  p=compile(source_module);assert(p);memset(&o,0,sizeof(o));assert(trg_vm_run(p,&io,&d));assert(strcmp(o.text,"41")==0);trg_vm_program_destroy(p);
  const char file_path_escape[]="file write \"../trg-c-escape-test.txt\" \"blocked\"\n";
