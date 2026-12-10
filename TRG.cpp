@@ -4664,9 +4664,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && property == "text_size") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number <= 0 || number > 1)
-                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
-                else button->textSize = number;
+                const bool screenUnit = raw.size() > 2 &&
+                    (lower(raw.substr(raw.size() - 2)) == "px" ||
+                     lower(raw.substr(raw.size() - 1)) == "s");
+                if (screenUnit && parseUiMeasurement(raw, 2, number) && number > 0) {
+                    const double targetPixels = number * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                    const double buttonPixels = std::max(1.0, std::min(
+                        button->width * trgScreenWidth / 100.0,
+                        button->height * trgScreenHeight / 100.0));
+                    button->textSize = targetPixels / buttonPixels;
+                } else if (!screenUnit && parseNumber(raw, number) && number > 0 && number <= 1) {
+                    button->textSize = number;
+                } else reportError(i + 1, "button text_size needs a 0..1 scale, px, or s measurement", raw);
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
@@ -10002,7 +10011,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
                     else button.textBold = flag == "true" || flag == "1";
                 } else if (k == "text_size") {
-                    if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false; else button.textSize = number;
+                    const bool screenUnit = property.size() > 2 &&
+                        (lower(property.substr(property.size() - 2)) == "px" ||
+                         lower(property.substr(property.size() - 1)) == "s");
+                    if (screenUnit) {
+                        double measured = 0;
+                        if (!parseUiMeasurement(property, 2, measured) || measured <= 0) validButton = false;
+                        else {
+                            const double targetPixels = measured * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                            const double buttonPixels = std::max(1.0, std::min(
+                                button.width * trgScreenWidth / 100.0,
+                                button.height * trgScreenHeight / 100.0));
+                            button.textSize = targetPixels / buttonPixels;
+                        }
+                    } else if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false;
+                    else button.textSize = number;
                 } else if (k == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) validButton = false; else button.opacity = number;
                 } else if (k == "edges" || k == "shape") {
