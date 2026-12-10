@@ -48,15 +48,15 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Source-file modules
 
-A quoted add path ending in .trg loads a source module from inside the project directory. Module code runs with the importer and can update global variables that the importer declared in advance.
+A quoted `add` path or `import "path.trg" as alias` loads a source module from inside the project directory. Module code runs with the importer and can update global variables that the importer declared in advance. The optional import alias is currently syntax-compatible only; isolated namespace objects and callable exported functions are not yet implemented.
 
 ~~~trg
 num shared_value
-add ("modules/settings.trg")
+import "modules/settings.trg" as settings
 say shared_value
 ~~~
 
-The module file can assign shared_value. Source modules are sandboxed to the project root and may import other modules. Function exports and isolated namespaces are not implemented in this C runtime yet; modules containing function definitions are rejected explicitly.
+The module file can assign shared_value. Source modules are sandboxed to the project root and may import other modules. Module files may contain function definitions and `export` declarations, but those functions are not yet callable from the importing program.
 
 ### Built-in binary module
 
