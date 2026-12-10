@@ -2022,6 +2022,8 @@ public final class MainActivity extends Activity {
         private final HashSet<String> gifFailed = new HashSet<>();
         private final HashMap<String, JSONObject> animationByName = new HashMap<>();
         private final HashMap<String, String> groupParents = new HashMap<>();
+        private final HashMap<String, float[]> joystickVisualValues = new HashMap<>();
+        private final HashMap<Integer, String> joystickPointerOwners = new HashMap<>();
         private final HashMap<String, Integer> colorCache = new HashMap<>();
         private final float[] animatedPositionScratch = new float[2];
         private JSONObject state = new JSONObject();
@@ -2606,6 +2608,57 @@ public final class MainActivity extends Activity {
             }
         }
 
+        private void updateJoystickTouch(int pointerId, float touchX, float touchY, boolean down) {
+            JSONArray joysticks = state.optJSONArray("joysticks");
+            if (joysticks == null || getWidth() <= 0 || getHeight() <= 0) return;
+            String owned = joystickPointerOwners.get(pointerId);
+            if (!down) {
+                if (owned != null) {
+                    joystickPointerOwners.remove(pointerId);
+                    joystickVisualValues.put(owned, new float[] {0f, 0f});
+                    invalidate();
+                }
+                return;
+            }
+            JSONObject target = null;
+            if (owned != null) {
+                for (int i = 0; i < joysticks.length(); i++) {
+                    JSONObject item = joysticks.optJSONObject(i);
+                    if (item != null && owned.equals(item.optString("name"))) { target = item; break; }
+                }
+            } else {
+                for (int i = 0; i < joysticks.length(); i++) {
+                    JSONObject item = joysticks.optJSONObject(i);
+                    if (item == null || !item.optBoolean("visible", true)) continue;
+                    String name = item.optString("name");
+                    if (joystickPointerOwners.containsValue(name)) continue;
+                    float cx = (float) item.optDouble("x") * getWidth() / 100f;
+                    float cy = (100f - (float) item.optDouble("y")) * getHeight() / 100f;
+                    float radius = (float) item.optDouble("radius") * Math.min(getWidth(), getHeight()) / 100f;
+                    float dx = touchX - cx, dy = cy - touchY;
+                    if (dx * dx + dy * dy <= radius * radius) {
+                        target = item;
+                        joystickPointerOwners.put(pointerId, name);
+                        owned = name;
+                        break;
+                    }
+                }
+            }
+            if (target == null || owned == null) return;
+            float cx = (float) target.optDouble("x") * getWidth() / 100f;
+            float cy = (100f - (float) target.optDouble("y")) * getHeight() / 100f;
+            float radius = Math.max(1f, (float) target.optDouble("radius") *
+                    Math.min(getWidth(), getHeight()) / 100f);
+            float dx = touchX - cx, dy = cy - touchY;
+            float length = (float) Math.sqrt(dx * dx + dy * dy);
+            if (length > radius && length > 0) {
+                dx *= radius / length;
+                dy *= radius / length;
+            }
+            joystickVisualValues.put(owned, new float[] {dx / radius, dy / radius});
+            invalidate();
+        }
+
         private String rotationSource(JSONObject model, String name) {
             double rx = model.optDouble("rx"), ry = model.optDouble("ry"), rz = model.optDouble("rz");
             if (Math.abs(rx) < 0.001 && Math.abs(ry) < 0.001 && Math.abs(rz) < 0.001) return "";
@@ -2744,8 +2797,11 @@ public final class MainActivity extends Activity {
                     paint.setColor(Color.argb(185, 225, 232, 255));
                     canvas.drawCircle(centerX, centerY, radius, paint);
                     paint.setStyle(Paint.Style.FILL);
-                    float knobX = centerX + (float) joystick.optDouble("value_x") * radius * 0.58f;
-                    float knobY = centerY - (float) joystick.optDouble("value_y") * radius * 0.58f;
+                    float[] liveAxes = joystickVisualValues.get(joystick.optString("name"));
+                    float axisX = liveAxes == null ? (float) joystick.optDouble("value_x") : liveAxes[0];
+                    float axisY = liveAxes == null ? (float) joystick.optDouble("value_y") : liveAxes[1];
+                    float knobX = centerX + axisX * radius * 0.58f;
+                    float knobY = centerY - axisY * radius * 0.58f;
                     paint.setColor(thumbColor);
                     paint.setShadowLayer(dp(5), 0, dp(2), Color.argb(110, 0, 0, 0));
                     canvas.drawCircle(knobX, knobY, radius * 0.36f, paint);
@@ -3000,6 +3056,7 @@ public final class MainActivity extends Activity {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
+                updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
@@ -3007,6 +3064,7 @@ public final class MainActivity extends Activity {
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), true);
+                updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
@@ -3014,6 +3072,7 @@ public final class MainActivity extends Activity {
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
+                updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
             if (event.getAction() == MotionEvent.ACTION_MOVE) {
@@ -3021,6 +3080,7 @@ public final class MainActivity extends Activity {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
                             getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
+                    updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
                 float deltaX = event.getX() - touchStartX;
@@ -3039,6 +3099,7 @@ public final class MainActivity extends Activity {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
                         getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
+                updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
                     JSONArray toolbarButtons = state.optJSONArray("buttons");
@@ -3092,6 +3153,7 @@ public final class MainActivity extends Activity {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
                             getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
+                    updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), false);
                 }
                 touchSequence++;
                 nativeSetMobileInput("mobile_hold", "released");
