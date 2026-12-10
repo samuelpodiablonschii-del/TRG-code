@@ -111,7 +111,7 @@ public final class MainActivity extends Activity {
     private static final int MENU_2D = 11;
     private static final int MENU_3D = 12;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
-            "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "group",
+            "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "while", "group",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
@@ -774,7 +774,7 @@ public final class MainActivity extends Activity {
                 + "move_ui OBJECT x DX y DY  — move a block, button, or sprite by x/y amounts\n\n"
                 + "FLOW\n"
                 + "Blocks use ( ) only; curly braces are not supported.\n"
-                + "if CONDITION ( ... ) | else ( ... ) | loop CONDITION ( ... )\n"
+                + "if CONDITION ( ... ) | else ( ... ) | loop CONDITION ( ... ) | while CONDITION ( ... )\n"
                 + "every 1s ( ... ) | every 100ms ( ... )  — scheduled repeating code\n"
                 + "group NAME [visible true|false] ( ... ) | show NAME | hide NAME\n"
                 + "define NAME PARAMS ( ... )\n"
