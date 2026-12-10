@@ -3949,7 +3949,7 @@ void stripProjectDirectives(const std::vector<std::string>& program,
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
         "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
-        "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
+        "art", "joystick", "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
     bool sawUiDisplayCommand = false;
@@ -10200,6 +10200,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             uiJoysticks.push_back(std::move(joystick));
+            uiVariables[joystick.name + "_x"] = 0.0;
+            uiVariables[joystick.name + "_y"] = 0.0;
+            uiVariables[joystick.name + "_active"] = false;
+            uiTypes[joystick.name + "_x"] = "num";
+            uiTypes[joystick.name + "_y"] = "num";
+            uiTypes[joystick.name + "_active"] = "toggle";
             continue;
         }
 
@@ -13319,6 +13325,8 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+    uiJoysticks.clear();
+    particles.clear();
     uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
