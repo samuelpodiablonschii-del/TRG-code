@@ -33,6 +33,7 @@ typedef struct trg_vm_io {
     trg_vm_pixel_present_fn present_pixel_buffer;
     /* Zero keeps the safe 10-million-instruction default; UINT64_MAX disables the cap for host-managed game loops. */
     uint64_t instruction_budget;
+    bool (*should_stop)(void *context);
 } trg_vm_io;
 
 /* Compiles the portable core subset of TRG to architecture-neutral bytecode.
