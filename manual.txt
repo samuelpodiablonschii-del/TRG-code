@@ -684,10 +684,10 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   h 300px    = 300 physical pixels high
 //   x 10px     = 10 physical pixels from the left
 //   y 10s      = 10% of screen height
-// x/w use screen width; y/h use screen height. Text size uses the shorter
-// screen axis. px is converted to the internal percentage scale; s means
-// screen-relative percentage. A 10s vertical measurement is 10% of screen
-// height (for a 10 cm display, approximately 1 cm).
+// x/w use screen width; y/h use screen height. Text px sizes use the shorter
+// screen axis, while text s sizes are relative to screen height. px is converted
+// to the internal percentage scale; s means screen-relative percentage. A 10s
+// vertical measurement on a 10 cm-tall display is approximately 1 cm.
 // For text objects, y is the text baseline measured upwards from the bottom;
 // it is not the top edge of the glyphs. Increase y to move text higher.
 // Pointer/touch input coordinates, pointer_y, UI movement, and physics
