@@ -770,6 +770,7 @@ public final class MainActivity extends Activity {
                 + "background [name NAME] [color COLOR] [x X] [y Y] [w WIDTH] [h HEIGHT] — full-canvas background layer\n"
                 + "block z Z x X y Y h HEIGHT w WIDTH color COLOR edges round|square name NAME\n"
                 + "sprite NAME FILE x X y Y w WIDTH h HEIGHT  — draw an imported image (image also works)\n"
+                + "gif \"https://.../animation.gif\" x X y Y h H w W z Z  — play a remote animated GIF\n"
                 + "NAME x|y|w|h VALUE  — change a named block, button, or sprite; +VALUE moves it\n"
                 + "Example: style y +10 moves the UI block named style down by 10 percent\n"
                 + "add (controls) | add (animation)\n\n"
@@ -1936,6 +1937,9 @@ public final class MainActivity extends Activity {
                     connection.setConnectTimeout(8000);
                     connection.setReadTimeout(8000);
                     connection.setUseCaches(true);
+                    connection.connect();
+                    if (!"https".equalsIgnoreCase(connection.getURL().getProtocol()))
+                        throw new IOException("GIF redirects must remain on HTTPS");
                     try (InputStream input = connection.getInputStream();
                          ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                         byte[] buffer = new byte[8192];
