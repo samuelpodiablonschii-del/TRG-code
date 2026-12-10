@@ -122,10 +122,10 @@ static bool cli_build_executable(const char *self,const char *source_path,const 
 #else
     struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(absolute_output,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #endif
-    trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic))return false;
-    if(source.length>64u*1024u*1024u){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
+    trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
+    if(source.length>64u*1024u*1024u){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
     cli_set_project_directory(source_path);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
-    FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
+    FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
     FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
     bool ok=cli_copy_stream(input,output)&&(!source.length||fwrite(source.data,1,source.length,output)==source.length)&&fwrite(magic,1,8,output)==8&&cli_write_u64(output,(uint64_t)source.length);
