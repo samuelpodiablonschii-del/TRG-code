@@ -1,3 +1,4 @@
+#define _XOPEN_SOURCE 700
 #include "trg_vm.h"
 
 #include <stdio.h>
