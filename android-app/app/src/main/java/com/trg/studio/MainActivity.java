@@ -1935,11 +1935,10 @@ public final class MainActivity extends Activity {
 
     private boolean isProjectAsset(String name) {
         String lowerName = name.toLowerCase(Locale.ROOT);
-        return lowerName.endsWith(".wasm") || lowerName.endsWith(".png") || lowerName.endsWith(".jpg")
-                || lowerName.endsWith(".jpeg") || lowerName.endsWith(".gif") || lowerName.endsWith(".webp")
-                || lowerName.endsWith(".mp3") || lowerName.endsWith(".wav") || lowerName.endsWith(".ogg")
-                || lowerName.endsWith(".m4a") || lowerName.endsWith(".mp4") || lowerName.endsWith(".webm")
-                || lowerName.endsWith(".3gp");
+        // Only TRG source and project packages are source imports. Everything
+        // else (images, audio, models, fonts, data files, and unknown assets)
+        // belongs in the project's assets folder.
+        return !lowerName.endsWith(".trg") && !lowerName.endsWith(".trgpack");
     }
 
     private String readPackagedSource(InputStream input) throws Exception {
