@@ -15,7 +15,7 @@ style my-style
     text-bold true
 )
 
-button style my-style font-color #FFFFFF font-size 0.4 (
+button name action label "hi" style my-style font-color #FFFFFF font-size 0.4 (
     say "clicked"
 )
 
