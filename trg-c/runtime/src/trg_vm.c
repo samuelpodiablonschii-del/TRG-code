@@ -918,9 +918,10 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         if(op&&scan>c->at+2){const trg_token *dest=&c->tokens[scan-1];int type=trg_token_text_equals(c->source,op,"match")?DECL_BOOL:trg_token_text_equals(c->source,op,"search")?DECL_NUMBER:DECL_WORD;if(dest->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"regex command requires a destination variable");if(find_var(c,c->source+dest->offset,dest->length)<0&&declare_var(c,c->source+dest->offset,dest->length,type)<0)return fail(c,"unable to declare regex result variable");}
     }
     if(isword(c,"http_get_async")||isword(c,"http_result")){
-        size_t scan=c->at;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN)scan++;
-        size_t first_dest=isword(c,"http_result")?(scan>=c->at+3?scan-2:scan):scan-1;
-        if(scan>c->at+1){for(size_t i=first_dest;i<scan;i++){const trg_token *dest=&c->tokens[i];if(dest->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"HTTP command requires variable destinations");if(find_var(c,c->source+dest->offset,dest->length)<0&&declare_var(c,c->source+dest->offset,dest->length,DECL_WORD)<0)return fail(c,"unable to declare HTTP result variable");}}
+        bool get_async=isword(c,"http_get_async");size_t scan=c->at;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN)scan++;
+        if((get_async&&scan<c->at+3)||(!get_async&&scan<c->at+4))return fail(c,get_async?"http_get_async requires URL and request variables":"http_result requires request, response and status variables");
+        size_t first_dest=get_async?scan-1:scan-2;
+        for(size_t i=first_dest;i<scan;i++){const trg_token *dest=&c->tokens[i];if(dest->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"HTTP command requires variable destinations");if(find_var(c,c->source+dest->offset,dest->length)<0&&declare_var(c,c->source+dest->offset,dest->length,DECL_WORD)<0)return fail(c,"unable to declare HTTP result variable");}
     }
     if(isword(c,"table")||isword(c,"row")||isword(c,"record")||isword(c,"query")){
         const trg_token *op=c->at+1<c->token_count?&c->tokens[c->at+1]:NULL;size_t scan=c->at;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN)scan++;
