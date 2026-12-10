@@ -115,7 +115,7 @@ public final class MainActivity extends Activity {
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "animate",
-            "ui", "3d", "studio", "set_text", "set_color",
+            "ui", "3d", "studio", "set_text", "set_color", "dupe", "center",
             "register", "registry", "move", "subtract", "multiply", "divide", "list", "push", "get", "remove",
             "upper", "lower", "length", "contains", "replace", "read_file", "write_file", "append_file", "delete_file", "file_exists",
             "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading", "web_text",
