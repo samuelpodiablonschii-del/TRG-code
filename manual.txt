@@ -715,6 +715,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Then declare controls on following lines using the button command.
 // The button's x, y, w, and h properties can use the normal intrinsic defaults
 // when omitted; the code block still defines what happens when it is clicked.
+// Button text_size accepts its original 0..1 relative scale, or px/s to specify
+// a screen-measured font size.
 // use ui enables UI commands. Common elements include text, button, block,
 // image, sprite, gif, color, move_ui, animate, particle, pixel_buffer, and style.
 // GIF WIDGET — ANDROID PREVIEW
