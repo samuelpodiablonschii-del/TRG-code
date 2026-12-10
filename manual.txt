@@ -14765,3 +14765,61 @@ native shared library. It supports the implemented C VM language subset, not
 every command in the legacy C++ interpreter. Full widget/scene rendering,
 legacy 2D/3D APIs, and some platform/standard-library integrations remain
 outside this Android game host. Unsupported commands produce diagnostics.
+
+
+TRG NATIVE ART PRIMITIVES (C++ RUNTIME FOUNDATION)
+==================================================
+
+TRG-Art.h provides the native art scene model used as the foundation for the
+TRG art library. It is included by the main C++ interpreter build.
+
+Art values have a stable name, kind, color, parent, position, dimensions,
+rotation, opacity, scale, visibility, and animation state. Supported native
+kinds include groups, rectangles, circles, ellipses, lines, polygons, stars,
+rockets, sprites, text, paths, and particle emitters.
+
+The C++ scene API is trg::art::Scene:
+  put(Art)                         Add or replace a named art value
+  find(NAME)                       Find a mutable or const art value
+  erase(NAME)                      Delete an art value
+  setParent(CHILD, GROUP)          Place an art value inside a group
+  moveGroup(GROUP, DX, DY)         Move a group and its descendants
+  setGroupVisible(GROUP, BOOL)     Show or hide a group and descendants
+  animateTo(NAME, X, Y, SECONDS)   Animate an art value to a position
+  update(SECONDS)                  Advance animations
+
+Particle support:
+  trg::art::Emitter stores and updates bounded particle collections. Configure
+  emitter position, rate, spread, speed, lifetime, size, color, and maxParticles.
+  Call update(deltaSeconds) once per frame. Expired particles are removed.
+
+Mobile joystick support:
+  trg::art::Joystick stores normalized X/Y values in the range -1..1.
+  Configure centerX, centerY, and radius; call set(pointerX, pointerY) while
+  dragging and release() when touch ends. The shared UI model also defines
+  Joystick and Gamepad widget types.
+
+Example C++ usage:
+  trg::art::Scene scene;
+  trg::art::Art group;
+  group.name = "lebleb";
+  group.kind = trg::art::Kind::Group;
+  scene.put(group);
+
+  trg::art::Art rocket;
+  rocket.name = "rocket";
+  rocket.kind = trg::art::Kind::Rocket;
+  scene.put(rocket);
+  scene.setParent("rocket", "lebleb");
+  scene.animateTo("rocket", 80, 20, 3.0);
+  scene.update(1.0 / 60.0);
+
+IMPORTANT IMPLEMENTATION STATUS
+-------------------------------
+These native C++ primitives and shared widget type declarations are present.
+The legacy TRG source parser, desktop renderer, Android renderer, and script
+syntax are separate integration layers. The existence of a native type does
+not by itself mean that a corresponding TRG command is already accepted by
+every runtime. The script-level group (...) syntax, art variable declarations,
+joystick drawing/touch event wiring, advanced visual effects, and platform
+rendering still require end-to-end integration and tests.
