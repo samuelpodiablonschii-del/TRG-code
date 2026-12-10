@@ -1112,7 +1112,7 @@ Enable use batch to launch native programs without writing .bat syntax or echo c
 
 The full Windows build also creates `TRG-interpreter.exe`. This console-first interpreter target excludes the bundled `EditorSources.h` and Linux Studio editor assets, and uses function/data section garbage collection so unreachable IDE-only code is discarded from the interpreter executable and runs `.trg` files without launching TRG Studio. Build it directly with `build-interpreter.bat`.
 
-Buttons always receive a stable runtime name, but source declarations do not need to specify one. Missing names are generated automatically, and labels may be omitted. Direct declarations can use `button`, `button name NAME`, or `button label LABEL`; style-backed declarations use `button style NAME`. Buttons use the purple default fill and white text unless overridden. Reusable styles use `style my-style ( ... )`; the older `style name my-style` spelling remains accepted.
+Every button declaration must provide an explicit stable `name` and visible `label`, for example `button name launch label "Launch"`. Missing names and labels are errors; the runtime does not generate them. Buttons use the purple default fill and white text unless overridden. Reusable styles use `style my-style ( ... )`; the older `style name my-style` spelling remains accepted.
 
 
 ### Declarative UI layouts
