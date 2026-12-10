@@ -129,6 +129,18 @@ std::string serializeState() {
                << ",\"opacity\":" << block.opacity
                << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false") << '}';
     }
+    result << "],\"particles\":[";
+    for (std::size_t index = 0; index < particles.size(); ++index) {
+        const Particle& particle = particles[index];
+        if (index) result << ',';
+        result << "{\"name\":" << jsonString(particle.name)
+               << ",\"x\":" << particle.x << ",\"y\":" << particle.y
+               << ",\"vx\":" << particle.vx << ",\"vy\":" << particle.vy
+               << ",\"life\":" << particle.maxLife
+               << ",\"start\":" << particle.startTime
+               << ",\"size\":" << particle.size
+               << ",\"color\":" << jsonString(particle.color) << '}';
+    }
     result << "],\"sprites\":[";
     for (std::size_t index = 0; index < uiSprites.size(); ++index) {
         const UiSprite& sprite = uiSprites[index];
