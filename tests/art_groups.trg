@@ -13,7 +13,7 @@ style neon (
 )
 
 group lebleb (
-    block name panel x 5 y 5 w 50 h 30 color #20243AFF radius 3
+    block name panel x 5 y 5 w 50 h 30 color #20243AFF radius 3 grid 4 grid_color #FFFFFF18
     text title "Grouped UI" x 10 y 15 size 5 color #FFFFFFFF
     button name launch label "Launch" style neon x 10 y 45 w 30 h 12
 )
