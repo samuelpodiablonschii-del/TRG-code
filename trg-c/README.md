@@ -48,7 +48,7 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Source-file modules
 
-A quoted `add` path or `import "path.trg" as alias` loads a source module from inside the project directory. Module code runs with the importer and can update global variables that the importer declared in advance. The optional import alias creates a dictionary containing the module's exported global values. Exported functions are parsed but are not yet callable through the alias.
+A quoted `add` path or `import "path.trg" as alias` loads a source module from inside the project directory. Module code runs with the importer and can update shared global variables. `add` requires the importer to declare module globals in advance; `import` discovers and declares them during compilation. The optional import alias creates a dictionary containing the module's exported global values. Exported functions are parsed but are not yet callable through the alias.
 
 ~~~trg
 num shared_value
