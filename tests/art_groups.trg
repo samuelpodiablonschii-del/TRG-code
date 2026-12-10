@@ -1,6 +1,7 @@
 add (ui)
 add (style)
 add (art)
+add (controls)
 
 group lebleb (
     block name panel x 5 y 5 w 50 h 30 color #20243AFF radius 3
@@ -13,5 +14,6 @@ rocket.opacity = 0.9
 animate lebleb x 10 y 5
 animate rocket x 40 y 10 fps 60 time 2s
 particle rocket_trail 15 25 #55CCFFFF 0.4 1.5 2
+joystick movement x 12vw y 20vh size 18s
 
 say "TRG_ART_GROUPS_PASSED"
