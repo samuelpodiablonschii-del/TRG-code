@@ -685,13 +685,17 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // first row at the top, unless a specific pixel-buffer command says otherwise.
 // 3D editor/world coordinates remain Y-up and are not changed by the 2D UI rule.
 //
-// Direct button declarations require explicit NAME and LABEL properties:
-// button name submit label "Submit" x 10 y 10 w 30 h 12 ( ... )
-// NAME is the identifier used to reference the button in TRG code.
-// LABEL is the text displayed on the button. Both are mandatory for this form.
-// Style-backed buttons are the only shorthand: button style my-style uses the
-// non-empty label from the style and derives its stable name from that style.
-// Missing both an explicit name and a style, or missing a label, is an error.
+// Button NAME and LABEL properties are optional:
+//   button
+//   button label "Continue"
+//   button name submit label "Submit" x 10 y 10 w 30 h 12 ( ... )
+// Missing names are generated as button_1, button_2, and so on, skipping
+// names already in use. Missing labels produce an unlabeled button.
+// A style name still supplies the default button name when one is not given;
+// any label in that style is used unless overridden by the declaration.
+// Enable UI support with:
+//   add (ui)
+// Then declare controls on following lines using the button command.
 // The button's x, y, w, and h properties can use the normal intrinsic defaults
 // when omitted; the code block still defines what happens when it is clicked.
 // use ui enables UI commands. Common elements include text, button, block,
@@ -1047,8 +1051,9 @@ Security and platform notes: batch run executes the program named in the TRG sou
 //   add (ui)
 //   add (style)
 //
-// A button can be completely empty. It creates a plain white, inert button
+// A button can be completely empty. It creates an unlabeled button
 // with an automatic document-flow position (left-to-right, then wraps):
+//   add (ui)
 //   button
 //
 // Buttons can still have explicit names, labels, properties, and click bodies:
@@ -1069,9 +1074,10 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // Apply one while creating a button:
 //   button style my-style
 //
-// A style-backed button requires a non-empty label in its style. Its stable
-// button name is derived from the style name (hyphens become underscores).
-// Direct button declarations require explicit name and label properties.
+// A style-backed button may omit its label. Its stable button name is
+// derived from the style name (hyphens become underscores) unless overridden.
+// Direct button declarations may omit both name and label; missing names are
+// generated automatically.
 // Style properties include label, x, y, width, height, background/color,
 // text/text_color/font-color, font, size/font-size, bold/text-bold,
 // align/text-align, radius, and opacity. Explicit button properties override
@@ -2048,7 +2054,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
         w.focused=valueFor("focused_widget", uiVariables)==item.name;
-        w.role="button"; w.accessibleLabel=item.label;
+        w.role="button"; w.accessibleLabel=item.label.empty() ? item.name : item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     if (!uiLayouts.empty()) {
@@ -2717,7 +2723,7 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
-        L"  button name NAME label LABEL x X y Y w W h H color COLOR ( ... )\r\n"
+        L"  button [name NAME] [label LABEL] [x X y Y w W h H] [color COLOR] ( ... )\r\n"
         L"  button style NAME           Create from a style's label and properties\r\n"
         L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
@@ -10981,21 +10987,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 button.name = referencedStyle;
                 std::replace(button.name.begin(), button.name.end(), '-', '_');
             }
-            if (button.name.empty() && button.label.empty()) {
-                reportError(i + 1, "button needs name NAME and a visible label, or a named style with a label");
+            // Names and visible labels are optional. Generate a deterministic,
+            // unique identifier so every button remains addressable by TRG code.
+            if (button.name.empty()) {
+                std::size_t generatedIndex = 1;
+                do {
+                    button.name = "button_" + std::to_string(generatedIndex++);
+                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                    [&](const UiButton& item) { return item.name == button.name; }));
+            }
+            if (!validName(button.name)) {
+                reportError(i + 1, "button name must be a valid identifier", button.name);
                 validButton = false;
-            } else {
-                if (button.name.empty()) {
-                    reportError(i + 1, "button needs name NAME or a named style");
-                    validButton = false;
-                } else if (!validName(button.name)) {
-                    reportError(i + 1, "button name must be a valid identifier", button.name);
-                    validButton = false;
-                }
-                if (button.label.empty()) {
-                    reportError(i + 1, "button needs a visible label (set label in its style or declaration)", button.name);
-                    validButton = false;
-                }
             }
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
