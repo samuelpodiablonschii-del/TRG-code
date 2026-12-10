@@ -2244,6 +2244,48 @@ public final class MainActivity extends Activity {
 
         private void drawBlockShape(Canvas canvas, JSONObject block, RectF rect) {
             String shape = block.optString("shape", "square").toLowerCase(Locale.ROOT);
+            if ("rocket".equals(shape)) {
+                float cx = rect.centerX(), top = rect.top, bottom = rect.bottom;
+                float bodyWidth = rect.width() * 0.34f;
+                float bodyLeft = cx - bodyWidth * 0.5f, bodyRight = cx + bodyWidth * 0.5f;
+                float bodyTop = top + rect.height() * 0.22f;
+                float bodyBottom = bottom - rect.height() * 0.18f;
+                paint.setShader(null);
+                paint.setColor(Color.rgb(255, 139, 45));
+                Path flame = new Path();
+                flame.moveTo(cx - bodyWidth * 0.22f, bodyBottom);
+                flame.quadTo(cx, bottom + rect.height() * 0.08f, cx + bodyWidth * 0.22f, bodyBottom);
+                flame.close();
+                canvas.drawPath(flame, paint);
+                paint.setColor(Color.rgb(220, 228, 245));
+                RectF body = new RectF(bodyLeft, bodyTop, bodyRight, bodyBottom);
+                canvas.drawRoundRect(body, bodyWidth * 0.48f, bodyWidth * 0.48f, paint);
+                Path nose = new Path();
+                nose.moveTo(cx, top);
+                nose.quadTo(cx + bodyWidth * 0.42f, top + rect.height() * 0.12f, bodyRight, bodyTop + rect.height() * 0.12f);
+                nose.lineTo(bodyLeft, bodyTop + rect.height() * 0.12f);
+                nose.quadTo(cx - bodyWidth * 0.42f, top + rect.height() * 0.12f, cx, top);
+                nose.close();
+                canvas.drawPath(nose, paint);
+                paint.setColor(Color.rgb(90, 177, 255));
+                canvas.drawCircle(cx, bodyTop + rect.height() * 0.25f, bodyWidth * 0.23f, paint);
+                paint.setColor(Color.rgb(105, 117, 145));
+                Path fins = new Path();
+                fins.moveTo(bodyLeft, bodyBottom - rect.height() * 0.18f);
+                fins.lineTo(rect.left + rect.width() * 0.12f, bottom - rect.height() * 0.05f);
+                fins.lineTo(bodyLeft + bodyWidth * 0.18f, bodyBottom);
+                fins.close();
+                canvas.drawPath(fins, paint);
+                fins.reset();
+                fins.moveTo(bodyRight, bodyBottom - rect.height() * 0.18f);
+                fins.lineTo(rect.right - rect.width() * 0.12f, bottom - rect.height() * 0.05f);
+                fins.lineTo(bodyRight - bodyWidth * 0.18f, bodyBottom);
+                fins.close();
+                canvas.drawPath(fins, paint);
+                paint.setColor(Color.rgb(255, 224, 120));
+                canvas.drawCircle(cx, bodyBottom + rect.height() * 0.05f, bodyWidth * 0.12f, paint);
+                return;
+            }
             if ("circle".equals(shape)) {
                 canvas.drawOval(rect, paint);
                 return;
