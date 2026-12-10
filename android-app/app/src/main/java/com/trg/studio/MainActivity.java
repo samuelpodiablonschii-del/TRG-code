@@ -2748,6 +2748,21 @@ public final class MainActivity extends Activity {
                     drawBlockShape(canvas, block, buttonRect);
                     paint.clearShadowLayer();
                     paint.setShader(null);
+                    float gridStep = (float) block.optDouble("grid", 0) * Math.min(width, height) / 100f;
+                    if (gridStep >= 1f) {
+                        int gridColor = parseColor(block.optString("grid_color", "#FFFFFF18"));
+                        canvas.save();
+                        canvas.clipRect(buttonRect);
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(Math.max(0.5f, dp(0.6f)));
+                        paint.setColor(gridColor);
+                        for (float gx = buttonRect.left; gx <= buttonRect.right; gx += gridStep)
+                            canvas.drawLine(gx, buttonRect.top, gx, buttonRect.bottom, paint);
+                        for (float gy = buttonRect.top; gy <= buttonRect.bottom; gy += gridStep)
+                            canvas.drawLine(buttonRect.left, gy, buttonRect.right, gy, paint);
+                        canvas.restore();
+                        paint.setStyle(Paint.Style.FILL);
+                    }
                     canvas.restoreToCount(blockSave);
                 }
             }
