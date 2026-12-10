@@ -598,7 +598,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         }
         if(trg_token_text_equals(c->source,operation,"unique")||trg_token_text_equals(c->source,operation,"group")){
             bool unique=trg_token_text_equals(c->source,operation,"unique");const trg_token *column=cur(c);if(!column||column->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data unique/group requires a column");int key=add_string(c,c->source+column->offset,column->length);c->at++;
-            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data unique/group requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,unique?DECL_LIST:DECL_DICT);if(dest<0||key<0)return fail(c,"unable to allocate data result");c->at++;
+            const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"data unique/group requires a destination");int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,unique?DECL_WORD:DECL_DICT);if(dest<0||key<0)return fail(c,"unable to allocate data result");c->at++;
             return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_PUSH_STR,key,0,NULL)&&emit(c,unique?BC_DATA_UNIQUE:BC_DATA_GROUP,0,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
         }
         if(trg_token_text_equals(c->source,operation,"show"))return emit(c,BC_LOAD,source_id,0,NULL)&&emit(c,BC_DATA_SHOW,0,0,NULL);
