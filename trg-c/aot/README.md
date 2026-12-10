@@ -1,6 +1,6 @@
 # TRG Native AOT compiler
 
-`trg_aot.cpp` is a host-side C++17 translator used by the Android Full Compile pipeline. It converts the supported TRG source subset directly into C11. The generated C is then cross-compiled by Android NDK Clang into a shared library. The generated library does not link the TRG-C bytecode VM or compile TRG source at application startup.
+`trg_aot.cpp` is a host-side C++17 translator used by the Android Full Compile pipeline. It converts the supported TRG source subset directly into generated C++17. Android NDK Clang++ then compiles that C++ directly into ABI-specific shared libraries. No intermediate C file, bytecode, TRG VM, or runtime interpreter is included.
 
 ## Current language subset
 
@@ -16,9 +16,8 @@ Unsupported syntax produces a source-line error. The compiler deliberately does 
 
 ```sh
 g++ -std=c++17 -O2 -Wall -Wextra -Werror trg-c/aot/trg_aot.cpp -o trg-aot
-./trg-aot trg-c/aot/tests/control-flow.trg generated.c
-printf 'int main(void) { return trg_app_main(); }\n' >> generated.c
-cc -std=c11 -O2 -Wall -Wextra -Werror generated.c -o aot-test
+./trg-aot trg-c/aot/tests/control-flow.trg generated.cpp
+g++ -std=c++17 -O2 -Wall -Wextra -Werror generated.cpp -o aot-test
 ./aot-test
 ```
 
