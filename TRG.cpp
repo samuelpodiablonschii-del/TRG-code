@@ -819,6 +819,7 @@ bool convertEnabled = false;
 bool statsEnabled = false;
 bool unitsEnabled = false;
 bool styleEnabled = false;
+bool artEnabled = false;
 bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
@@ -3822,6 +3823,7 @@ struct LibraryState {
     bool stats = false;
     bool units = false;
     bool style = false;
+    bool art = false;
     bool physics = false;
     bool threeD = false;
     bool android = false;
@@ -3944,6 +3946,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.data = true;
             libraries.physics = true;
             libraries.style = true;
+            libraries.art = true;
             libraries.threeD = true;
             libraries.android = true;
         } else if (name == "files") libraries.files = true;
@@ -3979,6 +3982,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "stats") libraries.stats = true;
         else if (name == "units") libraries.units = true;
         else if (name == "style") libraries.style = true;
+        else if (name == "art") libraries.art = true;
         else if (name == "android") libraries.android = true;
     }
     if (libraries.ui && sawUiDisplayCommand) libraries.standaloneUi = true;
@@ -5532,6 +5536,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
+                if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
                 if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
@@ -5546,6 +5551,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     dataEnabled = true;
                     gitEnabled = batchEnabled = true;
                     styleEnabled = true;
+                    artEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
 #endif
@@ -5635,6 +5641,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             statsEnabled = statsEnabled || moduleLibraries.stats;
             unitsEnabled = unitsEnabled || moduleLibraries.units;
             styleEnabled = styleEnabled || moduleLibraries.style;
+            artEnabled = artEnabled || moduleLibraries.art;
             physicsEnabled = physicsEnabled || moduleLibraries.physics;
             threeDEnabled = threeDEnabled || moduleLibraries.threeD;
 
@@ -10105,7 +10112,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
         
         if (cmd == "art") {
-            if (!uiMode || tokens.size() < 3) {
+            if (!uiMode || !artEnabled || tokens.size() < 3) {
                 reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
                 continue;
             }
@@ -13198,6 +13205,7 @@ void executeProgram(const std::vector<std::string>& program) {
     statsEnabled = libraries.stats;
     unitsEnabled = libraries.units;
     styleEnabled = libraries.style;
+    artEnabled = libraries.art;
     uiStyles.clear();
     threeDEnabled = libraries.threeD;
     aiModels.clear();
