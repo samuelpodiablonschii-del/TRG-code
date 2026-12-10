@@ -252,7 +252,12 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     if(isword(c,"register_add")){c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"register_add requires a registered variable");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"register_add target must be registered");if(!emit(c,BC_LOAD,id,0,NULL)||!expression(c,1)||!emit(c,BC_ADD,0,0,NULL)||!emit(c,BC_STORE,id,0,NULL))return false;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"var")||isword(c,"num")||isword(c,"word")||isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle")||isword(c,"list")||isword(c,"color")||isword(c,"dataframe")||isword(c,"code")){int declared=isword(c,"num")?DECL_NUMBER:isword(c,"word")?DECL_WORD:(isword(c,"bool")||isword(c,"boolean")||isword(c,"toggle"))?DECL_BOOL:isword(c,"list")?DECL_LIST:isword(c,"color")?DECL_COLOR:isword(c,"dataframe")?DECL_DATAFRAME:isword(c,"code")?DECL_CODE:DECL_DYNAMIC;c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"expected variable name after declaration");c->at++;int id=declare_var(c,c->source+name->offset,name->length,declared);if(id<0)return fail(c,"duplicate variable declaration or variable limit exceeded");if(match(c,TRG_TOKEN_EQUAL)){
         const trg_token *value=cur(c);
-        if(declared==DECL_LIST){
+        if(declared==DECL_CODE){
+            size_t begin=value?value->offset:0,scan=c->at,end=begin;
+            while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN){end=c->tokens[scan].offset+c->tokens[scan].length;scan++;}
+            while(end>begin&&(c->source[end-1]==' '||c->source[end-1]=='\\t'))end--;
+            int code_id=add_string(c,c->source+begin,end-begin);if(code_id<0||!emit(c,BC_PUSH_STR,code_id,0,NULL))return fail(c,"unable to compile code initializer");c->at=scan;
+        }else if(declared==DECL_LIST){
             size_t count=0;
             if(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF){
                 do{if(!expression(c,1))return false;count++;}while(match(c,TRG_TOKEN_COMMA));
@@ -892,6 +897,13 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         bool returns=op&&(trg_token_text_equals(c->source,op,"address")||trg_token_text_equals(c->source,op,"row")||trg_token_text_equals(c->source,op,"read")||trg_token_text_equals(c->source,op,"get"));
         size_t endscan=scan;while(endscan<c->token_count&&c->tokens[endscan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[endscan].kind!=TRG_TOKEN_EOF&&c->tokens[endscan].kind!=TRG_TOKEN_RIGHT_PAREN)endscan++;
         if(returns&&endscan>scan){const trg_token *dest=&c->tokens[endscan-1];if(dest->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"pixel_buffer query requires a destination variable");if(find_var(c,c->source+dest->offset,dest->length)<0&&declare_var(c,c->source+dest->offset,dest->length,DECL_NUMBER)<0)return fail(c,"unable to declare pixel_buffer result variable");}
+    }
+    if(t->kind==TRG_TOKEN_IDENTIFIER){
+        int code_id=find_var(c,c->source+t->offset,t->length);
+        if(code_id>=0&&c->out->vars[code_id].declared_type==DECL_CODE){
+            c->at++;if(!emit(c,BC_LOAD,code_id,0,NULL)||!emit(c,BC_EXEC_CODE,0,0,NULL))return false;
+            while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN)c->at++;return true;
+        }
     }
     if(t->kind==TRG_TOKEN_IDENTIFIER){size_t begin=t->offset,scan=c->at,end=begin;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN){end=c->tokens[scan].offset+c->tokens[scan].length;scan++;}if(end<=begin)return fail(c,"empty extension command");int command=add_string(c,c->source+begin,end-begin);if(command<0||!emit(c,BC_HOST_COMMAND,command,0,NULL))return fail(c,"unable to compile extension command");c->at=scan;return true;}
     return fail(c,"statement is not yet supported by the C VM");
