@@ -559,6 +559,8 @@ struct UiBlock {
     std::string shadowColor = "";
     double shadowBlur = 0;
     double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     int z = 0;
     double x = 0;
     double y = 0;
@@ -712,6 +714,8 @@ struct UiStyle {
     bool hasShadowBlur = false;
     bool hasShadowX = false;
     bool hasShadowY = false;
+    bool hasGrid = false;
+    bool hasGridColor = false;
     std::string background;
     std::string text;
     std::string label;
@@ -726,6 +730,8 @@ struct UiStyle {
     std::string shadow;
     double shadowBlur = 0;
     double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
