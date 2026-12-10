@@ -97,32 +97,45 @@ static bool cli_executable_path(const char *argv0,char *buffer,size_t capacity){
     if(!argv0||!realpath(argv0,buffer))return false;return true;
 #endif
 }
+static char *cli_absolute_path(const char *path){
+    if(!path)return NULL;
+#ifdef _WIN32
+    char buffer[PATH_MAX];if(!_fullpath(buffer,path,sizeof(buffer)))return NULL;
+    size_t n=strlen(buffer);char *copy=(char*)malloc(n+1);if(copy)memcpy(copy,buffer,n+1);return copy;
+#else
+    if(path[0]=='/'){size_t n=strlen(path);char *copy=(char*)malloc(n+1);if(copy)memcpy(copy,path,n+1);return copy;}
+    char cwd[PATH_MAX];if(!getcwd(cwd,sizeof(cwd)))return NULL;size_t a=strlen(cwd),b=strlen(path);if(a>SIZE_MAX-b-2)return NULL;
+    char *copy=(char*)malloc(a+b+2);if(!copy)return NULL;memcpy(copy,cwd,a);copy[a]='/';memcpy(copy+a+1,path,b+1);return copy;
+#endif
+}
 static bool cli_write_u64(FILE *f,uint64_t value){unsigned char bytes[8];for(unsigned i=0;i<8;i++)bytes[i]=(unsigned char)(value>>(i*8));return fwrite(bytes,1,8,f)==8;}
 static bool cli_read_u64(FILE *f,uint64_t *value){unsigned char bytes[8];if(fread(bytes,1,8,f)!=8)return false;*value=0;for(unsigned i=0;i<8;i++)*value|=(uint64_t)bytes[i]<<(i*8);return true;}
 static bool cli_copy_stream(FILE *input,FILE *output){
     unsigned char buffer[65536];for(;;){size_t n=fread(buffer,1,sizeof(buffer),input);if(n&&fwrite(buffer,1,n,output)!=n)return false;if(n<sizeof(buffer))return !ferror(input);} 
 }
 static bool cli_build_executable(const char *self,const char *source_path,const char *output_path,trg_diagnostic *diagnostic){
-    if(!self||!source_path||!output_path||strcmp(self,output_path)==0){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
+    if(!self||!source_path||!output_path){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
+    char *absolute_output=cli_absolute_path(output_path);if(!absolute_output){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"unable to resolve standalone output path");return false;}
+    if(strcmp(self,absolute_output)==0){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #ifdef _WIN32
-    char self_full[PATH_MAX],output_full[PATH_MAX];if(_fullpath(self_full,self,sizeof(self_full))&&_fullpath(output_full,output_path,sizeof(output_full))&&_stricmp(self_full,output_full)==0){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+    char self_full[PATH_MAX];if(_fullpath(self_full,self,sizeof(self_full))&&_stricmp(self_full,absolute_output)==0){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #else
-    struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(output_path,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+    struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(absolute_output,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #endif
     trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic))return false;
     if(source.length>64u*1024u*1024u){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
-    trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);return false;}trg_vm_program_destroy(check);
+    cli_set_project_directory(source_path);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
     FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
-    FILE *output=fopen(output_path,"wb");if(!output){fclose(input);trg_string_destroy(&source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
+    FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
     bool ok=cli_copy_stream(input,output)&&(!source.length||fwrite(source.data,1,source.length,output)==source.length)&&fwrite(magic,1,8,output)==8&&cli_write_u64(output,(uint64_t)source.length);
     if(fflush(output)!=0)ok=false;if(fclose(input)!=0)ok=false;if(fclose(output)!=0)ok=false;
 #ifndef _WIN32
-    if(ok){struct stat info;if(stat(self,&info)==0)(void)chmod(output_path,info.st_mode&0777);}
+    if(ok){struct stat info;if(stat(self,&info)==0)(void)chmod(absolute_output,info.st_mode&0777);}
 #endif
     trg_string_destroy(&source);
-    if(!ok){remove(output_path);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
-    return true;
+    if(!ok){remove(absolute_output);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
+    free(absolute_output);return true;
 }
 static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic *diagnostic){
     FILE *file=fopen(self,"rb");if(!file)return -1;if(fseek(file,0,SEEK_END)!=0){fclose(file);return -1;}long end=ftell(file);if(end<16||fseek(file,end-16,SEEK_SET)!=0){fclose(file);return -1;}
@@ -153,10 +166,12 @@ int main(int argc, char **argv) {
     if (argc == 5 && strcmp(argv[1], "compile") == 0 && strcmp(argv[3], "-o") == 0) {
         trg_string source;
         if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
+        char *output_path=cli_absolute_path(argv[4]);if(!output_path){trg_string_destroy(&source);trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[4],1,1,"cannot resolve bytecode output path");return report(&diagnostic);}
+        cli_set_project_directory(argv[2]);
         bool compiled = trg_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
         trg_string_destroy(&source);
-        if (!compiled) return report(&diagnostic);
-        bool written = trg_vm_program_write(program, argv[4], &diagnostic);
+        if (!compiled){free(output_path);return report(&diagnostic);}
+        bool written = trg_vm_program_write(program, output_path, &diagnostic);free(output_path);
         trg_vm_program_destroy(program);
         if (!written) return report(&diagnostic);
         printf("Compiled %s -> %s\n", argv[2], argv[4]);
@@ -174,11 +189,12 @@ int main(int argc, char **argv) {
     } else {
         trg_string source;
         if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
+        cli_set_project_directory(path);
         bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
     }
-    cli_set_project_directory(path);
+    if(bytecode)cli_set_project_directory(path);
     bool ok = trg_vm_run(program, &io, &diagnostic);
     trg_vm_program_destroy(program);
     return ok ? 0 : report(&diagnostic);
