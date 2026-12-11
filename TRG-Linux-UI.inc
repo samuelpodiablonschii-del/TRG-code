@@ -166,7 +166,17 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         Color c=colorFromString(text.color,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255));
         const int x=static_cast<int>((text.x-viewportX)*width/100.0);
         const int y=static_cast<int>((100.0-(text.y-viewportY))*height/100.0-fontSize);
-        drawText(renderer,font,text.value,c,x,y,width-x,lower(text.align)=="center",lower(text.align)=="right");
+        if(text.isInput) {
+            SDL_Rect inputRect=area(text.x,text.y,text.width,text.height,width,height);
+            setColor(renderer,colorFromString(text.background,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255)));
+            SDL_RenderFillRect(renderer,&inputRect);
+            SDL_SetRenderDrawColor(renderer,130,110,160,255);
+            SDL_RenderDrawRect(renderer,&inputRect);
+            const std::string shown=text.value.empty()?text.placeholder:text.value;
+            drawText(renderer,font,shown,c,inputRect.x+8,inputRect.y+(inputRect.h-fontSize)/2,inputRect.w-16,false);
+        } else {
+            drawText(renderer,font,text.value,c,x,y,width-x,lower(text.align)=="center",lower(text.align)=="right");
+        }
         if(font && font!=fallbackFont) TTF_CloseFont(font);
     }
 
