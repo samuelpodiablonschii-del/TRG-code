@@ -617,6 +617,7 @@ struct UiSprite {
     bool widthAuto = true;
     bool heightAuto = true;
     bool visible = true;
+    bool noClip = false;
 };
 
 // Contiguous ARGB32 memory, equivalent to a uint32_t* surface such as QImage::bits().
@@ -1016,7 +1017,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
         w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
-        w.opacity=item.opacity; w.zIndex=200000;
+        w.opacity=item.opacity; w.zIndex=200000; w.noClip=item.noClip;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiText& item : uiTexts) {
@@ -9131,6 +9132,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         if (valid) { item.color = value; hasColor = true; }
                     } else if (key == "label") {
                         item.label = value;
+                    } else if (key == "noclip" || key == "no_clip") {
+                        const std::string flag = lower(value);
+                        valid = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                        item.noClip = flag == "true" || flag == "1";
                     } else if (key == "shape") {
                         const std::string shape = lower(value);
                         valid = shape == "square" || shape == "rect" || shape == "circle" ||
@@ -9827,7 +9832,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
                 else if ((key == "w" || key == "width") && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
                 else if ((key == "h" || key == "height") && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
-                else if ((key == "noclip" || key == "no_clip") && isInput) {
+                else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
                     validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
                     text.noClip = flag == "true" || flag == "1";
@@ -10660,6 +10665,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (key == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) valid = false;
                     else sprite.opacity = number;
+                } else if (key == "noclip" || key == "no_clip") {
+                    if (setting != "true" && setting != "false" && setting != "1" && setting != "0") valid = false;
+                    else sprite.noClip = setting == "true" || setting == "1";
                 } else if (key == "z") {
                     if (!parseNumber(property, number) || std::floor(number) != number ||
                         number < -100000 || number > 100000) valid = false;
