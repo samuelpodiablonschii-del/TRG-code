@@ -1631,7 +1631,13 @@ public final class MainActivity extends Activity {
                 runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
                 if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
             }
-            output.setText(state.optString("output"));
+            String programOutput = state.optString("output");
+            output.setText(programOutput);
+            boolean hasProgramOutput = !programOutput.trim().isEmpty() || state.optInt("errors") > 0;
+            if (runtimeOutputScroll != null) {
+                runtimeOutputScroll.setVisibility(hasProgramOutput ? View.VISIBLE : View.GONE);
+                runtimeOutputScroll.getLayoutParams().height = hasProgramOutput ? dp(84) : 0;
+            }
             lastRunError = "";
             if (state.optInt("errors") > 0) {
                 String[] lines = state.optString("output").split("\\R");
