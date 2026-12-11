@@ -2955,10 +2955,31 @@ public final class MainActivity extends Activity {
                 applyGroupAnimation(text.optString("group"), textPosition, elapsed);
                 float textX = textPosition[0] * width / 100;
                 float textY = (float) ((100.0 - textPosition[1]) * height / 100.0);
-                // Do not auto-shrink oversized text to fit. The viewport clip
-                // removes only the pixels outside the preview; the requested
-                // font size and position remain unchanged.
-                canvas.drawText(textValue, textX, textY, paint);
+                if (text.optBoolean("is_input", false)) {
+                    float inputWidth = (float) (text.optDouble("w", 30) * width / 100.0);
+                    float inputHeight = (float) (text.optDouble("h", 8) * height / 100.0);
+                    float top = screenTopPercent(textPosition[1], text.optDouble("h", 8)) * height / 100f;
+                    buttonRect.set(textX, top, textX + inputWidth, top + inputHeight);
+                    paint.setColor(parseColor(text.optString("background", "#FFFFFFFF")));
+                    canvas.drawRoundRect(buttonRect, dp(5), dp(5), paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(1));
+                    paint.setColor(Color.rgb(150, 125, 190));
+                    canvas.drawRoundRect(buttonRect, dp(5), dp(5), paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(parseColor(text.optString("color", "#20202A")));
+                    paint.setTextAlign(Paint.Align.LEFT);
+                    paint.setTextSize(Math.max(dp(10), Math.min(dp(20), inputHeight * 0.48f)));
+                    String shown = textValue.isEmpty() ? text.optString("placeholder", "") : textValue;
+                    if (!textValue.isEmpty() || !shown.isEmpty())
+                        canvas.drawText(shown, buttonRect.left + dp(8),
+                                buttonRect.centerY() - (paint.ascent() + paint.descent()) * 0.5f, paint);
+                } else {
+                    // Do not auto-shrink oversized text to fit. The viewport clip
+                    // removes only the pixels outside the preview; the requested
+                    // font size and position remain unchanged.
+                    canvas.drawText(textValue, textX, textY, paint);
+                }
             }
             drawSelected2DOutline(canvas, width, height);
             JSONArray buttons = state.optJSONArray("buttons");
@@ -3161,6 +3182,14 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 nativeSetMobileInput("mobile_hold", "released");
+                String inputName = hitInput(event.getX(), event.getY());
+                if (!inputName.isEmpty()) {
+                    showInputDialog(inputName);
+                    nativeSetMobileInput("mobile_tap", "released");
+                    releaseSwipes();
+                    performClick();
+                    return true;
+                }
                 int buttonIndex = hitButton(event.getX(), event.getY());
                 int sequence = touchSequence;
                 if (buttonIndex >= 0 && studioMenuPreview == this) {
@@ -3529,6 +3558,40 @@ public final class MainActivity extends Activity {
                     return button.optString("name", "");
             }
             return "";
+        }
+
+        private String hitInput(float x, float y) {
+            JSONArray texts = state.optJSONArray("texts");
+            if (texts == null || getWidth() <= 0 || getHeight() <= 0) return "";
+            for (int i = texts.length() - 1; i >= 0; i--) {
+                JSONObject input = texts.optJSONObject(i);
+                if (input == null || !input.optBoolean("is_input", false)
+                        || !input.optBoolean("visible", true) || input.optBoolean("noclip", false)) continue;
+                float left = (float) (input.optDouble("x") * getWidth() / 100.0);
+                float top = (float) ((100.0 - input.optDouble("y") - input.optDouble("h", 8)) * getHeight() / 100.0);
+                float right = left + (float) (input.optDouble("w", 30) * getWidth() / 100.0);
+                float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
+                if (x >= left && x < right && y >= top && y < bottom) return input.optString("name");
+            }
+            return "";
+        }
+
+        private void showInputDialog(String name) {
+            JSONObject match = findJsonObject(state.optJSONArray("texts"), name);
+            if (match == null) return;
+            EditText field = new EditText(MainActivity.this);
+            field.setSingleLine(true);
+            field.setText(match.optString("value", ""));
+            field.setHint(match.optString("placeholder", ""));
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle(match.optString("label", name))
+                    .setView(field)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Done", (dialog, which) -> executor.execute(() -> {
+                        String result = nativeSetInputValue(name, field.getText().toString());
+                        runOnUiThread(() -> applyState(result));
+                    }))
+                    .show();
         }
 
         private int hitButton(float x, float y) {
