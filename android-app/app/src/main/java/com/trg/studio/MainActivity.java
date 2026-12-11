@@ -2750,6 +2750,22 @@ public final class MainActivity extends Activity {
                         paint.setShadowLayer(dp(4 + 16 * intensity), 0, 0, parseColor(block.optString("glow")));
                     }
                     drawBlockShape(canvas, block, buttonRect);
+                    String blockLabel = block.optString("label", "");
+                    if (!blockLabel.isEmpty()) {
+                        paint.clearShadowLayer();
+                        paint.setShader(null);
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setColor(Color.WHITE);
+                        paint.setTextAlign(Paint.Align.CENTER);
+                        paint.setFakeBoldText(true);
+                        paint.setTextSize(Math.max(dp(9), Math.min(dp(18), buttonRect.height() * 0.42f)));
+                        Paint.FontMetrics labelMetrics = paint.getFontMetrics();
+                        float labelBaseline = buttonRect.centerY()
+                                - (labelMetrics.ascent + labelMetrics.descent) * 0.5f;
+                        canvas.drawText(blockLabel, buttonRect.centerX(), labelBaseline, paint);
+                        paint.setTextAlign(Paint.Align.LEFT);
+                        paint.setFakeBoldText(false);
+                    }
                     paint.clearShadowLayer();
                     paint.setShader(null);
                     float gridStep = (float) block.optDouble("grid", 0) * Math.min(width, height) / 100f;
