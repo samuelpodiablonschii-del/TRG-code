@@ -4412,7 +4412,7 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
 }
 
 thread_local std::size_t trgExecutionBlockDepth = 0;
-constexpr std::size_t MaximumExecutionBlockDepth = 256;
+constexpr std::size_t MaximumExecutionBlockDepth = 64;
 struct TrgExecutionBlockGuard {
     bool entered = false;
     TrgExecutionBlockGuard() {
