@@ -699,6 +699,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
 // A reusable style can also supply the label; change it later with:
 //   play label "Play again"
+// UI blocks and buttons accept noclip true. A no-clip object remains visible
+// but is ignored by hit testing, allowing pointer/touch clicks through it:
+//   block name decoration label "★" x 10 y 10 w 30 h 12 noclip true
+// Text-entry widgets use input NAME with optional visual properties:
+//   input username label "Name" placeholder "Type your name" value "" x 10 y 20 w 45 h 9
+// Input values are available in the variable named NAME and NAME_value.
 // Desktop and Android render the explicit label while preserving the block name
 // for scripts, animation, movement, and collision targeting.
 // Desktop, Android, and web renderers convert this logical coordinate system
