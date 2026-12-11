@@ -13234,7 +13234,28 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const LONG baseline = static_cast<LONG>(
                 layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
-            DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+            if (text.isInput) {
+                unsigned br = 255, bg = 255, bb = 255;
+                parseColor(text.background, br, bg, bb);
+                RECT inputArea = {
+                    x, static_cast<LONG>(layout.headerHeight + (100.0 - textY - text.height) * canvasHeight / 100.0),
+                    x + static_cast<LONG>(text.width * canvasWidth / 100.0),
+                    static_cast<LONG>(layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0)
+                };
+                HBRUSH inputBrush = CreateSolidBrush(RGB(br, bg, bb));
+                FillRect(dc, &inputArea, inputBrush);
+                DeleteObject(inputBrush);
+                FrameRect(dc, &inputArea, static_cast<HBRUSH>(GetStockObject(GRAY_BRUSH)));
+                area = inputArea;
+                InflateRect(&area, -scaleForDpi(window, 7), 0);
+                if (value.empty()) {
+                    const std::wstring hint = wideFromUtf8(text.placeholder);
+                    SetTextColor(dc, RGB(125, 125, 140));
+                    DrawTextW(dc, hint.c_str(), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                } else DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            } else {
+                DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+            }
             SelectObject(dc, previousFont);
             DeleteObject(font);
         }
