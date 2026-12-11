@@ -9868,7 +9868,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 return std::any_of(uiTexts.begin(), uiTexts.end(),
                     [&](const UiText& item) { return item.name == candidate; });
             };
-            if (textNameExists(text.name)) {
+            if (isInput) {
+                const bool nameUsed = textNameExists(text.name) ||
+                    std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == text.name; }) ||
+                    std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == text.name; }) ||
+                    std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == text.name; });
+                if (nameUsed) {
+                    reportError(i + 1, "input name must be unique across UI objects", text.name);
+                    continue;
+                }
+                variables[text.name] = text.value;
+                types[text.name] = "word";
+            } else if (textNameExists(text.name)) {
                 std::size_t suffix = 2;
                 do {
                     text.name = requestedName + "_" + std::to_string(suffix++);
