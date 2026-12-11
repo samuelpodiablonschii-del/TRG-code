@@ -14032,7 +14032,6 @@ bool runEditorSource() {
         if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
         else projectRoot = std::filesystem::current_path();
         clearDesktopOutput();
-        appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\r\n\r\n");
         std::istringstream input(source);
         executeProgram(readProgram(input));
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
