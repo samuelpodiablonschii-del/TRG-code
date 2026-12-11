@@ -12569,7 +12569,6 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 uiTypes["focused_widget"] = "word";
                 dispatchSharedUiEvent(button->name, trg::ui::EventType::Click);
                 clearDesktopOutput();
-                appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
                 Flow flow;
                 executeBlock(button->body, 0, button->body.size(), uiVariables, uiTypes,
