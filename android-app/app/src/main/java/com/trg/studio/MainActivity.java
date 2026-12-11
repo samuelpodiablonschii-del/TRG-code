@@ -1275,15 +1275,17 @@ public final class MainActivity extends Activity {
                 if (lineIndex < lines.length - 1) formatted.append('\n');
                 continue;
             }
-            if (trimmed.startsWith(")")) depth = Math.max(0, depth - 1);
+            int leadingClosers = 0;
+            while (leadingClosers < trimmed.length() && trimmed.charAt(leadingClosers) == ')') leadingClosers++;
+            depth = Math.max(0, depth - leadingClosers);
             formatted.append("    ".repeat(Math.max(0, depth))).append(trimmed);
             boolean quoted = false;
             boolean escaped = false;
-            for (int i = 0; i < trimmed.length(); i++) {
+            for (int i = leadingClosers; i < trimmed.length(); i++) {
                 char ch = trimmed.charAt(i);
                 if (!quoted && ch == '/' && i + 1 < trimmed.length() && trimmed.charAt(i + 1) == '/') break;
                 if (escaped) { escaped = false; continue; }
-                if (quoted && ch == '\\\\') { escaped = true; continue; }
+                if (quoted && ch == '\\') { escaped = true; continue; }
                 if (ch == '"') { quoted = !quoted; continue; }
                 if (quoted) continue;
                 if (ch == '(') depth++;
@@ -3663,7 +3665,7 @@ public final class MainActivity extends Activity {
             field.setText(match.optString("value", ""));
             field.setHint(match.optString("placeholder", ""));
             new AlertDialog.Builder(MainActivity.this)
-                    .setTitle(match.optString("label", name))
+                    .setTitle(match.optString("label", "").isEmpty() ? name : match.optString("label"))
                     .setView(field)
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Done", (dialog, which) -> executor.execute(() -> {
