@@ -1247,6 +1247,12 @@ public final class MainActivity extends Activity {
     private void closeDocument(String name) {
         if (!openDocuments.containsKey(name)) return;
         if (editor != null) openDocuments.put(currentDocumentName, editor.getText().toString());
+        try {
+            saveProjectSource(name, openDocuments.get(name));
+        } catch (IOException exception) {
+            showError("Could not save file before closing", exception);
+            return;
+        }
         openDocuments.remove(name);
         if (openDocuments.isEmpty()) {
             currentDocumentName = "src/program.trg";
