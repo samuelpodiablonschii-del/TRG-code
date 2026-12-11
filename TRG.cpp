@@ -976,7 +976,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
-        w.zIndex=std::clamp(item.z,-50000,50000);
+        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiJoystick& item : uiJoysticks) {
@@ -1027,7 +1027,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
-        w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.bold=item.textBold; w.zIndex=400000; w.focusable=true; w.noClip=item.noClip;
         w.focused=valueFor("focused_widget", uiVariables)==item.name;
         w.role="button"; w.accessibleLabel=item.label.empty() ? item.name : item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
@@ -4718,6 +4718,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
             if (block != uiBlocks.end() && property == "label") { block->label = raw; continue; }
+            if (property == "noclip" || property == "no_clip") {
+                const std::string flag = lower(raw);
+                if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                    reportError(i + 1, "noclip must be true or false", raw); continue;
+                }
+                const bool enabled = flag == "true" || flag == "1";
+                if (block != uiBlocks.end()) block->noClip = enabled;
+                else if (button != uiButtons.end()) button->noClip = enabled;
+                else { reportError(i + 1, "noclip is supported on blocks and buttons", tokens[0]); continue; }
+                continue;
+            }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
                 const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
@@ -10162,6 +10173,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (k == "parent") button.parent = property;
                 else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
+                else if (k == "noclip" || k == "no_clip") {
+                    const std::string flag = lower(property);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
+                    else button.noClip = flag == "true" || flag == "1";
+                }
                 else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button color must be #RRGGBB or 0xRRGGBB", property); validButton = false; }
@@ -10472,6 +10488,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
                 else if (key == "label") block.label = value;
+                else if (key == "noclip" || key == "no_clip") {
+                    const std::string flag = lower(value);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                        reportError(i + 1, "noclip must be true or false", value); validBlock = false; break;
+                    }
+                    block.noClip = flag == "true" || flag == "1";
+                }
                 else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
