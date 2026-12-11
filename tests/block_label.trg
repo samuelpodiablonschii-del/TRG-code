@@ -9,6 +9,7 @@ style named_block_style (
 block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
 block name styled x 10 y 30 w 30 h 12 color #303040
 style apply styled named_block_style
+ui create block created x 2 y 2 w 12 h 8 color #505060 label "Created"
 
 play label "Play again"
 
