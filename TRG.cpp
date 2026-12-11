@@ -1709,6 +1709,7 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
+        L"  input NAME [label LABEL] [placeholder TEXT] [value TEXT] [x X y Y w W h H] [size SIZE] [color COLOR] [background COLOR] [noclip true|false]\r\n"
         L"  button [name NAME] [label LABEL] [x X y Y w W h H] [color COLOR] ( ... )\r\n"
         L"  button style NAME           Create from a style's label and properties\r\n"
         L"  block [name NAME] [label LABEL] [z Z] [x X y Y w W h H] [color COLOR]\r\n"
