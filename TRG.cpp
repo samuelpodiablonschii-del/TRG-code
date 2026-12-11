@@ -13590,8 +13590,7 @@ void executeProgram(const std::vector<std::string>& program) {
     }
     if (flow.stopped) everyTasks.clear();
     if (!everyTasks.empty()) appendOutput("Program started with repeating tasks.\r\n");
-    else if (errorCount == 0) appendOutput("Program finished.\r\n");
-    else appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
+    else if (errorCount > 0) appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
 #ifdef _WIN32
     if (mainWindow) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
