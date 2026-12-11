@@ -114,6 +114,7 @@ std::string serializeState() {
                << ",\"enabled\":" << (widget.enabled ? "true" : "false")
                << ",\"focusable\":" << (widget.focusable ? "true" : "false")
                << ",\"focused\":" << (widget.focused ? "true" : "false")
+               << ",\"noclip\":" << (widget.noClip ? "true" : "false")
                << ",\"accessible_label\":" << jsonString(widget.accessibleLabel)
                << ",\"options\":[";
         for (std::size_t option = 0; option < widget.options.size(); ++option) {
@@ -146,7 +147,8 @@ std::string serializeState() {
                << ",\"shadow_y\":" << block.shadowY
                << ",\"grid\":" << block.gridSize
                << ",\"grid_color\":" << jsonString(block.gridColor)
-               << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false") << '}';
+               << ",\"visible\":" << (block.visible && uiGroupIsVisible(block.group) ? "true" : "false")
+               << ",\"noclip\":" << (block.noClip ? "true" : "false") << '}';
     }
     result << "],\"joysticks\":[";
     for (std::size_t index = 0; index < uiJoysticks.size(); ++index) {
@@ -260,7 +262,8 @@ std::string serializeState() {
                << ",\"text_color\":" << jsonString(button.textColor)
                << ",\"text_size\":" << button.textSize
                << ",\"bold\":" << (button.textBold ? "true" : "false")
-               << ",\"visible\":" << (button.visible && uiGroupIsVisible(button.group) ? "true" : "false") << '}';
+               << ",\"visible\":" << (button.visible && uiGroupIsVisible(button.group) ? "true" : "false")
+               << ",\"noclip\":" << (button.noClip ? "true" : "false") << '}';
     }
     result << "],\"texts\":[";
     for (std::size_t index = 0; index < uiTexts.size(); ++index) {
