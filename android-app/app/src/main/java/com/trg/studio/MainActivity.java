@@ -3149,7 +3149,8 @@ public final class MainActivity extends Activity {
             if (editor3D) draw3DEngineLogo(canvas, width, height);
             if (animating) postInvalidateDelayed(16);
             if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
-                    && (buttons == null || buttons.length() == 0)) {
+                    && (buttons == null || buttons.length() == 0)
+                    && (textItems == null || textItems.length() == 0)) {
                 paint.setColor(Color.LTGRAY);
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setTextSize(dp(14));
