@@ -1725,7 +1725,9 @@ public final class MainActivity extends Activity {
             boolean hasProgramOutput = !programOutput.trim().isEmpty() || state.optInt("errors") > 0;
             if (runtimeOutputScroll != null) {
                 runtimeOutputScroll.setVisibility(hasProgramOutput ? View.VISIBLE : View.GONE);
-                runtimeOutputScroll.getLayoutParams().height = hasProgramOutput ? dp(84) : 0;
+                android.view.ViewGroup.LayoutParams outputParams = runtimeOutputScroll.getLayoutParams();
+                outputParams.height = hasProgramOutput ? dp(84) : 0;
+                runtimeOutputScroll.setLayoutParams(outputParams);
             }
             lastRunError = "";
             if (state.optInt("errors") > 0) {
