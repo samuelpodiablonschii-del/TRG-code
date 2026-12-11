@@ -699,8 +699,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
 // A reusable style can also supply the label; change it later with:
 //   play label "Play again"
-// UI blocks and buttons accept noclip true. A no-clip object remains visible
-// but is ignored by hit testing, allowing pointer/touch clicks through it:
+// UI blocks, buttons, sprites, text, and inputs accept noclip true. A no-clip
+// object remains visible but is ignored by hit testing, allowing pointer/touch clicks through it:
 //   block name decoration label "★" x 10 y 10 w 30 h 12 noclip true
 // Text-entry widgets use input NAME with optional visual properties:
 //   input username label "Name" placeholder "Type your name" value "" x 10 y 20 w 45 h 9
