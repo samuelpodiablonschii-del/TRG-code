@@ -548,6 +548,7 @@ struct UserFunction {
 
 struct UiBlock {
     std::string name;
+    std::string label;
     std::string group;
     std::string parent;
     std::string color = "#FFFFFFFF";
@@ -971,7 +972,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         tree.upsert(std::move(widget), &ignored);
     };
     for (const UiBlock& item : uiBlocks) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        trg::ui::Widget w; w.name=item.name; w.label=item.label.empty()?item.name:item.label;
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
@@ -4716,6 +4717,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
+            if (block != uiBlocks.end() && property == "label") { block->label = raw; continue; }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
                 const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
@@ -9541,6 +9543,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool targetFound = false;
                 for (UiBlock& item : uiBlocks) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
+                    if (style.hasLabel) item.label = style.label;
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
                     if (style.hasGradient) item.gradientColor = style.gradient;
                     if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
@@ -10466,6 +10469,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
+                else if (key == "label") block.label = value;
                 else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
@@ -12764,8 +12768,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(255, 255, 255));
-            const std::wstring name = wideFromUtf8(block->name);
-            DrawTextW(dc, name.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
+            const std::wstring label = wideFromUtf8(visibleLabel);
+            DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
         
         if (gdiplusToken != 0) {
