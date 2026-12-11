@@ -121,6 +121,15 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
                 SDL_RenderDrawLine(renderer,cx-dx,cy+dy,cx+dx,cy+dy);
             }
         } else SDL_RenderFillRect(renderer,&r);
+        if(!block->label.empty()) {
+            const int fontSize=std::clamp(static_cast<int>(r.h*0.42),8,96);
+            TTF_Font* labelFont=openFont(fontSize,true);
+            if(!labelFont) labelFont=fallbackFont;
+            drawText(renderer,labelFont,block->label,Color{255,255,255,
+                static_cast<Uint8>(std::clamp(block->opacity,0.0,1.0)*255)},
+                r.x+r.w/2,r.y+(r.h-fontSize)/2,r.w-12,true);
+            if(labelFont && labelFont!=fallbackFont) TTF_CloseFont(labelFont);
+        }
     }
 
     for(const UiPixelBuffer& buffer:uiPixelBuffers) {
