@@ -3263,15 +3263,17 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 nativeSetMobileInput("mobile_hold", "released");
-                String inputName = hitInput(event.getX(), event.getY());
-                if (!inputName.isEmpty()) {
-                    showInputDialog(inputName);
-                    nativeSetMobileInput("mobile_tap", "released");
-                    releaseSwipes();
-                    performClick();
-                    return true;
-                }
                 int buttonIndex = hitButton(event.getX(), event.getY());
+                if (buttonIndex < 0) {
+                    String inputName = hitInput(event.getX(), event.getY());
+                    if (!inputName.isEmpty()) {
+                        showInputDialog(inputName);
+                        nativeSetMobileInput("mobile_tap", "released");
+                        releaseSwipes();
+                        performClick();
+                        return true;
+                    }
+                }
                 int sequence = touchSequence;
                 if (buttonIndex >= 0 && studioMenuPreview == this) {
                     String action = buttonName(buttonIndex);
@@ -3652,7 +3654,21 @@ public final class MainActivity extends Activity {
                 float top = (float) ((100.0 - input.optDouble("y") - input.optDouble("h", 8)) * getHeight() / 100.0);
                 float right = left + (float) (input.optDouble("w", 30) * getWidth() / 100.0);
                 float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
-                if (x >= left && x < right && y >= top && y < bottom) return input.optString("name");
+                if (x >= left && x < right && y >= top && y < bottom) {
+                    int inputZ = input.optInt("z", 300000);
+                    JSONArray blocks = state.optJSONArray("blocks");
+                    if (blocks != null) for (int j = 0; j < blocks.length(); j++) {
+                        JSONObject overlay = blocks.optJSONObject(j);
+                        if (overlay == null || !overlay.optBoolean("visible", true)
+                                || overlay.optBoolean("noclip", false) || overlay.optInt("z", 0) <= inputZ) continue;
+                        float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
+                        float ot = (float) ((100.0 - overlay.optDouble("y") - overlay.optDouble("h")) * getHeight() / 100.0);
+                        float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
+                        float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
+                        if (x >= ol && x < or && y >= ot && y < ob) return "";
+                    }
+                    return input.optString("name");
+                }
             }
             return "";
         }
