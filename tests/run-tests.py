@@ -30,6 +30,7 @@ TESTS = [
     ("style_library.trg", "TRG_STYLE_LIBRARY_PASSED"),
     ("style_shorthand.trg", "TRG_STYLE_SHORTHAND_PASSED"),
     ("block_label.trg", "TRG_BLOCK_LABEL_PASSED"),
+    ("input_widget.trg", "TRG_INPUT_WIDGET_PASSED"),
     ("art_groups.trg", "TRG_ART_GROUPS_PASSED"),
     ("button_validation.trg", "TRG_BUTTON_VALIDATION_PASSED", True),
     ("error_count.trg", ["TRG_ERROR_COUNT_UNCAUGHT_PASSED", "TRG_ERROR_COUNT_CAUGHT_PASSED"], True),
