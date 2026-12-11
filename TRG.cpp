@@ -1702,7 +1702,7 @@ void showDesktopDictionary(HWND owner) {
         L"  button style NAME           Create from a style's label and properties\r\n"
         L"  block [name NAME] [label LABEL] [z Z] [x X y Y w W h H] [color COLOR]\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
-        L"  ui create block NAME x X y Y w W h H color COLOR shape SHAPE\r\n"
+        L"  ui create block NAME x X y Y w W h H color COLOR [label LABEL] [shape SHAPE]\r\n"
         L"  ui duplicate SOURCE NAME | ui rename OLD NEW | ui delete NAME\r\n"
         L"  ui move NAME DX DY | ui resize NAME DW DH\r\n"
         L"  ui color NAME COLOR | ui shape NAME SHAPE\r\n"
