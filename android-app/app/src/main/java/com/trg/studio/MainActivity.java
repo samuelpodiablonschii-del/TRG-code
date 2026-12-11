@@ -3663,6 +3663,17 @@ public final class MainActivity extends Activity {
                 float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
                 if (x >= left && x < right && y >= top && y < bottom) {
                     int inputZ = input.optInt("z", 300000);
+                    JSONArray sprites = state.optJSONArray("sprites");
+                    if (sprites != null) for (int j = 0; j < sprites.length(); j++) {
+                        JSONObject overlay = sprites.optJSONObject(j);
+                        if (overlay == null || !overlay.optBoolean("visible", true)
+                                || overlay.optBoolean("noclip", false) || overlay.optInt("z", 0) <= inputZ) continue;
+                        float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
+                        float ot = (float) ((100.0 - overlay.optDouble("y") - overlay.optDouble("h")) * getHeight() / 100.0);
+                        float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
+                        float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
+                        if (x >= ol && x < or && y >= ot && y < ob) return "";
+                    }
                     JSONArray blocks = state.optJSONArray("blocks");
                     if (blocks != null) for (int j = 0; j < blocks.length(); j++) {
                         JSONObject overlay = blocks.optJSONObject(j);
