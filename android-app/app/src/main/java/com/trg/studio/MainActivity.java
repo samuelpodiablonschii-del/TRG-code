@@ -140,6 +140,7 @@ public final class MainActivity extends Activity {
     public static native String nativeRunBytecode(String bytecodePath);
     private static native String nativeRunEvery(int index);
     private static native String nativeClickButton(int index);
+    private static native String nativeSetInputValue(String name, String value);
     private static native String nativeSetFocusedWidget(String name);
     private static native void nativeSetMobileInput(String name, String state);
     private static native void nativeSetPointer(int pointerId, float x, float y, boolean down);
