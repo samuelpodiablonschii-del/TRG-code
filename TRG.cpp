@@ -11112,21 +11112,23 @@ DesktopLayout desktopLayout(HWND window, const RECT& client) {
         return {width, height, 0, height, std::max<LONG>(1, height), 0, height, height};
     }
     if (previewMode) {
-        const LONG outputHeight = std::min<LONG>(
+        const LONG outputHeight = outputBuffer.empty() ? 0 : std::min<LONG>(
             std::max<LONG>(scaleForDpi(window, 132), height / 5),
             std::max<LONG>(scaleForDpi(window, 110), height / 3));
-        const LONG panelTop = std::max<LONG>(scaleForDpi(window, 220), height - outputHeight);
+        const LONG panelTop = outputBuffer.empty() ? height :
+            std::max<LONG>(scaleForDpi(window, 220), height - outputHeight);
         const LONG studioHeader = desktop3DEngineActive ? scaleForDpi(window, 82) : 0;
         return {width, height, studioHeader, panelTop,
             std::max<LONG>(1, panelTop - studioHeader),
             margin, panelTop, std::max<LONG>(panelTop, height - margin)};
     }
     const LONG headerHeight = scaleForDpi(window, 84);
-    const LONG outputMinimum = scaleForDpi(window, 112);
+    const LONG outputMinimum = outputBuffer.empty() ? 0 : scaleForDpi(window, 112);
     const LONG canvasMinimum = scaleForDpi(window, 100);
     const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
     const LONG panelMaximum = std::max(panelMinimum, height - outputMinimum);
-    const LONG panelTop = std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
+    const LONG panelTop = outputBuffer.empty() ? height :
+        std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
     return {width, height, headerHeight, panelTop,
         std::max<LONG>(1, panelTop - headerHeight), margin, panelTop,
         std::max<LONG>(panelTop, height - margin)};
@@ -13673,8 +13675,7 @@ void executeProgram(const std::vector<std::string>& program) {
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
     }
     if (flow.stopped) everyTasks.clear();
-    if (!everyTasks.empty()) appendOutput("Program started with repeating tasks.\r\n");
-    else if (errorCount > 0) appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
+    if (errorCount > 0) appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
 #ifdef _WIN32
     if (mainWindow) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
