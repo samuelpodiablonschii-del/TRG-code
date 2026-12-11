@@ -679,6 +679,7 @@ struct UiButton {
 
 struct UiText {
     std::string name;
+    std::string label;
     std::string group;
     std::string parent;
     std::string value;
@@ -1019,7 +1020,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiText& item : uiTexts) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
+        trg::ui::Widget w; w.name=item.name; w.label=item.isInput && !item.label.empty() ? item.label : (item.value.empty()?item.name:item.value);
         w.value=item.value;
         w.type=item.isInput ? trg::ui::WidgetType::TextField : trg::ui::WidgetType::Text;
         w.group=item.group; w.parent=item.parent; w.role=item.isInput ? "input" : "text";
@@ -9784,6 +9785,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UiText text;
             text.group = currentUiGroup;
             text.isInput = isInput;
+            if (isInput) { text.color = "#20202A"; text.background = "#FFFFFFFF"; }
             std::size_t firstProperty = 2;
             if (isInput) {
                 if (!validName(tokens[1])) { reportError(i + 1, "input needs a valid object name"); continue; }
@@ -9818,6 +9820,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "parent") text.parent = value;
+                else if (key == "label" && isInput) text.label = value;
                 else if (key == "placeholder" && isInput) text.placeholder = value;
                 else if ((key == "value" || key == "text") && isInput) text.value = value;
                 else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
