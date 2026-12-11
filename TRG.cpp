@@ -4411,10 +4411,33 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
     return r;
 }
 
+thread_local std::size_t trgExecutionBlockDepth = 0;
+constexpr std::size_t MaximumExecutionBlockDepth = 256;
+struct TrgExecutionBlockGuard {
+    bool entered = false;
+    TrgExecutionBlockGuard() {
+        if (trgExecutionBlockDepth < MaximumExecutionBlockDepth) {
+            ++trgExecutionBlockDepth;
+            entered = true;
+        }
+    }
+    ~TrgExecutionBlockGuard() {
+        if (entered && trgExecutionBlockDepth) --trgExecutionBlockDepth;
+    }
+    TrgExecutionBlockGuard(const TrgExecutionBlockGuard&) = delete;
+    TrgExecutionBlockGuard& operator=(const TrgExecutionBlockGuard&) = delete;
+};
+
 void executeBlock(const std::vector<std::string>& program, std::size_t begin, std::size_t end,
                   Vars& variables, Types& types, Defaults& defaults, Flow& flow,
                   bool manualMode = false, bool uiMode = false,
                   const ProgramBlockIndex* blockIndex = nullptr) {
+    TrgExecutionBlockGuard executionGuard;
+    if (!executionGuard.entered) {
+        reportError(begin + 1, "maximum nested execution depth exceeded (limit 256)");
+        flow.stopped = true;
+        return;
+    }
     ProgramBlockIndex localBlockIndex;
     if (!blockIndex) {
         localBlockIndex.build(program);
@@ -13873,20 +13896,44 @@ bool returnFromDesktopVisualEditor() {
 }
 
 bool runEditorSource() {
-    if (!codeEditor) return false;
-    const int length = GetWindowTextLengthW(codeEditor);
-    std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\0');
-    GetWindowTextW(codeEditor, wideSource.data(), length + 1);
-    wideSource.resize(static_cast<std::size_t>(length));
-    const std::string source = utf8FromWide(wideSource);
-    if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
-    else projectRoot = std::filesystem::current_path();
-    clearDesktopOutput();
-    appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\r\n\r\n");
-    std::istringstream input(source);
-    executeProgram(readProgram(input));
-    InvalidateRect(mainWindow, nullptr, TRUE);
-    return true;
+    if (!codeEditor || !IsWindow(codeEditor)) return false;
+    try {
+        const int length = GetWindowTextLengthW(codeEditor);
+        if (length < 0) {
+            appendOutput("ERROR Could not read the code editor contents.\\r\\n");
+            return false;
+        }
+        std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\\0');
+        if (length > 0) {
+            const int copied = GetWindowTextW(codeEditor, wideSource.data(), length + 1);
+            if (copied < 0) {
+                appendOutput("ERROR Could not copy the code editor contents.\\r\\n");
+                return false;
+            }
+            wideSource.resize(static_cast<std::size_t>(copied));
+        } else {
+            wideSource.clear();
+        }
+        const std::string source = utf8FromWide(wideSource);
+        if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
+        else projectRoot = std::filesystem::current_path();
+        clearDesktopOutput();
+        appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\\r\\n\\r\\n");
+        std::istringstream input(source);
+        executeProgram(readProgram(input));
+        if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
+        return true;
+    } catch (const std::exception& error) {
+        ++errorCount;
+        try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\\r\\n"); }
+        catch (...) { MessageBoxW(mainWindow, L"TRG could not finish running this program.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+    } catch (...) {
+        ++errorCount;
+        try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\\r\\n"); }
+        catch (...) { MessageBoxW(mainWindow, L"TRG encountered an unknown runtime error.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+    }
+    if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
+    return false;
 }
 
 bool runSourceFile(const std::filesystem::path& path) {
