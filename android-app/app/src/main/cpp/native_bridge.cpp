@@ -271,9 +271,13 @@ std::string serializeState() {
         if (index) result << ',';
         result << "{\"name\":" << jsonString(text.name) << ",\"group\":" << jsonString(text.group)
                << ",\"value\":" << jsonString(text.value)
+               << ",\"placeholder\":" << jsonString(text.placeholder)
+               << ",\"background\":" << jsonString(text.background)
                << ",\"color\":" << jsonString(text.color)
                << ",\"x\":" << text.x << ",\"y\":" << text.y
-               << ",\"size\":" << text.size
+               << ",\"size\":" << text.size << ",\"w\":" << text.width << ",\"h\":" << text.height
+               << ",\"is_input\":" << (text.isInput ? "true" : "false")
+               << ",\"noclip\":" << (text.noClip ? "true" : "false")
                << ",\"z\":" << text.z
                << ",\"font\":" << jsonString(text.font)
                << ",\"align\":" << jsonString(text.align)
