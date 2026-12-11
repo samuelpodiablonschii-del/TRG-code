@@ -24,6 +24,11 @@ int main() {
     assert(tree.upsert(overlay, &error));
     assert(tree.hitTest(15, 15) && tree.hitTest(15, 15)->name == "save");
     assert(tree.hitTest(15, 15, false) && tree.hitTest(15, 15, false)->name == "overlay");
+    overlay.noClip = true;
+    assert(tree.upsert(overlay, &error));
+    assert(tree.hitTest(15, 15, false) && tree.hitTest(15, 15, false)->name == "save");
+    overlay.noClip = false;
+    assert(tree.upsert(overlay, &error));
     assert(tree.hitTest(100, 100) == nullptr);
     assert(tree.hitTest(15, 15) == tree.hitTest(15, 15));
     const auto draw = tree.drawOrder();
