@@ -673,6 +673,7 @@ struct UiButton {
     double textSize = 0.34;
     bool textBold = true;
     bool visible = true;
+    bool noClip = false;
     bool manualMode = false;
     std::vector<std::string> body;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
