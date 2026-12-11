@@ -695,6 +695,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Example: a 20-by-10 block at x 10 y 15 occupies x 10–30 and y 15–25.
 // A block at y 0 rests on the bottom edge; a block at y 90 with h 10
 // reaches the top edge.
+// Blocks accept an optional label property, rendered centered on the block:
+//   block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
+// A reusable style can also supply the label; change it later with:
+//   play label "Play again"
+// Desktop and Android render the explicit label while preserving the block name
+// for scripts, animation, movement, and collision targeting.
 // Desktop, Android, and web renderers convert this logical coordinate system
 // to their native top-left screen coordinates internally. Do not invert Y
 // again in application scripts or examples.
