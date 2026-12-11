@@ -12519,7 +12519,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (message == WM_LBUTTONDOWN) SetCapture(window);
         if (message == WM_LBUTTONUP && GetCapture() == window) ReleaseCapture();
     }
-    if (message == WM_LBUTTONUP && !uiButtons.empty()) {
+    if (message == WM_LBUTTONUP && (!uiButtons.empty() || !uiTexts.empty())) {
         RECT client = {};
         GetClientRect(window, &client);
         const DesktopLayout layout = desktopLayout(window, client);
@@ -12531,6 +12531,24 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
         const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
+        if (hit && hit->type == trg::ui::WidgetType::TextField) {
+            auto input = std::find_if(uiTexts.begin(), uiTexts.end(),
+                [&](const UiText& item) { return item.name == hit->name && item.isInput; });
+            if (input != uiTexts.end()) {
+                std::string answer;
+                if (askForInput(input->label.empty() ? input->placeholder : input->label, answer)) {
+                    const std::string previous = input->value;
+                    input->value = answer;
+                    uiVariables[input->name] = answer;
+                    uiTypes[input->name] = "word";
+                    uiVariables[input->name + "_value"] = answer;
+                    uiTypes[input->name + "_value"] = "word";
+                    dispatchSharedUiEvent(input->name, trg::ui::EventType::Change, answer);
+                }
+                InvalidateRect(window, nullptr, TRUE);
+                return 0;
+            }
+        }
         if (hit && hit->type == trg::ui::WidgetType::Button) {
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == hit->name; });
