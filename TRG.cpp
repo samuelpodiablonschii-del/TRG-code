@@ -4740,7 +4740,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const bool enabled = flag == "true" || flag == "1";
                 if (block != uiBlocks.end()) block->noClip = enabled;
                 else if (button != uiButtons.end()) button->noClip = enabled;
-                else { reportError(i + 1, "noclip is supported on blocks and buttons", tokens[0]); continue; }
+                else if (sprite != uiSprites.end()) sprite->noClip = enabled;
+                else if (text != uiTexts.end()) text->noClip = enabled;
+                else { reportError(i + 1, "noclip is not supported on this UI object", tokens[0]); continue; }
                 continue;
             }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
