@@ -685,13 +685,19 @@ struct UiText {
     std::string color = "#FFFFFFFF";
     std::string font = "sans";
     std::string align = "left";
+    std::string placeholder;
+    std::string background = "#FFFFFFFF";
     double x = 0;
     double y = 0;
     double size = 5;
+    double width = 30;
+    double height = 8;
     double opacity = 1.0;
     int z = 300000;
     bool bold = true;
     bool visible = true;
+    bool isInput = false;
+    bool noClip = false;
 };
 
 struct UiStyle {
@@ -1015,9 +1021,13 @@ trg::ui::WidgetTree buildSharedUiTree() {
     for (const UiText& item : uiTexts) {
         trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
         w.value=item.value;
-        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
+        w.type=item.isInput ? trg::ui::WidgetType::TextField : trg::ui::WidgetType::Text;
+        w.group=item.group; w.parent=item.parent; w.role=item.isInput ? "input" : "text";
+        w.placeholder=item.placeholder; w.background=item.background; w.noClip=item.noClip;
         w.foreground=item.color; w.font=item.font; w.align=item.align;
-        w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
+        w.x=item.x; w.y=item.y;
+        w.width=item.isInput ? item.width : std::max(0.0,item.size);
+        w.height=item.isInput ? item.height : std::max(0.0,item.size);
         w.opacity=item.opacity; w.bold=item.bold; w.zIndex=std::clamp(item.z,-50000,50000);
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
@@ -9765,19 +9775,30 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "text") {
-            if (!uiMode || tokens.size() < 2) {
+        if (cmd == "text" || cmd == "input") {
+            const bool isInput = cmd == "input";
+            if (!uiMode || tokens.size() < (isInput ? 2u : 2u)) {
                 reportError(i + 1, "use text [NAME] VALUE [x X] [y Y] [size SIZE] [z LAYER] [color COLOR] [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
             text.group = currentUiGroup;
+            text.isInput = isInput;
             std::size_t firstProperty = 2;
-            const bool named = tokens.size() >= 3 && validName(tokens[1]) &&
+            if (isInput) {
+                if (!validName(tokens[1])) { reportError(i + 1, "input needs a valid object name"); continue; }
+                text.name = tokens[1];
+                text.value.clear();
+            }
+            const bool named = !isInput && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
                 lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
-                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z";
+                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
+                lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
+                lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
+                lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
+                lower(tokens[2]) != "height";
             if (named) {
                 text.name = tokens[1];
                 text.value = valueFor(tokens[2], variables);
@@ -9797,6 +9818,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "parent") text.parent = value;
+                else if (key == "placeholder" && isInput) text.placeholder = value;
+                else if ((key == "value" || key == "text") && isInput) text.value = value;
+                else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
+                else if ((key == "w" || key == "width") && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
+                else if ((key == "h" || key == "height") && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
+                else if ((key == "noclip" || key == "no_clip") && isInput) {
+                    const std::string flag = lower(value);
+                    validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    text.noClip = flag == "true" || flag == "1";
+                }
                 else if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
                 else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
                 else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
@@ -9814,7 +9845,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else validText = false;
                 if (!validText) break;
             }
-            if (!validText || text.color.empty() || text.size <= 0) {
+            if (!validText || text.color.empty() || text.size <= 0 ||
+                (isInput && (text.width <= 0 || text.height <= 0))) {
                 reportError(i + 1, "invalid text position, size, color, font, alignment, or opacity", text.name);
                 continue;
             }
