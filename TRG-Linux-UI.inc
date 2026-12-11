@@ -121,11 +121,12 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
                 SDL_RenderDrawLine(renderer,cx-dx,cy+dy,cx+dx,cy+dy);
             }
         } else SDL_RenderFillRect(renderer,&r);
-        if(!block->label.empty()) {
+        const std::string& visibleLabel=block->label.empty()?block->name:block->label;
+        if(!visibleLabel.empty()) {
             const int fontSize=std::clamp(static_cast<int>(r.h*0.42),8,96);
             TTF_Font* labelFont=openFont(fontSize,true);
             if(!labelFont) labelFont=fallbackFont;
-            drawText(renderer,labelFont,block->label,Color{255,255,255,
+            drawText(renderer,labelFont,visibleLabel,Color{255,255,255,
                 static_cast<Uint8>(std::clamp(block->opacity,0.0,1.0)*255)},
                 r.x+r.w/2,r.y+(r.h-fontSize)/2,r.w-12,true);
             if(labelFont && labelFont!=fallbackFont) TTF_CloseFont(labelFont);
@@ -216,6 +217,24 @@ static bool click(double px,double py,int width,int height) {
     uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num"; uiTypes["pointer_down"]="word";
     const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
     const trg::ui::Widget* hit = sharedUi.hitTest(x, y);
+    if(hit && hit->type==trg::ui::WidgetType::TextField) {
+        auto input=std::find_if(uiTexts.begin(),uiTexts.end(),
+            [&](const UiText& item){return item.name==hit->name && item.isInput;});
+        if(input!=uiTexts.end()) {
+            std::string answer;
+            if(askForInput(input->label.empty()?input->placeholder:input->label,answer)) {
+                input->value=answer;
+                uiVariables[input->name]=answer;
+                uiTypes[input->name]="word";
+                uiVariables[input->name+"_value"]=answer;
+                uiTypes[input->name+"_value"]="word";
+                dispatchSharedUiEvent(input->name,trg::ui::EventType::Change,answer);
+            }
+            uiVariables["pointer_down"]="released";
+            refreshCollisionWatches(uiVariables,uiTypes);
+            return true;
+        }
+    }
     if(hit && hit->type==trg::ui::WidgetType::Button) {
         auto button=std::find_if(uiButtons.begin(),uiButtons.end(),
             [&](const UiButton& item){return item.name==hit->name;});
