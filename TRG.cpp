@@ -9803,7 +9803,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 text.name = tokens[1];
                 text.value = valueFor(tokens[2], variables);
                 firstProperty = 3;
-            } else {
+            } else if (!isInput) {
                 text.name = "text_" + std::to_string(uiTexts.size());
                 text.value = valueFor(tokens[1], variables);
                 firstProperty = 2;
