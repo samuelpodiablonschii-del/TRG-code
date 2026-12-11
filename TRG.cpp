@@ -9106,6 +9106,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         unsigned red = 0, green = 0, blue = 0;
                         valid = parseColor(value, red, green, blue);
                         if (valid) { item.color = value; hasColor = true; }
+                    } else if (key == "label") {
+                        item.label = value;
                     } else if (key == "shape") {
                         const std::string shape = lower(value);
                         valid = shape == "square" || shape == "rect" || shape == "circle" ||
