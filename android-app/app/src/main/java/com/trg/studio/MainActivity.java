@@ -1285,7 +1285,7 @@ public final class MainActivity extends Activity {
             int leadingClosers = 0;
             while (leadingClosers < trimmed.length() && trimmed.charAt(leadingClosers) == ')') leadingClosers++;
             depth = Math.max(0, depth - leadingClosers);
-            formatted.append("    ".repeat(Math.max(0, depth))).append(trimmed);
+            formatted.append(repeatSpaces(Math.max(0, depth) * 4)).append(trimmed);
             boolean quoted = false;
             boolean escaped = false;
             for (int i = leadingClosers; i < trimmed.length(); i++) {
