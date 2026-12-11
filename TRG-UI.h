@@ -58,7 +58,7 @@ struct Widget {
     double joystickX = 0.0, joystickY = 0.0, joystickRadius = 48.0;
     bool joystickActive = false;
     int zIndex = 0, tabIndex = 0;
-    bool visible = true, enabled = true, bold = false, focusable = false, focused = false;
+    bool visible = true, enabled = true, bold = false, focusable = false, focused = false, noClip = false;
     std::vector<std::string> options;
 
     bool valid(std::string* reason = nullptr) const {
@@ -140,7 +140,7 @@ public:
         const auto ordered = drawOrder();
         for (auto it = ordered.rbegin(); it != ordered.rend(); ++it) {
             const Widget& widget = **it;
-            if (!widget.visible || (requireEnabled && !widget.enabled)) continue;
+            if (!widget.visible || widget.noClip || (requireEnabled && !widget.enabled)) continue;
             if (widget.width <= 0 || widget.height <= 0) continue;
             if (px >= widget.x && py >= widget.y &&
                 px < widget.x + widget.width && py < widget.y + widget.height)
