@@ -3057,9 +3057,12 @@ public final class MainActivity extends Activity {
                     paint.setColor(Color.rgb(150, 125, 190));
                     canvas.drawRoundRect(buttonRect, dp(5), dp(5), paint);
                     paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(parseColor(text.optString("color", "#20202A")));
+                    int inputTextColor = parseColor(text.optString("color", "#20202A"));
+                    paint.setColor(Color.argb(Math.round(Color.alpha(inputTextColor)
+                            * Math.max(0f, Math.min(1f, (float) text.optDouble("opacity", 1.0)))),
+                            Color.red(inputTextColor), Color.green(inputTextColor), Color.blue(inputTextColor)));
                     paint.setTextAlign(Paint.Align.LEFT);
-                    paint.setTextSize(Math.max(dp(10), Math.min(dp(20), inputHeight * 0.48f)));
+                    paint.setTextSize(Math.max(dp(10), Math.min(inputHeight * 0.72f, textSize)));
                     String shown = textValue.isEmpty() ? text.optString("placeholder", "") : textValue;
                     if (!textValue.isEmpty() || !shown.isEmpty())
                         canvas.drawText(shown, buttonRect.left + dp(8),
