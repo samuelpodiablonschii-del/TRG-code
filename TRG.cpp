@@ -3203,8 +3203,8 @@ std::string jsonEscape(const std::string& text) {
             case '\\': out += "\\\\"; break;
             case '\b': out += "\\b"; break;
             case '\f': out += "\\f"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
+            case '\n': out += "\n"; break;
+            case '\r': out += "\r"; break;
             case '\t': out += "\\t"; break;
             default:
                 if (c < 0x20) {
@@ -13900,14 +13900,14 @@ bool runEditorSource() {
     try {
         const int length = GetWindowTextLengthW(codeEditor);
         if (length < 0) {
-            appendOutput("ERROR Could not read the code editor contents.\\r\\n");
+            appendOutput("ERROR Could not read the code editor contents.\r\n");
             return false;
         }
-        std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\\0');
+        std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\0');
         if (length > 0) {
             const int copied = GetWindowTextW(codeEditor, wideSource.data(), length + 1);
             if (copied < 0) {
-                appendOutput("ERROR Could not copy the code editor contents.\\r\\n");
+                appendOutput("ERROR Could not copy the code editor contents.\r\n");
                 return false;
             }
             wideSource.resize(static_cast<std::size_t>(copied));
@@ -13918,18 +13918,18 @@ bool runEditorSource() {
         if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
         else projectRoot = std::filesystem::current_path();
         clearDesktopOutput();
-        appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\\r\\n\\r\\n");
+        appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\r\n\r\n");
         std::istringstream input(source);
         executeProgram(readProgram(input));
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
         return true;
     } catch (const std::exception& error) {
         ++errorCount;
-        try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\\r\\n"); }
+        try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\r\n"); }
         catch (...) { MessageBoxW(mainWindow, L"TRG could not finish running this program.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
     } catch (...) {
         ++errorCount;
-        try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\\r\\n"); }
+        try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\r\n"); }
         catch (...) { MessageBoxW(mainWindow, L"TRG encountered an unknown runtime error.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
     }
     if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
