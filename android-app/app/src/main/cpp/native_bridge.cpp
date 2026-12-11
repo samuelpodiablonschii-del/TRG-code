@@ -491,7 +491,7 @@ Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint ind
     uiVariables["focused_widget"] = button.name;
     uiTypes["focused_widget"] = "word";
     dispatchSharedUiEvent(button.name, trg::ui::EventType::Click);
-    appendOutput("--- " + button.label + " ---\n");
+    // Button execution should not create output unless its body explicitly outputs something.
     conditionIsTrue("false", uiVariables);
     Flow flow;
     try {
