@@ -774,6 +774,7 @@ public final class MainActivity extends Activity {
                 + "run_wasm FILE  — load a self-contained .wasm module in Android WebView\n\n"
                 + "UI (after add (ui))\n"
                 + "text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]\n"
+                + "input NAME [label LABEL] [placeholder TEXT] [value TEXT] [x X y Y w W h H] [size SIZE] [color COLOR] [background COLOR] [noclip true|false]\n"
                 + "button [name NAME] [label LABEL] [x X y Y w WIDTH h HEIGHT] [color COLOR] ( ... )\n"
                 + "button style NAME [name BUTTON_NAME] — style supplies defaults; name and label may be omitted\n"
                 + "background [name NAME] [color COLOR] [x X] [y Y] [w WIDTH] [h HEIGHT] — full-canvas background layer\n"
