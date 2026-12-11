@@ -363,6 +363,8 @@ public final class MainActivity extends Activity {
                 () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
         addEditorToolbarAction(editorToolbar, "PROJECT", Color.rgb(61, 43, 88),
                 this::showProjectFolders, 1f);
+        addEditorToolbarAction(editorToolbar, "ORGANIZE", Color.rgb(45, 33, 66),
+                this::autoOrganizeSource, 1f);
         editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
@@ -1205,25 +1207,94 @@ public final class MainActivity extends Activity {
     private void refreshFileTabs() {
         if (fileTabs == null) return;
         fileTabs.removeAllViews();
-        for (String name : openDocuments.keySet()) {
+        for (String name : new java.util.ArrayList<>(openDocuments.keySet())) {
+            LinearLayout tabGroup = new LinearLayout(this);
+            tabGroup.setOrientation(LinearLayout.HORIZONTAL);
+            tabGroup.setGravity(Gravity.CENTER_VERTICAL);
+            boolean selected = name.equals(currentDocumentName);
+            tabGroup.setBackgroundColor(selected ? Color.rgb(83, 54, 130) : Color.TRANSPARENT);
             TextView tab = new TextView(this);
             tab.setTypeface(fixedUiFontBold);
-            tab.setText("  " + name + "  ");
+            tab.setText(name);
             tab.setTextSize(12);
             tab.setGravity(Gravity.CENTER_VERTICAL);
-            tab.setPadding(dp(12), 0, dp(12), 0);
-            tab.setTextColor(name.equals(currentDocumentName) ? Color.rgb(246, 240, 255) : Color.rgb(173, 158, 196));
-            tab.setBackgroundColor(name.equals(currentDocumentName) ? Color.rgb(83, 54, 130) : Color.TRANSPARENT);
-            tab.setOnClickListener(view -> {
-                openDocuments.put(currentDocumentName, editor.getText().toString());
-                currentDocumentName = name;
-                sourceText = openDocuments.get(name);
-                editor.setText(sourceText);
-                editor.setSelection(0);
-                refreshFileTabs();
-            });
-            fileTabs.addView(tab, new LinearLayout.LayoutParams(-2, -1));
+            tab.setPadding(dp(10), 0, dp(5), 0);
+            tab.setTextColor(selected ? Color.rgb(246, 240, 255) : Color.rgb(173, 158, 196));
+            tab.setOnClickListener(view -> switchDocument(name));
+            tabGroup.addView(tab, new LinearLayout.LayoutParams(-2, -1));
+            TextView close = new TextView(this);
+            close.setText("×");
+            close.setTextSize(17);
+            close.setGravity(Gravity.CENTER);
+            close.setTextColor(Color.rgb(205, 190, 225));
+            close.setPadding(dp(7), 0, dp(9), 0);
+            close.setOnClickListener(view -> closeDocument(name));
+            tabGroup.addView(close, new LinearLayout.LayoutParams(-2, -1));
+            fileTabs.addView(tabGroup, new LinearLayout.LayoutParams(-2, -1));
         }
+    }
+
+    private void switchDocument(String name) {
+        if (!openDocuments.containsKey(name)) return;
+        if (editor != null) openDocuments.put(currentDocumentName, editor.getText().toString());
+        currentDocumentName = name;
+        sourceText = openDocuments.get(name);
+        editor.setText(sourceText);
+        editor.setSelection(0);
+        refreshFileTabs();
+    }
+
+    private void closeDocument(String name) {
+        if (!openDocuments.containsKey(name)) return;
+        if (editor != null) openDocuments.put(currentDocumentName, editor.getText().toString());
+        openDocuments.remove(name);
+        if (openDocuments.isEmpty()) {
+            currentDocumentName = "src/program.trg";
+            sourceText = "";
+            openDocuments.put(currentDocumentName, sourceText);
+        } else if (name.equals(currentDocumentName)) {
+            currentDocumentName = openDocuments.keySet().iterator().next();
+            sourceText = openDocuments.get(currentDocumentName);
+        }
+        editor.setText(sourceText);
+        editor.setSelection(0);
+        scheduleWorkspaceSave();
+        refreshFileTabs();
+        status.setText("Closed " + name + " (saved project files remain available in PROJECT).");
+    }
+
+    private void autoOrganizeSource() {
+        if (editor == null) return;
+        String original = editor.getText().toString();
+        String[] lines = original.split("\\n", -1);
+        StringBuilder formatted = new StringBuilder(original.length() + 32);
+        int depth = 0;
+        for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+            String trimmed = lines[lineIndex].trim();
+            if (trimmed.isEmpty()) {
+                if (lineIndex < lines.length - 1) formatted.append('\n');
+                continue;
+            }
+            if (trimmed.startsWith(")")) depth = Math.max(0, depth - 1);
+            formatted.append("    ".repeat(Math.max(0, depth))).append(trimmed);
+            boolean quoted = false;
+            boolean escaped = false;
+            for (int i = 0; i < trimmed.length(); i++) {
+                char ch = trimmed.charAt(i);
+                if (!quoted && ch == '/' && i + 1 < trimmed.length() && trimmed.charAt(i + 1) == '/') break;
+                if (escaped) { escaped = false; continue; }
+                if (quoted && ch == '\\\\') { escaped = true; continue; }
+                if (ch == '"') { quoted = !quoted; continue; }
+                if (quoted) continue;
+                if (ch == '(') depth++;
+                else if (ch == ')') depth = Math.max(0, depth - 1);
+            }
+            if (lineIndex < lines.length - 1) formatted.append('\n');
+        }
+        String result = formatted.toString();
+        editor.setText(result);
+        editor.setSelection(Math.min(editor.getText().length(), result.length()));
+        status.setText("Code organized · indentation normalized.");
     }
 
     private void cancelEverySchedules() {
@@ -1495,6 +1566,14 @@ public final class MainActivity extends Activity {
             }
         }
         if (numbers.length() == 0) numbers.append('1');
+        int widestDigits = Math.max(1, String.valueOf(Math.max(1, source.toString().split("\\n", -1).length)).length());
+        lineNumbers.setTextSize(widestDigits >= 3 ? Math.max(9f, editorFontSize * 0.78f)
+                : widestDigits == 2 ? Math.max(10f, editorFontSize * 0.9f) : editorFontSize);
+        android.view.ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
+        if (gutterParams != null) {
+            gutterParams.width = dp(24 + widestDigits * (widestDigits >= 3 ? 8 : 9));
+            lineNumbers.setLayoutParams(gutterParams);
+        }
         lineNumbers.setText(numbers);
     }
 
