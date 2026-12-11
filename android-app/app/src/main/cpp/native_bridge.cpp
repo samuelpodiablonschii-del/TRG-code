@@ -460,6 +460,24 @@ Java_com_trg_studio_MainActivity_nativeSetFocusedWidget(JNIEnv* env, jclass, jst
 }
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_trg_studio_MainActivity_nativeSetInputValue(JNIEnv* env, jclass, jstring nameValue, jstring valueValue) {
+    const std::string name = fromJavaString(env, nameValue);
+    const std::string value = fromJavaString(env, valueValue);
+    auto input = std::find_if(uiTexts.begin(), uiTexts.end(),
+        [&](const UiText& item) { return item.name == name && item.isInput; });
+    if (input != uiTexts.end()) {
+        const std::string previous = input->value;
+        input->value = value;
+        dispatchSharedUiEvent(name, trg::ui::EventType::Change, value);
+        uiVariables[name] = value;
+        uiTypes[name] = "word";
+        uiVariables[name + "_value"] = value;
+        uiTypes[name + "_value"] = "word";
+    }
+    return toJavaString(env, serializeState());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint index) {
     androidOutput.clear();
     if (index < 0 || static_cast<std::size_t>(index) >= uiButtons.size()) {
