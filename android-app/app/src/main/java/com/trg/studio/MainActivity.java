@@ -3721,7 +3721,7 @@ public final class MainActivity extends Activity {
                     for (int i = 0; i < buttons.length(); i++) {
                         JSONObject button = buttons.optJSONObject(i);
                         if (button == null || !name.equals(button.optString("name")) ||
-                                !button.optBoolean("visible", true)) continue;
+                                !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
                         float left = (float) (button.optDouble("x") * getWidth() / 100);
                         float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
                         float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
@@ -3734,7 +3734,7 @@ public final class MainActivity extends Activity {
             }
             for (int i = buttons.length() - 1; i >= 0; i--) {
                 JSONObject button = buttons.optJSONObject(i);
-                if (button == null || !button.optBoolean("visible", true)) continue;
+                if (button == null || !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
                 float left = (float) (button.optDouble("x") * getWidth() / 100);
                 float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
                 float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
