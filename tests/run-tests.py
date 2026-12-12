@@ -14,7 +14,7 @@ TESTS = [
     ("code_type.trg", "TRG_CODE_TEST_PASSED"),
     ("assignment_direction.trg", ["unknown command", "TRG_ASSIGNMENT_DIRECTION_TEST_REACHED"], True),
     ("database.trg", "TRG_DATABASE_ROW_NAMESPACE_PASSED"),
-    ("csv_multiline.trg", "TRG_CSV_MULTILINE_PASSED"),
+    ("csv_multiline.trg", ["TRG_CSV_MULTILINE_PASSED", "second line", '"quoted"', "comma, inside"]),
     ("else_if.trg", "TRG_ELSE_IF_TEST_PASSED"),
     ("while_loop.trg", "TRG_WHILE_AND_LOOP_PASSED"),
     ("block_index.trg", "TRG_BLOCK_INDEX_PASSED"),
@@ -76,10 +76,15 @@ def main():
         expect_error = test[2] if len(test) > 2 else False
         if isinstance(markers, str):
             markers = [markers]
+        generated_csv = ROOT / "tests" / "multiline-output.csv"
+        if filename == "csv_multiline.trg":
+            generated_csv.unlink(missing_ok=True)
         print(f"\n=== {filename} ===", flush=True)
         result = run([str(BINARY), str(ROOT / "tests" / filename)],
                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         output = result.stdout
+        if filename == "csv_multiline.trg":
+            generated_csv.unlink(missing_ok=True)
         print(output, end="" if output.endswith("\n") else "\n")
         missing_markers = [marker for marker in markers if marker not in output]
         has_error = "ERROR " in output
