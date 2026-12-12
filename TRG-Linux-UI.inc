@@ -123,7 +123,12 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
                 points[k].y=static_cast<int>(u*u*start.y+2*u*t*((start.y+finish.y)/2.0-bend)+t*t*finish.y);
             }
             SDL_SetRenderDrawColor(renderer,c.r,c.g,c.b,c.a);
-            SDL_RenderDrawLines(renderer,points,33);
+            const int thickness=std::clamp(static_cast<int>(std::round(block->lineWidth*height/100.0)),1,32);
+            for(int offset=0;offset<thickness;++offset) {
+                SDL_Point thickPoints[33];
+                for(int k=0;k<=32;++k) { thickPoints[k]=points[k]; thickPoints[k].y+=offset-thickness/2; }
+                SDL_RenderDrawLines(renderer,thickPoints,33);
+            }
         } else if(lower(block->shape)=="circle") {
             const int radius=std::max(1,std::min(r.w,r.h)/2);
             const int cx=r.x+r.w/2,cy=r.y+r.h/2;
