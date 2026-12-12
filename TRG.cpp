@@ -6416,22 +6416,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             const std::string action = lower(tokens[1]);
-            auto csvParse = [](const std::string& line) {
-                std::vector<std::string> fields;
+            auto csvReadRecord = [](std::istream& input, std::vector<std::string>& fields) {
+                fields.clear();
                 std::string field;
-                bool quoted = false;
-                for (std::size_t p = 0; p < line.size(); ++p) {
-                    const char ch = line[p];
-                    if (quoted) {
-                        if (ch == '"' && p + 1 < line.size() && line[p + 1] == '"') { field += '"'; ++p; }
-                        else if (ch == '"') quoted = false;
-                        else field += ch;
-                    } else if (ch == '"' && field.empty()) quoted = true;
-                    else if (ch == ',') { fields.push_back(field); field.clear(); }
-                    else field += ch;
+                bool inQuotes = false, afterQuote = false, atFieldStart = true, any = false;
+                for (;;) {
+                    const int next = input.get();
+                    if (next == EOF) {
+                        if (input.bad()) throw std::runtime_error("failed reading CSV input");
+                        if (inQuotes) throw std::runtime_error("unterminated quoted CSV field");
+                        if (!any && fields.empty() && field.empty()) return false;
+                        fields.push_back(std::move(field));
+                        return true;
+                    }
+                    any = true;
+                    const char ch = static_cast<char>(next);
+                    if (inQuotes) {
+                        if (ch == '"') {
+                            if (input.peek() == '"') { input.get(); field += '"'; }
+                            else { inQuotes = false; afterQuote = true; }
+                        } else field += ch;
+                    } else if (afterQuote) {
+                        if (ch == ',') { fields.push_back(std::move(field)); field.clear(); afterQuote = false; atFieldStart = true; }
+                        else if (ch == '\n' || ch == '\r') { if (ch == '\r' && input.peek() == '\n') input.get(); fields.push_back(std::move(field)); return true; }
+                        else throw std::runtime_error("unexpected character after closing CSV quote");
+                    } else if (ch == ',') { fields.push_back(std::move(field)); field.clear(); atFieldStart = true; }
+                    else if (ch == '\n' || ch == '\r') { if (ch == '\r' && input.peek() == '\n') input.get(); fields.push_back(std::move(field)); return true; }
+                    else if (ch == '"' && atFieldStart) { inQuotes = true; atFieldStart = false; }
+                    else if (ch == '"') throw std::runtime_error("quote inside unquoted CSV field");
+                    else { field += ch; atFieldStart = false; }
+                    if (field.size() > 16 * 1024 * 1024) throw std::runtime_error("CSV field exceeds 16 MiB limit");
                 }
-                fields.push_back(field);
-                return fields;
             };
             auto csvWrite = [](std::ostream& output, const std::vector<std::string>& row) {
                 for (std::size_t c = 0; c < row.size(); ++c) {
@@ -6458,27 +6473,29 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::ifstream input(path, std::ios::binary);
                 if (!input) { reportError(i + 1, "could not open CSV file", tokens[2]); continue; }
                 TrgDataFrame frame;
-                std::string rowText;
-                if (!std::getline(input, rowText)) { reportError(i + 1, "CSV file is empty", tokens[2]); continue; }
-                if (!rowText.empty() && rowText.back() == '\r') rowText.pop_back();
-                frame.columns = csvParse(rowText);
-                bool validHeader = !frame.columns.empty();
+                if (!csvReadRecord(input, frame.columns)) { reportError(i + 1, "CSV file is empty", tokens[2]); continue; }
+                if (!frame.columns.empty() && frame.columns[0].size() >= 3 &&
+                    static_cast<unsigned char>(frame.columns[0][0]) == 0xEF &&
+                    static_cast<unsigned char>(frame.columns[0][1]) == 0xBB &&
+                    static_cast<unsigned char>(frame.columns[0][2]) == 0xBF) frame.columns[0].erase(0, 3);
+                bool validHeader = !frame.columns.empty() && frame.columns.size() <= 10000;
                 std::unordered_set<std::string> seenColumns;
                 for (std::string& column : frame.columns) {
                     column = trim(column);
                     if (column.empty() || !validName(column) || !seenColumns.insert(column).second) validHeader = false;
                 }
-                if (!validHeader) { reportError(i + 1, "CSV headers must be non-empty, valid, and unique TRG names"); continue; }
+                if (!validHeader) { reportError(i + 1, "CSV headers must be non-empty, valid, unique TRG names (maximum 10000 columns)"); continue; }
                 bool validRows = true;
-                while (std::getline(input, rowText)) {
-                    if (!rowText.empty() && rowText.back() == '\r') rowText.pop_back();
-                    if (rowText.empty()) continue;
-                    auto row = csvParse(rowText);
-                    if (row.size() > frame.columns.size()) { validRows = false; break; }
-                    row.resize(frame.columns.size());
-                    frame.rows.push_back(std::move(row));
-                }
-                if (!validRows || input.bad()) { reportError(i + 1, "CSV contains a row with too many fields or could not be read", tokens[2]); continue; }
+                std::vector<std::string> row;
+                try {
+                    while (csvReadRecord(input, row)) {
+                        if (row.size() > frame.columns.size()) { validRows = false; break; }
+                        row.resize(frame.columns.size());
+                        frame.rows.push_back(std::move(row));
+                        if (frame.rows.size() > 1000000) { validRows = false; break; }
+                    }
+                } catch (const std::exception&) { validRows = false; }
+                if (!validRows || input.bad()) { reportError(i + 1, "CSV contains malformed data, too many fields, exceeds the row limit, or could not be read", tokens[2]); continue; }
                 trgDataFrames[tokens[3]] = std::move(frame);
                 variables["last_dataset"] = tokens[3]; types["last_dataset"] = "word";
                 appendOutput("Loaded dataset " + tokens[3] + " (" +
