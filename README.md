@@ -1246,3 +1246,14 @@ Both libraries are available through `add (all)`. The C++ interpreter remains th
 
 
 On Windows, run `tests/powershell_system.trg` with `TRG-interpreter.exe` to smoke-test the PowerShell and cross-platform system libraries. The fixture exercises PowerShell version/OS/process/service queries, project-contained path checks and listing, plus system metadata.
+
+### UI curves
+
+Draw a quadratic curve with a compact endpoint-and-bend command:
+
+```trg
+add (ui)
+curve from x 10 y 20 to x 90 y 20 bend 30 color #A65BFF z 5 width 2
+```
+
+The curve is drawn from the first point to the second; positive bend curves upward. `color`, `z`, and `width` are optional.
