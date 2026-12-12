@@ -273,6 +273,8 @@ public final class TrgMonetization {
                     List<ProductDetails.OneTimePurchaseOfferDetails> offers =
                             details.getOneTimePurchaseOfferDetailsList();
                     if (offers != null && !offers.isEmpty()) price = offers.get(0).getFormattedPrice();
+                    else if (details.getOneTimePurchaseOfferDetails() != null)
+                        price = details.getOneTimePurchaseOfferDetails().getFormattedPrice();
                 }
                 result.set(details.getName() + " | " + details.getDescription() + " | " + price);
             } else result.set("error:" + billingResult.getDebugMessage());
@@ -305,6 +307,8 @@ public final class TrgMonetization {
             List<ProductDetails.OneTimePurchaseOfferDetails> offers =
                     details.getOneTimePurchaseOfferDetailsList();
             if (offers != null && !offers.isEmpty()) offerToken = offers.get(0).getOfferToken();
+            else if (details.getOneTimePurchaseOfferDetails() != null)
+                offerToken = details.getOneTimePurchaseOfferDetails().getOfferToken();
         }
 
         BillingFlowParams.ProductDetailsParams.Builder productParams =
