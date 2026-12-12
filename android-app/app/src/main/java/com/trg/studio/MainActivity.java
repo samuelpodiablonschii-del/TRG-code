@@ -1809,6 +1809,10 @@ public final class MainActivity extends Activity {
         return Uri.decode(value == null ? "" : value);
     }
 
+    public void registerTrgAdProvider(String name, TrgMonetization.AdProvider provider) {
+        if (trgMonetization != null) trgMonetization.registerProvider(name, provider);
+    }
+
     public String queryTrgAndroid(String query) {
         if (query == null) return "";
         String[] parts = query.split("\\|", -1);
