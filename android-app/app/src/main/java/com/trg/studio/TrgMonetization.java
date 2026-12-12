@@ -72,9 +72,7 @@ public final class TrgMonetization {
     private AdProvider activeProvider;
     private BillingClient billing;
     private volatile boolean billingReady;
-    private volatile String lastPurchaseProduct = "";
-    private volatile String lastPurchaseToken = "";
-    private volatile int lastPurchaseState = Purchase.PurchaseState.UNSPECIFIED_STATE;
+    private final Map<String, Purchase> purchasesByProduct = new HashMap<>();
     private volatile CountDownLatch purchaseLatch;
     private volatile String purchaseCallbackResult = "idle";
 
@@ -107,8 +105,7 @@ public final class TrgMonetization {
                 case "ads_banner":
                     return awaitResult(done -> requireProvider().showBanner(activity, first, done));
                 case "ads_hide":
-                    requireProvider().hideBanner();
-                    return "hidden";
+                    return awaitResult(done -> { requireProvider().hideBanner(); done.complete("hidden"); });
                 case "ads_interstitial":
                     return awaitResult(done -> requireProvider().showInterstitial(activity, first, done));
                 case "ads_rewarded":
@@ -121,8 +118,10 @@ public final class TrgMonetization {
                     return buy(first, second);
                 case "purchase_restore":
                     return restorePurchases();
-                case "purchase_token":
-                    return first.equals(lastPurchaseProduct) ? lastPurchaseToken : "";
+                case "purchase_token": {
+                    Purchase purchase = purchasesByProduct.get(first);
+                    return purchase == null ? "" : purchase.getPurchaseToken();
+                }
                 case "purchase_state":
                     return purchaseState(first);
                 case "purchase_ack":
@@ -137,14 +136,21 @@ public final class TrgMonetization {
         }
     }
 
-    private synchronized String selectProvider(String name) {
+    private String selectProvider(String name) {
         String key = name == null ? "" : name.trim().toLowerCase();
-        AdProvider provider = providers.get(key);
-        if (provider == null) return "error:provider_not_registered:" + key;
-        if (activeProvider != null && activeProvider != provider) activeProvider.hideBanner();
-        selectedProvider = key;
-        activeProvider = provider;
-        return "provider:" + key;
+        return awaitResult(done -> {
+            synchronized (this) {
+                AdProvider provider = providers.get(key);
+                if (provider == null) {
+                    done.complete("error:provider_not_registered:" + key);
+                    return;
+                }
+                if (activeProvider != null && activeProvider != provider) activeProvider.hideBanner();
+                selectedProvider = key;
+                activeProvider = provider;
+            }
+            done.complete("provider:" + key);
+        });
     }
 
     private synchronized AdProvider requireProvider() {
@@ -202,8 +208,14 @@ public final class TrgMonetization {
             if (billing == null) {
                 PurchasesUpdatedListener listener = (result, purchases) -> {
                     if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
-                        for (Purchase purchase : purchases) rememberPurchase(purchase);
-                        purchaseCallbackResult = "purchased_unverified";
+                        boolean completed = false;
+                        boolean pending = false;
+                        for (Purchase purchase : purchases) {
+                            rememberPurchase(purchase);
+                            if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) completed = true;
+                            else if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) pending = true;
+                        }
+                        purchaseCallbackResult = completed ? "purchased_unverified" : pending ? "pending" : "error:no_purchase";
                     } else if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) {
                         purchaseCallbackResult = "cancelled";
                     } else {
@@ -320,9 +332,9 @@ public final class TrgMonetization {
 
     private void queryProduct(String productId, String type, ProductCallback callback) {
         if (!BillingClient.ProductType.INAPP.equals(type) && !BillingClient.ProductType.SUBS.equals(type)) {
-            callback.complete(BillingClient.newBuilder(activity).build().getConnectionState() == BillingClient.ConnectionState.CONNECTED
-                    ? BillingResult.newBuilder().setResponseCode(BillingClient.BillingResponseCode.DEVELOPER_ERROR).setDebugMessage("Use inapp or subs").build()
-                    : BillingResult.newBuilder().setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED).setDebugMessage("Billing not connected").build(), null);
+            callback.complete(BillingResult.newBuilder()
+                    .setResponseCode(BillingClient.BillingResponseCode.DEVELOPER_ERROR)
+                    .setDebugMessage("Product type must be inapp or subs").build(), null);
             return;
         }
         QueryProductDetailsParams.Product product = QueryProductDetailsParams.Product.newBuilder()
@@ -380,19 +392,19 @@ public final class TrgMonetization {
 
     private synchronized void rememberPurchase(Purchase purchase) {
         if (purchase == null || purchase.getProducts().isEmpty()) return;
-        lastPurchaseProduct = purchase.getProducts().get(0);
-        lastPurchaseToken = purchase.getPurchaseToken();
-        lastPurchaseState = purchase.getPurchaseState();
+        for (String productId : purchase.getProducts()) purchasesByProduct.put(productId, purchase);
     }
 
     private String acknowledge(String productId) {
         if (!ensureBilling()) return "error:billing_unavailable";
-        if (!productId.equals(lastPurchaseProduct) || lastPurchaseToken.isEmpty()) return "error:no_purchase_token";
-        if (lastPurchaseState != Purchase.PurchaseState.PURCHASED) return "error:purchase_not_completed";
+        Purchase purchase = purchasesByProduct.get(productId);
+        if (purchase == null) return "error:no_purchase_token";
+        if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return "error:purchase_not_completed";
+        if (purchase.isAcknowledged()) return "already_acknowledged";
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>("error:ack_timeout");
         AcknowledgePurchaseParams params = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(lastPurchaseToken).build();
+                .setPurchaseToken(purchase.getPurchaseToken()).build();
         billing.acknowledgePurchase(params, billingResult -> {
             result.set(billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK
                     ? "acknowledged" : "error:" + billingResult.getDebugMessage());
@@ -403,11 +415,12 @@ public final class TrgMonetization {
 
     private String consume(String productId) {
         if (!ensureBilling()) return "error:billing_unavailable";
-        if (!productId.equals(lastPurchaseProduct) || lastPurchaseToken.isEmpty()) return "error:no_purchase_token";
-        if (lastPurchaseState != Purchase.PurchaseState.PURCHASED) return "error:purchase_not_completed";
+        Purchase purchase = purchasesByProduct.get(productId);
+        if (purchase == null) return "error:no_purchase_token";
+        if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return "error:purchase_not_completed";
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>("error:consume_timeout");
-        ConsumeParams params = ConsumeParams.newBuilder().setPurchaseToken(lastPurchaseToken).build();
+        ConsumeParams params = ConsumeParams.newBuilder().setPurchaseToken(purchase.getPurchaseToken()).build();
         billing.consumeAsync(params, (billingResult, token) -> {
             result.set(billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK
                     ? "consumed" : "error:" + billingResult.getDebugMessage());
