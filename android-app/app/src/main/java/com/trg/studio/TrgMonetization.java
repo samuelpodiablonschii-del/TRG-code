@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Android monetisation bridge used by the TRG interpreter.
@@ -72,7 +73,7 @@ public final class TrgMonetization {
     private AdProvider activeProvider;
     private BillingClient billing;
     private volatile boolean billingReady;
-    private final Map<String, Purchase> purchasesByProduct = new HashMap<>();
+    private final Map<String, Purchase> purchasesByProduct = new ConcurrentHashMap<>();
     private volatile CountDownLatch purchaseLatch;
     private volatile String purchaseCallbackResult = "idle";
 
@@ -111,7 +112,9 @@ public final class TrgMonetization {
                 case "ads_rewarded":
                     return awaitResult(done -> requireProvider().showRewarded(activity, first, done));
                 case "purchase_init":
-                    return ensureBilling() ? "ready" : "error:billing_unavailable";
+                    if (!ensureBilling()) return "error:billing_unavailable";
+                    restorePurchases();
+                    return "ready";
                 case "purchase_details":
                     return productDetails(first, second);
                 case "purchase_buy":
@@ -161,7 +164,9 @@ public final class TrgMonetization {
     private String initializeAds() {
         return awaitResult(done -> {
             ConsentInformation consent = UserMessagingPlatform.getConsentInformation(activity);
-            ConsentRequestParameters parameters = new ConsentRequestParameters.Builder().build();
+            ConsentRequestParameters parameters = new ConsentRequestParameters.Builder()
+                    .setTagForUnderAgeOfConsent(true)
+                    .build();
             consent.requestConsentInfoUpdate(activity, parameters,
                     () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, formError -> {
                         if (formError != null) {
@@ -460,6 +465,14 @@ public final class TrgMonetization {
         private AdView banner;
 
         @Override public void initialize(Activity activity, Result result) {
+            com.google.android.gms.ads.RequestConfiguration safeAudience =
+                    new com.google.android.gms.ads.RequestConfiguration.Builder()
+                            .setTagForChildDirectedTreatment(
+                                    com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
+                            .setTagForUnderAgeOfConsent(
+                                    com.google.android.gms.ads.RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE)
+                            .build();
+            MobileAds.setRequestConfiguration(safeAudience);
             MobileAds.initialize(activity, status -> result.complete("ready"));
         }
 
