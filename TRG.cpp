@@ -1861,7 +1861,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (files) (json) (database) (web) (collision) (physics) (3d)\r\n"
         L"  add (manual) (ui) (animation) (controls) (network) (ai) (math)\r\n"
         L"  add (binary) (regex) (compression) (powershell) (raspberry)\r\n"
-        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
+        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"
+        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
 
         L"  add (accessibility) (time) (convert) (stats) (units) (all)\r\n"
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
@@ -1870,6 +1871,7 @@ void showDesktopDictionary(HWND owner) {
         L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
+        L"  ads purchase: provider, banner, interstitial, rewarded, buy and restore\r\n"
         L"  add subtract multiply divide random math stats units convert time\r\n"
         L"  upper lower trim ttrim length contains index_of find find_position\r\n"
         L"  replace replace_text count_text starts_with ends_with substring\r\n"
