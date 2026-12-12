@@ -930,6 +930,8 @@ bool linuxEnabled = false;
 bool raspberryEnabled = false;
 bool accessibilityEnabled = false;
 bool androidEnabled = false;
+bool adsEnabled = false;
+bool purchasesEnabled = false;
 
 struct HttpRequest {
     std::string method;
@@ -1859,7 +1861,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (files) (json) (database) (web) (collision) (physics) (3d)\r\n"
         L"  add (manual) (ui) (animation) (controls) (network) (ai) (math)\r\n"
         L"  add (binary) (regex) (compression) (powershell) (raspberry)\r\n"
-        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"
+        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
+
         L"  add (accessibility) (time) (convert) (stats) (units) (all)\r\n"
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
@@ -5519,6 +5522,85 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             particles.push_back(p);
             continue;
         }
+        if (cmd == "ads" || cmd == "purchase") {
+#ifndef __ANDROID__
+            reportError(i + 1, "ads and in-app purchases require the Android runtime");
+#else
+            const bool adsCommand = cmd == "ads";
+            if ((adsCommand && !adsEnabled) || (!adsCommand && !purchasesEnabled)) {
+                reportError(i + 1, adsCommand ? "enable ads with add (ads)" : "enable purchases with add (purchase)");
+                continue;
+            }
+            if (tokens.size() < 2) {
+                reportError(i + 1, adsCommand
+                    ? "use ads initialize|provider|banner|hide|interstitial|rewarded"
+                    : "use purchase initialize|details|buy|restore|token|state|acknowledge|consume");
+                continue;
+            }
+            auto encodeMonetization = [](const std::string& value) {
+                static const char hex[] = "0123456789ABCDEF";
+                std::string encoded;
+                for (unsigned char ch : value) {
+                    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                        (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.' || ch == '~')
+                        encoded.push_back(static_cast<char>(ch));
+                    else { encoded.push_back('%'); encoded.push_back(hex[ch >> 4]); encoded.push_back(hex[ch & 15]); }
+                }
+                return encoded;
+            };
+            const std::string action = lower(tokens[1]);
+            std::string nativeAction, first, second, resultVariable;
+            bool returnsVariable = false;
+            if (adsCommand) {
+                if (action == "initialize" && tokens.size() == 2) nativeAction = "ads_init";
+                else if (action == "provider" && tokens.size() == 3) { nativeAction = "ads_provider"; first = valueFor(tokens[2], variables); }
+                else if (action == "banner" && tokens.size() == 3) { nativeAction = "ads_banner"; first = valueFor(tokens[2], variables); }
+                else if (action == "hide" && tokens.size() == 2) nativeAction = "ads_hide";
+                else if ((action == "interstitial" || action == "rewarded") && tokens.size() == 4 && validName(tokens[3])) {
+                    nativeAction = action == "interstitial" ? "ads_interstitial" : "ads_rewarded";
+                    first = valueFor(tokens[2], variables);
+                    resultVariable = tokens[3];
+                    returnsVariable = true;
+                } else {
+                    reportError(i + 1, "ads syntax: ads initialize | ads provider NAME | ads banner UNIT_ID | ads hide | ads interstitial UNIT_ID RESULT | ads rewarded UNIT_ID RESULT");
+                    continue;
+                }
+            } else {
+                if (action == "initialize" && tokens.size() == 2) nativeAction = "purchase_init";
+                else if ((action == "details" || action == "buy") && tokens.size() == 5 && validName(tokens[4])) {
+                    nativeAction = action == "details" ? "purchase_details" : "purchase_buy";
+                    first = valueFor(tokens[2], variables);
+                    second = lower(valueFor(tokens[3], variables));
+                    resultVariable = tokens[4];
+                    returnsVariable = true;
+                } else if (action == "restore" && tokens.size() == 3 && validName(tokens[2])) {
+                    nativeAction = "purchase_restore";
+                    resultVariable = tokens[2];
+                    returnsVariable = true;
+                } else if ((action == "token" || action == "state" || action == "acknowledge" || action == "ack" ||
+                            action == "consume") && tokens.size() == 4 && validName(tokens[3])) {
+                    nativeAction = action == "token" ? "purchase_token" :
+                        action == "state" ? "purchase_state" :
+                        (action == "acknowledge" || action == "ack") ? "purchase_ack" : "purchase_consume";
+                    first = valueFor(tokens[2], variables);
+                    resultVariable = tokens[3];
+                    returnsVariable = true;
+                } else {
+                    reportError(i + 1, "purchase syntax: purchase initialize | purchase details|buy PRODUCT_ID inapp|subs RESULT | purchase restore RESULT | purchase token|state|acknowledge|consume PRODUCT_ID RESULT");
+                    continue;
+                }
+            }
+            const std::string query = "monetize|" + encodeMonetization(nativeAction) + "|" +
+                encodeMonetization(first) + "|" + encodeMonetization(second);
+            const std::string result = trgAndroidQuery(query);
+            if (returnsVariable) {
+                variables[resultVariable] = result;
+                types[resultVariable] = "word";
+            }
+            appendOutput(result + "\r\n");
+#endif
+            continue;
+        }
         if (cmd.rfind("android_", 0) == 0) {
 #ifndef __ANDROID__
             reportError(i + 1, "Android commands require the Android runtime");
@@ -5819,8 +5901,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
                 if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
+                if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("TRG ads library enabled.\r\n"); continue; }
+                if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("TRG Play Billing library enabled.\r\n"); continue; }
+                if (library == "(monetization)") { androidEnabled = adsEnabled = purchasesEnabled = true; appendOutput("TRG monetization libraries enabled.\r\n"); continue; }
                 if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
+                if (library == "(ads)" || library == "(purchase)" || library == "(monetization)") { reportError(i + 1, "ads and in-app purchases are only available in the Android runtime"); continue; }
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
@@ -5835,7 +5921,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     styleEnabled = true;
                     artEnabled = true;
 #ifdef __ANDROID__
-                    androidEnabled = true;
+                    androidEnabled = adsEnabled = purchasesEnabled = true;
 #endif
                     initializeControls(variables, types);
                     manualMode = true;
@@ -13715,6 +13801,9 @@ void executeProgram(const std::vector<std::string>& program) {
     keyboardControls.clear();
     controllerControls.clear();
     controlsEnabled = false;
+    androidEnabled = false;
+    adsEnabled = false;
+    purchasesEnabled = false;
     filesEnabled = false;
     jsonEnabled = false;
     databaseEnabled = false;
