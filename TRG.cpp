@@ -571,6 +571,7 @@ struct UiBlock {
     double opacity = 1.0;
     double angle = 0;
     double lineWidth = 1.0;
+    double curveStartX = 0, curveStartY = 0, curveEndX = 0, curveEndY = 0, curveBend = 0;
     bool stopsMomentum = false;
     bool noClip = false;
     bool isFlipped = false;
@@ -988,7 +989,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
-        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip;
+        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip || item.shape == "curve";
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiJoystick& item : uiJoysticks) {
@@ -10793,6 +10794,52 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "curve") {
+            if (!uiMode) { reportError(i + 1, "curve needs add (ui)"); continue; }
+            if (tokens.size() < 13 || lower(tokens[1]) != "from" || lower(tokens[2]) != "x" ||
+                lower(tokens[4]) != "y" || lower(tokens[6]) != "to" || lower(tokens[7]) != "x" ||
+                lower(tokens[9]) != "y" || lower(tokens[11]) != "bend") {
+                reportError(i + 1, "use curve from x X y Y to x X y Y bend AMOUNT [color COLOR] [z Z] [width WIDTH]");
+                continue;
+            }
+            UiBlock item; item.group=currentUiGroup; item.shape="curve"; item.noClip=true;
+            item.color="#FFFFFFFF";
+            if (!parseUiMeasurement(valueFor(tokens[3],variables),0,item.curveStartX) ||
+                !parseUiMeasurement(valueFor(tokens[5],variables),1,item.curveStartY) ||
+                !parseUiMeasurement(valueFor(tokens[8],variables),0,item.curveEndX) ||
+                !parseUiMeasurement(valueFor(tokens[10],variables),1,item.curveEndY) ||
+                !parseNumber(valueFor(tokens[12],variables),item.curveBend)) {
+                reportError(i+1,"curve coordinates and bend must be valid numbers"); continue;
+            }
+            item.x=std::min(item.curveStartX,item.curveEndX);
+            item.y=std::min(item.curveStartY,item.curveEndY);
+            item.width=std::abs(item.curveEndX-item.curveStartX);
+            item.height=std::abs(item.curveEndY-item.curveStartY);
+            item.name="curve_"+std::to_string(uiAutoNameCounter++);
+            bool validCurve=true;
+            if ((tokens.size()-13)%2!=0) { reportError(i+1,"curve properties need key/value pairs"); continue; }
+            for(std::size_t a=13;a+1<tokens.size();a+=2) {
+                const std::string key=lower(tokens[a]), value=valueFor(tokens[a+1],variables);
+                double number=0;
+                if(key=="color") item.color=value;
+                else if(key=="z") {
+                    if(!parseNumber(value,number)||number < -50000||number > 50000) {
+                        reportError(i+1,"curve z must be between -50000 and 50000",value); validCurve=false; break;
+                    }
+                    item.z=static_cast<int>(number);
+                } else if(key=="width") {
+                    if(!parseNumber(value,item.lineWidth)||item.lineWidth<=0||item.lineWidth>20) {
+                        reportError(i+1,"curve width must be greater than 0 and at most 20",value); validCurve=false; break;
+                    }
+                } else { reportError(i+1,"curve supports color, z, and width properties",key); validCurve=false; break; }
+            }
+            if(!validCurve) continue;
+            unsigned cr=0,cg=0,cb=0;
+            if(!parseColor(item.color,cr,cg,cb)) { reportError(i+1,"curve color must be a valid color",item.color); continue; }
+            uiBlocks.push_back(std::move(item));
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
@@ -13090,7 +13137,23 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const int centerX = (area.left + area.right) / 2;
             const int centerY = (area.top + area.bottom) / 2;
             const int radius = std::max(1, static_cast<int>(std::min(block->width, block->height) * std::min(canvasWidth, canvasHeight) / 200.0));
-            if (block->shape == "circle") {
+            if (block->shape == "curve") {
+                SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+                HPEN curvePen = CreatePen(PS_SOLID, std::max(1, static_cast<int>(block->lineWidth * std::min(canvasWidth, canvasHeight) / 100.0)), RGB(red, green, blue));
+                HGDIOBJ oldCurvePen = SelectObject(dc, curvePen);
+                const double sx = block->curveStartX * canvasWidth / 100.0;
+                const double sy = (100.0 - block->curveStartY) * canvasHeight / 100.0;
+                const double ex = block->curveEndX * canvasWidth / 100.0;
+                const double ey = (100.0 - block->curveEndY) * canvasHeight / 100.0;
+                POINT points[33];
+                for (int k = 0; k <= 32; ++k) {
+                    const double t=k/32.0,u=1.0-t;
+                    points[k].x=static_cast<LONG>(u*u*sx+2*u*t*((sx+ex)/2.0)+t*t*ex);
+                    points[k].y=static_cast<LONG>(u*u*sy+2*u*t*((sy+ey)/2.0-block->curveBend*canvasHeight/100.0)+t*t*ey);
+                }
+                Polyline(dc,points,33);
+                SelectObject(dc,oldCurvePen); DeleteObject(curvePen);
+            } else if (block->shape == "circle") {
                 const LONG diameter = std::min(area.right - area.left, area.bottom - area.top);
                 const LONG circleX = (area.left + area.right) / 2;
                 const LONG circleY = (area.top + area.bottom) / 2;
