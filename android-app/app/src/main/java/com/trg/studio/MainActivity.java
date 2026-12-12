@@ -168,6 +168,7 @@ public final class MainActivity extends Activity {
     private JSONObject lastRunState = new JSONObject();
     private boolean toolbarInitialized;
     private boolean showingOutput;
+    private boolean softKeyboardVisible;
     private String lastRunError = "";
     private float editorFontSize = 14;
     private boolean formattingEditor;
@@ -296,6 +297,12 @@ public final class MainActivity extends Activity {
     }
 
     private void enableImmersiveMode() {
+        // Fullscreen + layout-stable prevents Android from resizing the editor
+        // for the on-screen IME. Temporarily leave immersive mode while it is open.
+        if (softKeyboardVisible) {
+            getWindow().getDecorView().setSystemUiVisibility(0);
+            return;
+        }
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                         | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -303,6 +310,25 @@ public final class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    private void keepEditorCaretVisible() {
+        if (editor == null || !editor.hasFocus()) return;
+        android.text.Layout textLayout = editor.getLayout();
+        if (textLayout == null) return;
+        int selection = Math.max(0, editor.getSelectionStart());
+        selection = Math.min(selection, editor.length());
+        int line = textLayout.getLineForOffset(selection);
+        int lineTop = textLayout.getLineTop(line) + editor.getTotalPaddingTop();
+        int lineBottom = textLayout.getLineBottom(line) + editor.getTotalPaddingTop();
+        int scrollY = editor.getScrollY();
+        int viewportBottom = scrollY + editor.getHeight() - editor.getPaddingBottom();
+        if (lineTop < scrollY) {
+            editor.scrollTo(0, Math.max(0, lineTop - dp(8)));
+        } else if (lineBottom > viewportBottom) {
+            editor.scrollTo(0, Math.max(0, lineBottom - editor.getHeight()
+                    + editor.getPaddingBottom() + dp(12)));
+        }
     }
 
     @Override
@@ -474,7 +500,10 @@ public final class MainActivity extends Activity {
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
                 scheduleWorkspaceSave();
-                editor.post(() -> updateLineNumbers(editor.getText()));
+                editor.post(() -> {
+                    updateLineNumbers(editor.getText());
+                    if (softKeyboardVisible) keepEditorCaretVisible();
+                });
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
             }
 
@@ -482,9 +511,29 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
+        // Detect the Android on-screen keyboard and temporarily disable immersive
+        // fullscreen so SOFT_INPUT_ADJUST_RESIZE can shrink the editor viewport.
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect visibleFrame = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(visibleFrame);
+            int rootHeight = root.getRootView().getHeight();
+            int coveredHeight = rootHeight - visibleFrame.bottom;
+            boolean keyboardNowVisible = coveredHeight > dp(180);
+            if (keyboardNowVisible != softKeyboardVisible) {
+                softKeyboardVisible = keyboardNowVisible;
+                if (softKeyboardVisible) {
+                    getWindow().getDecorView().setSystemUiVisibility(0);
+                } else {
+                    enableImmersiveMode();
+                }
+            }
+            if (softKeyboardVisible) keepEditorCaretVisible();
+        });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                          oldLeft, oldTop, oldRight, oldBottom) ->
-                updateLineNumbers(editor.getText()));
+                                          oldLeft, oldTop, oldRight, oldBottom) -> {
+            updateLineNumbers(editor.getText());
+            if (softKeyboardVisible) editor.post(this::keepEditorCaretVisible);
+        });
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
