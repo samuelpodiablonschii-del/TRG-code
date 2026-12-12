@@ -310,8 +310,8 @@ public final class MainActivity extends Activity {
     private void startDemoEffects() {
         demoOriginalSource = editor == null ? "" : editor.getText().toString();
         demoStartedAt = SystemClock.elapsedRealtime();
-        status.setText("TRG Studio test build  |  visual demo");
-        demoHandler.postDelayed(() -> showDemoRevealImage(), 60000L);
+        // Keep the demo badge visible in the editor; all effects are confined to this sample build.
+        scheduleRandomDemoImage(60000L);
         demoHandler.postDelayed(() -> applyDemoTypo(), 120000L);
         demoHandler.postDelayed(() -> applyDemoNumberGlitch(), 180000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
@@ -320,10 +320,21 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
                 insertDemoCharacter();
-                demoHandler.postDelayed(this, 30000L);
+                demoHandler.postDelayed(this, 9000L + (long)(Math.random() * 18000L));
             }
         }, 390000L);
-        demoHandler.postDelayed(() -> revealDemo(), 600000L);
+        demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
+        demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
+        demoHandler.postDelayed(() -> startDemoKeisOverlay(), 420000L);
+        demoHandler.postDelayed(() -> animateDemoLineNumbers(), 430000L);
+    }
+
+    private void scheduleRandomDemoImage(long delay) {
+        demoHandler.postDelayed(() -> {
+            if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+            showDemoRevealImage();
+            scheduleRandomDemoImage(18000L + (long)(Math.random() * 52000L));
+        }, delay);
     }
 
     private void showDemoRevealImage() {
@@ -348,14 +359,63 @@ public final class MainActivity extends Activity {
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT);
                 imageDialog.getWindow().setBackgroundDrawableResource(android.R.color.black);
             }
+            // Once the seven-minute effect begins, the image floats too.
+            if (SystemClock.elapsedRealtime() - demoStartedAt >= 420000L) {
+                image.animate().translationX(dp(24)).translationY(dp(-18))
+                        .rotation(7f).setDuration(650L).withEndAction(() ->
+                        image.animate().translationX(-dp(24)).translationY(dp(18))
+                                .rotation(-7f).setDuration(650L).start()).start();
+            }
             demoHandler.postDelayed(() -> {
                 if (imageDialog.isShowing()) imageDialog.dismiss();
                 image.setImageDrawable(null);
                 bitmap.recycle();
             }, 2000L);
         } catch (Exception exception) {
-            android.util.Log.w("TRGDemo", "Could not show the one-minute image", exception);
+            android.util.Log.w("TRGDemo", "Could not show the bundled demo image", exception);
         }
+    }
+
+    private void startDemoFloatingChaos() {
+        if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+        View content = findViewById(android.R.id.content);
+        if (content instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) content;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                float dx = (float)((Math.random() * 2.0 - 1.0) * dp(34));
+                float dy = (float)((Math.random() * 2.0 - 1.0) * dp(26));
+                float rotation = (float)((Math.random() * 2.0 - 1.0) * 9.0);
+                child.animate().translationX(dx).translationY(dy).rotation(rotation)
+                        .setDuration(850L + (long)(Math.random() * 900L))
+                        .withEndAction(() -> child.animate().translationX(-dx).translationY(-dy)
+                                .rotation(-rotation).setDuration(850L).start()).start();
+            }
+        }
+        demoHandler.postDelayed(this::startDemoFloatingChaos, 1800L);
+    }
+
+    private void startDemoKeisOverlay() {
+        if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+        TextView shout = new TextView(this);
+        shout.setText("KEIS KEIS KEIS");
+        shout.setTextColor(Color.WHITE);
+        shout.setTextSize(27);
+        shout.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        shout.setShadowLayer(12f, 0f, 0f, Color.MAGENTA);
+        shout.setGravity(Gravity.CENTER);
+        shout.setBackgroundColor(Color.argb(175, 35, 10, 55));
+        android.widget.FrameLayout content = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                -1, dp(76), Gravity.CENTER);
+        content.addView(shout, params);
+        shout.setAlpha(0f);
+        shout.setScaleX(0.35f);
+        shout.setScaleY(0.35f);
+        shout.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(450L)
+                .withEndAction(() -> shout.animate().alpha(0f).setStartDelay(1600L)
+                        .setDuration(450L).withEndAction(() -> content.removeView(shout)).start()).start();
+        demoHandler.postDelayed(this::startDemoKeisOverlay, 6500L);
     }
 
     private void applyDemoTypo() {
@@ -394,12 +454,24 @@ public final class MainActivity extends Activity {
         if (demoShakeApplied || lineNumbers == null || isFinishing()) return;
         demoShakeApplied = true;
         android.view.animation.TranslateAnimation shake =
-                new android.view.animation.TranslateAnimation(-dp(7), dp(7), 0, dp(2));
-        shake.setDuration(90L);
+                new android.view.animation.TranslateAnimation(-dp(15), dp(15), -dp(3), dp(3));
+        shake.setDuration(42L);
         shake.setRepeatMode(android.view.animation.Animation.REVERSE);
-        shake.setRepeatCount(18);
+        shake.setRepeatCount(48);
+        shake.setInterpolator(new android.view.animation.LinearInterpolator());
         lineNumbers.startAnimation(shake);
-        status.setText("Re-indexing line numbers…");
+        if (SystemClock.elapsedRealtime() - demoStartedAt >= 420000L) {
+            demoHandler.postDelayed(() -> {
+                if (lineNumbers != null && !isFinishing()) {
+                    android.view.animation.TranslateAnimation burst =
+                            new android.view.animation.TranslateAnimation(-dp(24), dp(24), dp(5), -dp(5));
+                    burst.setDuration(28L);
+                    burst.setRepeatMode(android.view.animation.Animation.REVERSE);
+                    burst.setRepeatCount(90);
+                    lineNumbers.startAnimation(burst);
+                }
+            }, 1800L);
+        }
     }
 
     private void applyDemoThemeGlitch() {
@@ -414,26 +486,27 @@ public final class MainActivity extends Activity {
         if (editor == null || isFinishing()) return;
         String current = editor.getText().toString();
         if (current.isEmpty()) return;
-        int position = Math.min(current.length(), Math.max(0,
-                (current.length() * ((demoGlitchCount * 37 + 11) % 97)) / 97));
-        String[] marks = {"?", " ~", "x", "…"};
-        String updated = current.substring(0, position) + marks[demoGlitchCount % marks.length]
-                + current.substring(position);
+        int position = (int)(Math.random() * (current.length() + 1));
+        String[] marks = {"?", " ~", "x", "…", "0", " /", "null", "≠", " + 1"};
+        String mark = marks[(int)(Math.random() * marks.length)];
+        String updated = current.substring(0, position) + mark + current.substring(position);
+        int selectionStart = Math.max(0, editor.getSelectionStart());
+        int selectionEnd = Math.max(selectionStart, editor.getSelectionEnd());
+        int oldScrollX = editor.getScrollX();
+        int oldScrollY = editor.getScrollY();
         demoGlitchCount++;
         editor.setText(updated);
-        editor.setSelection(Math.min(updated.length(), position + 1));
-        status.setText("Background editor task completed");
+        int shift = position <= selectionStart ? mark.length() : 0;
+        editor.setSelection(Math.min(updated.length(), selectionStart + shift),
+                Math.min(updated.length(), selectionEnd + shift));
+        editor.post(() -> editor.scrollTo(oldScrollX, oldScrollY));
     }
 
     private void revealDemo() {
         if (demoRevealShown || isFinishing()) return;
         demoRevealShown = true;
-        status.setText("Demo reveal  |  no real project files were changed");
-        new AlertDialog.Builder(this)
-                .setTitle("TRG Studio visual demo")
-                .setMessage("This was a visual prank demo based on the real TRG Studio interface. The effects only changed this demo's sample editor. Import and export are disabled, and your real TRG Studio projects were not modified.")
-                .setPositiveButton("OK", null)
-                .show();
+        status.setText("Sample editor effects complete  |  no project files changed");
+        demoHandler.removeCallbacksAndMessages(null);
     }
 
     @Override
