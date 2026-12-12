@@ -1184,3 +1184,6 @@ say working_folder
 ```
 
 Both libraries are available through `add (all)`. The C++ interpreter remains the compatibility runtime; the experimental C VM still requires host callbacks for platform libraries.
+
+
+On Windows, run `tests/powershell_system.trg` with `TRG-interpreter.exe` to smoke-test the PowerShell and cross-platform system libraries. The fixture exercises PowerShell version/OS/process/service queries, project-contained path checks and listing, plus system metadata.
