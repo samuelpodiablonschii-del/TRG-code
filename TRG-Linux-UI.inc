@@ -133,7 +133,7 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
             }
         } else SDL_RenderFillRect(renderer,&r);
         const std::string& visibleLabel=block->label.empty()?block->name:block->label;
-        if(!visibleLabel.empty()) {
+        if(lower(block->shape)!="curve" && !visibleLabel.empty()) {
             const int fontSize=std::clamp(static_cast<int>(r.h*0.42),8,96);
             TTF_Font* labelFont=openFont(fontSize,true);
             if(!labelFont) labelFont=fallbackFont;
