@@ -5600,7 +5600,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 variables[resultVariable] = result;
                 types[resultVariable] = "word";
             }
-            appendOutput(result + "\r\n");
+            if (nativeAction != "purchase_token") appendOutput(result + "\r\n");
 #endif
             continue;
         }
