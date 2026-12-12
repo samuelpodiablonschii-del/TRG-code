@@ -29,7 +29,7 @@ android {
         main {
             java.srcDirs = ["../android-app/app/src/main/java"]
             res.srcDirs = ["../android-app/app/src/main/res"]
-            assets.srcDirs = ["../android-app/app/src/main/assets"]
+            assets.srcDirs = ["src/main/assets", "../android-app/app/src/main/assets"]
             jniLibs.srcDirs = ["../android-app/app/src/main/jniLibs"]
         }
     }
