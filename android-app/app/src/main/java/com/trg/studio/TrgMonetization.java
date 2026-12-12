@@ -108,6 +108,9 @@ public final class TrgMonetization {
                     return awaitResult(done -> requireProvider().showBanner(activity, first, done));
                 case "ads_hide":
                     return awaitResult(done -> { requireProvider().hideBanner(); done.complete("hidden"); });
+                case "ads_privacy":
+                    return awaitResult(done -> UserMessagingPlatform.showPrivacyOptionsForm(activity,
+                            error -> done.complete(error == null ? "closed" : "error:privacy:" + error.getMessage())));
                 case "ads_interstitial":
                     return awaitResult(done -> requireProvider().showInterstitial(activity, first, done));
                 case "ads_rewarded":
