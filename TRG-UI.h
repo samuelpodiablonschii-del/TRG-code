@@ -63,23 +63,60 @@ struct Widget {
 
     bool valid(std::string* reason = nullptr) const {
         auto fail = [&](const char* message) { if (reason) *reason = message; return false; };
+
+        // A name is the stable key used by WidgetTree::find, event routing,
+        // parent links, and layout snapshots. Presentation text is optional.
         if (name.empty()) return fail("widget name is required");
-        if (label.empty() && !(type == WidgetType::Button && !accessibleLabel.empty())) return fail("widget label is required");
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
+        if (static_cast<unsigned>(type) > static_cast<unsigned>(WidgetType::TriggerButton))
+            return fail("widget type is invalid");
+
+        if (!std::isfinite(x) || !std::isfinite(y) ||
+            !std::isfinite(width) || !std::isfinite(height) ||
             !std::isfinite(minWidth) || !std::isfinite(minHeight) ||
             !std::isfinite(maxWidth) || !std::isfinite(maxHeight))
             return fail("widget geometry and constraints must be finite");
         if (width < 0 || height < 0 || minWidth < 0 || minHeight < 0 ||
             maxWidth < minWidth || maxHeight < minHeight)
             return fail("widget dimensions or constraints are invalid");
-        if (!std::isfinite(radius) || radius < 0 || !std::isfinite(opacity) ||
-            opacity < 0 || opacity > 1)
+
+        if (!std::isfinite(radius) || radius < 0 ||
+            !std::isfinite(opacity) || opacity < 0 || opacity > 1)
             return fail("widget radius or opacity is invalid");
-        if (!std::isfinite(fontSize) || fontSize <= 0 || !std::isfinite(padding) || padding < 0)
+        if (!std::isfinite(fontSize) || fontSize <= 0 ||
+            !std::isfinite(padding) || padding < 0)
             return fail("widget font size or padding is invalid");
+
         if (!std::isfinite(minimum) || !std::isfinite(maximum) ||
             !std::isfinite(step) || maximum < minimum || step <= 0)
             return fail("value range or step is invalid");
+        if (!std::isfinite(joystickX) || !std::isfinite(joystickY) ||
+            !std::isfinite(joystickRadius) || joystickRadius <= 0 ||
+            joystickX < -1 || joystickX > 1 || joystickY < -1 || joystickY > 1)
+            return fail("joystick values or radius are invalid");
+
+        if (!font.empty() && font != "sans" && font != "serif" &&
+            font != "mono" && font != "monospace")
+            return fail("font must be sans, serif, or mono");
+        if (!align.empty() && align != "left" && align != "center" && align != "right")
+            return fail("alignment must be left, center, or right");
+
+        if (focused && (!visible || !enabled || !(focusable || tabIndex > 0)))
+            return fail("only visible, enabled, focusable widgets can hold focus");
+
+        for (std::size_t i = 0; i < options.size(); ++i) {
+            if (options[i].empty()) return fail("widget options cannot be empty");
+            if (std::find(options.begin(), options.begin() + static_cast<std::ptrdiff_t>(i),
+                          options[i]) != options.begin() + static_cast<std::ptrdiff_t>(i))
+                return fail("widget options must be unique");
+        }
+        const bool usesOptions = type == WidgetType::Dropdown ||
+            type == WidgetType::Combobox || type == WidgetType::SegmentedControl ||
+            type == WidgetType::RadioGroup || type == WidgetType::Tabs;
+        if (usesOptions && !value.empty() && !options.empty() &&
+            std::find(options.begin(), options.end(), value) == options.end())
+            return fail("widget value must match one of its options");
+
+        if (reason) reason->clear();
         return true;
     }
 };
@@ -99,11 +136,13 @@ public:
         if (!widget.valid(reason)) return false;
         auto found = index_.find(widget.name);
         if (found == index_.end()) {
-            index_.emplace(widget.name, widgets_.size());
+            const std::size_t position = widgets_.size();
             widgets_.push_back(std::move(widget));
+            index_.emplace(widgets_.back().name, position);
         } else {
             widgets_[found->second] = std::move(widget);
         }
+        if (reason) reason->clear();
         return true;
     }
 
