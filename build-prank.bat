@@ -7,6 +7,19 @@ echo ==========================================
 echo       TRG STUDIO - MOBILE DEMO BUILD
 echo ==========================================
 
+rem Locate the Android SDK without hardcoding a user-specific path.
+if not defined ANDROID_HOME if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+if not defined ANDROID_SDK_ROOT if defined ANDROID_HOME set "ANDROID_SDK_ROOT=%ANDROID_HOME%"
+if defined ANDROID_HOME (
+  echo [INFO] Using Android SDK: "%ANDROID_HOME%"
+) else (
+  echo [ERROR] Android SDK was not found.
+  echo Install it with Android Studio or set ANDROID_HOME to your SDK folder.
+  echo Typical location: %%LOCALAPPDATA%%\Android\Sdk
+  pause
+  exit /b 1
+)
+
 if not exist "android-app\gradlew.bat" (
   echo [ERROR] Android Gradle wrapper not found.
   pause
@@ -40,7 +53,7 @@ echo [INFO] Gradle will verify that Java 17 or newer is active.
 call "android-app\gradlew.bat" -p "android-app" :prank:assembleDebug
 if errorlevel 1 (
   echo [ERROR] Android demo APK build failed.
-  echo [HINT] If Gradle still reports Java 8, install JDK 17+ or set JAVA_HOME to its folder.
+  echo [HINT] Check that ANDROID_HOME points to a valid Android SDK and Java 17+ is active.
   pause
   exit /b 1
 )
