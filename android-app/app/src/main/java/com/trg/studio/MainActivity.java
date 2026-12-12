@@ -191,6 +191,11 @@ public final class MainActivity extends Activity {
     private boolean menuReturnShowingOutput;
     private final Handler everyHandler = new Handler(Looper.getMainLooper());
     private final Handler workspaceSaveHandler = new Handler(Looper.getMainLooper());
+    private final Handler demoHandler = new Handler(Looper.getMainLooper());
+    private String demoOriginalSource = "";
+    private long demoStartedAt;
+    private boolean demoTypoApplied, demoNumbersApplied, demoShakeApplied, demoThemeApplied, demoRevealShown;
+    private int demoGlitchCount;
     private final Runnable workspaceSaveRunnable = this::saveWorkspace;
     private final HashMap<Integer, Runnable> scheduledEveryTasks = new HashMap<>();
     private String everyScheduleSignature = "";
@@ -284,11 +289,112 @@ public final class MainActivity extends Activity {
             return;
         }
         buildInterface();
+        if (isDemoBuild()) startDemoEffects();
         saveWorkspace();
         executor.execute(() -> {
             String result = nativeRun(studioSource);
             runOnUiThread(() -> applyState(result));
         });
+    }
+
+    private boolean isDemoBuild() {
+        return "com.trg.studio.demo".equals(getPackageName());
+    }
+
+    private void startDemoEffects() {
+        demoOriginalSource = editor == null ? "" : editor.getText().toString();
+        demoStartedAt = SystemClock.elapsedRealtime();
+        status.setText("TRG Studio test build  |  visual demo");
+        demoHandler.postDelayed(() -> applyDemoTypo(), 120000L);
+        demoHandler.postDelayed(() -> applyDemoNumberGlitch(), 180000L);
+        demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
+        demoHandler.postDelayed(() -> applyDemoThemeGlitch(), 360000L);
+        demoHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+                insertDemoCharacter();
+                demoHandler.postDelayed(this, 30000L);
+            }
+        }, 390000L);
+        demoHandler.postDelayed(() -> revealDemo(), 600000L);
+    }
+
+    private void applyDemoTypo() {
+        if (demoTypoApplied || editor == null || isFinishing()) return;
+        demoTypoApplied = true;
+        String altered = demoOriginalSource.replaceFirst("\\bword\\b", "w0rd");
+        if (altered.equals(demoOriginalSource)) altered = demoOriginalSource + "\\n\\n# editor refresh";
+        editor.setText(altered);
+        editor.setSelection(Math.min(editor.length(), 0));
+        status.setText("Editor refreshed");
+    }
+
+    private void applyDemoNumberGlitch() {
+        if (demoNumbersApplied || editor == null || isFinishing()) return;
+        demoNumbersApplied = true;
+        String current = editor.getText().toString();
+        java.util.regex.Matcher matcher = NUMBER_PATTERN.matcher(current);
+        StringBuffer changed = new StringBuffer();
+        while (matcher.find()) {
+            try {
+                double value = Double.parseDouble(matcher.group());
+                String replacement = matcher.group().contains(".")
+                        ? java.math.BigDecimal.valueOf(value + 1).stripTrailingZeros().toPlainString()
+                        : Long.toString(Long.parseLong(matcher.group()) + 1L);
+                matcher.appendReplacement(changed, java.util.regex.Matcher.quoteReplacement(replacement));
+            } catch (Exception ignored) {
+                matcher.appendReplacement(changed, java.util.regex.Matcher.quoteReplacement(matcher.group()));
+            }
+        }
+        matcher.appendTail(changed);
+        editor.setText(changed.toString());
+        status.setText("Layout values recalculated");
+    }
+
+    private void animateDemoLineNumbers() {
+        if (demoShakeApplied || lineNumbers == null || isFinishing()) return;
+        demoShakeApplied = true;
+        android.view.animation.TranslateAnimation shake =
+                new android.view.animation.TranslateAnimation(-dp(7), dp(7), 0, dp(2));
+        shake.setDuration(90L);
+        shake.setRepeatMode(android.view.animation.Animation.REVERSE);
+        shake.setRepeatCount(18);
+        lineNumbers.startAnimation(shake);
+        status.setText("Re-indexing line numbers…");
+    }
+
+    private void applyDemoThemeGlitch() {
+        if (demoThemeApplied || editor == null || isFinishing()) return;
+        demoThemeApplied = true;
+        editor.setBackgroundColor(Color.rgb(31, 18, 45));
+        lineNumbers.setBackgroundColor(Color.rgb(44, 25, 61));
+        status.setText("Editor theme updated");
+    }
+
+    private void insertDemoCharacter() {
+        if (editor == null || isFinishing()) return;
+        String current = editor.getText().toString();
+        if (current.isEmpty()) return;
+        int position = Math.min(current.length(), Math.max(0,
+                (current.length() * ((demoGlitchCount * 37 + 11) % 97)) / 97));
+        String[] marks = {"?", " ~", "x", "…"};
+        String updated = current.substring(0, position) + marks[demoGlitchCount % marks.length]
+                + current.substring(position);
+        demoGlitchCount++;
+        editor.setText(updated);
+        editor.setSelection(Math.min(updated.length(), position + 1));
+        status.setText("Background editor task completed");
+    }
+
+    private void revealDemo() {
+        if (demoRevealShown || isFinishing()) return;
+        demoRevealShown = true;
+        status.setText("Demo reveal  |  no real project files were changed");
+        new AlertDialog.Builder(this)
+                .setTitle("TRG Studio visual demo")
+                .setMessage("This was a visual prank demo based on the real TRG Studio interface. The effects only changed this demo's sample editor. Import and export are disabled, and your real TRG Studio projects were not modified.")
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     @Override
@@ -354,6 +460,7 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         saveWorkspace();
         workspaceSaveHandler.removeCallbacks(workspaceSaveRunnable);
+        demoHandler.removeCallbacksAndMessages(null);
         cancelEverySchedules();
         nativeStop();
         if (trgMonetization != null) { trgMonetization.close(); trgMonetization = null; }
@@ -387,6 +494,17 @@ public final class MainActivity extends Activity {
         addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
                 this::runSource, 1f);
         editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(54)));
+        if (isDemoBuild()) {
+            TextView demoBadge = new TextView(this);
+            demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
+            demoBadge.setTextColor(Color.rgb(231, 211, 255));
+            demoBadge.setTextSize(10);
+            demoBadge.setTypeface(fixedUiFontBold);
+            demoBadge.setGravity(Gravity.CENTER_VERTICAL);
+            demoBadge.setPadding(dp(8), 0, dp(8), 0);
+            demoBadge.setBackgroundColor(Color.rgb(73, 43, 105));
+            editorScreen.addView(demoBadge, new LinearLayout.LayoutParams(-1, dp(24)));
+        }
 
         // File actions remain available in a smaller secondary toolbar.
         LinearLayout editorToolbar = new LinearLayout(this);
@@ -2018,6 +2136,10 @@ public final class MainActivity extends Activity {
     }
 
     private void openDocument() {
+        if (isDemoBuild()) {
+            status.setText("File import is disabled in this sample-only demo.");
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
@@ -2025,6 +2147,10 @@ public final class MainActivity extends Activity {
     }
 
     private void createDocument(String name, int request) {
+        if (isDemoBuild()) {
+            status.setText("File export is disabled in this sample-only demo.");
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(request == REQUEST_PACKAGE ? "application/zip" : "text/plain");
