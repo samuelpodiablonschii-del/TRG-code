@@ -7,6 +7,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "TRGStudio"
 include(":app")
+include(":prank")
+project(":prank").projectDir = file("../prank-app")
 include(":photoeditor")
 project(":photoeditor").projectDir = file("../apps/photo-editor/android")
 include(":fontmaker")
