@@ -3826,52 +3826,7 @@ void forgetAsyncHttpResult(const std::string& requestId) {
 
 // PowerShell library (add (powershell))
 // ---------------------------------------------------------
-bool psIsSafeCommand(const std::string& cmd) {
-    // Whitelist of safe PowerShell commands/verbs-nouns
-    static const std::unordered_set<std::string> safeCommands = {
-        "Write-Host", "Write-Verbose", "Write-Debug",
-        "Get-Help", "Get-Member", "Get-Command",
-        "Set-Variable", "Get-Variable", "New-Variable",
-        "Clear-Variable", "Remove-Variable",
-        "Select-Object", "Where-Object",
-        "Measure-Object", "Sort-Object",
-        "Export-Csv", "ConvertTo-Csv",
-        "Get-Process", "Get-Service",
-        "Start-Process", "Stop-Process",
-        "Test-Path", "Get-ChildItem",
-        "Write-Output", "Read-Host"
-    };
-    // Check if cmd starts with any safe verb-noun
-    for (const auto& safe : safeCommands) {
-        if (cmd.rfind(safe, 0) == 0) return true;
-    }
-    return false;
-}
-
-std::string psExecuteSafe(const std::string& code, std::string& error) {
-    error.clear();
-    // Simple whitelist-based approach: only allow known safe commands
-    // Extract first token (command name)
-    std::string firstLine = code;
-    std::size_t nl = firstLine.find('\n');
-    if (nl != std::string::npos) firstLine = firstLine.substr(0, nl);
-    firstLine = trim(firstLine);
-    if (firstLine.empty()) return "";
-    
-    std::istringstream iss(firstLine);
-    std::string cmd;
-    iss >> cmd;
-    
-    if (!psIsSafeCommand(cmd)) {
-        error = "powershell command not in whitelist: " + cmd;
-        return {};
-    }
-    
-    // For whitelisted commands, we'll just log/append output what would run
-    // In a real implementation, you'd use PowerShell API or invoke with constraints
-    // Here we just append the command to output as a safe placeholder
-    return "POWERSHELL EXECUTED (whitelisted): " + code;
-}
+// PowerShell commands are implemented as fixed, read-only host queries below.
 
 struct LibraryState {
     bool files = false;
@@ -4473,7 +4428,7 @@ TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::str
     if (argument.size() > 4096) { failure.error = "PowerShell query argument exceeds the 4096-byte limit"; return failure; }
     const std::string argument64 = psBase64Encode(argument);
     const std::string script =
-        "$ErrorActionPreference='Stop';[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);"
+        "$ErrorActionPreference='Stop';[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$OutputEncoding=[Console]::OutputEncoding;"
         "$arg=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + argument64 + "'));"
         "switch ('" + action + "') {"
         "'version' { $PSVersionTable.PSVersion.ToString() }"
