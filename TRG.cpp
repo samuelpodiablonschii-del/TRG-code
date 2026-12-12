@@ -5900,12 +5900,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
                 if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
-                if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("TRG ads library enabled.\\r\\n"); continue; }
-                if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("TRG Play Billing library enabled.\\r\\n"); continue; }
-                if (library == "(monetization)") { androidEnabled = adsEnabled = purchasesEnabled = true; appendOutput("TRG monetization libraries enabled.\\r\\n"); continue; }
-                if (library == "(ads)" || library == "(purchase)" || library == "(monetization)") { reportError(i + 1, "ads and in-app purchases are only available in the Android runtime"); continue; }
+                if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("TRG ads library enabled.\r\n"); continue; }
+                if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("TRG Play Billing library enabled.\r\n"); continue; }
+                if (library == "(monetization)") { androidEnabled = adsEnabled = purchasesEnabled = true; appendOutput("TRG monetization libraries enabled.\r\n"); continue; }
                 if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
+                if (library == "(ads)" || library == "(purchase)" || library == "(monetization)") { reportError(i + 1, "ads and in-app purchases are only available in the Android runtime"); continue; }
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
