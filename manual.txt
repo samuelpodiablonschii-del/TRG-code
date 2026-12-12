@@ -3088,7 +3088,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (files) (json) (database) (web) (collision) (physics) (3d)\r\n"
         L"  add (manual) (ui) (animation) (controls) (network) (ai) (math)\r\n"
         L"  add (binary) (regex) (compression) (powershell) (raspberry)\r\n"
-        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
+        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"
+        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
 
         L"  add (accessibility) (time) (convert) (stats) (units) (all)\r\n"
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
@@ -3097,6 +3098,7 @@ void showDesktopDictionary(HWND owner) {
         L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
+        L"  ads purchase: provider, banner, interstitial, rewarded, buy and restore\r\n"
         L"  add subtract multiply divide random math stats units convert time\r\n"
         L"  upper lower trim ttrim length contains index_of find find_position\r\n"
         L"  replace replace_text count_text starts_with ends_with substring\r\n"
@@ -6783,13 +6785,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (action == "provider" && tokens.size() == 3) { nativeAction = "ads_provider"; first = valueFor(tokens[2], variables); }
                 else if (action == "banner" && tokens.size() == 3) { nativeAction = "ads_banner"; first = valueFor(tokens[2], variables); }
                 else if (action == "hide" && tokens.size() == 2) nativeAction = "ads_hide";
+                else if (action == "privacy" && tokens.size() == 2) nativeAction = "ads_privacy";
                 else if ((action == "interstitial" || action == "rewarded") && tokens.size() == 4 && validName(tokens[3])) {
                     nativeAction = action == "interstitial" ? "ads_interstitial" : "ads_rewarded";
                     first = valueFor(tokens[2], variables);
                     resultVariable = tokens[3];
                     returnsVariable = true;
                 } else {
-                    reportError(i + 1, "ads syntax: ads initialize | ads provider NAME | ads banner UNIT_ID | ads hide | ads interstitial UNIT_ID RESULT | ads rewarded UNIT_ID RESULT");
+                    reportError(i + 1, "ads syntax: ads initialize | ads provider NAME | ads banner UNIT_ID | ads hide | ads privacy | ads interstitial UNIT_ID RESULT | ads rewarded UNIT_ID RESULT");
                     continue;
                 }
             } else {
