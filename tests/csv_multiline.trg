@@ -9,4 +9,5 @@ data save entries "multiline-output.csv"
 data load "multiline-output.csv" reloaded
 data rows reloaded reloaded_count
 assert_equal reloaded_count 3
+data show reloaded
 say "TRG_CSV_MULTILINE_PASSED"
