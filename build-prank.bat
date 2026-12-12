@@ -1,28 +1,28 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title TRG Prank Build
-where g++ >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] MinGW g++ was not found on PATH.
+title TRG Studio Prank APK Build
+
+echo ==========================================
+echo       TRG STUDIO - MOBILE PRANK BUILD
+echo ==========================================
+if not exist "android-app\gradlew.bat" (
+  echo [ERROR] Android Gradle wrapper not found.
   pause
   exit /b 1
 )
-if not exist "builds\prank" mkdir "builds\prank"
-echo ==========================================
-echo          TRG PRANK BUILD
-echo ==========================================
-echo [INFO] Building isolated prank simulator...
-g++ -std=c++17 -O2 -Wall -Wextra "prank\prank.cpp" -o "builds\prank\TRG-Prank.exe"
+
+echo [INFO] Building the separate Android prank app...
+call "android-app\gradlew.bat" -p "android-app" :prank:assembleDebug
 if errorlevel 1 (
-  echo [ERROR] Prank simulator build failed.
+  echo [ERROR] Android prank APK build failed.
   pause
   exit /b 1
 )
-echo [OK] Built builds\prank\TRG-Prank.exe
-echo [INFO] Normal TRG build and interpreter were not changed.
+
 echo.
-choice /c YN /n /m "Run the prank simulator now? [Y/N] "
-if errorlevel 2 exit /b 0
-"builds\prank\TRG-Prank.exe"
-exit /b %errorlevel%
+echo [OK] APK created:
+echo android-app\prank\build\outputs\apk\debug\prank-debug.apk
+echo [INFO] Separate package: com.trg.studio.prank
+echo [INFO] The real TRG Studio installation and project files are untouched.
+pause
