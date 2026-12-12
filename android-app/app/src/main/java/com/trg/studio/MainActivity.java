@@ -2451,6 +2451,20 @@ public final class MainActivity extends Activity {
                 canvas.drawCircle(cx, bodyBottom + rect.height() * 0.05f, bodyWidth * 0.12f, paint);
                 return;
             }
+            if ("curve".equals(shape)) {
+                float sx=(float)(block.optDouble("curve_x1")*getWidth()/100.0);
+                float sy=(float)((100.0-block.optDouble("curve_y1"))*getHeight()/100.0);
+                float ex=(float)(block.optDouble("curve_x2")*getWidth()/100.0);
+                float ey=(float)((100.0-block.optDouble("curve_y2"))*getHeight()/100.0);
+                float bend=(float)(block.optDouble("bend")*getHeight()/100.0);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(dp(1),(float)block.optDouble("line_width",1)));
+                Path curve=new Path(); curve.moveTo(sx,sy);
+                curve.quadTo((sx+ex)*0.5f,(sy+ey)*0.5f-bend,ex,ey);
+                canvas.drawPath(curve,paint);
+                paint.setStyle(Paint.Style.FILL);
+                return;
+            }
             if ("circle".equals(shape)) {
                 canvas.drawOval(rect, paint);
                 return;
