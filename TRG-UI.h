@@ -104,7 +104,6 @@ struct Widget {
             return fail("only visible, enabled, focusable widgets can hold focus");
 
         for (std::size_t i = 0; i < options.size(); ++i) {
-            if (options[i].empty()) return fail("widget options cannot be empty");
             if (std::find(options.begin(), options.begin() + static_cast<std::ptrdiff_t>(i),
                           options[i]) != options.begin() + static_cast<std::ptrdiff_t>(i))
                 return fail("widget options must be unique");
@@ -133,6 +132,13 @@ struct Event {
 class WidgetTree {
 public:
     bool upsert(Widget widget, std::string* reason = nullptr) {
+        // Source-level declarations may omit a name. Give those widgets an
+        // internal stable identity so events and layout can still address them.
+        if (widget.name.empty()) {
+            do {
+                widget.name = "__trg_widget_" + std::to_string(nextAutoName_++);
+            } while (index_.find(widget.name) != index_.end());
+        }
         if (!widget.valid(reason)) return false;
         auto found = index_.find(widget.name);
         if (found == index_.end()) {
@@ -278,6 +284,7 @@ public:
 private:
     std::vector<Widget> widgets_;
     std::unordered_map<std::string, std::size_t> index_;
+    std::uint64_t nextAutoName_ = 1;
 };
 
 class EventQueue {
