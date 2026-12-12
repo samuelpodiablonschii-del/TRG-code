@@ -22,7 +22,8 @@ if errorlevel 1 (
 
 echo.
 echo [OK] APK created:
-echo android-app\prank\build\outputs\apk\debug\prank-debug.apk
+echo prank-app\build\outputs\apk\debug\prank-debug.apk
 echo [INFO] Separate package: com.trg.studio.prank
-echo [INFO] The real TRG Studio installation and project files are untouched.
+echo [INFO] App label and launcher icon match TRG Studio.
+echo [INFO] Real TRG Studio and its project files are untouched.
 pause
