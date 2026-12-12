@@ -2928,7 +2928,7 @@ public final class MainActivity extends Activity {
                     }
                     drawBlockShape(canvas, block, buttonRect);
                     String blockLabel = block.optString("label", "");
-                    if (!blockLabel.isEmpty()) {
+                    if (!"curve".equals(block.optString("shape")) && !blockLabel.isEmpty()) {
                         paint.clearShadowLayer();
                         paint.setShader(null);
                         paint.setStyle(Paint.Style.FILL);
