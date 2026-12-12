@@ -324,7 +324,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // - Explain that data filter, group, and join create separate datasets, while sort/drop/rename change the named dataset.
 // - Explain that data std is population standard deviation and numeric statistics skip empty cells.
 // - Explain that data group DATASET COLUMN RESULT creates category counts and data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
-// - The current CSV reader is line-based; multiline quoted CSV fields are not supported yet.
+// - CSV readers support quoted fields spanning lines, escaped double quotes, commas inside quotes, LF/CRLF, and UTF-8 BOM headers. Malformed quote placement and extra row fields are rejected; field, row, and column limits bound resource use.
 // - TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
 // - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
 //   it does not replace a held-out validation or test set.
@@ -857,8 +857,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // - sort, drop, and rename modify the named dataset in place.
 // - Statistical commands ignore empty cells. Numeric values are parsed when
 //   needed; data cells are not yet stored as strongly typed numeric objects.
-// - CSV input is currently line-based. Quoted fields spanning multiple lines
-//   are not supported.
+// - CSV input supports multiline quoted fields, escaped double quotes, and
+//   commas/newlines inside quotes. Malformed records and extra fields are rejected.
+//   Limits: 16 MiB per field, 10,000 columns, and 1,000,000 data rows.
 // - unique returns a semicolon-separated word rather than a list value.
 // - This library does not currently provide plotting, pivot tables, a general
 //   DataFrame expression engine, SQL interoperability, or accelerated matrices.
