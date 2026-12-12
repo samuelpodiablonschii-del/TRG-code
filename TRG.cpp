@@ -5558,13 +5558,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (action == "provider" && tokens.size() == 3) { nativeAction = "ads_provider"; first = valueFor(tokens[2], variables); }
                 else if (action == "banner" && tokens.size() == 3) { nativeAction = "ads_banner"; first = valueFor(tokens[2], variables); }
                 else if (action == "hide" && tokens.size() == 2) nativeAction = "ads_hide";
+                else if (action == "privacy" && tokens.size() == 2) nativeAction = "ads_privacy";
                 else if ((action == "interstitial" || action == "rewarded") && tokens.size() == 4 && validName(tokens[3])) {
                     nativeAction = action == "interstitial" ? "ads_interstitial" : "ads_rewarded";
                     first = valueFor(tokens[2], variables);
                     resultVariable = tokens[3];
                     returnsVariable = true;
                 } else {
-                    reportError(i + 1, "ads syntax: ads initialize | ads provider NAME | ads banner UNIT_ID | ads hide | ads interstitial UNIT_ID RESULT | ads rewarded UNIT_ID RESULT");
+                    reportError(i + 1, "ads syntax: ads initialize | ads provider NAME | ads banner UNIT_ID | ads hide | ads privacy | ads interstitial UNIT_ID RESULT | ads rewarded UNIT_ID RESULT");
                     continue;
                 }
             } else {
