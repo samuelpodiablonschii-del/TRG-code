@@ -335,7 +335,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (trgMonetization != null) trgMonetization.onResume();
+    }
+
+    @Override
     protected void onPause() {
+        if (trgMonetization != null) trgMonetization.onPause();
         saveWorkspace();
         getPreferences(MODE_PRIVATE).edit()
                 .putLong("workspace_last_saved", System.currentTimeMillis())
