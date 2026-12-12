@@ -4451,7 +4451,7 @@ TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::str
         "'drives' { Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object -First 32 DeviceID,VolumeName,@{Name='SizeGB';Expression={[math]::Round($_.Size/1GB,2)}},@{Name='FreeGB';Expression={[math]::Round($_.FreeSpace/1GB,2)}} | Format-Table -AutoSize | Out-String -Width 180 }"
         "'network' { Get-NetIPConfiguration | Select-Object -First 32 InterfaceAlias,IPv4Address,IPv4DefaultGateway | Format-List | Out-String -Width 180 }"
         "'processes' { Get-Process | Sort-Object ProcessName | Select-Object -First 100 ProcessName,Id,CPU,WorkingSet64 | Format-Table -AutoSize | Out-String -Width 220 }"
-        "'process' { Get-Process -Name $arg -ErrorAction SilentlyContinue | Select-Object -First 20 ProcessName,Id,CPU,WorkingSet64,StartTime | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'process' { Get-Process -Name $arg -ErrorAction SilentlyContinue | Select-Object -First 20 ProcessName,Id,CPU,WorkingSet64 | Format-Table -AutoSize | Out-String -Width 220 }"
         "'services' { Get-Service | Sort-Object DisplayName | Select-Object -First 100 Status,Name,DisplayName | Format-Table -AutoSize | Out-String -Width 220 }"
         "'service' { Get-Service -Name $arg -ErrorAction SilentlyContinue | Select-Object -First 20 Status,Name,DisplayName,ServiceType | Format-List | Out-String -Width 180 }"
         "'exists' { [string](Test-Path -LiteralPath $arg) }"
