@@ -175,6 +175,12 @@ static void trgEmitUiSnapshot() {
              << ",\"y\":" << trgNumber(item.y)
              << ",\"width\":" << trgNumber(item.width)
              << ",\"height\":" << trgNumber(item.height)
+             << ",\"curve_x1\":" << trgNumber(item.curveStartX)
+             << ",\"curve_y1\":" << trgNumber(item.curveStartY)
+             << ",\"curve_x2\":" << trgNumber(item.curveEndX)
+             << ",\"curve_y2\":" << trgNumber(item.curveEndY)
+             << ",\"bend\":" << trgNumber(item.curveBend)
+             << ",\"line_width\":" << trgNumber(item.lineWidth)
              << ",\"color\":\"" << trgJsonEscape(item.color)
              << "\",\"shape\":\"" << trgJsonEscape(item.shape) << "\""
              << ",\"cornerRadius\":" << trgNumber(item.cornerRadius)
