@@ -68,7 +68,9 @@ int main() {
     assert(tree.size() == 2 && tree.find("save")->label == "Save changes");
 
     trg::ui::Widget invalid;
+    invalid.type = static_cast<trg::ui::WidgetType>(255);
     assert(!tree.upsert(invalid, &error) && !error.empty());
+    invalid.type = trg::ui::WidgetType::Container;
     invalid.name = "nan_geometry"; invalid.label = "Invalid geometry";
     invalid.x = std::numeric_limits<double>::quiet_NaN();
     assert(!tree.upsert(invalid, &error));
