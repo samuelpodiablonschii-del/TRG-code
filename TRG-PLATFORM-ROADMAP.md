@@ -44,13 +44,13 @@ data join students students grade grade joined
 The inner join keeps left-side columns, omits the duplicate right join key, and suffixes colliding right-side column names with `_right`.
 
 Known limits to address next:
-- CSV records are currently line-based; multiline quoted cells are not supported.
+- CSV loading now reads complete records across physical lines, supports escaped quotes and commas/newlines inside quoted fields, handles LF/CRLF and UTF-8 BOM headers, rejects malformed quote placement and extra columns, and enforces 16 MiB field, 10,000-column, and 1,000,000-row limits in the C++ interpreter and TRGVM.
 - Values are stored as text rather than typed column arrays.
 - Unique values are returned as a semicolon-joined word.
 - Pivot/reshape, vectorized expressions, plotting, and matrix operations are not implemented.
 
 Next data milestones:
-1. Add a tested CSV parser supporting escaped quotes, delimiters inside quoted cells, CRLF, and clear malformed-input errors.
+1. Extend CSV tests across the Windows, Linux, and Android hosts and verify save/reload round-trips for multiline records.
 2. Add schema inspection, missing-value handling, and typed numeric/text/boolean columns without breaking current text-based scripts.
 3. Add vector operations and safe column expressions.
 4. Add pivot/reshape and grouped aggregations.
