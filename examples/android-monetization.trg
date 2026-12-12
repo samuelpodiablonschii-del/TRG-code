@@ -46,5 +46,8 @@ word owned_products = ""
 purchase restore owned_products
 say "Owned products:" owned_products
 
+// Add this command to a privacy/settings button when users need to reopen consent options.
+// ads privacy
+
 // Remove the banner when it is no longer needed.
 ads hide
