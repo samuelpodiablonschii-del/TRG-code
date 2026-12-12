@@ -352,8 +352,15 @@ public final class MainActivity extends Activity {
                     return true;
                 });
                 demoAudioPlayer = player;
-                player.prepare();
-                player.start();
+                player.setOnPreparedListener(ready -> {
+                    if (isFinishing() || !isDemoBuild()) {
+                        ready.release();
+                        if (demoAudioPlayer == ready) demoAudioPlayer = null;
+                        return;
+                    }
+                    ready.start();
+                });
+                player.prepareAsync();
             } catch (Exception exception) {
                 android.util.Log.w("TRGDemo", "Could not play bundled demo audio", exception);
                 scheduleDemoAudio(30000L);
