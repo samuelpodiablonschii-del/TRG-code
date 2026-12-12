@@ -1,6 +1,7 @@
 package com.trg.studio;
 
 import android.app.Activity;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -95,8 +96,8 @@ public final class TrgMonetization {
         String[] parts = request.split("\\|", -1);
         if (parts.length < 2 || !"monetize".equals(parts[0])) return "error:invalid_request";
         String action = parts[1];
-        String first = parts.length > 2 ? parts[2] : "";
-        String second = parts.length > 3 ? parts[3] : "";
+        String first = parts.length > 2 ? Uri.decode(parts[2]) : "";
+        String second = parts.length > 3 ? Uri.decode(parts[3]) : "";
         try {
             switch (action) {
                 case "ads_provider":
