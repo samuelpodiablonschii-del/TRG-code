@@ -1129,3 +1129,58 @@ button name first label "First action" parent panel w 80 h 12 (
 ```
 
 The same computed geometry feeds the native render data and shared hit testing. See `examples/ui-layout.trg` and the “Shared C++ UI layout engine” section in `manual.txt`. Run `tests/run-ui-contract.bat` (Windows) or `tests/run-ui-contract.sh` (Linux) to run the C++ UI contract and layout regression tests.
+
+
+## PowerShell and system libraries
+
+The PowerShell library is implemented in the Windows C++ interpreter. It runs bounded, read-only PowerShell queries through the native process adapter and captures their output into TRG variables. It does not accept arbitrary PowerShell scripts or shell command strings.
+
+```trg
+add (powershell)
+
+word ps_version = ""
+word ps_os = ""
+word process_list = ""
+word service_list = ""
+toggle project_file_exists = false
+
+powershell version ps_version
+powershell os ps_os
+powershell processes process_list
+powershell services service_list
+powershell exists "main.trg" project_file_exists
+
+say ps_version
+say ps_os
+say process_list
+say service_list
+say project_file_exists
+```
+
+Supported queries are `version`, `os`, `processes`, `services`, `exists`, and `list`. Process and service results are capped at 100 entries; directory listings are capped at 200. `exists` and `list` accept only paths inside the current TRG project folder. Absolute paths and paths that escape through parent components or symlinks are rejected. PowerShell must be installed and available as `powershell.exe`. The library is Windows-only.
+
+The new cross-platform `system` library provides host metadata without launching a shell:
+
+```trg
+add (system)
+
+word platform = ""
+word architecture = ""
+word working_folder = ""
+word home_folder = ""
+word temporary_folder = ""
+word account = ""
+
+system info platform
+system arch architecture
+system cwd working_folder
+system home home_folder
+system temp temporary_folder
+system user account
+
+say platform
+say architecture
+say working_folder
+```
+
+Both libraries are available through `add (all)`. The C++ interpreter remains the compatibility runtime; the experimental C VM still requires host callbacks for platform libraries.
