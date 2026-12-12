@@ -113,7 +113,18 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         SDL_Rect r=area(x,y,block->width,block->height,width,height);
         Color c=colorFromString(block->color,static_cast<Uint8>(std::clamp(block->opacity,0.0,1.0)*255));
         setColor(renderer,c);
-        if(lower(block->shape)=="circle") {
+        if(lower(block->shape)=="curve") {
+            const SDL_Rect start=area(block->curveStartX,block->curveStartY,0,0,width,height);
+            const SDL_Rect finish=area(block->curveEndX,block->curveEndY,0,0,width,height);
+            SDL_Point points[33]; const double bend=block->curveBend*height/100.0;
+            for(int k=0;k<=32;++k) {
+                const double t=k/32.0,u=1.0-t;
+                points[k].x=static_cast<int>(u*start.x+t*finish.x);
+                points[k].y=static_cast<int>(u*u*start.y+2*u*t*((start.y+finish.y)/2.0-bend)+t*t*finish.y);
+            }
+            SDL_SetRenderDrawColor(renderer,c.r,c.g,c.b,c.a);
+            SDL_RenderDrawLines(renderer,points,33);
+        } else if(lower(block->shape)=="circle") {
             const int radius=std::max(1,std::min(r.w,r.h)/2);
             const int cx=r.x+r.w/2,cy=r.y+r.h/2;
             for(int dy=-radius;dy<=radius;++dy) {
