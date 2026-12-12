@@ -366,7 +366,8 @@ public final class MainActivity extends Activity {
                     return true;
                 });
                 demoAudioPlayer = player;
-                player.setVolume(0.35f, 0.35f);\n                player.setOnPreparedListener(ready -> {
+                player.setVolume(0.35f, 0.35f);
+                player.setOnPreparedListener(ready -> {
                     if (isFinishing() || !isDemoBuild()) {
                         ready.release();
                         if (demoAudioPlayer == ready) demoAudioPlayer = null;
