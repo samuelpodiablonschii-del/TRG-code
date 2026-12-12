@@ -13141,10 +13141,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
                 HPEN curvePen = CreatePen(PS_SOLID, std::max(1, static_cast<int>(block->lineWidth * std::min(canvasWidth, canvasHeight) / 100.0)), RGB(red, green, blue));
                 HGDIOBJ oldCurvePen = SelectObject(dc, curvePen);
-                const double sx = block->curveStartX * canvasWidth / 100.0;
-                const double sy = (100.0 - block->curveStartY) * canvasHeight / 100.0;
-                const double ex = block->curveEndX * canvasWidth / 100.0;
-                const double ey = (100.0 - block->curveEndY) * canvasHeight / 100.0;
+                const double sx = (block->curveStartX - viewportX) * canvasWidth / 100.0;
+                const double sy = layout.headerHeight + (100.0 - (block->curveStartY - viewportY)) * canvasHeight / 100.0;
+                const double ex = (block->curveEndX - viewportX) * canvasWidth / 100.0;
+                const double ey = layout.headerHeight + (100.0 - (block->curveEndY - viewportY)) * canvasHeight / 100.0;
                 POINT points[33];
                 for (int k = 0; k <= 32; ++k) {
                     const double t=k/32.0,u=1.0-t;
@@ -13203,9 +13203,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(255, 255, 255));
-            const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
-            const std::wstring label = wideFromUtf8(visibleLabel);
-            DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (block->shape != "curve") {
+                const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
+                const std::wstring label = wideFromUtf8(visibleLabel);
+                DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            }
         }
         
         if (gdiplusToken != 0) {
