@@ -1039,6 +1039,34 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // Web UI commands include web_page, web_text, web_heading, web_button,
 // web_color, web_image, and web_show. The preview implementation varies by OS.
 //
+//
+// POWERSHELL LIBRARY (WINDOWS)
+// Enable with add (powershell). The library intentionally exposes bounded,
+// read-only queries rather than executing arbitrary script text:
+//   powershell version RESULT       PowerShell version
+//   powershell os RESULT            Windows edition, version and architecture
+//   powershell processes RESULT     First 100 processes (name, PID, CPU, memory)
+//   powershell services RESULT      First 100 services (status, name, display name)
+//   powershell exists PATH RESULT   Test a project-relative path (toggle result)
+//   powershell list PATH RESULT     List up to 200 entries in a project folder
+// Paths must be relative to the .trg project's folder. Absolute paths and
+// traversal outside the project are rejected after canonical/symlink resolution.
+// Output is captured into a TRG word variable; exists stores a toggle. PowerShell
+// must be installed and available as powershell.exe. The commands do not run on
+// Android, Linux, or macOS. No arbitrary scripts, pipelines, or shell strings run.
+//
+// SYSTEM LIBRARY (CROSS-PLATFORM)
+// Enable with add (system):
+//   system os RESULT       Windows, Linux, Android, macOS, or Unknown
+//   system info RESULT     Platform and runtime category
+//   system arch RESULT     x86_64, x86, arm64, arm, or unknown
+//   system cwd RESULT      Current working directory
+//   system home RESULT     Current user's home directory
+//   system temp RESULT     Platform temporary directory
+//   system user RESULT     Current account name
+// Values are returned as TRG word variables. This library reports host metadata;
+// it does not change system settings or elevate privileges.
+//
 // 22. WINDOWS SYSTEM LIBRARY
 // Enable with use windows. These commands are Windows-only:
 // windows info computer_name|user_name|windows_dir|temp_dir|program_files RESULT
@@ -1077,7 +1105,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // 24. LIBRARY AVAILABILITY AND PORTABILITY
 // Library names recognized by the current interpreter include:
 // ui, animation, controls, network, ai, data, git, batch, math, binary,
-// regex, compression, powershell, windows, linux, raspberry, accessibility,
+// regex, compression, powershell, system, windows, linux, raspberry, accessibility,
 // time, convert, stats, units, style, android, json, database, web,
 // manual. Some aliases are accepted (for example github for git, process/build
 // for batch, and datascience/data_science for data).
@@ -1198,6 +1226,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 #include <regex>
 #include <cerrno>
 #include "TRG-UI.h"
+#include "TRG-Art.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -1706,12 +1735,20 @@ struct UserFunction {
 
 struct UiBlock {
     std::string name;
+    std::string label;
     std::string group;
     std::string parent;
     std::string color = "#FFFFFFFF";
     std::string shape = "square";
     std::string glowColor = "";
     double glowIntensity = 0;
+    std::string gradientColor = "";
+    double gradientAngle = 90;
+    std::string shadowColor = "";
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     int z = 0;
     double x = 0;
     double y = 0;
@@ -1724,6 +1761,19 @@ struct UiBlock {
     bool stopsMomentum = false;
     bool noClip = false;
     bool isFlipped = false;
+    bool visible = true;
+};
+
+struct UiJoystick {
+    std::string name;
+    std::string group;
+    double x = 12, y = 18, radius = 9;
+    double valueX = 0, valueY = 0;
+    std::string color = "#29334AFF";
+    std::string thumbColor = "#FFFFFFFF";
+    int pointerId = -1;
+    int z = 200000;
+    bool active = false;
     bool visible = true;
 };
 
@@ -1750,9 +1800,11 @@ struct UiSprite {
     double width = 10;
     double height = 10;
     double opacity = 1.0;
+    int z = 0;
     bool widthAuto = true;
     bool heightAuto = true;
     bool visible = true;
+    bool noClip = false;
 };
 
 // Contiguous ARGB32 memory, equivalent to a uint32_t* surface such as QImage::bits().
@@ -1798,12 +1850,17 @@ struct UiButton {
     bool autoLayout = true;
     std::string color = "#FFFFFF";
     std::string textColor = "#FFFFFF";
+    std::string gradientColor;
+    double gradientAngle = 90;
+    std::string shadowColor;
+    double shadowBlur = 0, shadowX = 0, shadowY = 0;
     std::string font = "sans";
     double opacity = 1.0;
     double cornerRadius = 7;
     double textSize = 0.34;
     bool textBold = true;
     bool visible = true;
+    bool noClip = false;
     bool manualMode = false;
     std::vector<std::string> body;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
@@ -1811,19 +1868,26 @@ struct UiButton {
 
 struct UiText {
     std::string name;
+    std::string label;
     std::string group;
     std::string parent;
     std::string value;
     std::string color = "#FFFFFFFF";
     std::string font = "sans";
     std::string align = "left";
+    std::string placeholder;
+    std::string background = "#FFFFFFFF";
     double x = 0;
     double y = 0;
     double size = 5;
+    double width = 30;
+    double height = 8;
     double opacity = 1.0;
     int z = 300000;
     bool bold = true;
     bool visible = true;
+    bool isInput = false;
+    bool noClip = false;
 };
 
 struct UiStyle {
@@ -1841,6 +1905,14 @@ struct UiStyle {
     bool hasY = false;
     bool hasWidth = false;
     bool hasHeight = false;
+    bool hasGradient = false;
+    bool hasGradientAngle = false;
+    bool hasShadow = false;
+    bool hasShadowBlur = false;
+    bool hasShadowX = false;
+    bool hasShadowY = false;
+    bool hasGrid = false;
+    bool hasGridColor = false;
     std::string background;
     std::string text;
     std::string label;
@@ -1850,6 +1922,13 @@ struct UiStyle {
     double height = 10;
     std::string glow;
     double glowIntensity = 0.5;
+    std::string gradient;
+    double gradientAngle = 90;
+    std::string shadow;
+    double shadowBlur = 0;
+    double shadowX = 0, shadowY = 0;
+    double gridSize = 0;
+    std::string gridColor = "#FFFFFF18";
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
@@ -1858,7 +1937,7 @@ struct UiStyle {
     std::string align = "left";
 };
 
-struct UiGroup { std::string name; bool visible = false; std::string parent = "default"; };
+struct UiGroup { std::string name; bool visible = true; std::string parent = "default"; };
 
 using Defaults = std::unordered_map<std::string, std::string>;
 
@@ -1872,6 +1951,7 @@ std::unordered_map<std::string, std::unordered_set<std::string>> trgModuleFuncti
 
 std::unordered_map<std::string, UserFunction> userFunctions;
 std::vector<UiBlock> uiBlocks;
+std::vector<UiJoystick> uiJoysticks;
 std::vector<Ui3DObject> ui3DObjects;
 int uiAutoNameCounter = 1;
 int threeDAutoNameCounter = 1;
@@ -1976,6 +2056,9 @@ bool convertEnabled = false;
 bool statsEnabled = false;
 bool unitsEnabled = false;
 bool styleEnabled = false;
+bool artEnabled = false;
+// Shared native art scene used by desktop, Android and standalone interpreter builds.
+trg::art::Scene trgArtScene;
 bool threeDEnabled = false;
 std::string webPageHtml;
 std::vector<std::string> readProgram(std::istream& source);
@@ -2014,6 +2097,7 @@ struct Particle {
     double vx = 0, vy = 0;
     double life = 0;
     double maxLife = 0;
+    double startTime = 0;
     std::string color = "#FFFFFF";
     double size = 4;
     bool active = true;
@@ -2027,6 +2111,7 @@ bool gitEnabled = false;
 bool batchEnabled = false;
 std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
+bool systemEnabled = false;
 bool windowsEnabled = false;
 bool linuxEnabled = false;
 bool raspberryEnabled = false;
@@ -2084,12 +2169,32 @@ trg::ui::WidgetTree buildSharedUiTree() {
         tree.upsert(std::move(widget), &ignored);
     };
     for (const UiBlock& item : uiBlocks) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.name;
+        trg::ui::Widget w; w.name=item.name; w.label=item.label.empty()?item.name:item.label;
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
-        w.zIndex=std::clamp(item.z,-50000,50000);
+        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
+    }
+    for (const UiJoystick& item : uiJoysticks) {
+        trg::ui::Widget w;
+        w.name = item.name;
+        w.label = item.name;
+        w.type = trg::ui::WidgetType::Joystick;
+        w.group = item.group;
+        w.x = item.x - item.radius;
+        w.y = item.y - item.radius;
+        w.width = item.radius * 2;
+        w.height = item.radius * 2;
+        w.background = item.color;
+        w.joystickX = item.valueX;
+        w.joystickY = item.valueY;
+        w.joystickRadius = item.radius;
+        w.joystickActive = item.active;
+        w.value = std::to_string(item.valueX) + "," + std::to_string(item.valueY);
+        w.visible = item.visible && uiGroupIsVisible(item.group);
+        w.zIndex = std::clamp(item.z, -50000, 50000);
+        add(std::move(w));
     }
     for (const UiPixelBuffer& item : uiPixelBuffers) {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
@@ -2101,15 +2206,19 @@ trg::ui::WidgetTree buildSharedUiTree() {
         trg::ui::Widget w; w.name=item.name; w.label=item.name;
         w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
-        w.opacity=item.opacity; w.zIndex=200000;
+        w.opacity=item.opacity; w.zIndex=200000; w.noClip=item.noClip;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiText& item : uiTexts) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.value.empty()?item.name:item.value;
+        trg::ui::Widget w; w.name=item.name; w.label=item.isInput && !item.label.empty() ? item.label : (item.value.empty()?item.name:item.value);
         w.value=item.value;
-        w.type=trg::ui::WidgetType::Text; w.group=item.group; w.parent=item.parent; w.role="text";
+        w.type=item.isInput ? trg::ui::WidgetType::TextField : trg::ui::WidgetType::Text;
+        w.group=item.group; w.parent=item.parent; w.role=item.isInput ? "input" : "text";
+        w.placeholder=item.placeholder; w.background=item.background; w.noClip=item.noClip;
         w.foreground=item.color; w.font=item.font; w.align=item.align;
-        w.x=item.x; w.y=item.y; w.width=std::max(0.0,item.size); w.height=std::max(0.0,item.size);
+        w.x=item.x; w.y=item.y;
+        w.width=item.isInput ? item.width : std::max(0.0,item.size);
+        w.height=item.isInput ? item.height : std::max(0.0,item.size);
         w.opacity=item.opacity; w.bold=item.bold; w.zIndex=std::clamp(item.z,-50000,50000);
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
@@ -2119,7 +2228,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
-        w.bold=item.textBold; w.zIndex=400000; w.focusable=true;
+        w.bold=item.textBold; w.zIndex=400000; w.focusable=true; w.noClip=item.noClip;
         w.focused=valueFor("focused_widget", uiVariables)==item.name;
         w.role="button"; w.accessibleLabel=item.label.empty() ? item.name : item.label;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
@@ -2790,11 +2899,12 @@ void showDesktopDictionary(HWND owner) {
         L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
+        L"  input NAME [label LABEL] [placeholder TEXT] [value TEXT] [x X y Y w W h H] [size SIZE] [color COLOR] [background COLOR] [noclip true|false]\r\n"
         L"  button [name NAME] [label LABEL] [x X y Y w W h H] [color COLOR] ( ... )\r\n"
         L"  button style NAME           Create from a style's label and properties\r\n"
-        L"  block z Z x X y Y w W h H color COLOR name NAME\r\n"
+        L"  block [name NAME] [label LABEL] [z Z] [x X y Y w W h H] [color COLOR]\r\n"
         L"  sprite NAME FILE x X y Y w W h H\r\n"
-        L"  ui create block NAME x X y Y w W h H color COLOR shape SHAPE\r\n"
+        L"  ui create block NAME x X y Y w W h H color COLOR [label LABEL] [shape SHAPE]\r\n"
         L"  ui duplicate SOURCE NAME | ui rename OLD NEW | ui delete NAME\r\n"
         L"  ui move NAME DX DY | ui resize NAME DW DH\r\n"
         L"  ui color NAME COLOR | ui shape NAME SHAPE\r\n"
@@ -2906,6 +3016,7 @@ void showDesktopDictionary(HWND owner) {
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (accessibility): enable accessibility helpers\r\n"
         L"  add (powershell): PowerShell integration on supported Windows builds\r\n"
+        L"  add (system): portable OS, architecture, home, temp and project path information\r\n"
         L"  add (raspberry): Raspberry Pi integration on supported builds\r\n\r\n"
         L"DESKTOP IDE AND TERMINAL\r\n"
         L"  Tab inserts four spaces. Parentheses and quotes pair automatically.\r\n"
@@ -2935,6 +3046,7 @@ void showDesktopDictionary(HWND owner) {
         L"  add (files) (json) (database) (web) (collision) (physics) (3d)\r\n"
         L"  add (manual) (ui) (animation) (controls) (network) (ai) (math)\r\n"
         L"  add (binary) (regex) (compression) (powershell) (raspberry)\r\n"
+        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"
         L"  add (accessibility) (time) (convert) (stats) (units) (all)\r\n"
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
@@ -2950,6 +3062,7 @@ void showDesktopDictionary(HWND owner) {
         L"  read_file write_file append_file file_exists delete_file\r\n"
         L"  binary bit checksum regex compress http_get http_post run_wasm\r\n"
         L"  text button block sprite image ui animate group show hide scroll\r\n"
+        L"  powershell version|os|processes|services|exists|list; system os|info|cwd|home|temp|user|arch\r\n"
         L"  set_text set_color collides watch_collision physics particle\r\n"
         L"  3d play play_audio show_image play_video web_page web_heading web_text\r\n"
         L"  web_color web_button web_image web_show studio\r\n\r\n"
@@ -3438,6 +3551,46 @@ bool parseNumber(const std::string& text, double& value) {
     std::istringstream input(text);
     input >> value;
     return input && (input >> std::ws).eof();
+}
+
+// UI measurements are stored as viewport percentages. px converts from
+// physical pixels to the selected axis; s explicitly means screen-relative
+// percentage (for example, 10s is one tenth of the relevant screen axis).
+bool parseUiMeasurement(const std::string& source, int axis, double& value) {
+    std::string raw = trim(source);
+    if (raw.empty()) return false;
+    const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
+    if (suffix == "vw" || suffix == "vh") {
+        raw.resize(raw.size() - 2);
+        double amount = 0;
+        if (!parseNumber(raw, amount) || !std::isfinite(amount)) return false;
+        const double width = static_cast<double>(std::max(1, trgScreenWidth));
+        const double height = static_cast<double>(std::max(1, trgScreenHeight));
+        if (suffix == "vw") value = axis == 1 ? amount * width / height : amount;
+        else value = axis == 0 ? amount * height / width : amount;
+        return std::isfinite(value);
+    }
+    if (suffix == "px") {
+        raw.resize(raw.size() - 2);
+        double pixels = 0;
+        if (!parseNumber(raw, pixels)) return false;
+        const double dimension = axis == 0 ? static_cast<double>(std::max(1, trgScreenWidth))
+            : axis == 1 ? static_cast<double>(std::max(1, trgScreenHeight))
+            : static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        value = pixels * 100.0 / dimension;
+        return std::isfinite(value);
+    }
+    if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
+        raw.pop_back();
+        if (!parseNumber(raw, value) || !std::isfinite(value)) return false;
+        // Text uses the viewport's shorter axis for pixel sizing, but s is
+        // explicitly a fraction of screen height (10s on a 10 cm-tall screen
+        // therefore represents 1 cm).
+        if (axis == 2) value *= static_cast<double>(std::max(1, trgScreenHeight)) /
+            static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
+        return std::isfinite(value);
+    }
+    return parseNumber(raw, value) && std::isfinite(value);
 }
 
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
@@ -4256,8 +4409,8 @@ std::string jsonEscape(const std::string& text) {
             case '\\': out += "\\\\"; break;
             case '\b': out += "\\b"; break;
             case '\f': out += "\\f"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
+            case '\n': out += "\n"; break;
+            case '\r': out += "\r"; break;
             case '\t': out += "\\t"; break;
             default:
                 if (c < 0x20) {
@@ -4863,52 +5016,7 @@ void forgetAsyncHttpResult(const std::string& requestId) {
 
 // PowerShell library (add (powershell))
 // ---------------------------------------------------------
-bool psIsSafeCommand(const std::string& cmd) {
-    // Whitelist of safe PowerShell commands/verbs-nouns
-    static const std::unordered_set<std::string> safeCommands = {
-        "Write-Host", "Write-Verbose", "Write-Debug",
-        "Get-Help", "Get-Member", "Get-Command",
-        "Set-Variable", "Get-Variable", "New-Variable",
-        "Clear-Variable", "Remove-Variable",
-        "Select-Object", "Where-Object",
-        "Measure-Object", "Sort-Object",
-        "Export-Csv", "ConvertTo-Csv",
-        "Get-Process", "Get-Service",
-        "Start-Process", "Stop-Process",
-        "Test-Path", "Get-ChildItem",
-        "Write-Output", "Read-Host"
-    };
-    // Check if cmd starts with any safe verb-noun
-    for (const auto& safe : safeCommands) {
-        if (cmd.rfind(safe, 0) == 0) return true;
-    }
-    return false;
-}
-
-std::string psExecuteSafe(const std::string& code, std::string& error) {
-    error.clear();
-    // Simple whitelist-based approach: only allow known safe commands
-    // Extract first token (command name)
-    std::string firstLine = code;
-    std::size_t nl = firstLine.find('\n');
-    if (nl != std::string::npos) firstLine = firstLine.substr(0, nl);
-    firstLine = trim(firstLine);
-    if (firstLine.empty()) return "";
-    
-    std::istringstream iss(firstLine);
-    std::string cmd;
-    iss >> cmd;
-    
-    if (!psIsSafeCommand(cmd)) {
-        error = "powershell command not in whitelist: " + cmd;
-        return {};
-    }
-    
-    // For whitelisted commands, we'll just log/append output what would run
-    // In a real implementation, you'd use PowerShell API or invoke with constraints
-    // Here we just append the command to output as a safe placeholder
-    return "POWERSHELL EXECUTED (whitelisted): " + code;
-}
+// PowerShell commands are implemented as fixed, read-only host queries below.
 
 struct LibraryState {
     bool files = false;
@@ -4930,6 +5038,7 @@ struct LibraryState {
     bool regex = false;
     bool compression = false;
     bool powershell = false;
+    bool system = false;
     bool windows = false;
     bool linuxPlatform = false;
     bool raspberry = false;
@@ -4939,6 +5048,7 @@ struct LibraryState {
     bool stats = false;
     bool units = false;
     bool style = false;
+    bool art = false;
     bool physics = false;
     bool threeD = false;
     bool android = false;
@@ -5032,8 +5142,8 @@ void stripProjectDirectives(const std::vector<std::string>& program,
 
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
-        "text", "button", "block", "rectangle", "circle", "image", "sprite",
-        "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
+        "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
+        "art", "joystick", "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
     bool sawUiDisplayCommand = false;
@@ -5056,11 +5166,13 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
+            libraries.system = true;
             libraries.linuxPlatform = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
             libraries.physics = true;
             libraries.style = true;
+            libraries.art = true;
             libraries.threeD = true;
             libraries.android = true;
         } else if (name == "files") libraries.files = true;
@@ -5087,6 +5199,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "regex") libraries.regex = true;
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
+        else if (name == "system") libraries.system = true;
         else if (name == "windows") libraries.windows = true;
         else if (name == "linux") libraries.linuxPlatform = true;
         else if (name == "raspberry") libraries.raspberry = true;
@@ -5096,6 +5209,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "stats") libraries.stats = true;
         else if (name == "units") libraries.units = true;
         else if (name == "style") libraries.style = true;
+        else if (name == "art") libraries.art = true;
         else if (name == "android") libraries.android = true;
     }
     if (libraries.ui && sawUiDisplayCommand) libraries.standaloneUi = true;
@@ -5461,10 +5575,98 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
     return r;
 }
 
+#ifdef _WIN32
+std::string psBase64Encode(const std::string& input) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string output;
+    output.reserve(((input.size() + 2) / 3) * 4);
+    for (std::size_t i = 0; i < input.size(); i += 3) {
+        const unsigned a = static_cast<unsigned char>(input[i]);
+        const unsigned b = i + 1 < input.size() ? static_cast<unsigned char>(input[i + 1]) : 0;
+        const unsigned c = i + 2 < input.size() ? static_cast<unsigned char>(input[i + 2]) : 0;
+        const unsigned value = (a << 16) | (b << 8) | c;
+        output.push_back(alphabet[(value >> 18) & 63]);
+        output.push_back(alphabet[(value >> 12) & 63]);
+        output.push_back(i + 1 < input.size() ? alphabet[(value >> 6) & 63] : '=');
+        output.push_back(i + 2 < input.size() ? alphabet[value & 63] : '=');
+    }
+    return output;
+}
+bool psResolveProjectPath(const std::string& raw, std::filesystem::path& resolved, std::string& error) {
+    error.clear();
+    if (raw.empty()) { error = "PowerShell path cannot be empty"; return false; }
+    const auto supplied = std::filesystem::u8path(raw);
+    if (supplied.is_absolute()) { error = "PowerShell paths must be relative to the TRG project folder"; return false; }
+    std::error_code ec;
+    const auto root = std::filesystem::weakly_canonical(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, ec);
+    if (ec) { error = "could not resolve the TRG project folder: " + ec.message(); return false; }
+    resolved = std::filesystem::weakly_canonical(root / supplied, ec);
+    if (ec) { error = "could not resolve the requested project path: " + ec.message(); return false; }
+    const auto relative = resolved.lexically_relative(root);
+    if (relative.empty() || (relative != "." && *relative.begin() == "..")) {
+        error = "PowerShell path must stay inside the TRG project folder";
+        return false;
+    }
+    if (!std::filesystem::exists(resolved, ec) || ec) {
+        error = ec ? "could not inspect the requested path: " + ec.message() : "the requested project path does not exist";
+        return false;
+    }
+    return true;
+}
+TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::string& argument) {
+    TrgProcessResult failure;
+    if (argument.size() > 4096) { failure.error = "PowerShell query argument exceeds the 4096-byte limit"; return failure; }
+    const std::string argument64 = psBase64Encode(argument);
+    const std::string script =
+        "$ErrorActionPreference='Stop';[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$OutputEncoding=[Console]::OutputEncoding;"
+        "$arg=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + argument64 + "'));"
+        "switch ('" + action + "') {"
+        "'version' { $PSVersionTable.PSVersion.ToString() }"
+        "'os' { Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture | Format-List | Out-String }"
+        "'processes' { Get-Process | Sort-Object ProcessName | Select-Object -First 100 ProcessName,Id,CPU,WorkingSet64 | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'services' { Get-Service | Sort-Object DisplayName | Select-Object -First 100 Status,Name,DisplayName | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'exists' { [string](Test-Path -LiteralPath $arg) }"
+        "'list' { Get-ChildItem -LiteralPath $arg -Force | Select-Object -First 200 Mode,Length,LastWriteTime,Name | Format-Table -AutoSize | Out-String -Width 220 }"
+        "default { throw 'unsupported PowerShell query' }}";
+    const std::wstring wide = wideFromUtf8(script);
+    std::string utf16le;
+    utf16le.reserve(wide.size() * 2);
+    for (wchar_t ch : wide) {
+        utf16le.push_back(static_cast<char>(ch & 0xff));
+        utf16le.push_back(static_cast<char>((static_cast<unsigned>(ch) >> 8) & 0xff));
+    }
+    return runTrgProcess({"powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "-ExecutionPolicy", "Restricted", "-EncodedCommand", psBase64Encode(utf16le)}, projectRoot);
+}
+#endif
+
+thread_local std::size_t trgExecutionBlockDepth = 0;
+constexpr std::size_t MaximumExecutionBlockDepth = 64;
+struct TrgExecutionBlockGuard {
+    bool entered = false;
+    TrgExecutionBlockGuard() {
+        if (trgExecutionBlockDepth < MaximumExecutionBlockDepth) {
+            ++trgExecutionBlockDepth;
+            entered = true;
+        }
+    }
+    ~TrgExecutionBlockGuard() {
+        if (entered && trgExecutionBlockDepth) --trgExecutionBlockDepth;
+    }
+    TrgExecutionBlockGuard(const TrgExecutionBlockGuard&) = delete;
+    TrgExecutionBlockGuard& operator=(const TrgExecutionBlockGuard&) = delete;
+};
+
 void executeBlock(const std::vector<std::string>& program, std::size_t begin, std::size_t end,
                   Vars& variables, Types& types, Defaults& defaults, Flow& flow,
                   bool manualMode = false, bool uiMode = false,
                   const ProgramBlockIndex* blockIndex = nullptr) {
+    TrgExecutionBlockGuard executionGuard;
+    if (!executionGuard.entered) {
+        reportError(begin + 1, "maximum nested execution depth exceeded (limit 256)");
+        flow.stopped = true;
+        return;
+    }
     ProgramBlockIndex localBlockIndex;
     if (!blockIndex) {
         localBlockIndex.build(program);
@@ -5478,6 +5680,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
+#ifdef __ANDROID__
+        if (controlsEnabled) {
+            std::lock_guard<std::mutex> inputLock(androidInputMutex);
+            for (const auto& input : androidMobileInputs) {
+                const std::string& inputName = input.first;
+                const bool numericAxis = inputName == "pointer_x" || inputName == "pointer_y" ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_x") == 0) ||
+                    (inputName.size() > 2 && inputName.compare(inputName.size() - 2, 2, "_y") == 0);
+                if (numericAxis) {
+                    double number = 0;
+                    if (parseNumber(input.second, number)) {
+                        variables[inputName] = number;
+                        types[inputName] = "num";
+                    }
+                } else if (inputName.size() > 7 &&
+                    inputName.compare(inputName.size() - 7, 7, "_active") == 0) {
+                    variables[inputName] = input.second == "press";
+                    types[inputName] = "toggle";
+                } else {
+                    variables[inputName] = input.second;
+                    types[inputName] = "word";
+                }
+            }
+        }
+#endif
 
         // Expose the interpreter's cumulative diagnostics count to TRG code.
         variables["error_count"] = static_cast<double>(errorCount);
@@ -5718,6 +5945,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (property == "text_bold") property = "bold";
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
+            if (block != uiBlocks.end() && property == "label") { block->label = raw; continue; }
+            if (property == "noclip" || property == "no_clip") {
+                const std::string flag = lower(raw);
+                if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                    reportError(i + 1, "noclip must be true or false", raw); continue;
+                }
+                const bool enabled = flag == "true" || flag == "1";
+                if (block != uiBlocks.end()) block->noClip = enabled;
+                else if (button != uiButtons.end()) button->noClip = enabled;
+                else if (sprite != uiSprites.end()) sprite->noClip = enabled;
+                else if (text != uiTexts.end()) text->noClip = enabled;
+                else { reportError(i + 1, "noclip is not supported on this UI object", tokens[0]); continue; }
+                continue;
+            }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
                 const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
@@ -5758,17 +5999,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else button->color = raw;
                 continue;
             }
-            if (property == "opacity" || property == "size") {
+            if (property == "opacity") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number < 0 || number > (property == "opacity" ? 1.0 : 100.0)) {
-                    reportError(i + 1, "opacity must be 0..1 and text size must be 0..100", raw); continue;
+                if (!parseNumber(raw, number) || number < 0 || number > 1) {
+                    reportError(i + 1, "opacity must be between 0 and 1", raw); continue;
                 }
-                if (block != uiBlocks.end() && property == "opacity") block->opacity = number;
-                else if (sprite != uiSprites.end() && property == "opacity") sprite->opacity = number;
-                else if (button != uiButtons.end() && property == "opacity") button->opacity = number;
-                else if (text != uiTexts.end() && property == "opacity") text->opacity = number;
-                else if (text != uiTexts.end()) text->size = number;
-                else { reportError(i + 1, "opacity or size is not supported by this UI object", property); continue; }
+                if (block != uiBlocks.end()) block->opacity = number;
+                else if (sprite != uiSprites.end()) sprite->opacity = number;
+                else if (button != uiButtons.end()) button->opacity = number;
+                else if (text != uiTexts.end()) text->opacity = number;
+                continue;
+            }
+            if (property == "size" && text != uiTexts.end()) {
+                double number = 0;
+                if (!parseUiMeasurement(raw, 2, number) || number <= 0) {
+                    reportError(i + 1, "text size must be positive and may use px or s", raw); continue;
+                }
+                text->size = number;
                 continue;
             }
             if (text != uiTexts.end() && property == "bold") { text->bold = lower(raw) == "true" || raw == "1"; continue; }
@@ -5786,16 +6033,29 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && property == "text_size") {
                 double number = 0;
-                if (!parseNumber(raw, number) || number <= 0 || number > 1)
-                    reportError(i + 1, "button font_size must be greater than 0 and at most 1", raw);
-                else button->textSize = number;
+                const bool screenUnit = raw.size() > 1 &&
+                    (lower(raw.substr(raw.size() - 2)) == "px" ||
+                     lower(raw.substr(raw.size() - 1)) == "s");
+                if (screenUnit && parseUiMeasurement(raw, 2, number) && number > 0) {
+                    const double targetPixels = number * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                    const double buttonPixels = std::max(1.0, std::min(
+                        button->width * trgScreenWidth / 100.0,
+                        button->height * trgScreenHeight / 100.0));
+                    button->textSize = targetPixels / buttonPixels;
+                } else if (!screenUnit && parseNumber(raw, number) && number > 0 && number <= 1) {
+                    button->textSize = number;
+                } else reportError(i + 1, "button text_size needs a 0..1 scale, px, or s measurement", raw);
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
-                if (!parseNumber(raw, number)) { reportError(i + 1, "UI position and size need a number", raw); continue; }
+                if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
+                      property == "y" ? parseUiMeasurement(raw, 1, number) :
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
+                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
                     else if (property == "y") block->y = relative ? block->y + number : number;
@@ -6240,6 +6500,113 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             viewportY = vy;
             continue;
         }
+        if (cmd == "powershell") {
+            if (!powershellEnabled) { reportError(i + 1, "PowerShell commands need add (powershell)"); continue; }
+#ifdef _WIN32
+            if (tokens.size() < 3) { reportError(i + 1, "use powershell version|os|processes|services RESULT, powershell exists|list PATH RESULT"); continue; }
+            const std::string action = lower(tokens[1]);
+            const bool pathAction = action == "exists" || action == "list";
+            const std::size_t resultIndex = pathAction ? 3 : 2;
+            if ((pathAction && tokens.size() != 4) || (!pathAction && tokens.size() != 3) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, pathAction ? "use powershell exists|list PROJECT_RELATIVE_PATH RESULT" : "use powershell version|os|processes|services RESULT");
+                continue;
+            }
+            if (action != "version" && action != "os" && action != "processes" && action != "services" && action != "exists" && action != "list") {
+                reportError(i + 1, "unsupported PowerShell operation; only read-only system queries are available", action);
+                continue;
+            }
+            std::string argument;
+            if (pathAction) {
+                std::filesystem::path safePath;
+                std::string pathError;
+                if (!psResolveProjectPath(valueFor(tokens[2], variables), safePath, pathError)) { reportError(i + 1, pathError); continue; }
+                argument = safePath.u8string();
+            }
+            TrgProcessResult result = runPowerShellReadOnly(action, argument);
+            if (!result.error.empty()) { reportError(i + 1, "PowerShell could not run: " + result.error); continue; }
+            if (result.exitCode != 0) {
+                const std::string detail = trim(result.output);
+                reportError(i + 1, "PowerShell query failed (exit code " + std::to_string(result.exitCode) + ")" + (detail.empty() ? std::string() : ": " + detail));
+                continue;
+            }
+            if (action == "exists") {
+                const std::string answer = lower(trim(result.output));
+                if (answer != "true" && answer != "false") { reportError(i + 1, "PowerShell returned an invalid path-exists result"); continue; }
+                variables[tokens[resultIndex]] = answer == "true";
+                types[tokens[resultIndex]] = "toggle";
+            } else {
+                variables[tokens[resultIndex]] = trim(result.output);
+                types[tokens[resultIndex]] = "word";
+            }
+#else
+            reportError(i + 1, "the PowerShell library is available only in the Windows runtime");
+#endif
+            continue;
+        }
+
+        if (cmd == "system") {
+            if (!systemEnabled) { reportError(i + 1, "system commands need add (system)"); continue; }
+            if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use system os|info|cwd|home|temp|user|arch RESULT"); continue; }
+            const std::string action = lower(tokens[1]);
+            std::string value;
+            if (action == "os" || action == "info") {
+#if defined(_WIN32)
+                value = "Windows";
+#elif defined(__ANDROID__)
+                value = "Android";
+#elif defined(__linux__)
+                value = "Linux";
+#elif defined(__APPLE__)
+                value = "macOS";
+#else
+                value = "Unknown";
+#endif
+                if (action == "info") {
+#if defined(_WIN32)
+                    value += " desktop";
+#elif defined(__ANDROID__)
+                    value += " mobile";
+#elif defined(__linux__)
+                    value += " desktop";
+#endif
+                }
+            } else if (action == "cwd") {
+                std::error_code ec;
+                const auto path = std::filesystem::current_path(ec);
+                if (ec) { reportError(i + 1, "could not read current directory: " + ec.message()); continue; }
+                value = path.u8string();
+            } else if (action == "home" || action == "user") {
+#ifdef _WIN32
+                const char* envName = action == "home" ? "USERPROFILE" : "USERNAME";
+#else
+                const char* envName = action == "home" ? "HOME" : "USER";
+#endif
+                const char* envValue = std::getenv(envName);
+                value = envValue ? envValue : "";
+                if (value.empty()) { reportError(i + 1, "the requested system value is unavailable"); continue; }
+            } else if (action == "temp") {
+                std::error_code ec;
+                const auto path = std::filesystem::temp_directory_path(ec);
+                if (ec) { reportError(i + 1, "could not read temporary directory: " + ec.message()); continue; }
+                value = path.u8string();
+            } else if (action == "arch") {
+#if defined(_M_X64) || defined(__x86_64__)
+                value = "x86_64";
+#elif defined(_M_IX86) || defined(__i386__)
+                value = "x86";
+#elif defined(_M_ARM64) || defined(__aarch64__)
+                value = "arm64";
+#elif defined(_M_ARM) || defined(__arm__)
+                value = "arm";
+#else
+                value = "unknown";
+#endif
+            } else { reportError(i + 1, "unknown system operation", action); continue; }
+            variables[tokens[2]] = value;
+            types[tokens[2]] = "word";
+            continue;
+        }
+
         if (cmd == "http_get") {
             if (!networkEnabled) { reportError(i + 1, "http_get needs add (network)"); continue; }
             if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use http_get URL RESULT"); continue; }
@@ -6328,6 +6695,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             p.vy = p.vx;
             if (!evaluateExpression(valueFor(tokens[6], variables), variables, p.maxLife)) p.maxLife = 1;
             p.life = p.maxLife;
+            p.startTime = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
             p.size = 4;
             if (tokens.size() >= 8) {
                 if (!evaluateExpression(valueFor(tokens[7], variables), variables, p.size)) p.size = 4;
@@ -6528,6 +6896,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
+                systemEnabled = systemEnabled || connectedLibraries.system;
                 linuxEnabled = linuxEnabled || connectedLibraries.linuxPlatform;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
@@ -6578,6 +6947,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+                    systemEnabled = systemEnabled || moduleLibraries.system;
                     linuxEnabled = linuxEnabled || moduleLibraries.linuxPlatform;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
@@ -6622,6 +6992,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
+                if (library == "(system)") { systemEnabled = true; appendOutput("TRG system library enabled.\\r\\n"); continue; }
                 if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
@@ -6630,6 +7001,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
+                if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
                 if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
 #else
@@ -6639,11 +7011,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
+                    systemEnabled = true;
                     linuxEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
                     gitEnabled = batchEnabled = true;
                     styleEnabled = true;
+                    artEnabled = true;
 #ifdef __ANDROID__
                     androidEnabled = true;
 #endif
@@ -6733,6 +7107,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             statsEnabled = statsEnabled || moduleLibraries.stats;
             unitsEnabled = unitsEnabled || moduleLibraries.units;
             styleEnabled = styleEnabled || moduleLibraries.style;
+            artEnabled = artEnabled || moduleLibraries.art;
             physicsEnabled = physicsEnabled || moduleLibraries.physics;
             threeDEnabled = threeDEnabled || moduleLibraries.threeD;
 
@@ -9558,7 +9933,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string previousGroup = currentUiGroup;
                 Defaults localDefaults = defaults;
                 if (namedGroup && uiMode) {
-                    bool initiallyVisible = false;
+                    bool initiallyVisible = true;
                     for (std::size_t part = 2; part + 1 < tokens.size(); part += 2)
                         if (lower(tokens[part]) == "visible") initiallyVisible = lower(valueFor(tokens[part + 1], variables)) == "true";
                     auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == groupName; });
@@ -9911,6 +10286,86 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "stop" || cmd == "exit") { flow.stopped = true; return; }
 
         
+        // Short UI transforms: move NAME y +10, dupe NAME y +10,
+        // and center NAME (or center screen NAME).
+        if (uiMode && ((cmd == "move" && tokens.size() == 4 &&
+                (lower(tokens[2]) == "x" || lower(tokens[2]) == "y")) ||
+                cmd == "dupe" || cmd == "center")) {
+            const bool centerCommand = cmd == "center";
+            const std::string objectName = centerCommand
+                ? (tokens.size() == 3 && lower(tokens[1]) == "screen" ? tokens[2] :
+                   tokens.size() == 2 ? tokens[1] : "")
+                : tokens.size() == 4 ? tokens[1] : "";
+            if (objectName.empty()) {
+                reportError(i + 1, centerCommand ? "use center NAME or center screen NAME" :
+                    (cmd == "move" ? "use move NAME x|y OFFSET" : "use dupe NAME x|y OFFSET"));
+                continue;
+            }
+            auto block = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == objectName; });
+            auto sprite = std::find_if(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == objectName; });
+            auto button = std::find_if(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == objectName; });
+            auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == objectName; });
+            const bool exists = block != uiBlocks.end() || sprite != uiSprites.end() ||
+                button != uiButtons.end() || text != uiTexts.end();
+            if (!exists) { reportError(i + 1, "unknown UI object", objectName); continue; }
+            if (centerCommand) {
+                if (block != uiBlocks.end()) { block->x = (100.0 - block->width) * 0.5; block->y = (100.0 - block->height) * 0.5; }
+                else if (sprite != uiSprites.end()) { sprite->x = (100.0 - sprite->width) * 0.5; sprite->y = (100.0 - sprite->height) * 0.5; }
+                else if (button != uiButtons.end()) { button->x = (100.0 - button->width) * 0.5; button->y = (100.0 - button->height) * 0.5; button->autoLayout = false; }
+                else { text->x = 50.0; text->y = 50.0 - text->size * 0.3; text->align = "center"; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            const std::string axis = lower(tokens[2]);
+            if (axis != "x" && axis != "y") {
+                reportError(i + 1, "move/dupe axis must be x or y", axis);
+                continue;
+            }
+            double offset = 0;
+            if (!parseUiMeasurement(valueFor(tokens[3], variables), axis == "x" ? 0 : 1, offset)) {
+                reportError(i + 1, "move/dupe offset must be a number, px, or s measurement", tokens[3]);
+                continue;
+            }
+            if (cmd == "move") {
+                if (block != uiBlocks.end()) { if (axis == "x") block->x += offset; else block->y += offset; }
+                else if (sprite != uiSprites.end()) { if (axis == "x") sprite->x += offset; else sprite->y += offset; }
+                else if (button != uiButtons.end()) { if (axis == "x") button->x += offset; else button->y += offset; button->autoLayout = false; }
+                else { if (axis == "x") text->x += offset; else text->y += offset; }
+                refreshCollisionWatches(variables, types);
+                continue;
+            }
+            std::string newName = objectName + "_copy";
+            for (int suffix = 2; ; ++suffix) {
+                const bool used = std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == newName; }) ||
+                    std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == newName; }) ||
+                    std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == newName; }) ||
+                    std::any_of(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == newName; });
+                if (!used) break;
+                newName = objectName + "_copy" + std::to_string(suffix);
+            }
+            if (block != uiBlocks.end()) {
+                UiBlock copy = *block; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiBlocks.push_back(std::move(copy));
+            } else if (sprite != uiSprites.end()) {
+                UiSprite copy = *sprite; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiSprites.push_back(std::move(copy));
+            } else if (button != uiButtons.end()) {
+                UiButton copy = *button; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.autoLayout = false; copy.visible = true; uiButtons.push_back(std::move(copy));
+            } else {
+                UiText copy = *text; copy.name = newName; copy.group = currentUiGroup;
+                if (axis == "x") copy.x += offset; else copy.y += offset;
+                copy.visible = true; uiTexts.push_back(std::move(copy));
+            }
+            variables["last_ui_object"] = newName;
+            types["last_ui_object"] = "word";
+            refreshCollisionWatches(variables, types);
+            continue;
+        }
+
         if (cmd == "register" || cmd == "registry" || cmd == "move" ||
             cmd == "register_add" || cmd == "add" || cmd == "subtract" ||
             cmd == "multiply" || cmd == "divide") {
@@ -10003,6 +10458,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         unsigned red = 0, green = 0, blue = 0;
                         valid = parseColor(value, red, green, blue);
                         if (valid) { item.color = value; hasColor = true; }
+                    } else if (key == "label") {
+                        item.label = value;
+                    } else if (key == "noclip" || key == "no_clip") {
+                        const std::string flag = lower(value);
+                        valid = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                        item.noClip = flag == "true" || flag == "1";
                     } else if (key == "shape") {
                         const std::string shape = lower(value);
                         valid = shape == "square" || shape == "rect" || shape == "circle" ||
@@ -10034,26 +10495,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool created = false;
                 for (const UiBlock& source : uiBlocks) if (source.name == sourceName) {
                     UiBlock copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiBlocks.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiSprite& source : uiSprites) if (source.name == sourceName) {
                     UiSprite copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiSprites.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiButton& source : uiButtons) if (source.name == sourceName) {
                     UiButton copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.width);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.height);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiButtons.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiText& source : uiTexts) if (source.name == sourceName) {
                     UiText copy = source; copy.name = newName; copy.group = currentUiGroup;
-                    copy.x = std::clamp(copy.x + 3.0, 0.0, 100.0 - copy.size);
-                    copy.y = std::clamp(copy.y + 3.0, 0.0, 100.0 - copy.size);
+                    copy.x += 3.0;
+                    copy.y += 3.0;
                     copy.visible = true; uiTexts.push_back(copy); created = true; break;
                 }
                 if (!created) reportError(i + 1, "ui duplicate needs an existing UI object", sourceName);
@@ -10440,7 +10901,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool targetFound = false;
                 for (UiBlock& item : uiBlocks) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
+                    if (style.hasLabel) item.label = style.label;
                     if (style.hasGlow) { item.glowColor = style.glow; item.glowIntensity = style.glowIntensity; }
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
+                    if (style.hasGrid) item.gridSize = style.gridSize;
+                    if (style.hasGridColor) item.gridColor = style.gridColor;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -10452,6 +10922,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!targetFound) for (UiButton& item : uiButtons) if (item.name == targetName) {
                     if (style.hasBackground) item.color = style.background;
                     if (style.hasText) item.textColor = style.text;
+                    if (style.hasGradient) item.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) item.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) item.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) item.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) item.shadowX = style.shadowX;
+                    if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasLabel) item.label = style.label;
                     if (style.hasX) { item.x = style.x; item.autoLayout = false; }
                     if (style.hasY) { item.y = style.y; item.autoLayout = false; }
@@ -10530,6 +11006,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
                     if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
                     style.hasGlow = validStyle;
+                } else if (property == "gradient" && parts.size() == 2) {
+                    style.gradient = getValue(1); validStyle = parseColor(style.gradient, red, green, blue); style.hasGradient = validStyle;
+                } else if (property == "gradient_angle" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.gradientAngle); style.hasGradientAngle = validStyle;
+                } else if (property == "shadow" && parts.size() == 2) {
+                    style.shadow = getValue(1); validStyle = parseColor(style.shadow, red, green, blue); style.hasShadow = validStyle;
+                } else if (property == "shadow_blur" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowBlur) && style.shadowBlur >= 0 && style.shadowBlur <= 100; style.hasShadowBlur = validStyle;
+                } else if (property == "shadow_x" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowX) && std::abs(style.shadowX) <= 100; style.hasShadowX = validStyle;
+                } else if (property == "shadow_y" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.shadowY) && std::abs(style.shadowY) <= 100; style.hasShadowY = validStyle;
+                } else if (property == "grid" && parts.size() == 2) {
+                    validStyle = parseUiMeasurement(getValue(1), 2, style.gridSize) && style.gridSize > 0; style.hasGrid = validStyle;
+                } else if (property == "grid_color" && parts.size() == 2) {
+                    style.gridColor = getValue(1); validStyle = parseColor(style.gridColor, red, green, blue); style.hasGridColor = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -10618,24 +11110,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "text") {
-            if (!uiMode || tokens.size() < 2) {
+        if (cmd == "text" || cmd == "input") {
+            const bool isInput = cmd == "input";
+            if (!uiMode || tokens.size() < (isInput ? 2u : 2u)) {
                 reportError(i + 1, "use text [NAME] VALUE [x X] [y Y] [size SIZE] [z LAYER] [color COLOR] [parent PANEL] [font sans|serif|mono] [align left|center|right]");
                 continue;
             }
             UiText text;
             text.group = currentUiGroup;
+            text.isInput = isInput;
+            if (isInput) { text.color = "#20202A"; text.background = "#FFFFFFFF"; }
             std::size_t firstProperty = 2;
-            const bool named = tokens.size() >= 3 && validName(tokens[1]) &&
+            if (isInput) {
+                if (!validName(tokens[1])) { reportError(i + 1, "input needs a valid object name"); continue; }
+                text.name = tokens[1];
+                text.value.clear();
+            }
+            const bool named = !isInput && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
                 lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
-                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z";
+                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
+                lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
+                lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
+                lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
+                lower(tokens[2]) != "height";
             if (named) {
                 text.name = tokens[1];
                 text.value = valueFor(tokens[2], variables);
                 firstProperty = 3;
-            } else {
+            } else if (!isInput) {
                 text.name = "text_" + std::to_string(uiTexts.size());
                 text.value = valueFor(tokens[1], variables);
                 firstProperty = 2;
@@ -10650,9 +11154,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
                 if (key == "parent") text.parent = value;
-                else if (key == "x") validText = parseNumber(value, text.x);
-                else if (key == "y") validText = parseNumber(value, text.y);
-                else if (key == "size") validText = parseNumber(value, text.size) && text.size > 0;
+                else if (key == "label" && isInput) text.label = value;
+                else if (key == "placeholder" && isInput) text.placeholder = value;
+                else if ((key == "value" || key == "text") && isInput) text.value = value;
+                else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
+                else if ((key == "w" || key == "width") && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
+                else if ((key == "h" || key == "height") && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
+                else if (key == "noclip" || key == "no_clip") {
+                    const std::string flag = lower(value);
+                    validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    text.noClip = flag == "true" || flag == "1";
+                }
+                else if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
+                else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
+                else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
                 else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
                 else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
                 else if (key == "font") {
@@ -10667,7 +11182,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else validText = false;
                 if (!validText) break;
             }
-            if (!validText || text.color.empty() || text.size <= 0) {
+            if (!validText || text.color.empty() || text.size <= 0 ||
+                (isInput && (text.width <= 0 || text.height <= 0))) {
                 reportError(i + 1, "invalid text position, size, color, font, alignment, or opacity", text.name);
                 continue;
             }
@@ -10679,7 +11195,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 return std::any_of(uiTexts.begin(), uiTexts.end(),
                     [&](const UiText& item) { return item.name == candidate; });
             };
-            if (textNameExists(text.name)) {
+            if (isInput) {
+                const bool nameUsed = textNameExists(text.name) ||
+                    std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == text.name; }) ||
+                    std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == text.name; }) ||
+                    std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == text.name; });
+                if (nameUsed) {
+                    reportError(i + 1, "input name must be unique across UI objects", text.name);
+                    continue;
+                }
+                variables[text.name] = text.value;
+                types[text.name] = "word";
+            } else if (textNameExists(text.name)) {
                 std::size_t suffix = 2;
                 do {
                     text.name = requestedName + "_" + std::to_string(suffix++);
@@ -11026,6 +11553,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (k == "parent") button.parent = property;
                 else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
+                else if (k == "noclip" || k == "no_clip") {
+                    const std::string flag = lower(property);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
+                    else button.noClip = flag == "true" || flag == "1";
+                }
                 else if (k == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button color must be #RRGGBB or 0xRRGGBB", property); validButton = false; }
@@ -11034,6 +11566,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button text_color must be a color", property); validButton = false; }
                     else button.textColor = property;
+                } else if (k == "gradient" || k == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(property, red, green, blue)) { reportError(i + 1, "button gradient or shadow must be a color", property); validButton = false; }
+                    else if (k == "gradient") button.gradientColor = property;
+                    else button.shadowColor = property;
+                } else if (k == "gradient_angle" || k == "shadow_blur" || k == "shadow_x" || k == "shadow_y") {
+                    if (!parseNumber(property, number)) validButton = false;
+                    else if (k == "gradient_angle") button.gradientAngle = number;
+                    else if (k == "shadow_blur" && number >= 0 && number <= 100) button.shadowBlur = number;
+                    else if (k == "shadow_x" && std::abs(number) <= 100) button.shadowX = number;
+                    else if (k == "shadow_y" && std::abs(number) <= 100) button.shadowY = number;
+                    else validButton = false;
                 } else if (k == "font") {
                     button.font = lower(property); if (button.font == "monospace") button.font = "mono";
                     if (button.font != "sans" && button.font != "serif" && button.font != "mono") validButton = false;
@@ -11042,7 +11586,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") validButton = false;
                     else button.textBold = flag == "true" || flag == "1";
                 } else if (k == "text_size") {
-                    if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false; else button.textSize = number;
+                    const bool screenUnit = property.size() > 1 &&
+                        (lower(property.substr(property.size() - 2)) == "px" ||
+                         lower(property.substr(property.size() - 1)) == "s");
+                    if (screenUnit) {
+                        double measured = 0;
+                        if (!parseUiMeasurement(property, 2, measured) || measured <= 0) validButton = false;
+                        else {
+                            const double targetPixels = measured * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                            const double buttonPixels = std::max(1.0, std::min(
+                                button.width * trgScreenWidth / 100.0,
+                                button.height * trgScreenHeight / 100.0));
+                            button.textSize = targetPixels / buttonPixels;
+                        }
+                    } else if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false;
+                    else button.textSize = number;
                 } else if (k == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) validButton = false; else button.opacity = number;
                 } else if (k == "edges" || k == "shape") {
@@ -11055,8 +11613,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else button.cornerRadius = number;
                 } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
                     if (lower(property) != "auto") {
-                        if (!parseNumber(property, number)) { reportError(i + 1, "invalid button coordinate", tokens[a + 1]); validButton = false; }
-                        else if (k == "x") { button.x = number; hasX = true; }
+                        if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
+                              k == "y" ? parseUiMeasurement(property, 1, number) :
+                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                        } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w" || k == "width") button.width = number;
                         else button.height = number;
@@ -11064,19 +11625,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
                 a += 2;
             }
-            if (button.name.empty() && !referencedStyle.empty()) {
-                // Keep style-backed buttons easy to address without requiring a name.
-                button.name = referencedStyle;
-                std::replace(button.name.begin(), button.name.end(), '-', '_');
-            }
-            // Names and visible labels are optional. Generate a deterministic,
-            // unique identifier so every button remains addressable by TRG code.
             if (button.name.empty()) {
-                std::size_t generatedIndex = 1;
-                do {
-                    button.name = "button_" + std::to_string(generatedIndex++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
+                reportError(i + 1, "button name is required");
+                validButton = false;
+            }
+            if (button.label.empty()) {
+                reportError(i + 1, "button label is required");
+                validButton = false;
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
@@ -11105,6 +11660,194 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         
+        if (cmd == "joystick") {
+            if (!uiMode || !controlsEnabled || tokens.size() < 8 || !validName(tokens[1])) {
+                reportError(i + 1, "use joystick NAME x X y Y size SIZE [color COLOR] [thumb COLOR] inside add (ui) and add (controls)");
+                continue;
+            }
+            UiJoystick joystick;
+            joystick.name = valueFor(tokens[1], variables);
+            joystick.group = currentUiGroup;
+            bool valid = true, hasX = false, hasY = false, hasSize = false;
+            for (std::size_t part = 2; part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "size" || key == "radius") {
+                    const int axis = key == "x" ? 0 : key == "y" ? 1 : 2;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") { joystick.x = number; hasX = true; }
+                    else if (valid && key == "y") { joystick.y = number; hasY = true; }
+                    else if (valid && key == "size") { valid = number > 0 && number <= 80; joystick.radius = number * 0.5; hasSize = valid; }
+                    else if (valid && key == "radius") { valid = number > 0 && number <= 40; joystick.radius = number; hasSize = valid; }
+                } else if (key == "color" || key == "thumb") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid && key == "color") joystick.color = value;
+                    if (valid && key == "thumb") joystick.thumbColor = value;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) joystick.z = static_cast<int>(number);
+                } else valid = false;
+                if (!valid) break;
+            }
+            const bool exists = std::any_of(uiJoysticks.begin(), uiJoysticks.end(),
+                [&](const UiJoystick& item) { return item.name == joystick.name; });
+            if (!valid || !hasX || !hasY || !hasSize || exists) {
+                reportError(i + 1, "joystick needs a unique name, x, y, and positive size", joystick.name);
+                continue;
+            }
+#ifdef __ANDROID__
+            { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.push_back(joystick); }
+#else
+            uiJoysticks.push_back(joystick);
+#endif
+            uiVariables[joystick.name + "_x"] = 0.0;
+            uiVariables[joystick.name + "_y"] = 0.0;
+            uiVariables[joystick.name + "_active"] = false;
+            uiTypes[joystick.name + "_x"] = "num";
+            uiTypes[joystick.name + "_y"] = "num";
+            uiTypes[joystick.name + "_active"] = "toggle";
+            continue;
+        }
+
+        if (cmd == "art") {
+            if (!uiMode || !artEnabled || tokens.size() < 3) {
+                reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
+                continue;
+            }
+            UiBlock item;
+            item.group = currentUiGroup;
+            item.color = "#FFFFFFFF";
+            item.width = 10;
+            item.height = 10;
+            item.z = 100;
+            item.name = valueFor(tokens[1], variables);
+            if (!validName(item.name)) {
+                reportError(i + 1, "art needs a valid object name", item.name);
+                continue;
+            }
+            std::size_t propertyStart = 2;
+            if (tokens.size() >= 5 && tokens[2] == "=" && lower(tokens[3]) == "create") {
+                item.shape = lower(valueFor(tokens[4], variables));
+                propertyStart = 5;
+            } else if (tokens.size() >= 4 && lower(tokens[2]) == "shape") {
+                item.shape = lower(valueFor(tokens[3], variables));
+                propertyStart = 4;
+            } else {
+                item.shape = lower(valueFor(tokens[2], variables));
+                propertyStart = 3;
+            }
+            if (item.shape == "rect") item.shape = "square";
+            const std::unordered_set<std::string> shapes = {
+                "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"
+            };
+            bool valid = shapes.count(item.shape) != 0;
+            for (std::size_t part = propertyStart; valid && part + 1 < tokens.size(); part += 2) {
+                const std::string key = lower(tokens[part]);
+                const std::string value = valueFor(tokens[part + 1], variables);
+                double number = 0;
+                if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
+                    const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
+                    valid = parseUiMeasurement(value, axis, number);
+                    if (valid && key == "x") item.x = number;
+                    else if (valid && key == "y") item.y = number;
+                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; if (valid) item.width = number; }
+                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; if (valid) item.height = number; }
+                } else if (key == "color" || key == "background") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.color = value;
+                } else if (key == "opacity") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                    if (valid) item.opacity = number;
+                } else if (key == "rotation" || key == "rotate") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.angle = number;
+                } else if (key == "grid") {
+                    valid = parseUiMeasurement(value, 2, number) && number > 0 && number <= 50;
+                    if (valid) item.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gridColor = value;
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    valid = parseNumber(value, number);
+                    if (valid) item.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) item.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    valid = parseNumber(value, number) && number >= 0 && number <= 100;
+                    if (valid) item.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowX = number;
+                } else if (key == "shadow_y") {
+                    valid = parseNumber(value, number) && std::abs(number) <= 100;
+                    if (valid) item.shadowY = number;
+                } else if (key == "radius") {
+                    valid = parseNumber(value, number) && number >= 0;
+                    if (valid) item.cornerRadius = number;
+                } else if (key == "z") {
+                    valid = parseNumber(value, number) && std::floor(number) == number &&
+                        number >= -100000 && number <= 100000;
+                    if (valid) item.z = static_cast<int>(number);
+                } else if (key == "glow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    valid = parseColor(value, red, green, blue);
+                    if (valid) {
+                        item.glowColor = value;
+                        if (part + 2 < tokens.size()) {
+                            double intensity = 0;
+                            if (parseNumber(valueFor(tokens[part + 2], variables), intensity)) {
+                                item.glowIntensity = std::clamp(intensity, 0.0, 1.0);
+                                ++part;
+                            } else item.glowIntensity = 0.5;
+                        } else item.glowIntensity = 0.5;
+                    }
+                } else valid = false;
+            }
+            const bool exists = std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& other) { return other.name == item.name; }) ||
+                std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& other) { return other.name == item.name; }) ||
+                std::any_of(uiTexts.begin(), uiTexts.end(),
+                [&](const UiText& other) { return other.name == item.name; });
+            if (!valid || exists) {
+                reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
+                continue;
+            }
+            trg::art::Art nativeArt;
+            nativeArt.name = item.name;
+            nativeArt.kind = item.shape == "rocket" ? trg::art::Kind::Rocket :
+                item.shape == "circle" ? trg::art::Kind::Circle :
+                item.shape == "star" ? trg::art::Kind::Star : trg::art::Kind::Rectangle;
+            nativeArt.color = item.color;
+            nativeArt.x = item.x;
+            nativeArt.y = item.y;
+            nativeArt.width = item.width;
+            nativeArt.height = item.height;
+            nativeArt.rotation = item.angle;
+            nativeArt.opacity = item.opacity;
+            nativeArt.radius = item.cornerRadius;
+            nativeArt.visible = item.visible;
+            if (!trgArtScene.put(std::move(nativeArt))) {
+                reportError(i + 1, "could not register art object in native scene", item.name);
+                continue;
+            }
+            uiBlocks.push_back(item);
+            variables[item.name] = item.name;
+            types[item.name] = "art";
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
@@ -11124,6 +11867,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = tokens[a + 1];
+                else if (key == "label") block.label = value;
+                else if (key == "noclip" || key == "no_clip") {
+                    const std::string flag = lower(value);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                        reportError(i + 1, "noclip must be true or false", value); validBlock = false; break;
+                    }
+                    block.noClip = flag == "true" || flag == "1";
+                }
                 else if (key == "parent") block.parent = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
@@ -11156,13 +11907,43 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         block.glowIntensity = 0.5;
                     }
+                } else if (key == "grid") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    block.gridSize = number;
+                } else if (key == "grid_color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    block.gridColor = value;
+                } else if (key == "gradient") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
+                    block.gradientColor = value;
+                } else if (key == "gradient_angle") {
+                    if (!parseNumber(value, number)) { reportError(i + 1, "gradient angle must be numeric", value); validBlock = false; break; }
+                    block.gradientAngle = number;
+                } else if (key == "shadow") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block shadow needs a valid color", value); validBlock = false; break; }
+                    block.shadowColor = value;
+                } else if (key == "shadow_blur") {
+                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(i + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
+                    block.shadowBlur = number;
+                } else if (key == "shadow_x") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowX = number;
+                } else if (key == "shadow_y") {
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
+                    block.shadowY = number;
                 } else if (key == "radius") {
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w" || key == "height" || key == "width") {
                     if (lower(value) == "auto" && key != "z") continue;
-                    if (!parseNumber(value, number)) { reportError(i + 1, "invalid block coordinate", value); validBlock = false; break; }
+                    if (!(key == "z" ? parseNumber(value, number) :
+                          parseUiMeasurement(value, key == "x" || key == "w" || key == "width" ? 0 : 1, number))) {
+                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                    }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
@@ -11209,20 +11990,27 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "parent") sprite.parent = property;
                 else if (key == "x" || key == "y") {
                     if (setting == "auto") number = 0;
-                    else if (!parseNumber(property, number)) valid = false;
+                    else if (!parseUiMeasurement(property, key == "x" ? 0 : 1, number)) valid = false;
                     if (key == "x") sprite.x = number;
                     else sprite.y = number;
                 } else if (key == "w" || key == "width") {
                     if (setting == "auto") sprite.widthAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 0, number) || number <= 0) valid = false;
                     else { sprite.width = number; sprite.widthAuto = false; }
                 } else if (key == "h" || key == "height") {
                     if (setting == "auto") sprite.heightAuto = true;
-                    else if (!parseNumber(property, number) || number <= 0) valid = false;
+                    else if (!parseUiMeasurement(property, 1, number) || number <= 0) valid = false;
                     else { sprite.height = number; sprite.heightAuto = false; }
                 } else if (key == "opacity") {
                     if (!parseNumber(property, number) || number < 0 || number > 1) valid = false;
                     else sprite.opacity = number;
+                } else if (key == "noclip" || key == "no_clip") {
+                    if (setting != "true" && setting != "false" && setting != "1" && setting != "0") valid = false;
+                    else sprite.noClip = setting == "true" || setting == "1";
+                } else if (key == "z") {
+                    if (!parseNumber(property, number) || std::floor(number) != number ||
+                        number < -100000 || number > 100000) valid = false;
+                    else sprite.z = static_cast<int>(number);
                 } else {
                     valid = false;
                 }
@@ -11238,8 +12026,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             uiSprites.push_back(std::move(sprite));
             continue;
         }
+        if (cmd == "gif") {
+            if (!uiMode || tokens.size() != 12) {
+                reportError(i + 1, "use gif \"https://example.com/animation.gif\" x X y Y h H w W z Z inside add (ui)");
+                continue;
+            }
+            UiSprite sprite;
+            sprite.group = currentUiGroup;
+            sprite.path = valueFor(tokens[1], variables);
+            bool valid = sprite.path.size() <= 2048 &&
+                sprite.path.rfind("https://", 0) == 0;
+            bool hasX = false, hasY = false, hasH = false, hasW = false, hasZ = false;
+            for (std::size_t a = 2; a + 1 < tokens.size(); a += 2) {
+                const std::string key = lower(tokens[a]);
+                const std::string property = valueFor(tokens[a + 1], variables);
+                double number = 0;
+                if (key == "x") { valid = parseUiMeasurement(property, 0, number); if (valid) { sprite.x = number; hasX = true; } }
+                else if (key == "y") { valid = parseUiMeasurement(property, 1, number); if (valid) { sprite.y = number; hasY = true; } }
+                else if (key == "h") {
+                    valid = parseUiMeasurement(property, 1, number) && number > 0;
+                    if (valid) { sprite.height = number; sprite.heightAuto = false; hasH = true; }
+                } else if (key == "w") {
+                    valid = parseUiMeasurement(property, 0, number) && number > 0;
+                    if (valid) { sprite.width = number; sprite.widthAuto = false; hasW = true; }
+                } else if (key == "z") {
+                    if (std::floor(number) != number || number < -100000 || number > 100000) valid = false;
+                    else { sprite.z = static_cast<int>(number); hasZ = true; }
+                } else { valid = false; }
+                if (!valid) break;
+            }
+            if (!valid || !hasX || !hasY || !hasH || !hasW || !hasZ) {
+                reportError(i + 1, "gif requires an HTTPS URL and valid x/y/h/w/z measurements", sprite.path);
+                continue;
+            }
+            do {
+                sprite.name = "gif_" + std::to_string(uiAutoNameCounter++);
+            } while (std::any_of(uiSprites.begin(), uiSprites.end(),
+                         [&](const UiSprite& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                         [&](const UiBlock& item) { return item.name == sprite.name; }) ||
+                     std::any_of(uiButtons.begin(), uiButtons.end(),
+                         [&](const UiButton& item) { return item.name == sprite.name; }));
+            uiSprites.push_back(std::move(sprite));
+            continue;
+        }
         if (cmd == "animate") {
-            if (!uiMode || tokens.size() != 10) { reportError(i + 1, "use animate NAME x DX y DY fps RATE time SECONDS"); continue; }
+            if (!uiMode || (tokens.size() != 6 && tokens.size() != 10)) {
+                reportError(i + 1, "use animate NAME x DX y DY [fps RATE time SECONDS]");
+                continue;
+            }
             const std::string targetName = valueFor(tokens[1], variables);
             double startX = 0, startY = 0;
             bool targetFound = false;
@@ -11257,18 +12092,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto text = std::find_if(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == targetName; });
                 if (text != uiTexts.end()) { startX = text->x; startY = text->y; targetFound = true; }
             }
-            if (!targetFound) { reportError(i + 1, "unknown UI object to animate", targetName); continue; }
-            double dx = 0, dy = 0, fps = 0, duration = 0;
+            if (!targetFound) {
+                auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == targetName; });
+                if (group != uiGroups.end()) { startX = 0; startY = 0; targetFound = true; }
+            }
+            if (!targetFound) { reportError(i + 1, "unknown UI object or group to animate", targetName); continue; }
+            double dx = 0, dy = 0, fps = 60, duration = 1;
             if (lower(tokens[2]) != "x" || lower(tokens[4]) != "y" ||
-                lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
-                !parseNumber(valueFor(tokens[3], variables), dx) || !parseNumber(valueFor(tokens[5], variables), dy) ||
-                !parseNumber(valueFor(tokens[7], variables), fps)) {
-                reportError(i + 1, "invalid animation");
+                !parseNumber(valueFor(tokens[3], variables), dx) ||
+                !parseNumber(valueFor(tokens[5], variables), dy)) {
+                reportError(i + 1, "animation needs numeric X and Y offsets");
                 continue;
             }
-            std::string durationText = valueFor(tokens[9], variables);
-            if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S')) durationText.pop_back();
-            if (!parseNumber(durationText, duration) || duration <= 0 || fps <= 0) {
+            if (tokens.size() == 10) {
+                if (lower(tokens[6]) != "fps" || lower(tokens[8]) != "time" ||
+                    !parseNumber(valueFor(tokens[7], variables), fps)) {
+                    reportError(i + 1, "use fps RATE time SECONDS after the X/Y offsets");
+                    continue;
+                }
+                std::string durationText = valueFor(tokens[9], variables);
+                if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S'))
+                    durationText.pop_back();
+                if (!parseNumber(durationText, duration)) {
+                    reportError(i + 1, "animation time must be numeric");
+                    continue;
+                }
+            }
+            if (duration <= 0 || fps <= 0) {
                 reportError(i + 1, "animation time and fps must be positive");
                 continue;
             }
@@ -11297,6 +12147,66 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (eqPos != std::string::npos) {
             std::string name = trim(line.substr(0, eqPos));
             std::string rawValue = trim(line.substr(eqPos + 1));
+
+            const std::size_t artDot = name.find('.');
+            if (artDot != std::string::npos) {
+                const std::string artVariable = name.substr(0, artDot);
+                const std::string property = lower(name.substr(artDot + 1));
+                if (types.count(artVariable) && types[artVariable] == "art" && variables.count(artVariable)) {
+                    const std::string objectName = valueFor(artVariable, variables);
+                    auto artObject = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                        [&](const UiBlock& item) { return item.name == objectName; });
+                    if (artObject == uiBlocks.end()) {
+                        reportError(i + 1, "art object no longer exists", objectName);
+                        continue;
+                    }
+                    const std::string value = valueFor(rawValue, variables);
+                    double number = 0;
+                    bool valid = true;
+                    if (property == "x" || property == "y" || property == "width" ||
+                        property == "height" || property == "w" || property == "h") {
+                        const int axis = (property == "x" || property == "width" || property == "w") ? 0 : 1;
+                        valid = parseUiMeasurement(value, axis, number);
+                        if (valid && property == "x") artObject->x = number;
+                        else if (valid && property == "y") artObject->y = number;
+                        else if (valid && (property == "width" || property == "w")) { valid = number > 0; if (valid) artObject->width = number; }
+                        else if (valid && (property == "height" || property == "h")) { valid = number > 0; if (valid) artObject->height = number; }
+                    } else if (property == "color" || property == "background") {
+                        unsigned red = 0, green = 0, blue = 0;
+                        valid = parseColor(value, red, green, blue);
+                        if (valid) artObject->color = value;
+                    } else if (property == "rotation" || property == "angle") {
+                        valid = parseNumber(value, number);
+                        if (valid) artObject->angle = number;
+                    } else if (property == "opacity") {
+                        valid = parseNumber(value, number) && number >= 0 && number <= 1;
+                        if (valid) artObject->opacity = number;
+                    } else if (property == "radius") {
+                        valid = parseNumber(value, number) && number >= 0;
+                        if (valid) artObject->cornerRadius = number;
+                    } else if (property == "visible") {
+                        const std::string flag = lower(value);
+                        valid = flag == "true" || flag == "false";
+                        if (valid) artObject->visible = flag == "true";
+                    } else {
+                        reportError(i + 1, "unknown art property", property);
+                        continue;
+                    }
+                    if (!valid) reportError(i + 1, "invalid value for art property", property);
+                    else if (trg::art::Art* nativeArt = trgArtScene.find(objectName)) {
+                        nativeArt->x = artObject->x;
+                        nativeArt->y = artObject->y;
+                        nativeArt->width = artObject->width;
+                        nativeArt->height = artObject->height;
+                        nativeArt->color = artObject->color;
+                        nativeArt->rotation = artObject->angle;
+                        nativeArt->opacity = artObject->opacity;
+                        nativeArt->radius = artObject->cornerRadius;
+                        nativeArt->visible = artObject->visible;
+                    }
+                    continue;
+                }
+            }
 
             if (validVariablePath(name) && variables.count(name)) {
                 const std::string type = types.count(name) ? types[name] : "word";
@@ -11327,15 +12237,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
     }
 }
 
+void applyUiGroupAnimationOffset(const std::string& name, double& x, double& y) {
+    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
+    std::string groupName;
+    for (const UiBlock& item : uiBlocks) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiSprite& item : uiSprites) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiButton& item : uiButtons) if (item.name == name) { groupName = item.group; break; }
+    if (groupName.empty()) for (const UiText& item : uiTexts) if (item.name == name) { groupName = item.group; break; }
+
+    std::unordered_set<std::string> visited;
+    while (!groupName.empty() && groupName != "default" && visited.insert(groupName).second) {
+        for (const UiAnimation& animation : uiAnimations) {
+            if (animation.name != groupName || animation.duration <= 0 || elapsed < animation.startTime) continue;
+            const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
+            x += animation.dx * progress;
+            y += animation.dy * progress;
+        }
+        const auto group = std::find_if(uiGroups.begin(), uiGroups.end(),
+            [&](const UiGroup& item) { return item.name == groupName; });
+        if (group == uiGroups.end()) break;
+        groupName = group->parent;
+    }
+}
+
 void applyUiAnimationPosition(const std::string& name, double& x, double& y) {
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
     for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
+        if (animation.name != name || animation.duration <= 0 || elapsed < animation.startTime) continue;
+        const double progress = std::clamp((elapsed - animation.startTime) / animation.duration, 0.0, 1.0);
         x = animation.startX + animation.dx * progress;
         y = animation.startY + animation.dy * progress;
     }
+    // Children inherit every animated ancestor group transform.
+    applyUiGroupAnimationOffset(name, x, y);
 }
 
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height) {
@@ -11492,13 +12426,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 std::pair<double, double> animatedPosition(const UiBlock& block, double elapsed) {
     double x = block.x;
     double y = block.y;
-    for (const UiAnimation& animation : uiAnimations) {
-        if (animation.name != block.name) continue;
-        if (elapsed < animation.startTime) break;
-        const double progress = std::min(1.0, (elapsed - animation.startTime) / animation.duration);
-        x = animation.startX + animation.dx * progress;
-        y = animation.startY + animation.dy * progress;
-    }
+    (void)elapsed;
+    applyUiAnimationPosition(block.name, x, y);
     return {x, y};
 }
 
@@ -11521,21 +12450,23 @@ DesktopLayout desktopLayout(HWND window, const RECT& client) {
         return {width, height, 0, height, std::max<LONG>(1, height), 0, height, height};
     }
     if (previewMode) {
-        const LONG outputHeight = std::min<LONG>(
+        const LONG outputHeight = outputBuffer.empty() ? 0 : std::min<LONG>(
             std::max<LONG>(scaleForDpi(window, 132), height / 5),
             std::max<LONG>(scaleForDpi(window, 110), height / 3));
-        const LONG panelTop = std::max<LONG>(scaleForDpi(window, 220), height - outputHeight);
+        const LONG panelTop = outputBuffer.empty() ? height :
+            std::max<LONG>(scaleForDpi(window, 220), height - outputHeight);
         const LONG studioHeader = desktop3DEngineActive ? scaleForDpi(window, 82) : 0;
         return {width, height, studioHeader, panelTop,
             std::max<LONG>(1, panelTop - studioHeader),
             margin, panelTop, std::max<LONG>(panelTop, height - margin)};
     }
     const LONG headerHeight = scaleForDpi(window, 84);
-    const LONG outputMinimum = scaleForDpi(window, 112);
+    const LONG outputMinimum = outputBuffer.empty() ? 0 : scaleForDpi(window, 112);
     const LONG canvasMinimum = scaleForDpi(window, 100);
     const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
     const LONG panelMaximum = std::max(panelMinimum, height - outputMinimum);
-    const LONG panelTop = std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
+    const LONG panelTop = outputBuffer.empty() ? height :
+        std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
     return {width, height, headerHeight, panelTop,
         std::max<LONG>(1, panelTop - headerHeight), margin, panelTop,
         std::max<LONG>(panelTop, height - margin)};
@@ -12938,7 +13869,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (message == WM_LBUTTONDOWN) SetCapture(window);
         if (message == WM_LBUTTONUP && GetCapture() == window) ReleaseCapture();
     }
-    if (message == WM_LBUTTONUP && !uiButtons.empty()) {
+    if (message == WM_LBUTTONUP && (!uiButtons.empty() || !uiTexts.empty())) {
         RECT client = {};
         GetClientRect(window, &client);
         const DesktopLayout layout = desktopLayout(window, client);
@@ -12950,6 +13881,24 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
         const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
+        if (hit && hit->type == trg::ui::WidgetType::TextField) {
+            auto input = std::find_if(uiTexts.begin(), uiTexts.end(),
+                [&](const UiText& item) { return item.name == hit->name && item.isInput; });
+            if (input != uiTexts.end()) {
+                std::string answer;
+                if (askForInput(input->label.empty() ? input->placeholder : input->label, answer)) {
+                    const std::string previous = input->value;
+                    input->value = answer;
+                    uiVariables[input->name] = answer;
+                    uiTypes[input->name] = "word";
+                    uiVariables[input->name + "_value"] = answer;
+                    uiTypes[input->name + "_value"] = "word";
+                    dispatchSharedUiEvent(input->name, trg::ui::EventType::Change, answer);
+                }
+                InvalidateRect(window, nullptr, TRUE);
+                return 0;
+            }
+        }
         if (hit && hit->type == trg::ui::WidgetType::Button) {
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == hit->name; });
@@ -12958,7 +13907,6 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 uiTypes["focused_widget"] = "word";
                 dispatchSharedUiEvent(button->name, trg::ui::EventType::Click);
                 clearDesktopOutput();
-                appendOutput("--- " + button->label + " ---\r\n");
                 conditionIsTrue("false", uiVariables);
                 Flow flow;
                 executeBlock(button->body, 0, button->body.size(), uiVariables, uiTypes,
@@ -13247,8 +14195,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(255, 255, 255));
-            const std::wstring name = wideFromUtf8(block->name);
-            DrawTextW(dc, name.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
+            const std::wstring label = wideFromUtf8(visibleLabel);
+            DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
         
         if (gdiplusToken != 0) {
@@ -13271,8 +14220,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (gdiplusToken != 0) {
             Gdiplus::Graphics graphics(dc);
             graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-            for (const UiSprite& sprite : uiSprites) {
-                if (!sprite.visible || !uiGroupIsVisible(sprite.group)) continue;
+            std::vector<const UiSprite*> orderedSprites;
+            for (const UiSprite& sprite : uiSprites) orderedSprites.push_back(&sprite);
+            std::stable_sort(orderedSprites.begin(), orderedSprites.end(),
+                [](const UiSprite* a, const UiSprite* b) { return a->z < b->z; });
+            for (const UiSprite* spritePointer : orderedSprites) {
+                const UiSprite& sprite = *spritePointer;
+                if (!sprite.visible || !uiGroupIsVisible(sprite.group) ||
+                    sprite.path.rfind("https://", 0) == 0) continue;
                 auto& image = desktopSpriteCache[sprite.path];
                 if (!image) {
                     const std::wstring path = std::filesystem::u8path(sprite.path).wstring();
@@ -13296,10 +14251,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     drawHeight *= fit;
                 }
                 if (drawWidth <= 0 || drawHeight <= 0) continue;
+                double spriteX = sprite.x, spriteY = sprite.y;
+                applyUiAnimationPosition(sprite.name, spriteX, spriteY);
                 const Gdiplus::RectF destination(
-                    static_cast<Gdiplus::REAL>(sprite.x * canvasWidth / 100.0),
+                    static_cast<Gdiplus::REAL>(spriteX * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - sprite.y - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
+                        (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -13583,8 +14540,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (sceneClipSave) RestoreDC(dc, sceneClipSave);
         for (const UiButton& button : uiButtons) {
             if (!button.visible || !uiGroupIsVisible(button.group)) continue;
-            const double buttonX = button.x - viewportX;
-            const double buttonY = button.y - viewportY;
+            double buttonX = button.x;
+            double buttonY = button.y;
+            applyUiAnimationPosition(button.name, buttonX, buttonY);
+            buttonX -= viewportX;
+            buttonY -= viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
@@ -13635,11 +14595,34 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(red, green, blue));
             const std::wstring value = wideFromUtf8(text.value);
-            const LONG x = static_cast<LONG>(text.x * canvasWidth / 100.0);
+            double textX = text.x, textY = text.y;
+            applyUiAnimationPosition(text.name, textX, textY);
+            const LONG x = static_cast<LONG>(textX * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + (100.0 - text.y) * canvasHeight / 100.0);
+                layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
-            DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+            if (text.isInput) {
+                unsigned br = 255, bg = 255, bb = 255;
+                parseColor(text.background, br, bg, bb);
+                RECT inputArea = {
+                    x, static_cast<LONG>(layout.headerHeight + (100.0 - textY - text.height) * canvasHeight / 100.0),
+                    x + static_cast<LONG>(text.width * canvasWidth / 100.0),
+                    static_cast<LONG>(layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0)
+                };
+                HBRUSH inputBrush = CreateSolidBrush(RGB(br, bg, bb));
+                FillRect(dc, &inputArea, inputBrush);
+                DeleteObject(inputBrush);
+                FrameRect(dc, &inputArea, static_cast<HBRUSH>(GetStockObject(GRAY_BRUSH)));
+                area = inputArea;
+                InflateRect(&area, -scaleForDpi(window, 7), 0);
+                if (value.empty()) {
+                    const std::wstring hint = wideFromUtf8(text.placeholder);
+                    SetTextColor(dc, RGB(125, 125, 140));
+                    DrawTextW(dc, hint.c_str(), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                } else DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            } else {
+                DrawTextW(dc, value.c_str(), -1, &area, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+            }
             SelectObject(dc, previousFont);
             DeleteObject(font);
         }
@@ -13940,6 +14923,13 @@ void executeProgram(const std::vector<std::string>& program) {
     trgCallStack.clear();
     trgFunctionScopes.clear();
     uiBlocks.clear();
+#ifdef __ANDROID__
+    { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.clear(); }
+#else
+    uiJoysticks.clear();
+#endif
+    particles.clear();
+    trgArtScene = trg::art::Scene{};
     uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
@@ -13998,6 +14988,7 @@ void executeProgram(const std::vector<std::string>& program) {
     regexEnabled = libraries.regex;
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
+    systemEnabled = libraries.system;
     windowsEnabled = libraries.windows;
     linuxEnabled = libraries.linuxPlatform;
     raspberryEnabled = libraries.raspberry;
@@ -14007,6 +14998,7 @@ void executeProgram(const std::vector<std::string>& program) {
     statsEnabled = libraries.stats;
     unitsEnabled = libraries.units;
     styleEnabled = libraries.style;
+    artEnabled = libraries.art;
     uiStyles.clear();
     threeDEnabled = libraries.threeD;
     aiModels.clear();
@@ -14021,9 +15013,7 @@ void executeProgram(const std::vector<std::string>& program) {
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
     }
     if (flow.stopped) everyTasks.clear();
-    if (!everyTasks.empty()) appendOutput("Program started with repeating tasks.\r\n");
-    else if (errorCount == 0) appendOutput("Program finished.\r\n");
-    else appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
+    if (errorCount > 0) appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
 #ifdef _WIN32
     if (mainWindow) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
@@ -14275,6 +15265,10 @@ bool saveSourceFile() {
 }
 
 bool launchDesktopVisualEditor(const std::string& fileName) {
+#ifdef TRG_INTERPRETER_ONLY
+    (void)fileName;
+    return false;
+#else
     if (!codeEditor) return false;
     const char* embeddedSource = nullptr;
     if (fileName == "2DEditor.trg" || fileName == "2D Editor")
@@ -14329,6 +15323,7 @@ bool launchDesktopVisualEditor(const std::string& fileName) {
     if (mainWindow) SetFocus(mainWindow);
     InvalidateRect(mainWindow, nullptr, TRUE);
     return true;
+#endif
 }
 
 bool returnFromDesktopVisualEditor() {
@@ -14353,20 +15348,43 @@ bool returnFromDesktopVisualEditor() {
 }
 
 bool runEditorSource() {
-    if (!codeEditor) return false;
-    const int length = GetWindowTextLengthW(codeEditor);
-    std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\0');
-    GetWindowTextW(codeEditor, wideSource.data(), length + 1);
-    wideSource.resize(static_cast<std::size_t>(length));
-    const std::string source = utf8FromWide(wideSource);
-    if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
-    else projectRoot = std::filesystem::current_path();
-    clearDesktopOutput();
-    appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\r\n\r\n");
-    std::istringstream input(source);
-    executeProgram(readProgram(input));
-    InvalidateRect(mainWindow, nullptr, TRUE);
-    return true;
+    if (!codeEditor || !IsWindow(codeEditor)) return false;
+    try {
+        const int length = GetWindowTextLengthW(codeEditor);
+        if (length < 0) {
+            appendOutput("ERROR Could not read the code editor contents.\r\n");
+            return false;
+        }
+        std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\0');
+        if (length > 0) {
+            const int copied = GetWindowTextW(codeEditor, wideSource.data(), length + 1);
+            if (copied < 0) {
+                appendOutput("ERROR Could not copy the code editor contents.\r\n");
+                return false;
+            }
+            wideSource.resize(static_cast<std::size_t>(copied));
+        } else {
+            wideSource.clear();
+        }
+        const std::string source = utf8FromWide(wideSource);
+        if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
+        else projectRoot = std::filesystem::current_path();
+        clearDesktopOutput();
+        std::istringstream input(source);
+        executeProgram(readProgram(input));
+        if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
+        return true;
+    } catch (const std::exception& error) {
+        ++errorCount;
+        try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\r\n"); }
+        catch (...) { MessageBoxW(mainWindow, L"TRG could not finish running this program.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+    } catch (...) {
+        ++errorCount;
+        try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\r\n"); }
+        catch (...) { MessageBoxW(mainWindow, L"TRG encountered an unknown runtime error.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+    }
+    if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
+    return false;
 }
 
 bool runSourceFile(const std::filesystem::path& path) {
@@ -14678,305 +15696,3 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
-
-
-============================================================
-TRG ANDROID FULL-COMPILE GAME HOST
-============================================================
-
-The TRG Workspace Android Full Compile template embeds the portable TRG-C
-runtime in libtrg_app.so. It includes a simple pixel-buffer game surface and
-touch input host. This section describes the Android game-host additions;
-these are not yet a replacement for the complete Windows/Linux 2D and 3D
-renderers.
-
-Enable the host modules:
-
-add (all)
-add (game)
-add (ui)
-add (manual)
-
-Game host queries (the final argument is the destination variable):
-
-game pointer_x RESULT
-game pointer_y RESULT
-game touching RESULT
-game pointer_down RESULT
-game screen_width RESULT
-game screen_height RESULT
-game delta_time RESULT
-
-pointer_x and pointer_y are screen coordinates. The game host reports Y
-from the bottom edge. screen_width and screen_height are the drawable game
-surface dimensions. touching/pointer_down are booleans. delta_time is the
-elapsed time in seconds since the previous delta_time query.
-
-Pixel-buffer commands require both add (ui) and add (manual):
-
-pixel_buffer create NAME WIDTH HEIGHT #RRGGBBAA
-pixel_buffer clear NAME #RRGGBBAA
-pixel_buffer fill NAME X Y WIDTH HEIGHT #RRGGBBAA
-pixel_buffer line NAME X0 Y0 X1 Y1 #RRGGBBAA
-pixel_buffer set NAME X Y #RRGGBBAA
-pixel_buffer get NAME X Y RESULT
-pixel_buffer present NAME
-pixel_buffer show NAME
-pixel_buffer hide NAME
-
-Numeric coordinates and dimensions can be literal values or numeric
-variables. Colour arguments can be literal eight-digit RGBA colours or word
-variables containing an eight-digit colour. Numeric values are rounded to the
-nearest pixel coordinate. Pixel-buffer row zero is the top row, unlike the
-game pointer's bottom-left coordinate system.
-
-Example: a touch-controlled square:
-
-add (all)
-add (game)
-add (ui)
-add (manual)
-pixel_buffer create screen 160 90 #101018FF
-num x = 70
-num y = 40
-num pointer_x = 0
-num pointer_y = 0
-num screen_w = 1
-num screen_h = 1
-bool touching = false
-loop true (
-    game pointer_x pointer_x
-    game pointer_y pointer_y
-    game screen_width screen_w
-    game screen_height screen_h
-    game touching touching
-    if touching (
-        x = pointer_x * 160 / screen_w
-        y = 90 - pointer_y * 90 / screen_h - 8
-    )
-    if x < 0 (
-        x = 0
-    )
-    if x > 152 (
-        x = 152
-    )
-    if y < 0 (
-        y = 0
-    )
-    if y > 82 (
-        y = 82
-    )
-    pixel_buffer clear screen #101018FF
-    pixel_buffer fill screen x y 8 8 #A78BFAFF
-    pixel_buffer present screen
-    wait 16ms
-)
-
-The Android Full Compile backend currently runs the portable C VM inside the
-native shared library. It supports the implemented C VM language subset, not
-every command in the legacy C++ interpreter. Full widget/scene rendering,
-legacy 2D/3D APIs, and some platform/standard-library integrations remain
-outside this Android game host. Unsupported commands produce diagnostics.
-
-
-TRG NATIVE ART PRIMITIVES (C++ RUNTIME FOUNDATION)
-==================================================
-
-TRG-Art.h provides the native art scene model used as the foundation for the
-TRG art library. It is included by the main C++ interpreter build.
-
-Art values have a stable name, kind, color, parent, position, dimensions,
-rotation, opacity, scale, visibility, and animation state. Supported native
-kinds include groups, rectangles, circles, ellipses, lines, polygons, stars,
-rockets, sprites, text, paths, and particle emitters.
-
-The C++ scene API is trg::art::Scene:
-  put(Art)                         Add or replace a named art value
-  find(NAME)                       Find a mutable or const art value
-  erase(NAME)                      Delete an art value
-  setParent(CHILD, GROUP)          Place an art value inside a group
-  moveGroup(GROUP, DX, DY)         Move a group and its descendants
-  setGroupVisible(GROUP, BOOL)     Show or hide a group and descendants
-  animateTo(NAME, X, Y, SECONDS)   Animate an art value to a position
-  update(SECONDS)                  Advance animations
-
-Particle support:
-  trg::art::Emitter stores and updates bounded particle collections. Configure
-  emitter position, rate, spread, speed, lifetime, size, color, and maxParticles.
-  Call update(deltaSeconds) once per frame. Expired particles are removed.
-
-Mobile joystick support:
-  trg::art::Joystick stores normalized X/Y values in the range -1..1.
-  Configure centerX, centerY, and radius; call set(pointerX, pointerY) while
-  dragging and release() when touch ends. The shared UI model also defines
-  Joystick and Gamepad widget types.
-
-Example C++ usage:
-  trg::art::Scene scene;
-  trg::art::Art group;
-  group.name = "lebleb";
-  group.kind = trg::art::Kind::Group;
-  scene.put(group);
-
-  trg::art::Art rocket;
-  rocket.name = "rocket";
-  rocket.kind = trg::art::Kind::Rocket;
-  scene.put(rocket);
-  scene.setParent("rocket", "lebleb");
-  scene.animateTo("rocket", 80, 20, 3.0);
-  scene.update(1.0 / 60.0);
-
-IMPLEMENTATION STATUS
----------------------
-The main C++ interpreter now includes TRG-Art.h in desktop, Android and
-standalone interpreter builds. TRG art declarations are registered in the
-shared native art Scene as well as the existing UI scene, and art property
-assignments are synchronized into that native scene.
-
-The TRG script parser already supports named art declarations, art properties,
-named/nested groups, group visibility and movement, timed animation, responsive
-measurements, mobile joystick widgets, and one-shot particles. The native
-Emitter API is available to C++ integrations; a script-level emitter command
-and complete cross-platform emitter rendering are not yet exposed. Always
-distinguish a native C++ API from a script command when checking support.
-
-
-TRG ART, GROUP ANIMATION, RESPONSIVE UNITS AND MOBILE JOYSTICKS
-==============================================================
-
-Enable the systems:
-  add (ui)
-  add (art)
-  add (controls)
-
-ART VALUES
-----------
-Create named artwork as a first-class UI object:
-  art rocket = create star x 10vw y 20vh w 8vw h 8vh color #33AAFFFF
-  art badge = create circle
-  rocket.x = 35vw
-  rocket.y = 42vh
-  rocket.rotation = 15
-  rocket.opacity = 0.9
-  rocket.color = #55CCFFFF
-  rocket.radius = 3
-  rocket.visible = true
-
-Supported art shapes currently map to the native UI shape renderer:
-  square, circle, triangle, pentagon, hexagon, star
-  rocket is a dedicated procedural multi-part shape in the Android preview.
-
-Art values share the existing UI scene graph. They can be placed inside
-named groups, styled with style apply, animated with animate, and used by
-collision queries where the existing UI object supports collision bounds.
-
-GROUPS
-------
-Use a named group to collect blocks, buttons, text and art:
-  group lebleb (
-      block name panel x 5 y 5 w 50 h 30 color #20243AFF
-      button name launch label "Launch" x 10 y 45 w 30 h 12
-      art star = create star x 12 y 20 w 8 h 8 color #FFFFFFFF
-  )
-
-Groups are visible by default. Nested groups inherit parent visibility and
-movement. Animate a group with:
-  animate lebleb x 10 y 5
-or specify timing:
-  animate lebleb x 10 y 5 fps 60 time 2s
-
-Animation X/Y values are offsets. A child receives the combined offsets of
-its own animation and all animated ancestor groups.
-
-RESPONSIVE UNITS
-----------------
-UI measurements support:
-  25       25 percent of the relevant viewport axis
-  25px     25 logical pixels converted to viewport units
-  25s      25 screen-relative units (height-based)
-  25vw     25 percent of viewport width
-  25vh     25 percent of viewport height
-
-For x/width, vw is the direct viewport-width percentage and vh is converted
-to the equivalent viewport-height percentage. For y/height, vh is direct
-and vw is converted to the equivalent viewport-height percentage. Screen
-orientation variables are refreshed from the current display dimensions:
-  orientation, screen_orientation, portrait, landscape,
-  is_portrait, is_landscape, screen_width, screen_height, aspect_ratio
-
-MOBILE JOYSTICKS
-----------------
-Create a virtual analog joystick:
-  joystick movement x 12vw y 20vh size 18s color #29334AFF thumb #FFFFFFFF
-
-The Android preview renders the joystick and supports simultaneous touch
-pointers. Each joystick exposes three live variables:
-  movement_x       normalized horizontal value from -1 to 1
-  movement_y       normalized vertical value from -1 to 1
-  movement_active  true while a pointer is controlling it
-
-Use these values in game logic, for example:
-  if movement_active (
-      player_x = player_x + movement_x
-      player_y = player_y + movement_y
-  )
-
-PARTICLES
----------
-The existing one-shot particle command renders animated, fading particles:
-  particle engine_flame 15 25 #FF8800FF 0.4 1.5 2
-
-Arguments are NAME, X, Y, COLOR, SPEED-PER-FRAME, LIFETIME-SECONDS,
-and optional SIZE. Android previews now serialize and draw particles with
-the same initial position, velocity, lifetime and fade timing. Windows
-continues to update and draw particles in its native renderer.
-
-STYLING
--------
-Reusable block styles now accept:
-  gradient #SECOND_COLOR
-  gradient_angle DEGREES
-  glow #COLOR INTENSITY
-  shadow #COLOR
-  shadow_blur NUMBER
-  shadow_x NUMBER
-  shadow_y NUMBER
-  grid SIZE
-  grid_color #COLOR
-  radius NUMBER
-  opacity 0..1
-
-Example:
-  style neon_panel (
-      background #11182AFF
-      gradient #542A8AFF
-      gradient_angle 35
-      shadow #8B5CF6AA
-      shadow_blur 18
-      shadow_y 4
-      radius 4
-      opacity 0.96
-  )
-  style apply panel neon_panel
-
-Gradient and shadow rendering is currently implemented in the Android preview.
-Other platform renderers retain their existing drawing support and need parity
-work before these effects can be claimed as cross-platform.
-
-IMPLEMENTATION NOTES
---------------------
-- The Android preview clips drawing to the viewport, so off-screen portions
-  are not painted; object geometry is not destructively resized.
-- Orientation is based on the live preview dimensions and is recalculated
-  when the view changes size.
-- The C++ art scene API in TRG-Art.h remains available to native integrations.
-- A TRG script-level particle-emitter authoring API, dedicated rocket mesh,
-  and complete Windows/Linux gradient/shadow parity are not included yet.
-
-
-BUTTON DECLARATIONS
--------------------
-Every button must explicitly declare both a unique name and a visible label:
-  button name launch label "Launch" x 20 y 70 w 60 h 12
-
-Missing names or labels are errors. TRG does not silently generate either.
