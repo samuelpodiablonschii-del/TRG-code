@@ -134,6 +134,9 @@ std::string serializeState() {
                << ",\"z\":" << block.z
                << ",\"x\":" << block.x << ",\"y\":" << block.y
                << ",\"w\":" << block.width << ",\"h\":" << block.height
+               << ",\"curve_x1\":" << block.curveStartX << ",\"curve_y1\":" << block.curveStartY
+               << ",\"curve_x2\":" << block.curveEndX << ",\"curve_y2\":" << block.curveEndY
+               << ",\"bend\":" << block.curveBend << ",\"line_width\":" << block.lineWidth
                << ",\"radius\":" << block.cornerRadius
                << ",\"opacity\":" << block.opacity
                << ",\"angle\":" << block.angle
