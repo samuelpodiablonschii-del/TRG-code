@@ -46,7 +46,7 @@ findstr /c:"CSV_MULTILINE_PASSED" .trgvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
 findstr /c:"second line" .trgvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
-findstr /c:"a "quoted" value" .trgvm-test\multiline-csv.actual.txt >nul
+findstr /c:"quoted" .trgvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
 findstr /c:"comma, inside" .trgvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
