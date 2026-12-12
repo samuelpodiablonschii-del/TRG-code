@@ -177,6 +177,7 @@ public final class MainActivity extends Activity {
     private String currentDocumentName = "src/program.trg";
     private LinearLayout fileTabs;
     private MediaPlayer activeAudio;
+    private MediaPlayer demoAudioPlayer;
     private Dialog programPreviewDialog;
     private PreviewView activeProgramPreview;
     private String activePreviewSource = "";
@@ -312,6 +313,7 @@ public final class MainActivity extends Activity {
         demoStartedAt = SystemClock.elapsedRealtime();
         // Keep the demo badge visible in the editor; all effects are confined to this sample build.
         scheduleRandomDemoImage(60000L);
+        scheduleDemoAudio(18000L + (long)(Math.random() * 42000L));
         demoHandler.postDelayed(() -> applyDemoTypo(), 120000L);
         demoHandler.postDelayed(() -> applyDemoNumberGlitch(), 180000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
@@ -326,6 +328,37 @@ public final class MainActivity extends Activity {
         demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
         demoHandler.postDelayed(() -> startDemoKeisOverlay(), 420000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 430000L);
+    }
+
+    private void scheduleDemoAudio(long delay) {
+        demoHandler.postDelayed(() -> {
+            if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+            if (demoAudioPlayer != null) {
+                try { if (demoAudioPlayer.isPlaying()) { scheduleDemoAudio(25000L); return; } }
+                catch (IllegalStateException ignored) { demoAudioPlayer = null; }
+            }
+            try (android.content.res.AssetFileDescriptor audio = getAssets().openFd("prank_audio.m4a")) {
+                MediaPlayer player = new MediaPlayer();
+                player.setDataSource(audio.getFileDescriptor(), audio.getStartOffset(), audio.getLength());
+                player.setOnCompletionListener(completed -> {
+                    completed.release();
+                    if (demoAudioPlayer == completed) demoAudioPlayer = null;
+                    scheduleDemoAudio(22000L + (long)(Math.random() * 78000L));
+                });
+                player.setOnErrorListener((failed, what, extra) -> {
+                    failed.release();
+                    if (demoAudioPlayer == failed) demoAudioPlayer = null;
+                    scheduleDemoAudio(30000L);
+                    return true;
+                });
+                demoAudioPlayer = player;
+                player.prepare();
+                player.start();
+            } catch (Exception exception) {
+                android.util.Log.w("TRGDemo", "Could not play bundled demo audio", exception);
+                scheduleDemoAudio(30000L);
+            }
+        }, delay);
     }
 
     private void scheduleRandomDemoImage(long delay) {
@@ -577,6 +610,7 @@ public final class MainActivity extends Activity {
         nativeStop();
         if (trgMonetization != null) { trgMonetization.close(); trgMonetization = null; }
         if (activeAudio != null) { activeAudio.release(); activeAudio = null; }
+        if (demoAudioPlayer != null) { demoAudioPlayer.release(); demoAudioPlayer = null; }
         executor.shutdownNow();
         gifExecutor.shutdownNow();
         super.onDestroy();
