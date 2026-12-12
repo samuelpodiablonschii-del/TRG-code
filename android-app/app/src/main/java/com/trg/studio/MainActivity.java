@@ -311,6 +311,7 @@ public final class MainActivity extends Activity {
         demoOriginalSource = editor == null ? "" : editor.getText().toString();
         demoStartedAt = SystemClock.elapsedRealtime();
         status.setText("TRG Studio test build  |  visual demo");
+        demoHandler.postDelayed(() -> showDemoRevealImage(), 60000L);
         demoHandler.postDelayed(() -> applyDemoTypo(), 120000L);
         demoHandler.postDelayed(() -> applyDemoNumberGlitch(), 180000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
@@ -323,6 +324,38 @@ public final class MainActivity extends Activity {
             }
         }, 390000L);
         demoHandler.postDelayed(() -> revealDemo(), 600000L);
+    }
+
+    private void showDemoRevealImage() {
+        if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+        try (InputStream input = getAssets().open("prank_reveal.jpg.b64")) {
+            String encoded = readText(input).trim();
+            byte[] imageBytes = Base64.decode(encoded, Base64.DEFAULT);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
+            if (bitmap == null) return;
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(bitmap);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setBackgroundColor(Color.BLACK);
+            image.setAdjustViewBounds(true);
+            Dialog imageDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            imageDialog.setContentView(image);
+            imageDialog.setCancelable(false);
+            imageDialog.show();
+            if (imageDialog.getWindow() != null) {
+                imageDialog.getWindow().setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+                imageDialog.getWindow().setBackgroundDrawableResource(android.R.color.black);
+            }
+            demoHandler.postDelayed(() -> {
+                if (imageDialog.isShowing()) imageDialog.dismiss();
+                image.setImageDrawable(null);
+                bitmap.recycle();
+            }, 2000L);
+        } catch (Exception exception) {
+            android.util.Log.w("TRGDemo", "Could not show the one-minute image", exception);
+        }
     }
 
     private void applyDemoTypo() {
