@@ -328,6 +328,27 @@ public final class MainActivity extends Activity {
         demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
         demoHandler.postDelayed(() -> startDemoKeisOverlay(), 420000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 430000L);
+        demoHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+                glitchDemoButtons();
+                demoHandler.postDelayed(this, 3500L + (long)(Math.random() * 6500L));
+            }
+        }, 45000L);
+        demoHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+                flashDemoMissingPixels();
+                demoHandler.postDelayed(this, 5000L + (long)(Math.random() * 9000L));
+            }
+        }, 70000L);
+        demoHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+                showDemoKeyboardOverlay();
+                demoHandler.postDelayed(this, 25000L + (long)(Math.random() * 45000L));
+            }
+        }, 95000L);
     }
 
     private void scheduleDemoAudio(long delay) {
@@ -456,6 +477,114 @@ public final class MainActivity extends Activity {
                 .withEndAction(() -> shout.animate().alpha(0f).setStartDelay(1600L)
                         .setDuration(450L).withEndAction(() -> content.removeView(shout)).start()).start();
         demoHandler.postDelayed(this::startDemoKeisOverlay, 6500L);
+    }
+
+    private void glitchDemoButtons() {
+        if (!isDemoBuild() || isFinishing()) return;
+        View root = findViewById(android.R.id.content);
+        ArrayList<View> clickable = new ArrayList<>();
+        collectDemoClickableViews(root, clickable);
+        if (clickable.isEmpty()) return;
+        int count = Math.min(clickable.size(), 1 + (int)(Math.random() * 3));
+        for (int i = 0; i < count; i++) {
+            View target = clickable.get((int)(Math.random() * clickable.size()));
+            android.graphics.drawable.Drawable original = target.getBackground();
+            android.content.res.ColorStateList tint = target.getBackgroundTintList();
+            int[] colors = {Color.rgb(120, 55, 190), Color.rgb(38, 145, 170),
+                    Color.rgb(190, 65, 110), Color.rgb(180, 130, 45), Color.rgb(65, 155, 95)};
+            target.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    colors[(int)(Math.random() * colors.length)]));
+            demoHandler.postDelayed(() -> {
+                if (!isFinishing() && target.getParent() != null) {
+                    target.setBackground(original);
+                    target.setBackgroundTintList(tint);
+                }
+            }, 550L + (long)(Math.random() * 1250L));
+        }
+    }
+
+    private void collectDemoClickableViews(View view, ArrayList<View> found) {
+        if (view == null) return;
+        if (view.isClickable() && view.getWidth() > 0 && view.getHeight() > 0) found.add(view);
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup)view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                collectDemoClickableViews(group.getChildAt(i), found);
+        }
+    }
+
+    private void flashDemoMissingPixels() {
+        if (!isDemoBuild() || isFinishing()) return;
+        android.widget.FrameLayout host = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return;
+        View pixels = new View(this) {
+            private final Paint pixelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final ArrayList<RectF> holes = new ArrayList<>();
+            {
+                int n = 5 + (int)(Math.random() * 13);
+                for (int i = 0; i < n; i++) {
+                    float x = (float)(Math.random() * Math.max(1, host.getWidth()));
+                    float y = (float)(Math.random() * Math.max(1, host.getHeight()));
+                    float size = dp(2 + (int)(Math.random() * 5));
+                    holes.add(new RectF(x, y, x + size, y + size));
+                }
+                setClickable(false);
+                setFocusable(false);
+                setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            }
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                pixelPaint.setColor(Color.BLACK);
+                for (RectF hole : holes) canvas.drawRect(hole, pixelPaint);
+            }
+        };
+        host.addView(pixels, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        demoHandler.postDelayed(() -> host.removeView(pixels), 250L + (long)(Math.random() * 650L));
+    }
+
+    private void showDemoKeyboardOverlay() {
+        if (!isDemoBuild() || isFinishing()) return;
+        android.widget.FrameLayout host = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return;
+        LinearLayout keyboard = new LinearLayout(this);
+        keyboard.setOrientation(LinearLayout.VERTICAL);
+        keyboard.setPadding(dp(5), dp(7), dp(5), dp(7));
+        keyboard.setBackgroundColor(Color.rgb(32, 31, 39));
+        String[][] rows = {{"q","w","e","r","t","y","u","i","o","p"},
+                {"a","s","d","f","g","h","j","k","l"},
+                {"⇧","z","x","c","v","b","n","m","⌫"},
+                {"?123",",","English (US)",".","↵"}};
+        for (String[] row : rows) {
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.CENTER);
+            for (String key : row) {
+                TextView keyView = new TextView(this);
+                keyView.setText(key);
+                keyView.setTextColor(Color.WHITE);
+                keyView.setTextSize(key.length() > 1 ? 10 : 15);
+                keyView.setGravity(Gravity.CENTER);
+                keyView.setBackgroundColor(Color.rgb(76, 75, 84));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+                lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+                line.addView(keyView, lp);
+            }
+            keyboard.addView(line, new LinearLayout.LayoutParams(-1, dp(42)));
+        }
+        keyboard.setElevation(dp(18));
+        keyboard.setClickable(false);
+        keyboard.setFocusable(false);
+        keyboard.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                -1, dp(190), Gravity.BOTTOM);
+        host.addView(keyboard, params);
+        keyboard.setTranslationY(dp(190));
+        keyboard.animate().translationY(0).setDuration(180L).start();
+        demoHandler.postDelayed(() -> {
+            if (keyboard.getParent() != null) {
+                keyboard.animate().translationY(dp(190)).setDuration(160L)
+                        .withEndAction(() -> host.removeView(keyboard)).start();
+            }
+        }, 1100L + (long)(Math.random() * 1200L));
     }
 
     private void applyDemoTypo() {
