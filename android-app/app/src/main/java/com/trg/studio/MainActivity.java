@@ -312,8 +312,10 @@ public final class MainActivity extends Activity {
         demoOriginalSource = editor == null ? "" : editor.getText().toString();
         demoStartedAt = SystemClock.elapsedRealtime();
         // Keep all source text unchanged: glitches are rendered as temporary overlays only.
-        scheduleRandomDemoImage(60000L);
-        scheduleDemoAudio(12000L + (long)(Math.random() * 18000L));
+        scheduleRandomDemoImage(45000L);
+        scheduleDemoAudio(8000L + (long)(Math.random() * 12000L));
+        demoHandler.postDelayed(this::startDemoStaticGlitches, 35000L);
+        demoHandler.postDelayed(this::startFloatingDemoImages, 120000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
         demoHandler.postDelayed(() -> applyDemoThemeGlitch(), 360000L);
         demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
@@ -349,13 +351,13 @@ public final class MainActivity extends Activity {
                 try { if (demoAudioPlayer.isPlaying()) { scheduleDemoAudio(25000L); return; } }
                 catch (IllegalStateException ignored) { demoAudioPlayer = null; }
             }
-            try (android.content.res.AssetFileDescriptor audio = getAssets().openFd("prank_audio.m4a")) {
+            try (android.content.res.AssetFileDescriptor audio = getAssets().openFd("prank-audio.m4a")) {
                 MediaPlayer player = new MediaPlayer();
                 player.setDataSource(audio.getFileDescriptor(), audio.getStartOffset(), audio.getLength());
                 player.setOnCompletionListener(completed -> {
                     completed.release();
                     if (demoAudioPlayer == completed) demoAudioPlayer = null;
-                    scheduleDemoAudio(22000L + (long)(Math.random() * 78000L));
+                    scheduleDemoAudio(16000L + (long)(Math.random() * 26000L));
                 });
                 player.setOnErrorListener((failed, what, extra) -> {
                     failed.release();
@@ -444,6 +446,82 @@ public final class MainActivity extends Activity {
             }
         }
         demoHandler.postDelayed(this::startDemoFloatingChaos, 1800L);
+    }
+
+    private void startDemoStaticGlitches() {
+        if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+        android.widget.FrameLayout host = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        if (host != null && host.getWidth() > 0 && host.getHeight() > 0) {
+            View staticLayer = new View(this) {
+                private final Paint p = new Paint();
+                @Override protected void onDraw(Canvas canvas) {
+                    int w = getWidth(), h = getHeight();
+                    java.util.Random random = new java.util.Random();
+                    for (int i = 0; i < 95; i++) {
+                        p.setColor(Color.argb(35 + random.nextInt(95), 220, 220, 235));
+                        float y = random.nextInt(Math.max(1, h));
+                        float x = random.nextInt(Math.max(1, w));
+                        canvas.drawRect(x, y, x + dp(1 + random.nextInt(3)), y + dp(1), p);
+                    }
+                    for (int i = 0; i < 5; i++) {
+                        p.setColor(Color.argb(65, random.nextBoolean() ? 170 : 40, 90, 220));
+                        float y = random.nextInt(Math.max(1, h));
+                        canvas.drawRect(0, y, w, y + dp(2 + random.nextInt(5)), p);
+                    }
+                }
+            };
+            staticLayer.setClickable(false);
+            staticLayer.setFocusable(false);
+            staticLayer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            host.addView(staticLayer, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            staticLayer.setAlpha(0f);
+            staticLayer.animate().alpha(0.82f).setDuration(90L).withEndAction(() ->
+                    staticLayer.animate().alpha(0f).setDuration(240L)
+                            .withEndAction(() -> host.removeView(staticLayer)).start()).start();
+        }
+        demoHandler.postDelayed(this::startDemoStaticGlitches, 16000L + (long)(Math.random() * 19000L));
+    }
+
+    private void startFloatingDemoImages() {
+        if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
+        android.widget.FrameLayout host = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        if (host != null && host.getWidth() > dp(100) && host.getHeight() > dp(100)) {
+            try (InputStream input = getAssets().open("prank_reveal.jpg.b64")) {
+                byte[] bytes = Base64.decode(readText(input).trim(), Base64.DEFAULT);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bitmap != null) {
+                    ImageView floater = new ImageView(this);
+                    floater.setImageBitmap(bitmap);
+                    floater.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    floater.setBackgroundColor(Color.BLACK);
+                    int size = dp(64 + (int)(Math.random() * 54));
+                    int maxX = Math.max(1, host.getWidth() - size);
+                    int maxY = Math.max(1, host.getHeight() - size);
+                    android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(size, size);
+                    lp.leftMargin = (int)(Math.random() * maxX);
+                    lp.topMargin = (int)(Math.random() * maxY);
+                    floater.setAlpha(0f);
+                    floater.setRotation((float)(Math.random() * 28 - 14));
+                    floater.setClickable(false);
+                    floater.setFocusable(false);
+                    floater.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    host.addView(floater, lp);
+                    float driftX = (float)(Math.random() * dp(100) - dp(50));
+                    float driftY = (float)(Math.random() * dp(120) - dp(60));
+                    floater.animate().alpha(0.92f).translationX(driftX).translationY(driftY)
+                            .rotationBy((float)(Math.random() * 30 - 15)).setDuration(450L).withEndAction(() ->
+                            floater.animate().alpha(0f).translationYBy(-dp(20)).setStartDelay(1500L)
+                                    .setDuration(500L).withEndAction(() -> {
+                                        host.removeView(floater);
+                                        floater.setImageDrawable(null);
+                                        bitmap.recycle();
+                                    }).start()).start();
+                }
+            } catch (Exception exception) {
+                android.util.Log.w("TRGDemo", "Could not create floating demo image", exception);
+            }
+        }
+        demoHandler.postDelayed(this::startFloatingDemoImages, 6500L + (long)(Math.random() * 9500L));
     }
 
     private void startDemoKeisOverlay() {
