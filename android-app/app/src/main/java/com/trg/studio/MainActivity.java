@@ -283,7 +283,13 @@ public final class MainActivity extends Activity {
             }
             sourceText = exampleSource;
             openDocuments.put("src/program.trg", sourceText);
-            restoreWorkspace();
+            if (isDemoBuild()) {
+                currentDocumentName = "src/program.trg";
+                openDocuments.clear();
+                openDocuments.put(currentDocumentName, sourceText);
+            } else {
+                restoreWorkspace();
+            }
         } catch (Exception exception) {
             showError("Could not load the TRG Studio app", exception);
             return;
