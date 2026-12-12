@@ -1196,7 +1196,25 @@ say service_list
 say project_file_exists
 ```
 
-Supported queries are `version`, `os`, `processes`, `services`, `exists`, and `list`. Process and service results are capped at 100 entries; directory listings are capped at 200. `exists` and `list` accept only paths inside the current TRG project folder. Absolute paths and paths that escape through parent components or symlinks are rejected. PowerShell must be installed and available as `powershell.exe`. The library is Windows-only.
+Supported no-argument queries are `version`, `date`, `uptime`, `os`, `computer`, `memory`, `drives`, `network`, `processes`, and `services`. Named lookups use `powershell process NAME RESULT` and `powershell service NAME RESULT`; names are restricted to letters, numbers, dot, underscore and hyphen. Process and service listings are capped at 100 entries, named lookups at 20, network interfaces and drives at 32, and directory listings at 200. `exists` and `list` accept only paths inside the current TRG project folder. Absolute paths and paths that escape through parent components or symlinks are rejected. All PowerShell scripts are generated internally from a fixed query allowlist; TRG source cannot pass arbitrary scripts, flags, or command text to PowerShell. PowerShell must be installed and available as `powershell.exe`. The library is Windows-only.
+
+Example:
+
+```trg
+add (powershell)
+word computer = ""
+word memory = ""
+word drives = ""
+word uptime = ""
+powershell computer computer
+powershell memory memory
+powershell drives drives
+powershell uptime uptime
+say computer
+say memory
+say drives
+say uptime
+```
 
 The new cross-platform `system` library provides host metadata without launching a shell:
 
