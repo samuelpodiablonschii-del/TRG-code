@@ -924,6 +924,7 @@ bool gitEnabled = false;
 bool batchEnabled = false;
 std::filesystem::path batchWorkingDirectory;
 bool powershellEnabled = false;
+bool systemEnabled = false;
 bool windowsEnabled = false;
 bool linuxEnabled = false;
 bool raspberryEnabled = false;
@@ -3892,6 +3893,7 @@ struct LibraryState {
     bool regex = false;
     bool compression = false;
     bool powershell = false;
+    bool system = false;
     bool windows = false;
     bool linuxPlatform = false;
     bool raspberry = false;
@@ -4019,6 +4021,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.git = libraries.batch = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
+            libraries.system = true;
             libraries.linuxPlatform = true;
             libraries.stats = libraries.units = true;
             libraries.data = true;
@@ -4051,6 +4054,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "regex") libraries.regex = true;
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
+        else if (name == "system") libraries.system = true;
         else if (name == "windows") libraries.windows = true;
         else if (name == "linux") libraries.linuxPlatform = true;
         else if (name == "raspberry") libraries.raspberry = true;
@@ -4425,6 +4429,71 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
 #endif
     return r;
 }
+
+#ifdef _WIN32
+std::string psBase64Encode(const std::string& input) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string output;
+    output.reserve(((input.size() + 2) / 3) * 4);
+    for (std::size_t i = 0; i < input.size(); i += 3) {
+        const unsigned a = static_cast<unsigned char>(input[i]);
+        const unsigned b = i + 1 < input.size() ? static_cast<unsigned char>(input[i + 1]) : 0;
+        const unsigned c = i + 2 < input.size() ? static_cast<unsigned char>(input[i + 2]) : 0;
+        const unsigned value = (a << 16) | (b << 8) | c;
+        output.push_back(alphabet[(value >> 18) & 63]);
+        output.push_back(alphabet[(value >> 12) & 63]);
+        output.push_back(i + 1 < input.size() ? alphabet[(value >> 6) & 63] : '=');
+        output.push_back(i + 2 < input.size() ? alphabet[value & 63] : '=');
+    }
+    return output;
+}
+bool psResolveProjectPath(const std::string& raw, std::filesystem::path& resolved, std::string& error) {
+    error.clear();
+    if (raw.empty()) { error = "PowerShell path cannot be empty"; return false; }
+    const auto supplied = std::filesystem::u8path(raw);
+    if (supplied.is_absolute()) { error = "PowerShell paths must be relative to the TRG project folder"; return false; }
+    std::error_code ec;
+    const auto root = std::filesystem::weakly_canonical(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, ec);
+    if (ec) { error = "could not resolve the TRG project folder: " + ec.message(); return false; }
+    resolved = std::filesystem::weakly_canonical(root / supplied, ec);
+    if (ec) { error = "could not resolve the requested project path: " + ec.message(); return false; }
+    const auto relative = resolved.lexically_relative(root);
+    if (relative.empty() || (relative != "." && *relative.begin() == "..")) {
+        error = "PowerShell path must stay inside the TRG project folder";
+        return false;
+    }
+    if (!std::filesystem::exists(resolved, ec) || ec) {
+        error = ec ? "could not inspect the requested path: " + ec.message() : "the requested project path does not exist";
+        return false;
+    }
+    return true;
+}
+TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::string& argument) {
+    TrgProcessResult failure;
+    if (argument.size() > 4096) { failure.error = "PowerShell query argument exceeds the 4096-byte limit"; return failure; }
+    const std::string argument64 = psBase64Encode(argument);
+    const std::string script =
+        "$ErrorActionPreference='Stop';[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);"
+        "$arg=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + argument64 + "'));"
+        "switch ('" + action + "') {"
+        "'version' { $PSVersionTable.PSVersion.ToString() }"
+        "'os' { Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture | Format-List | Out-String }"
+        "'processes' { Get-Process | Sort-Object ProcessName | Select-Object -First 100 ProcessName,Id,CPU,WorkingSet64 | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'services' { Get-Service | Sort-Object DisplayName | Select-Object -First 100 Status,Name,DisplayName | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'exists' { [string](Test-Path -LiteralPath $arg) }"
+        "'list' { Get-ChildItem -LiteralPath $arg -Force | Select-Object -First 200 Mode,Length,LastWriteTime,Name | Format-Table -AutoSize | Out-String -Width 220 }"
+        "default { throw 'unsupported PowerShell query' }}";
+    const std::wstring wide = wideFromUtf8(script);
+    std::string utf16le;
+    utf16le.reserve(wide.size() * 2);
+    for (wchar_t ch : wide) {
+        utf16le.push_back(static_cast<char>(ch & 0xff));
+        utf16le.push_back(static_cast<char>((static_cast<unsigned>(ch) >> 8) & 0xff));
+    }
+    return runTrgProcess({"powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "-ExecutionPolicy", "Restricted", "-EncodedCommand", psBase64Encode(utf16le)}, projectRoot);
+}
+#endif
 
 thread_local std::size_t trgExecutionBlockDepth = 0;
 constexpr std::size_t MaximumExecutionBlockDepth = 64;
@@ -5286,6 +5355,113 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             viewportY = vy;
             continue;
         }
+        if (cmd == "powershell") {
+            if (!powershellEnabled) { reportError(i + 1, "PowerShell commands need add (powershell)"); continue; }
+#ifdef _WIN32
+            if (tokens.size() < 3) { reportError(i + 1, "use powershell version|os|processes|services RESULT, powershell exists|list PATH RESULT"); continue; }
+            const std::string action = lower(tokens[1]);
+            const bool pathAction = action == "exists" || action == "list";
+            const std::size_t resultIndex = pathAction ? 3 : 2;
+            if ((pathAction && tokens.size() != 4) || (!pathAction && tokens.size() != 3) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, pathAction ? "use powershell exists|list PROJECT_RELATIVE_PATH RESULT" : "use powershell version|os|processes|services RESULT");
+                continue;
+            }
+            if (action != "version" && action != "os" && action != "processes" && action != "services" && action != "exists" && action != "list") {
+                reportError(i + 1, "unsupported PowerShell operation; only read-only system queries are available", action);
+                continue;
+            }
+            std::string argument;
+            if (pathAction) {
+                std::filesystem::path safePath;
+                std::string pathError;
+                if (!psResolveProjectPath(valueFor(tokens[2], variables), safePath, pathError)) { reportError(i + 1, pathError); continue; }
+                argument = safePath.u8string();
+            }
+            TrgProcessResult result = runPowerShellReadOnly(action, argument);
+            if (!result.error.empty()) { reportError(i + 1, "PowerShell could not run: " + result.error); continue; }
+            if (result.exitCode != 0) {
+                const std::string detail = trim(result.output);
+                reportError(i + 1, "PowerShell query failed (exit code " + std::to_string(result.exitCode) + ")" + (detail.empty() ? std::string() : ": " + detail));
+                continue;
+            }
+            if (action == "exists") {
+                const std::string answer = lower(trim(result.output));
+                if (answer != "true" && answer != "false") { reportError(i + 1, "PowerShell returned an invalid path-exists result"); continue; }
+                variables[tokens[resultIndex]] = answer == "true";
+                types[tokens[resultIndex]] = "toggle";
+            } else {
+                variables[tokens[resultIndex]] = trim(result.output);
+                types[tokens[resultIndex]] = "word";
+            }
+#else
+            reportError(i + 1, "the PowerShell library is available only in the Windows runtime");
+#endif
+            continue;
+        }
+
+        if (cmd == "system") {
+            if (!systemEnabled) { reportError(i + 1, "system commands need add (system)"); continue; }
+            if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use system os|info|cwd|home|temp|user|arch RESULT"); continue; }
+            const std::string action = lower(tokens[1]);
+            std::string value;
+            if (action == "os" || action == "info") {
+#if defined(_WIN32)
+                value = "Windows";
+#elif defined(__ANDROID__)
+                value = "Android";
+#elif defined(__linux__)
+                value = "Linux";
+#elif defined(__APPLE__)
+                value = "macOS";
+#else
+                value = "Unknown";
+#endif
+                if (action == "info") {
+#if defined(_WIN32)
+                    value += " desktop";
+#elif defined(__ANDROID__)
+                    value += " mobile";
+#elif defined(__linux__)
+                    value += " desktop";
+#endif
+                }
+            } else if (action == "cwd") {
+                std::error_code ec;
+                const auto path = std::filesystem::current_path(ec);
+                if (ec) { reportError(i + 1, "could not read current directory: " + ec.message()); continue; }
+                value = path.u8string();
+            } else if (action == "home" || action == "user") {
+#ifdef _WIN32
+                const char* envName = action == "home" ? "USERPROFILE" : "USERNAME";
+#else
+                const char* envName = action == "home" ? "HOME" : "USER";
+#endif
+                const char* envValue = std::getenv(envName);
+                value = envValue ? envValue : "";
+                if (value.empty()) { reportError(i + 1, "the requested system value is unavailable"); continue; }
+            } else if (action == "temp") {
+                std::error_code ec;
+                const auto path = std::filesystem::temp_directory_path(ec);
+                if (ec) { reportError(i + 1, "could not read temporary directory: " + ec.message()); continue; }
+                value = path.u8string();
+            } else if (action == "arch") {
+#if defined(_M_X64) || defined(__x86_64__)
+                value = "x86_64";
+#elif defined(_M_IX86) || defined(__i386__)
+                value = "x86";
+#elif defined(_M_ARM64) || defined(__aarch64__)
+                value = "arm64";
+#elif defined(_M_ARM) || defined(__arm__)
+                value = "arm";
+#else
+                value = "unknown";
+#endif
+            } else { reportError(i + 1, "unknown system operation", action); continue; }
+            variables[tokens[2]] = value;
+            types[tokens[2]] = "word";
+            continue;
+        }
+
         if (cmd == "http_get") {
             if (!networkEnabled) { reportError(i + 1, "http_get needs add (network)"); continue; }
             if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use http_get URL RESULT"); continue; }
@@ -5575,6 +5751,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
+                systemEnabled = systemEnabled || connectedLibraries.system;
                 linuxEnabled = linuxEnabled || connectedLibraries.linuxPlatform;
                 raspberryEnabled = raspberryEnabled || connectedLibraries.raspberry;
                 accessibilityEnabled = accessibilityEnabled || connectedLibraries.accessibility;
@@ -5625,6 +5802,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
+                    systemEnabled = systemEnabled || moduleLibraries.system;
                     linuxEnabled = linuxEnabled || moduleLibraries.linuxPlatform;
                     raspberryEnabled = raspberryEnabled || moduleLibraries.raspberry;
                     accessibilityEnabled = accessibilityEnabled || moduleLibraries.accessibility;
@@ -5669,6 +5847,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
+                if (library == "(system)") { systemEnabled = true; appendOutput("TRG system library enabled.\\r\\n"); continue; }
                 if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
@@ -5687,6 +5866,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
+                    systemEnabled = true;
                     linuxEnabled = true;
                     statsEnabled = unitsEnabled = true;
                     dataEnabled = true;
@@ -13663,6 +13843,7 @@ void executeProgram(const std::vector<std::string>& program) {
     regexEnabled = libraries.regex;
     compressionEnabled = libraries.compression;
     powershellEnabled = libraries.powershell;
+    systemEnabled = libraries.system;
     windowsEnabled = libraries.windows;
     linuxEnabled = libraries.linuxPlatform;
     raspberryEnabled = libraries.raspberry;
