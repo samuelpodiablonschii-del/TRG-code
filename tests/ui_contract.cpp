@@ -14,6 +14,25 @@ int main() {
     assert(tree.upsert(button, &error));
     assert(tree.size() == 1);
     assert(tree.find("save") && tree.find("save")->label == "Save");
+    // Labels and other presentation metadata are optional. A source-level
+    // widget without a name receives an internal stable identity in the tree.
+    trg::ui::Widget unnamedButton;
+    unnamedButton.type = trg::ui::WidgetType::Button;
+    unnamedButton.font.clear();
+    unnamedButton.align.clear();
+    assert(tree.upsert(unnamedButton, &error));
+    const auto generatedName = tree.all().back().name;
+    assert(!generatedName.empty() && generatedName.find("__trg_widget_") == 0);
+    assert(tree.find(generatedName) && tree.find(generatedName)->label.empty());
+
+    trg::ui::Widget unlabeledText;
+    unlabeledText.name = "plain_text";
+    unlabeledText.type = trg::ui::WidgetType::Text;
+    assert(tree.upsert(unlabeledText, &error));
+    assert(tree.find("plain_text") && tree.find("plain_text")->label.empty());
+    error = "stale error";
+    assert(tree.upsert(button, &error));
+    assert(error.empty());
 
     button.x = 10; button.y = 10; button.width = 30; button.height = 20;
     button.zIndex = 1; button.focusable = true; button.tabIndex = 2;
@@ -53,6 +72,30 @@ int main() {
     assert(!tree.upsert(invalid, &error));
     invalid.padding = 0; invalid.fontSize = 0;
     assert(!tree.upsert(invalid, &error));
+    invalid.fontSize = 1; invalid.minWidth = 10; invalid.maxWidth = 5;
+    assert(!tree.upsert(invalid, &error));
+    invalid.minWidth = 0; invalid.maxWidth = 100;
+    invalid.joystickRadius = 0;
+    assert(!tree.upsert(invalid, &error));
+    invalid.joystickRadius = 48;
+    invalid.joystickX = std::numeric_limits<double>::infinity();
+    assert(!tree.upsert(invalid, &error));
+    invalid.joystickX = 0;
+    invalid.font = "comic";
+    assert(!tree.upsert(invalid, &error));
+    invalid.font = "sans"; invalid.align = "middle";
+    assert(!tree.upsert(invalid, &error));
+    invalid.align = "left"; invalid.focused = true;
+    assert(!tree.upsert(invalid, &error));
+    invalid.focused = false;
+    invalid.type = static_cast<trg::ui::WidgetType>(255);
+    assert(!tree.upsert(invalid, &error));
+
+    trg::ui::Widget invalidOptions;
+    invalidOptions.name = "duplicate_options";
+    invalidOptions.type = trg::ui::WidgetType::Dropdown;
+    invalidOptions.options = {"one", "one"};
+    assert(!tree.upsert(invalidOptions, &error));
 
     trg::ui::EventQueue queue(2);
     assert(queue.push({"save", trg::ui::EventType::Click, "", "", "", 0}));
