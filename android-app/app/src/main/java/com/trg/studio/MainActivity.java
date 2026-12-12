@@ -184,6 +184,7 @@ public final class MainActivity extends Activity {
     private boolean studioMenuOpening;
     private String pendingAndroidNotificationTitle = "";
     private String pendingAndroidNotificationMessage = "";
+    private TrgMonetization trgMonetization;
     private PreviewView runtimeOutputPreview;
     private ScrollView runtimeOutputScroll;
     private boolean menuReturnShowingOutput;
@@ -254,6 +255,7 @@ public final class MainActivity extends Activity {
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
+        trgMonetization = new TrgMonetization(this);
         try (InputStream input = getAssets().open("Studio.trg")) {
             studioSource = readText(input);
             try (InputStream example = getAssets().open("Example.trg")) {
@@ -346,6 +348,7 @@ public final class MainActivity extends Activity {
         workspaceSaveHandler.removeCallbacks(workspaceSaveRunnable);
         cancelEverySchedules();
         nativeStop();
+        if (trgMonetization != null) { trgMonetization.close(); trgMonetization = null; }
         if (activeAudio != null) { activeAudio.release(); activeAudio = null; }
         executor.shutdownNow();
         gifExecutor.shutdownNow();
@@ -1811,6 +1814,8 @@ public final class MainActivity extends Activity {
         String[] parts = query.split("\\|", -1);
         String operation = parts.length == 0 ? "" : parts[0];
         String argument = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
+        if ("monetize".equals(operation))
+            return trgMonetization == null ? "error:monetization_unavailable" : trgMonetization.execute(query);
         try {
             if ("apps".equals(operation)) {
                 Intent launcher = new Intent(Intent.ACTION_MAIN);
