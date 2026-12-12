@@ -464,7 +464,7 @@ Command style:
 - Raspberry commands do not repeat `raspberry` on every line. Use direct commands such as `pin_mode`, `digital_write`, and `analog_read`.
 - Accessibility commands do not repeat `accessibility`. Use direct commands such as `popup`, `tap`, `swipe`, `open_app`, and `autoclick`.
 
-**Implementation status:** the PowerShell, Raspberry, and accessibility libraries remain registered extension points; only commands with an implemented platform backend should be treated as available. The Windows library and expanded files library are implemented in the native runtime.
+**Implementation status:** the Windows PowerShell library now provides bounded, read-only system and project queries. Raspberry and accessibility remain registered extension points; only commands with an implemented platform backend should be treated as available. The Windows library and expanded files library are implemented in the native runtime.
 
 
 ### Time and conversion
