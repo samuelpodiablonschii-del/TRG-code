@@ -4443,9 +4443,17 @@ TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::str
         "$arg=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + argument64 + "'));"
         "switch ('" + action + "') {"
         "'version' { $PSVersionTable.PSVersion.ToString() }"
-        "'os' { Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture | Format-List | Out-String }"
+        "'date' { (Get-Date).ToString('o') }"
+        "'uptime' { $os=Get-CimInstance -ClassName Win32_OperatingSystem; (New-TimeSpan -Start $os.LastBootUpTime -End (Get-Date)).ToString() }"
+        "'os' { Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber,OSArchitecture | Format-List | Out-String }"
+        "'computer' { Get-CimInstance -ClassName Win32_ComputerSystem | Select-Object Name,Manufacturer,Model,SystemType,NumberOfLogicalProcessors,@{Name='MemoryGB';Expression={[math]::Round($_.TotalPhysicalMemory/1GB,2)}} | Format-List | Out-String }"
+        "'memory' { Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object @{Name='TotalGB';Expression={[math]::Round($_.TotalVisibleMemorySize/1MB,2)}},@{Name='FreeGB';Expression={[math]::Round($_.FreePhysicalMemory/1MB,2)}},@{Name='UsedPercent';Expression={[math]::Round(100*(1-($_.FreePhysicalMemory/[math]::Max($_.TotalVisibleMemorySize,1))),1)}} | Format-List | Out-String }"
+        "'drives' { Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object -First 32 DeviceID,VolumeName,@{Name='SizeGB';Expression={[math]::Round($_.Size/1GB,2)}},@{Name='FreeGB';Expression={[math]::Round($_.FreeSpace/1GB,2)}} | Format-Table -AutoSize | Out-String -Width 180 }"
+        "'network' { Get-NetIPConfiguration | Select-Object -First 32 InterfaceAlias,IPv4Address,IPv4DefaultGateway | Format-List | Out-String -Width 180 }"
         "'processes' { Get-Process | Sort-Object ProcessName | Select-Object -First 100 ProcessName,Id,CPU,WorkingSet64 | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'process' { Get-Process -Name $arg -ErrorAction SilentlyContinue | Select-Object -First 20 ProcessName,Id,CPU,WorkingSet64,StartTime | Format-Table -AutoSize | Out-String -Width 220 }"
         "'services' { Get-Service | Sort-Object DisplayName | Select-Object -First 100 Status,Name,DisplayName | Format-Table -AutoSize | Out-String -Width 220 }"
+        "'service' { Get-Service -Name $arg -ErrorAction SilentlyContinue | Select-Object -First 20 Status,Name,DisplayName,ServiceType | Format-List | Out-String -Width 180 }"
         "'exists' { [string](Test-Path -LiteralPath $arg) }"
         "'list' { Get-ChildItem -LiteralPath $arg -Force | Select-Object -First 200 Mode,Length,LastWriteTime,Name | Format-Table -AutoSize | Out-String -Width 220 }"
         "default { throw 'unsupported PowerShell query' }}";
@@ -5324,16 +5332,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "powershell") {
             if (!powershellEnabled) { reportError(i + 1, "PowerShell commands need add (powershell)"); continue; }
 #ifdef _WIN32
-            if (tokens.size() < 3) { reportError(i + 1, "use powershell version|os|processes|services RESULT, powershell exists|list PATH RESULT"); continue; }
+            if (tokens.size() < 3) { reportError(i + 1, "use powershell version|date|uptime|os|computer|memory|drives|network|processes|services RESULT, powershell process|service NAME RESULT, or powershell exists|list PATH RESULT"); continue; }
             const std::string action = lower(tokens[1]);
             const bool pathAction = action == "exists" || action == "list";
-            const std::size_t resultIndex = pathAction ? 3 : 2;
-            if ((pathAction && tokens.size() != 4) || (!pathAction && tokens.size() != 3) || !validName(tokens[resultIndex])) {
-                reportError(i + 1, pathAction ? "use powershell exists|list PROJECT_RELATIVE_PATH RESULT" : "use powershell version|os|processes|services RESULT");
+            const bool namedAction = action == "process" || action == "service";
+            const std::size_t resultIndex = (pathAction || namedAction) ? 3 : 2;
+            if (((pathAction || namedAction) && tokens.size() != 4) || (!(pathAction || namedAction) && tokens.size() != 3) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, pathAction ? "use powershell exists|list PROJECT_RELATIVE_PATH RESULT" :
+                    (namedAction ? "use powershell process|service NAME RESULT" :
+                    "use powershell version|date|uptime|os|computer|memory|drives|network|processes|services RESULT"));
                 continue;
             }
-            if (action != "version" && action != "os" && action != "processes" && action != "services" && action != "exists" && action != "list") {
-                reportError(i + 1, "unsupported PowerShell operation; only read-only system queries are available", action);
+            if (action != "version" && action != "date" && action != "uptime" && action != "os" &&
+                action != "computer" && action != "memory" && action != "drives" && action != "network" &&
+                action != "processes" && action != "process" && action != "services" && action != "service" &&
+                action != "exists" && action != "list") {
+                reportError(i + 1, "unsupported PowerShell operation; only bounded read-only system queries are available", action);
                 continue;
             }
             std::string argument;
@@ -5342,6 +5356,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::string pathError;
                 if (!psResolveProjectPath(valueFor(tokens[2], variables), safePath, pathError)) { reportError(i + 1, pathError); continue; }
                 argument = safePath.u8string();
+            } else if (namedAction) {
+                argument = valueFor(tokens[2], variables);
+                if (argument.empty() || argument.size() > 128 ||
+                    !std::all_of(argument.begin(), argument.end(), [](unsigned char ch) {
+                        return std::isalnum(ch) || ch == '_' || ch == '-' || ch == '.';
+                    })) {
+                    reportError(i + 1, "PowerShell process/service names may contain only letters, numbers, dot, underscore and hyphen (1-128 characters)");
+                    continue;
+                }
             }
             TrgProcessResult result = runPowerShellReadOnly(action, argument);
             if (!result.error.empty()) { reportError(i + 1, "PowerShell could not run: " + result.error); continue; }
