@@ -375,6 +375,7 @@ public final class TrgMonetization {
         queryOwned(BillingClient.ProductType.INAPP, owned, inappLatch);
         queryOwned(BillingClient.ProductType.SUBS, owned, subsLatch);
         if (!awaitLatchBoolean(inappLatch) || !awaitLatchBoolean(subsLatch)) return "error:restore_timeout";
+        for (String item : owned) if (item.startsWith("!error:")) return item.substring(1);
         if (owned.isEmpty()) return "none";
         return android.text.TextUtils.join(",", owned);
     }
@@ -389,6 +390,8 @@ public final class TrgMonetization {
                             ? "purchased_unverified" : "pending";
                     for (String product : purchase.getProducts()) output.add(product + ":" + state);
                 }
+            } else {
+                output.add("!error:" + result.getDebugMessage());
             }
             latch.countDown();
         });
@@ -401,6 +404,7 @@ public final class TrgMonetization {
         queryOwned(BillingClient.ProductType.INAPP, owned, a);
         queryOwned(BillingClient.ProductType.SUBS, owned, b);
         if (!awaitLatchBoolean(a) || !awaitLatchBoolean(b)) return "error:query_timeout";
+        for (String item : owned) if (item.startsWith("!error:")) return item.substring(1);
         for (String item : owned) if (item.startsWith(productId + ":")) return item.substring(productId.length() + 1);
         return "not_owned";
     }
