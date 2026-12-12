@@ -1880,7 +1880,7 @@ void showDesktopDictionary(HWND owner) {
         L"  read_file write_file append_file file_exists delete_file\r\n"
         L"  binary bit checksum regex compress http_get http_post run_wasm\r\n"
         L"  text button block sprite image ui animate group show hide scroll\r\n"
-        L"  powershell version|date|uptime|os|computer|memory|drives|network|processes|services|process|service|exists|list\r\n"
+        L"  powershell version|date|uptime|os|computer|memory|drives|network|processes|services|process|service|exists|list; system os|info|cwd|home|temp|user|arch\r\n"
         L"  set_text set_color collides watch_collision physics particle\r\n"
         L"  3d play play_audio show_image play_video web_page web_heading web_text\r\n"
         L"  web_color web_button web_image web_show studio\r\n\r\n"
