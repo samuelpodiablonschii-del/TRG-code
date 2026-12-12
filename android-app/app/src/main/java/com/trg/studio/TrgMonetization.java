@@ -333,7 +333,7 @@ public final class TrgMonetization {
                 purchaseDone.countDown();
             }
         });
-        if (!awaitLatchBoolean(purchaseDone)) {
+        if (!awaitPurchaseCompletion(purchaseDone)) {
             purchaseLatch = null;
             return "error:purchase_timeout";
         }
@@ -454,6 +454,14 @@ public final class TrgMonetization {
 
     private static boolean awaitLatchBoolean(CountDownLatch latch) {
         try { return latch.await(30, TimeUnit.SECONDS); }
+        catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private static boolean awaitPurchaseCompletion(CountDownLatch latch) {
+        try { return latch.await(5, TimeUnit.MINUTES); }
         catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             return false;
