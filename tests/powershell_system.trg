@@ -1,4 +1,6 @@
 add (system)
+add (powershell)
+
 system info platform
 system arch architecture
 system cwd working_folder
@@ -13,7 +15,6 @@ say "Home folder:" home_folder
 say "Temporary folder:" temporary_folder
 say "Account:" account
 
-add (powershell)
 word ps_version = ""
 word ps_os = ""
 word ps_processes = ""
