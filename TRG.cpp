@@ -1861,7 +1861,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (files) (json) (database) (web) (collision) (physics) (3d)\r\n"
         L"  add (manual) (ui) (animation) (controls) (network) (ai) (math)\r\n"
         L"  add (binary) (regex) (compression) (powershell) (raspberry)\r\n"
-        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"
+        L"  add (binary) (regex) (compression) (powershell) (system) (raspberry)\r\n"        L"  add (ads) (purchase) or add (monetization): Android ads and Google Play Billing\r\n"
+
         L"  add (accessibility) (time) (convert) (stats) (units) (all)\r\n"
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
