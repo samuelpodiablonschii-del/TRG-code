@@ -124,7 +124,8 @@ public final class MainActivity extends Activity {
             "web_color", "web_button", "web_image", "web_show",
             "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
-            "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate"));
+            "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
+            "ads", "purchase"));
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
     private static final String[] MOBILE_SWIPES = {
