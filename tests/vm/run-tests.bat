@@ -38,6 +38,18 @@ if errorlevel 1 goto :failed
 fc /b tests\vm\dataframe-saved.expected.csv tests\vm\high-scores-output.csv
 if errorlevel 1 goto :failed
 del /q tests\vm\high-scores-output.csv 2>nul
+TRGVM.exe compile tests\vm\multiline-csv.trg -o .trgvm-test\multiline-csv.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\multiline-csv.trgb > .trgvm-test\multiline-csv.actual.txt
+if errorlevel 1 goto :failed
+findstr /c:"CSV_MULTILINE_PASSED" .trgvm-test\multiline-csv.actual.txt >nul
+if errorlevel 1 goto :failed
+findstr /c:"second line" .trgvm-test\multiline-csv.actual.txt >nul
+if errorlevel 1 goto :failed
+findstr /c:"a "quoted" value" .trgvm-test\multiline-csv.actual.txt >nul
+if errorlevel 1 goto :failed
+findstr /c:"comma, inside" .trgvm-test\multiline-csv.actual.txt >nul
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\modules.trg -o .trgvm-test\modules.trgb
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\modules.trgb > .trgvm-test\modules.actual.txt
