@@ -3,19 +3,52 @@ plugins {
 }
 
 android {
-    namespace "com.trg.studio.prank"
+    namespace "com.trg.studio"
     compileSdk 35
+    ndkVersion "28.2.13676358"
 
     defaultConfig {
         applicationId "com.trg.studio.demo"
         minSdk 26
         targetSdk 35
         versionCode 1
-        versionName "1.0-prank"
+        versionName "1.0-demo"
+
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++17 -fexceptions -frtti"
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ["../android-app/app/src/main/java"]
+            res.srcDirs = ["../android-app/app/src/main/res"]
+            assets.srcDirs = ["../android-app/app/src/main/assets"]
+            jniLibs.srcDirs = ["../android-app/app/src/main/jniLibs"]
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("../android-app/app/src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-ads:25.5.0"
+    implementation "com.google.android.ump:user-messaging-platform:4.0.0"
+    implementation "com.android.billingclient:billing:9.2.1"
 }
