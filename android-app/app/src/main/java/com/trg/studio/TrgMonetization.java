@@ -65,6 +65,8 @@ public final class TrgMonetization {
         void hideBanner();
         void showInterstitial(Activity activity, String unitId, Result result);
         void showRewarded(Activity activity, String unitId, Result result);
+        default void onResume() { }
+        default void onPause() { }
         void destroy();
     }
 
@@ -460,6 +462,16 @@ public final class TrgMonetization {
                 : message.replace('|', '/').replace('\n', ' ');
     }
 
+    public void onResume() {
+        AdProvider provider = activeProvider;
+        if (provider != null) provider.onResume();
+    }
+
+    public void onPause() {
+        AdProvider provider = activeProvider;
+        if (provider != null) provider.onPause();
+    }
+
     public synchronized void close() {
         if (activeProvider != null) activeProvider.destroy();
         if (billing != null) {
@@ -559,6 +571,8 @@ public final class TrgMonetization {
                     });
         }
 
+        @Override public void onResume() { if (banner != null) banner.resume(); }
+        @Override public void onPause() { if (banner != null) banner.pause(); }
         @Override public void destroy() { hideBanner(); }
     }
 }
