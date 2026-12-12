@@ -5596,7 +5596,10 @@ bool psResolveProjectPath(const std::string& raw, std::filesystem::path& resolve
     error.clear();
     if (raw.empty()) { error = "PowerShell path cannot be empty"; return false; }
     const auto supplied = std::filesystem::u8path(raw);
-    if (supplied.is_absolute()) { error = "PowerShell paths must be relative to the TRG project folder"; return false; }
+    if (supplied.is_absolute() || supplied.has_root_name() || supplied.has_root_directory()) {
+        error = "PowerShell paths must be relative to the TRG project folder";
+        return false;
+    }
     std::error_code ec;
     const auto root = std::filesystem::weakly_canonical(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, ec);
     if (ec) { error = "could not resolve the TRG project folder: " + ec.message(); return false; }
