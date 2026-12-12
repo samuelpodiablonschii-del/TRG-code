@@ -22,8 +22,15 @@ if errorlevel 1 (
 
 echo.
 echo [OK] APK created:
-echo prank-app\build\outputs\apk\debug\prank-debug.apk
-echo [INFO] Separate package: com.trg.studio.prank
+if not exist "builds\prank" mkdir "builds\prank"
+copy /y "prank-app\build\outputs\apk\debug\prank-debug.apk" "builds\prank\TRG-Studio.apk" >nul
+if errorlevel 1 (
+  echo [ERROR] Could not copy the APK to builds\prank\TRG-Studio.apk
+  pause
+  exit /b 1
+)
+echo builds\prank\TRG-Studio.apk
+echo [INFO] Separate demo package: com.trg.studio.demo
 echo [INFO] App label and launcher icon match TRG Studio.
 echo [INFO] Real TRG Studio and its project files are untouched.
 pause
