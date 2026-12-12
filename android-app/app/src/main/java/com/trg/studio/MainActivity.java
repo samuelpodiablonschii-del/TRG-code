@@ -311,20 +311,11 @@ public final class MainActivity extends Activity {
     private void startDemoEffects() {
         demoOriginalSource = editor == null ? "" : editor.getText().toString();
         demoStartedAt = SystemClock.elapsedRealtime();
-        // Keep the demo badge visible in the editor; all effects are confined to this sample build.
+        // Keep all source text unchanged: glitches are rendered as temporary overlays only.
         scheduleRandomDemoImage(60000L);
-        scheduleDemoAudio(18000L + (long)(Math.random() * 42000L));
-        demoHandler.postDelayed(() -> applyDemoTypo(), 120000L);
-        demoHandler.postDelayed(() -> applyDemoNumberGlitch(), 180000L);
+        scheduleDemoAudio(12000L + (long)(Math.random() * 18000L));
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 240000L);
         demoHandler.postDelayed(() -> applyDemoThemeGlitch(), 360000L);
-        demoHandler.postDelayed(new Runnable() {
-            @Override public void run() {
-                if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
-                insertDemoCharacter();
-                demoHandler.postDelayed(this, 9000L + (long)(Math.random() * 18000L));
-            }
-        }, 390000L);
         demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
         demoHandler.postDelayed(() -> startDemoKeisOverlay(), 420000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 430000L);
@@ -332,21 +323,21 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
                 glitchDemoButtons();
-                demoHandler.postDelayed(this, 3500L + (long)(Math.random() * 6500L));
+                demoHandler.postDelayed(this, 3000L + (long)(Math.random() * 5000L));
             }
         }, 45000L);
         demoHandler.postDelayed(new Runnable() {
             @Override public void run() {
                 if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
                 flashDemoMissingPixels();
-                demoHandler.postDelayed(this, 5000L + (long)(Math.random() * 9000L));
+                demoHandler.postDelayed(this, 4500L + (long)(Math.random() * 7000L));
             }
         }, 70000L);
         demoHandler.postDelayed(new Runnable() {
             @Override public void run() {
                 if (!isDemoBuild() || isFinishing() || demoRevealShown) return;
                 showDemoKeyboardOverlay();
-                demoHandler.postDelayed(this, 25000L + (long)(Math.random() * 45000L));
+                demoHandler.postDelayed(this, 22000L + (long)(Math.random() * 35000L));
             }
         }, 95000L);
     }
@@ -373,7 +364,7 @@ public final class MainActivity extends Activity {
                     return true;
                 });
                 demoAudioPlayer = player;
-                player.setOnPreparedListener(ready -> {
+                player.setVolume(0.35f, 0.35f);\n                player.setOnPreparedListener(ready -> {
                     if (isFinishing() || !isDemoBuild()) {
                         ready.release();
                         if (demoAudioPlayer == ready) demoAudioPlayer = null;
@@ -653,22 +644,8 @@ public final class MainActivity extends Activity {
 
     private void insertDemoCharacter() {
         if (editor == null || isFinishing()) return;
-        String current = editor.getText().toString();
-        if (current.isEmpty()) return;
-        int position = (int)(Math.random() * (current.length() + 1));
-        String[] marks = {"?", " ~", "x", "…", "0", " /", "null", "≠", " + 1"};
-        String mark = marks[(int)(Math.random() * marks.length)];
-        String updated = current.substring(0, position) + mark + current.substring(position);
-        int selectionStart = Math.max(0, editor.getSelectionStart());
-        int selectionEnd = Math.max(selectionStart, editor.getSelectionEnd());
-        int oldScrollX = editor.getScrollX();
-        int oldScrollY = editor.getScrollY();
+        // Source is deliberately never mutated by visual demo effects.
         demoGlitchCount++;
-        editor.setText(updated);
-        int shift = position <= selectionStart ? mark.length() : 0;
-        editor.setSelection(Math.min(updated.length(), selectionStart + shift),
-                Math.min(updated.length(), selectionEnd + shift));
-        editor.post(() -> editor.scrollTo(oldScrollX, oldScrollY));
     }
 
     private void revealDemo() {
