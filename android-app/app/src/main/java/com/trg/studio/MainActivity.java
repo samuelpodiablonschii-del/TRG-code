@@ -324,7 +324,6 @@ public final class MainActivity extends Activity {
             }
         }, 390000L);
         demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
-        demoHandler.postDelayed(() -> startDemoFloatingChaos(), 420000L);
         demoHandler.postDelayed(() -> startDemoKeisOverlay(), 420000L);
         demoHandler.postDelayed(() -> animateDemoLineNumbers(), 430000L);
     }
@@ -406,6 +405,7 @@ public final class MainActivity extends Activity {
         shout.setGravity(Gravity.CENTER);
         shout.setBackgroundColor(Color.argb(175, 35, 10, 55));
         android.widget.FrameLayout content = (android.widget.FrameLayout)findViewById(android.R.id.content);
+        if (content == null) return;
         android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
                 -1, dp(76), Gravity.CENTER);
         content.addView(shout, params);
