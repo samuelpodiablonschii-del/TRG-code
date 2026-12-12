@@ -1216,7 +1216,7 @@ say owned
 ads hide
 ```
 
-**Ad providers:** `ads provider admob` selects the built-in Google Mobile Ads adapter. The Java runtime exposes the `TrgMonetization.AdProvider` interface and `MainActivity.registerTrgAdProvider(...)` hook so additional network SDKs can be integrated as adapters. Mediation networks still require their own compatible SDK dependencies and adapter implementation; there is no single SDK that automatically supports every ad network. Banner, interstitial, and rewarded formats are supported by the built-in adapter.
+**Ad providers:** `ads provider admob` selects the built-in Google Mobile Ads adapter. The Java runtime exposes the `TrgMonetization.AdProvider` interface and `MainActivity.registerTrgAdProvider(...)` hook so additional network SDKs can be integrated as adapters. Mediation networks still require their own compatible SDK dependencies and adapter implementation; there is no single SDK that automatically supports every ad network. Banner, interstitial, and rewarded formats are supported by the built-in adapter. Add an `ads privacy` action to the app's privacy/settings screen so users can reopen the UMP privacy options form when required.
 
 **Privacy defaults:** the built-in AdMob adapter runs the UMP consent flow before requesting ads and defaults to child-directed and under-age-of-consent treatment. If consent is unavailable, ad requests are not made. Use age-appropriate inventory and follow the relevant privacy and app-store rules. The manifest currently contains Google's sample AdMob application ID for development; replace it with the app's own ID before release. Use Google's official test ad-unit IDs during development, and never click live ads in your own app.
 
