@@ -1086,6 +1086,45 @@ Commands: `android_apps`, `android_installed PACKAGE RESULT`, `android_open PACK
 
 App installation and removal always use Android's system picker, installer, or uninstaller and require user confirmation. `android_monitor` opens Usage Access settings; foreground history and recent events are available only after the user grants that special access. Ordinary Android apps cannot silently force-stop other apps or inject touches into unrelated apps. App discovery is limited to launcher-visible packages.
 
+## Android ads and in-app purchases
+
+TRG's Android runtime includes a provider-based advertising API and Google Play Billing integration. Enable both with `add (monetization)`, or enable them separately with `add (ads)` and `add (purchase)`.
+
+```trg
+add (monetization)
+
+ads provider admob
+ads initialize
+ads banner "YOUR_BANNER_UNIT_ID"
+
+word rewarded = ""
+ads rewarded "YOUR_REWARDED_UNIT_ID" rewarded
+say "Reward result:" rewarded
+
+purchase initialize
+word details = ""
+purchase details "premium_unlock" inapp details
+say details
+
+word purchase_result = ""
+purchase buy "premium_unlock" inapp purchase_result
+say purchase_result
+
+word owned = ""
+purchase restore owned
+say owned
+
+ads hide
+```
+
+**Ad providers:** `ads provider admob` selects the built-in Google Mobile Ads adapter. The Java runtime exposes the `TrgMonetization.AdProvider` interface and `MainActivity.registerTrgAdProvider(...)` hook so additional network SDKs can be integrated as adapters. Mediation networks still require their own compatible SDK dependencies and adapter implementation; there is no single SDK that automatically supports every ad network. Banner, interstitial, and rewarded formats are supported by the built-in adapter.
+
+**Privacy defaults:** the built-in AdMob adapter runs the UMP consent flow before requesting ads and defaults to child-directed and under-age-of-consent treatment. If consent is unavailable, ad requests are not made. Use age-appropriate inventory and follow the relevant privacy and app-store rules. The manifest currently contains Google's sample AdMob application ID for development; replace it with the app's own ID before release. Use Google's official test ad-unit IDs during development, and never click live ads in your own app.
+
+**Purchases:** the integration uses Google Play Billing for one-time products (`inapp`) and subscriptions (`subs`). Product IDs must exist in the app's Play Console catalogue. `purchase buy` reports `purchased_unverified` for a completed device-side purchase; this is deliberately not an entitlement grant. Send the returned token from `purchase token PRODUCT_ID RESULT` to a secure backend and verify it with Google Play before unlocking content. Only then acknowledge a non-consumable/subscription purchase with `purchase acknowledge`, or consume a verified consumable with `purchase consume`. `purchase restore` checks currently owned products; it does not prove server-side validity. Test purchases with Play's test environment, not real customer transactions.
+
+The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
+
 ### Mobile run preview
 
 The Studio toolbar is now inside the editor screen and disappears when a program runs. The run screen renders only the program's actual TRG UI (if it creates UI elements) and its text output; it does not draw the editor toolbar or a duplicate IDE surface.
