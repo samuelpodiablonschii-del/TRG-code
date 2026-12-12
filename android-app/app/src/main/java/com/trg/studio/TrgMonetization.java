@@ -487,10 +487,10 @@ public final class TrgMonetization {
         @Override public void initialize(Activity activity, Result result) {
             com.google.android.gms.ads.RequestConfiguration safeAudience =
                     new com.google.android.gms.ads.RequestConfiguration.Builder()
-                            .setTagForChildDirectedTreatment(
-                                    com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
                             .setTagForUnderAgeOfConsent(
                                     com.google.android.gms.ads.RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE)
+                            .setMaxAdContentRating(
+                                    com.google.android.gms.ads.RequestConfiguration.MAX_AD_CONTENT_RATING_G)
                             .build();
             MobileAds.setRequestConfiguration(safeAudience);
             MobileAds.initialize(activity, status -> result.complete("ready"));
