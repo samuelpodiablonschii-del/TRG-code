@@ -29,13 +29,15 @@ rm -f tests/vm/high-scores-output.csv
 "$BIN" run "$TMP/dataframe.trgb" > "$TMP/dataframe.actual.txt"
 diff -u tests/vm/dataframe.expected "$TMP/dataframe.actual.txt"
 diff -u tests/vm/dataframe-saved.expected.csv tests/vm/high-scores-output.csv
-rm -f tests/vm/high-scores-output.csv
+rm -f tests/vm/high-scores-output.csv tests/vm/multiline-output.csv
 "$BIN" compile tests/vm/multiline-csv.trg -o "$TMP/multiline-csv.trgb"
 "$BIN" run "$TMP/multiline-csv.trgb" > "$TMP/multiline-csv.actual.txt"
 grep -q "CSV_MULTILINE_PASSED" "$TMP/multiline-csv.actual.txt"
 grep -q "second line" "$TMP/multiline-csv.actual.txt"
 grep -q 'a "quoted" value' "$TMP/multiline-csv.actual.txt"
 grep -q "comma, inside" "$TMP/multiline-csv.actual.txt"
+diff -u tests/vm/multiline.csv tests/vm/multiline-output.csv
+rm -f tests/vm/multiline-output.csv
 "$BIN" compile tests/vm/modules.trg -o "$TMP/modules.trgb"
 "$BIN" run "$TMP/modules.trgb" > "$TMP/modules.actual.txt"
 diff -u tests/vm/modules.expected "$TMP/modules.actual.txt"
