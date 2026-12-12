@@ -8,6 +8,7 @@ echo       TRG STUDIO - MOBILE DEMO BUILD
 echo ==========================================
 
 rem Locate the Android SDK without hardcoding a user-specific path.
+if not defined ANDROID_HOME if defined ANDROID_SDK_ROOT set "ANDROID_HOME=%ANDROID_SDK_ROOT%"
 if not defined ANDROID_HOME if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 if not defined ANDROID_SDK_ROOT if defined ANDROID_HOME set "ANDROID_SDK_ROOT=%ANDROID_HOME%"
 if defined ANDROID_HOME (
@@ -59,15 +60,24 @@ if errorlevel 1 (
 )
 
 if not exist "builds\prank" mkdir "builds\prank"
-copy /y "prank-app\build\outputs\apk\debug\prank-debug.apk" "builds\prank\TRG-Studio.apk" >nul
+set "APK_SOURCE="
+for %%F in ("prank-app\build\outputs\apk\debug\*.apk") do if exist "%%~fF" set "APK_SOURCE=%%~fF"
+if not defined APK_SOURCE (
+  echo [ERROR] Gradle completed but no debug APK was found.
+  pause
+  exit /b 1
+)
+copy /y "%APK_SOURCE%" "builds\prank\TRG-Studio-Demo.apk" >nul
 if errorlevel 1 (
-  echo [ERROR] Could not copy the APK to builds\prank\TRG-Studio.apk
+  echo [ERROR] Could not copy the APK to builds\prank\TRG-Studio-Demo.apk
   pause
   exit /b 1
 )
 echo.
-echo [OK] APK created: builds\prank\TRG-Studio.apk
+echo [OK] APK created: builds\prank\TRG-Studio-Demo.apk
 echo [INFO] Separate demo package: com.trg.studio.demo
+echo [INFO] Uses the real TRG Studio Android UI, editor and native interpreter.
+echo [INFO] Import/export are disabled in this demo build.
 echo [INFO] Real TRG Studio and its project files are untouched.
 pause
 exit /b 0
