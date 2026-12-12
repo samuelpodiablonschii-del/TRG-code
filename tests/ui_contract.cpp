@@ -60,6 +60,8 @@ int main() {
     error = "stale error";
     assert(tree.upsert(button, &error));
     assert(error.empty());
+    assert(tree.erase(generatedName));
+    assert(tree.erase("plain_text"));
 
     button.label = "Save changes";
     assert(tree.upsert(button, &error));
