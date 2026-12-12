@@ -672,9 +672,11 @@ Commands:
 - `data filter DATASET COLUMN OP VALUE RESULT` creates a filtered dataset. Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, and `contains`.
 - `data sort DATASET COLUMN ascending|descending` sorts the dataset in place, numerically when both compared cells are numbers and lexically otherwise.
 - `data unique DATASET COLUMN RESULT` stores sorted unique values joined with semicolons.
+- `data group DATASET COLUMN RESULT` creates category counts.
+- `data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT` performs an inner join.
 - `data drop DATASET COLUMN` removes a column; `data rename DATASET OLD_COLUMN NEW_COLUMN` renames one.
 
-This is the first data-science layer. CSV input is currently line-based and does not support quoted fields spanning multiple lines. It does not yet include DataFrame expressions, joins, pivot tables, plotting, SQL interoperability, or accelerated array/matrix operations.
+CSV loading supports escaped quotes, commas and newlines inside quoted fields, LF/CRLF line endings, and UTF-8 BOM headers. Malformed quoting and rows with more fields than the header are rejected. Limits are 16 MiB per field, 10,000 columns, and 1,000,000 data rows. Cells are still stored as text; typed column storage, general DataFrame expressions, pivot tables, plotting, SQL interoperability, and accelerated array/matrix operations remain future work.
 ### Files
 
 File commands stay inside the project folder. Windows uses the folder containing the running `.trg` file; Android Studio uses the app's private project folder. Import assets in Android Studio before using them.
