@@ -4681,6 +4681,43 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
         const std::vector<std::string>& tokens = *activeTokenSource;
 
+        // Numeric shorthand: NAME += EXPRESSION and NAME++.
+        // Keep this ahead of command dispatch so these forms are not treated
+        // as unknown command names.
+        {
+            const std::string compactLine = trim(line);
+            if (compactLine.size() > 2 && compactLine.compare(compactLine.size() - 2, 2, "++") == 0) {
+                const std::string variableName = trim(compactLine.substr(0, compactLine.size() - 2));
+                if (validVariablePath(variableName) && variables.count(variableName) &&
+                    types.count(variableName) && types[variableName] == "num") {
+                    double current = 0;
+                    if (!parseNumber(static_cast<std::string>(variables[variableName]), current)) {
+                        reportError(i + 1, "increment needs a numeric variable", variableName);
+                    } else {
+                        variables[variableName] = current + 1.0;
+                    }
+                    continue;
+                }
+            }
+            const std::size_t addAssign = compactLine.find("+=");
+            if (addAssign != std::string::npos) {
+                const std::string variableName = trim(compactLine.substr(0, addAssign));
+                const std::string amountExpression = trim(compactLine.substr(addAssign + 2));
+                if (validVariablePath(variableName) && variables.count(variableName) &&
+                    types.count(variableName) && types[variableName] == "num") {
+                    double current = 0, amount = 0;
+                    if (amountExpression.empty() ||
+                        !parseNumber(static_cast<std::string>(variables[variableName]), current) ||
+                        !evaluateExpression(amountExpression, variables, amount)) {
+                        reportError(i + 1, "addition assignment needs a numeric variable and expression", variableName);
+                    } else {
+                        variables[variableName] = current + amount;
+                    }
+                    continue;
+                }
+            }
+        }
+
         if (cmd == "set") {
             // Indexed list replacement is constant-time and preserves the
             // existing boxed value allocation whenever the slot is populated.
@@ -9193,9 +9230,41 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
+            if (cmd == "repeat") {
+                std::string countExpression = trim(line.substr(std::string("repeat").size()));
+                if (!countExpression.empty() && (countExpression.back() == '(' || countExpression.back() == '{'))
+                    countExpression = trim(countExpression.substr(0, countExpression.size() - 1));
+                double requestedCount = 0;
+                if (countExpression.empty() || !evaluateExpression(countExpression, variables, requestedCount) ||
+                    !std::isfinite(requestedCount) || requestedCount < 0 ||
+                    std::floor(requestedCount) != requestedCount || requestedCount > 100000.0) {
+                    reportError(i + 1, "use repeat WHOLE_NUMBER ( ... ); the count must be between 0 and 100000");
+                    i = close;
+                    continue;
+                }
+                const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
+                for (std::uint64_t iteration = 0; iteration < repeatCount; ++iteration) {
+#ifdef __ANDROID__
+                    if (androidStopRequested.load()) { flow.stopped = true; return; }
+#endif
+                    Flow inner;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 inner, manualMode, uiMode, blockIndex);
+                    if (inner.stopped) { flow.stopped = true; return; }
+                    if (inner.returned) {
+                        flow.returned = true;
+                        flow.returnValue = inner.returnValue;
+                        return;
+                    }
+                    if (inner.broke) break;
+                    // A continue only skips the remainder of this repetition.
+                }
+                i = close;
+                continue;
+            }
             if (cmd == "try") {
                 std::size_t catchLine = close + 1;
                 while (catchLine < end && trim(program[catchLine]).empty()) ++catchLine;
