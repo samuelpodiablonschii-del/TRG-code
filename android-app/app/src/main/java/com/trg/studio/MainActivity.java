@@ -118,10 +118,18 @@ public final class MainActivity extends Activity {
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "art", "joystick", "animate",
             "ui", "3d", "studio", "set_text", "set_color", "dupe", "center",
-            "register", "registry", "move", "subtract", "multiply", "divide", "list", "push", "get", "remove",
-            "upper", "lower", "length", "contains", "replace", "read_file", "write_file", "append_file", "delete_file", "file_exists",
+            "register", "registry", "move", "subtract", "multiply", "divide", "increase", "decrease",
+            "list", "push", "get", "remove", "pop", "insert", "index_of", "split", "join", "trim", "substring",
+            "upper", "lower", "length", "contains", "replace", "set", "style", "particle", "particles",
+            "curve", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
+            "rectangle", "rounded_rectangle", "while", "repeat", "for", "each", "return", "assert", "test",
+            "map", "filter", "sort", "unique", "reverse", "count", "database", "table", "open", "save", "load",
+            "query", "where", "select", "update", "copy", "move_file", "file_size", "list_files", "mkdir",
+            "rmdir", "is_directory", "exists", "format", "sqrt", "abs", "min", "max", "clamp", "distance",
+            "sin", "cos", "tan", "floor", "ceil", "round", "random_int", "random_float",
+            "read_file", "write_file", "append_file", "delete_file", "file_exists",
             "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading", "web_text",
-            "web_color", "web_button", "web_image", "web_show",
+            "web_color", "web_button", "web_image", "web_show", "webview",
             "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
@@ -2156,13 +2164,10 @@ public final class MainActivity extends Activity {
                         lineStart + quote, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 int wordEnd = leading;
                 while (wordEnd < line.length() && (Character.isLetterOrDigit(line.charAt(wordEnd)) || line.charAt(wordEnd) == '_')) wordEnd++;
-                if (wordEnd > leading && !trimmed.isEmpty() && !trimmed.startsWith("//") &&
-                        trimmed.indexOf('=') < 0 && !knownCommands.contains(line.substring(leading, wordEnd).toLowerCase(Locale.ROOT))) {
-                    source.setSpan(new ForegroundColorSpan(Color.rgb(255, 105, 115)), lineStart + leading, lineStart + wordEnd,
-                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    source.setSpan(new UnderlineSpan(), lineStart + leading, lineStart + wordEnd,
-                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                } else if (wordEnd > leading && knownCommands.contains(line.substring(leading, wordEnd).toLowerCase(Locale.ROOT))) {
+                // This is a highlighter, not the TRG parser. An incomplete keyword list
+                // must never label a valid command as invalid. Only color recognized
+                // commands; real syntax errors are reported by the compiler when Run is pressed.
+                if (wordEnd > leading && knownCommands.contains(line.substring(leading, wordEnd).toLowerCase(Locale.ROOT))) {
                     source.setSpan(new ForegroundColorSpan(Color.rgb(190, 155, 255)), lineStart + leading, lineStart + wordEnd,
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
