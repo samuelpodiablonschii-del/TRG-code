@@ -6059,7 +6059,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
-                if (library == "(system)") { systemEnabled = true; appendOutput("TRG system library enabled.\\r\\n"); continue; }
+                if (library == "(system)") { systemEnabled = true; appendOutput("TRG system library enabled.\r\n"); continue; }
                 if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
                 if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
                 if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
@@ -6327,7 +6327,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     trgDatabaseTransactionSnapshot = trgDatabaseTables;
                     trgDatabaseTransactionPathSnapshot = trgDatabasePath;
                     trgDatabaseTransactionActive = true;
-                    appendOutput("Database transaction started.\\r\\n");
+                    appendOutput("Database transaction started.\r\n");
                 } else if (action == "commit" && tokens.size() == 2) {
                     if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
                     trgDatabaseTransactionActive = false;
@@ -6338,7 +6338,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     trgDatabaseTransactionSnapshot.clear();
                     trgDatabaseTransactionPathSnapshot.clear();
-                    appendOutput("Database transaction committed.\\r\\n");
+                    appendOutput("Database transaction committed.\r\n");
                 } else if (action == "rollback" && tokens.size() == 2) {
                     if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
                     trgDatabaseTables = std::move(trgDatabaseTransactionSnapshot);
@@ -6346,7 +6346,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     trgDatabaseTransactionSnapshot.clear();
                     trgDatabaseTransactionPathSnapshot.clear();
                     trgDatabaseTransactionActive = false;
-                    appendOutput("Database transaction rolled back.\\r\\n");
+                    appendOutput("Database transaction rolled back.\r\n");
                 } else if (action == "open" && tokens.size() == 3) {
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[2], variables), validPath);
