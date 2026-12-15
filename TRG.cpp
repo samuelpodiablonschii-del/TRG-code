@@ -5342,15 +5342,27 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             };
 
-            // Parse the original source so punctuation remains meaningful.
+            // A standalone arithmetic expression after say is evaluated first,
+            // so '/' is division rather than a text separator.
+            std::size_t argumentStart = 0;
+            while (argumentStart < line.size() &&
+                   !std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
+            while (argumentStart < line.size() &&
+                   std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
+            const std::string sayArguments = trim(line.substr(argumentStart));
+            if (sayArguments.find('/') != std::string::npos &&
+                sayArguments.find(',') == std::string::npos &&
+                sayArguments.find('.') == std::string::npos) {
+                double result = 0;
+                if (evaluateExpression(sayArguments, variables, result)) {
+                    appendOutput(numberString(result) + "\r\n");
+                    continue;
+                }
+            }
+
             // Commas insert spaces, periods insert line breaks, and adjacent
             // values concatenate. Punctuation inside quotes stays literal.
-            std::size_t position = 0;
-            while (position < line.size() &&
-                   !std::isspace(static_cast<unsigned char>(line[position]))) ++position;
-            while (position < line.size() &&
-                   std::isspace(static_cast<unsigned char>(line[position]))) ++position;
-
+            std::size_t position = argumentStart;
             for (; position < line.size(); ++position) {
                 const char ch = line[position];
                 if (quoted) {
@@ -11620,7 +11632,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         bool escaped = false;
                         auto flushAssignmentItem = [&]() {
                             if (item.empty()) return;
-                            if (!joined.empty() && joined.back() != '\n') joined += "";
                             joined += valueFor(item, variables);
                             item.clear();
                         };
