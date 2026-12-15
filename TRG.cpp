@@ -6376,6 +6376,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     trgDatabaseTransactionActive = false;
                     appendOutput("Database transaction rolled back.\r\n");
                 } else if (action == "open" && tokens.size() == 3) {
+                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[2], variables), validPath);
                     if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[2]); continue; }
@@ -6386,7 +6387,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
-                } else if (action != "open" && action != "save" && action != "close" && action != "tables" && tokens.size() == 2) {
+                } else if (action != "open" && action != "save" && action != "close" && action != "tables" && action != "begin" && action != "commit" && action != "rollback" && tokens.size() == 2) {
+                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[1], variables), validPath);
                     if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[1]); continue; }
