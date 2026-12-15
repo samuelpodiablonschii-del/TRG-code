@@ -4422,6 +4422,34 @@ std::string trgSha256(const std::string& input) {
     std::ostringstream out;out<<std::hex<<std::setfill('0');for(std::uint32_t value:h)out<<std::setw(8)<<value;return out.str();
 }
 
+std::string trgHmacSha256(const std::string& key, const std::string& message) {
+    std::array<std::uint8_t, 64> keyBlock{};
+    auto hexValue = [](char c) -> std::uint8_t {
+        if (c >= '0' && c <= '9') return static_cast<std::uint8_t>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<std::uint8_t>(c - 'a' + 10);
+        if (c >= 'A' && c <= 'F') return static_cast<std::uint8_t>(c - 'A' + 10);
+        return 0;
+    };
+    if (key.size() > keyBlock.size()) {
+        const std::string hashed = trgSha256(key);
+        for (std::size_t n = 0; n < 32; ++n)
+            keyBlock[n] = static_cast<std::uint8_t>((hexValue(hashed[n * 2]) << 4) | hexValue(hashed[n * 2 + 1]));
+    } else {
+        std::copy(key.begin(), key.end(), keyBlock.begin());
+    }
+    std::string inner(64, '\\0');
+    std::string outer(64, '\\0');
+    for (std::size_t n = 0; n < 64; ++n) {
+        inner[n] = static_cast<char>(keyBlock[n] ^ 0x36u);
+        outer[n] = static_cast<char>(keyBlock[n] ^ 0x5cu);
+    }
+    inner += message;
+    const std::string innerHash = trgSha256(inner);
+    for (std::size_t n = 0; n < 32; ++n)
+        outer.push_back(static_cast<char>((hexValue(innerHash[n * 2]) << 4) | hexValue(innerHash[n * 2 + 1])));
+    return trgSha256(outer);
+}
+
 struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
 #ifdef _WIN32
 std::wstring trgWide(const std::string& value) {
@@ -6625,11 +6653,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "crypto") {
             if (!cryptoEnabled) { reportError(i + 1, "crypto commands need add (crypto)"); continue; }
-            if (tokens.size() != 4 || lower(tokens[1]) != "sha256" || !validName(tokens[3])) {
-                reportError(i + 1, "use crypto sha256 TEXT RESULT"); continue;
+            if (tokens.size() == 4 && lower(tokens[1]) == "sha256" && validName(tokens[3])) {
+                variables[tokens[3]] = trgSha256(valueFor(tokens[2], variables));
+                types[tokens[3]] = "word";
+                continue;
             }
-            variables[tokens[3]] = trgSha256(valueFor(tokens[2], variables));
-            types[tokens[3]] = "word";
+            if (tokens.size() == 5 && lower(tokens[1]) == "hmac_sha256" && validName(tokens[4])) {
+                variables[tokens[4]] = trgHmacSha256(valueFor(tokens[2], variables), valueFor(tokens[3], variables));
+                types[tokens[4]] = "word";
+                continue;
+            }
+            reportError(i + 1, "use crypto sha256 TEXT RESULT or crypto hmac_sha256 KEY TEXT RESULT");
             continue;
         }
         if (cmd == "log") {
