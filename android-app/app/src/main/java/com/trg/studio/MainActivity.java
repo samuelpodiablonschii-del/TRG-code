@@ -112,7 +112,8 @@ public final class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
-            "say", "ask", "word", "num", "toggle", "color", "if", "else", "loop", "while", "group",
+            "say", "ask", "word", "num", "toggle", "color", "code", "var", "record", "if", "else", "loop", "while", "group",
+            "try", "catch", "throw", "lambda", "and", "or", "not",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
@@ -197,6 +198,10 @@ public final class MainActivity extends Activity {
     private TrgMonetization trgMonetization;
     private PreviewView runtimeOutputPreview;
     private ScrollView runtimeOutputScroll;
+    private LinearLayout trgInputRow;
+    private EditText trgInputField;
+    private TextView trgInputPrompt;
+    private TextView trgInputSubmit;
     private boolean menuReturnShowingOutput;
     private final Handler everyHandler = new Handler(Looper.getMainLooper());
     private final Handler workspaceSaveHandler = new Handler(Looper.getMainLooper());
@@ -883,7 +888,7 @@ public final class MainActivity extends Activity {
         lineNumbers.setText("1");
         lineNumbers.setTextColor(Color.rgb(133, 115, 163));
         lineNumbers.setTextSize(editorFontSize);
-        lineNumbers.setTypeface(fixedUiFontBold);
+        lineNumbers.setTypeface(fixedUiFont);
         lineNumbers.setMaxLines(Integer.MAX_VALUE);
         lineNumbers.setIncludeFontPadding(false);
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
@@ -942,6 +947,47 @@ public final class MainActivity extends Activity {
         output.setText("Run a TRG program to see its output here.\n");
         runtimeOutputScroll.addView(output);
         outputScreen.addView(runtimeOutputScroll, new LinearLayout.LayoutParams(-1, dp(84)));
+
+        // TRG ask input stays inside the program terminal; it never opens a dialog.
+        trgInputRow = new LinearLayout(this);
+        trgInputRow.setOrientation(LinearLayout.VERTICAL);
+        trgInputRow.setPadding(dp(10), dp(3), dp(10), dp(5));
+        trgInputRow.setBackgroundColor(Color.rgb(25, 18, 39));
+        trgInputPrompt = new TextView(this);
+        trgInputPrompt.setTextColor(Color.rgb(190, 160, 255));
+        trgInputPrompt.setTextSize(12);
+        trgInputPrompt.setTypeface(fixedUiFontBold);
+        trgInputPrompt.setSingleLine(true);
+        trgInputRow.addView(trgInputPrompt, new LinearLayout.LayoutParams(-1, dp(22)));
+        LinearLayout trgInputControls = new LinearLayout(this);
+        trgInputControls.setOrientation(LinearLayout.HORIZONTAL);
+        trgInputField = new EditText(this);
+        trgInputField.setSingleLine(true);
+        trgInputField.setTextColor(Color.rgb(245, 239, 255));
+        trgInputField.setHintTextColor(Color.rgb(151, 136, 174));
+        trgInputField.setHint("Enter a value");
+        trgInputField.setTextSize(14);
+        trgInputField.setTypeface(fixedUiFont);
+        trgInputField.setInputType(InputType.TYPE_CLASS_TEXT);
+        trgInputField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        trgInputField.setPadding(dp(8), 0, dp(8), 0);
+        trgInputField.setBackgroundColor(Color.rgb(39, 29, 57));
+        trgInputControls.addView(trgInputField, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        trgInputSubmit = new TextView(this);
+        trgInputSubmit.setText(" SEND ");
+        trgInputSubmit.setGravity(Gravity.CENTER);
+        trgInputSubmit.setTextColor(Color.WHITE);
+        trgInputSubmit.setTextSize(13);
+        trgInputSubmit.setTypeface(fixedUiFontBold);
+        trgInputSubmit.setBackgroundColor(Color.rgb(103, 65, 165));
+        trgInputSubmit.setPadding(dp(10), 0, dp(10), 0);
+        trgInputControls.addView(trgInputSubmit, new LinearLayout.LayoutParams(dp(72), dp(42)));
+        trgInputRow.addView(trgInputControls, new LinearLayout.LayoutParams(-1, dp(42)));
+        trgInputSubmit.setOnClickListener(view -> {
+            // The active request installs its own submit listener.
+        });
+        trgInputRow.setVisibility(View.GONE);
+        outputScreen.addView(trgInputRow, new LinearLayout.LayoutParams(-1, dp(70)));
         root.addView(outputScreen, new LinearLayout.LayoutParams(-1, 0, 1));
         outputScreen.setVisibility(View.GONE);
 
@@ -2102,6 +2148,10 @@ public final class MainActivity extends Activity {
         int widestDigits = Math.max(1, String.valueOf(Math.max(1, source.toString().split("\\n", -1).length)).length());
         lineNumbers.setTextSize(widestDigits >= 3 ? Math.max(9f, editorFontSize * 0.78f)
                 : widestDigits == 2 ? Math.max(10f, editorFontSize * 0.9f) : editorFontSize);
+        if (editor != null) {
+            lineNumbers.setTypeface(editor.getTypeface());
+            lineNumbers.setLineSpacing(editor.getLineSpacingExtra(), editor.getLineSpacingMultiplier());
+        }
         android.view.ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
         if (gutterParams != null) {
             gutterParams.width = dp(24 + widestDigits * (widestDigits >= 3 ? 8 : 9));
@@ -2444,38 +2494,47 @@ public final class MainActivity extends Activity {
     public String requestTrgInput(String prompt) {
         CountDownLatch completed = new CountDownLatch(1);
         String[] answer = new String[1];
-        runOnUiThread(() -> presentInputDialog(prompt, answer, completed));
+        runOnUiThread(() -> {
+            if (trgInputRow == null || trgInputField == null || trgInputSubmit == null) {
+                completed.countDown();
+                return;
+            }
+            trgInputPrompt.setText(prompt == null ? "" : prompt);
+            trgInputField.setText("");
+            trgInputRow.setVisibility(View.VISIBLE);
+            trgInputSubmit.setOnClickListener(view -> {
+                if (completed.getCount() == 0) return;
+                answer[0] = trgInputField.getText().toString();
+                completed.countDown();
+                InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(trgInputField.getWindowToken(), 0);
+                trgInputRow.setVisibility(View.GONE);
+            });
+            trgInputField.setOnEditorActionListener((view, actionId, event) -> {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                        (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER &&
+                         event.getAction() == android.view.KeyEvent.ACTION_UP)) {
+                    trgInputSubmit.performClick();
+                    return true;
+                }
+                return false;
+            });
+            trgInputField.requestFocus();
+            InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.showSoftInput(trgInputField, InputMethodManager.SHOW_IMPLICIT);
+            runtimeOutputScroll.post(() -> runtimeOutputScroll.fullScroll(View.FOCUS_DOWN));
+        });
         try {
             if (!completed.await(10, TimeUnit.MINUTES)) return null;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             return null;
+        } finally {
+            runOnUiThread(() -> {
+                if (trgInputRow != null) trgInputRow.setVisibility(View.GONE);
+            });
         }
         return answer[0];
-    }
-
-    private void presentInputDialog(String prompt, String[] answer, CountDownLatch completed) {
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_TEXT);
-        field.setImeOptions(0);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("TRG input")
-                .setMessage(prompt)
-                .setView(field)
-                .setPositiveButton("Submit", null)
-                .setNegativeButton("Cancel", (popup, which) -> completed.countDown())
-                .create();
-        dialog.setOnCancelListener(popup -> completed.countDown());
-        dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                answer[0] = field.getText().toString();
-                completed.countDown();
-                dialog.dismiss();
-            });
-        });
-        dialog.show();
-        dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
     }
 
     private void openDocument() {
