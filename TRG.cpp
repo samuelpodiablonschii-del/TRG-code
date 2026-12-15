@@ -795,6 +795,9 @@ std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
 std::filesystem::path trgDatabasePath;
 bool databaseEnabled = false;
+bool trgDatabaseTransactionActive = false;
+std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTransactionSnapshot;
+std::filesystem::path trgDatabaseTransactionPathSnapshot;
 std::vector<std::string> groupStack;
 std::vector<std::unordered_set<std::string>> groupSnapshots;
 std::unordered_map<std::string, std::vector<std::string>> variableGroups;
@@ -4306,6 +4309,7 @@ bool databaseValueMatchesType(const std::string& type, const std::string& value)
 }
 bool saveTrgDatabase(std::string& error) {
     error.clear();
+    if (trgDatabaseTransactionActive) return true;
     if (trgDatabasePath.empty()) { error = "open a database first"; return false; }
     std::ofstream out(trgDatabasePath, std::ios::binary | std::ios::trunc);
     if (!out) { error = "could not write database file"; return false; }
@@ -6317,7 +6321,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
             std::string dbError;
             if (cmd == "database" || cmd == "db") {
-                if (action == "open" && tokens.size() == 3) {
+                if (action == "begin" && tokens.size() == 2) {
+                    if (trgDatabasePath.empty()) { reportError(i + 1, "open a database before starting a transaction"); continue; }
+                    if (trgDatabaseTransactionActive) { reportError(i + 1, "a database transaction is already active"); continue; }
+                    trgDatabaseTransactionSnapshot = trgDatabaseTables;
+                    trgDatabaseTransactionPathSnapshot = trgDatabasePath;
+                    trgDatabaseTransactionActive = true;
+                    appendOutput("Database transaction started.\\r\\n");
+                } else if (action == "commit" && tokens.size() == 2) {
+                    if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
+                    trgDatabaseTransactionActive = false;
+                    if (!saveTrgDatabase(dbError)) {
+                        trgDatabaseTransactionActive = true;
+                        reportError(i + 1, dbError);
+                        continue;
+                    }
+                    trgDatabaseTransactionSnapshot.clear();
+                    trgDatabaseTransactionPathSnapshot.clear();
+                    appendOutput("Database transaction committed.\\r\\n");
+                } else if (action == "rollback" && tokens.size() == 2) {
+                    if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
+                    trgDatabaseTables = std::move(trgDatabaseTransactionSnapshot);
+                    trgDatabasePath = trgDatabaseTransactionPathSnapshot;
+                    trgDatabaseTransactionSnapshot.clear();
+                    trgDatabaseTransactionPathSnapshot.clear();
+                    trgDatabaseTransactionActive = false;
+                    appendOutput("Database transaction rolled back.\\r\\n");
+                } else if (action == "open" && tokens.size() == 3) {
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[2], variables), validPath);
                     if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[2]); continue; }
@@ -6350,7 +6380,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     std::sort(names.begin(), names.end());
                     for (const auto& name : names) appendOutput(name + "\r\n");
                     variables["database_table_count"] = static_cast<double>(names.size()); types["database_table_count"] = "num";
-                } else reportError(i + 1, "use database open FILE, database save, database close, or database tables");
+                } else reportError(i + 1, "use database open FILE, database save, database close, database tables, database begin, database commit, or database rollback");
                 continue;
             }
             if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
