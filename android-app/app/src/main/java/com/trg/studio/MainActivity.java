@@ -910,7 +910,8 @@ public final class MainActivity extends Activity {
         // Use a normal text keyboard. Password/no-personal-learning flags force
         // some Android keyboards (including Gboard) into their private/incognito UI.
         // Keep the editor as multiline text, but do not mark source as a password.
-        int trgCodeInputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+        int trgCodeInputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         editor.setInputType(trgCodeInputType);
         editor.setRawInputType(trgCodeInputType);
         editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -1021,7 +1022,7 @@ public final class MainActivity extends Activity {
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
                 scheduleWorkspaceSave();
-                editor.post(() -> {
+                editor.postOnAnimation(() -> {
                     updateLineNumbers(editor.getText());
                     if (softKeyboardVisible) keepEditorCaretVisible();
                 });
@@ -2118,6 +2119,9 @@ public final class MainActivity extends Activity {
     private void updateLineNumbers(CharSequence source) {
         if (lineNumbers == null || source == null) return;
         android.text.Layout editorLayout = editor == null ? null : editor.getLayout();
+        if (editorLayout != null && editorLayout.getText().length() != source.length()) {
+            editorLayout = null;
+        }
         StringBuilder numbers = new StringBuilder(Math.max(8, source.length() / 8));
         if (editorLayout != null && editorLayout.getLineCount() > 0) {
             // Mirror every visual row in the editor. Soft-wrapped continuation
