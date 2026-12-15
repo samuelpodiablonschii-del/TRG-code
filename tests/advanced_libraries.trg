@@ -42,6 +42,8 @@ add (logging)
 add (profiler)
 crypto sha256 "abc" sha256_abc
 assert_equal sha256_abc "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+crypto hmac_sha256 "key" "The quick brown fox jumps over the lazy dog" hmac_value
+assert_equal hmac_value "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
 log info "advanced library regression test"
 profile start advanced_smoke
 wait 1ms
