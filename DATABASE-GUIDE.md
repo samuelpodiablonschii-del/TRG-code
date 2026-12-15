@@ -27,6 +27,11 @@ database save
 
 - `database "file.trgdb"` opens an existing database or creates it.
 - `database save` writes changes to disk.
+- `database begin` starts an in-memory transaction; changes are not written to disk until commit.
+- `database commit` writes all transaction changes atomically at the database-file level and ends the transaction.
+- `database rollback` discards every change made since `database begin` and restores the previous in-memory state.
+
+Transactions cannot be nested. A transaction must be active before `commit` or `rollback`; opening a database is required before `begin`.
 - `table NAME field:type ...` declares a table.
 - `store TABLE field value [field value ...]` inserts a row.
 - `find TABLE where FIELD OP VALUE into RESULT` returns matching row indexes.
