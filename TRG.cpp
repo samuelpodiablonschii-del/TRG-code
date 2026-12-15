@@ -861,6 +861,10 @@ bool collisionEnabled = false;
 bool physicsEnabled = false;
 bool aiEnabled = false;
 bool dataEnabled = false;
+bool cryptoEnabled = false;
+bool loggingEnabled = false;
+bool profilerEnabled = false;
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> trgProfileStarts;
 bool mathEnabled = false;
 bool binaryEnabled = false;
 bool regexEnabled = false;
@@ -3842,6 +3846,9 @@ struct LibraryState {
     bool files = false;
     bool json = false;
     bool database = false;
+    bool crypto = false;
+    bool logging = false;
+    bool profiler = false;
     bool web = false;
     bool collision = false;
     bool manual = false;
@@ -3981,6 +3988,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         const std::string name = lower(second.substr(1, second.size() - 2));
         if (name == "all") {
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
+            libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.data = true;
             libraries.git = libraries.batch = true;
@@ -3998,6 +4006,9 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
+        else if (name == "crypto") libraries.crypto = true;
+        else if (name == "logging" || name == "log") libraries.logging = true;
+        else if (name == "profiler" || name == "profile") libraries.profiler = true;
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
@@ -4375,6 +4386,35 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     trgDatabaseTables = std::move(loaded);
     trgDatabasePath = path;
     return true;
+}
+
+std::string trgSha256(const std::string& input) {
+    static const std::uint32_t k[64] = {
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    };
+    auto rotr=[](std::uint32_t x,unsigned n){return (x>>n)|(x<<(32-n));};
+    std::vector<std::uint8_t> data(input.begin(),input.end());
+    const std::uint64_t bitLength=static_cast<std::uint64_t>(data.size())*8u;
+    data.push_back(0x80);
+    while(data.size()%64!=56)data.push_back(0);
+    for(int shift=56;shift>=0;shift-=8)data.push_back(static_cast<std::uint8_t>((bitLength>>shift)&0xffu));
+    std::uint32_t h[8]={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+    for(std::size_t offset=0;offset<data.size();offset+=64){
+        std::uint32_t w[64]{};
+        for(unsigned n=0;n<16;++n){const std::size_t p=offset+n*4;w[n]=(static_cast<std::uint32_t>(data[p])<<24)|(static_cast<std::uint32_t>(data[p+1])<<16)|(static_cast<std::uint32_t>(data[p+2])<<8)|data[p+3];}
+        for(unsigned n=16;n<64;++n){const std::uint32_t s0=rotr(w[n-15],7)^rotr(w[n-15],18)^(w[n-15]>>3);const std::uint32_t s1=rotr(w[n-2],17)^rotr(w[n-2],19)^(w[n-2]>>10);w[n]=w[n-16]+s0+w[n-7]+s1;}
+        std::uint32_t a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+        for(unsigned n=0;n<64;++n){const std::uint32_t s1=rotr(e,6)^rotr(e,11)^rotr(e,25);const std::uint32_t ch=(e&f)^((~e)&g);const std::uint32_t t1=hh+s1+ch+k[n]+w[n];const std::uint32_t s0=rotr(a,2)^rotr(a,13)^rotr(a,22);const std::uint32_t maj=(a&b)^(a&c)^(b&c);const std::uint32_t t2=s0+maj;hh=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;}
+        h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g;h[7]+=hh;
+    }
+    std::ostringstream out;out<<std::hex<<std::setfill('0');for(std::uint32_t value:h)out<<std::setw(8)<<value;return out.str();
 }
 
 struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
@@ -5920,6 +5960,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
+                if (library == "(crypto)") { cryptoEnabled = true; appendOutput("TRG Crypto library enabled.\r\n"); continue; }
+                if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("TRG Logging library enabled.\r\n"); continue; }
+                if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("TRG Profiler library enabled.\r\n"); continue; }
                 if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
                 if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
                 if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
@@ -5958,6 +6001,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 #endif
                 if (library == "(all)") {
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
+                    cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     systemEnabled = true;
@@ -6472,6 +6516,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
                 continue;
             }
+        }
+
+        if (cmd == "crypto") {
+            if (!cryptoEnabled) { reportError(i + 1, "crypto commands need add (crypto)"); continue; }
+            if (tokens.size() != 4 || lower(tokens[1]) != "sha256" || !validName(tokens[3])) {
+                reportError(i + 1, "use crypto sha256 TEXT RESULT"); continue;
+            }
+            variables[tokens[3]] = trgSha256(valueFor(tokens[2], variables));
+            types[tokens[3]] = "word";
+            continue;
+        }
+        if (cmd == "log") {
+            if (!loggingEnabled) { reportError(i + 1, "log commands need add (logging)"); continue; }
+            if (tokens.size() < 3) { reportError(i + 1, "use log info|warn|error MESSAGE"); continue; }
+            const std::string level = lower(tokens[1]);
+            if (level != "info" && level != "warn" && level != "error" && level != "debug") {
+                reportError(i + 1, "log level must be info, warn, error, or debug", tokens[1]); continue;
+            }
+            std::string message;
+            for (std::size_t n = 2; n < tokens.size(); ++n) {
+                if (!message.empty()) message += " ";
+                message += valueFor(tokens[n], variables);
+            }
+            bool validPath = false;
+            const auto path = projectFilePath("trg.log", validPath);
+            if (!validPath) { reportError(i + 1, "log path must stay inside the project folder"); continue; }
+            std::ofstream output(path, std::ios::binary | std::ios::app);
+            if (!output) { reportError(i + 1, "could not open trg.log for writing"); continue; }
+            output << "[" << level << "] " << message << "\n";
+            if (!output) reportError(i + 1, "could not write trg.log");
+            continue;
+        }
+        if (cmd == "profile") {
+            if (!profilerEnabled) { reportError(i + 1, "profile commands need add (profiler)"); continue; }
+            if (tokens.size() == 3 && lower(tokens[1]) == "start" && validName(tokens[2])) {
+                trgProfileStarts[valueFor(tokens[2], variables)] = std::chrono::steady_clock::now();
+                continue;
+            }
+            if (tokens.size() == 4 && lower(tokens[1]) == "stop" && validName(tokens[2]) && validName(tokens[3])) {
+                const std::string name = valueFor(tokens[2], variables);
+                const auto started = trgProfileStarts.find(name);
+                if (started == trgProfileStarts.end()) { reportError(i + 1, "profile timer was not started", name); continue; }
+                const double elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started->second).count();
+                trgProfileStarts.erase(started);
+                variables[tokens[3]] = elapsed; types[tokens[3]] = "num";
+                continue;
+            }
+            reportError(i + 1, "use profile start NAME or profile stop NAME RESULT");
+            continue;
         }
 
         if (cmd == "json") {
