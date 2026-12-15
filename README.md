@@ -268,6 +268,32 @@ Supported field types are `word`, `num`, `toggle`, and `color`. Numeric and togg
 
 The new `TRGDB2` format persists field types and remains able to read older `TRGDB1` files. Database paths are confined to the current project directory. Existing `table create`, `record`, and `row` commands remain available for older projects.
 
+### Crypto, logging, and profiling
+
+The built-in libraries also include:
+
+```trg
+use crypto
+crypto sha256 "abc" digest
+
+use logging
+log info "Application started"
+log warn "A value was missing"
+log error "The operation failed"
+
+use profiler
+profile start render_pass
+// run the work being measured
+profile stop render_pass elapsed_ms
+say "Elapsed milliseconds:" elapsed_ms
+```
+
+- `crypto sha256 TEXT RESULT` calculates a SHA-256 digest. This initial crypto API provides hashing only; it does not claim to provide encryption or key management.
+- `log info|warn|error|debug MESSAGE` appends a structured-level line to `trg.log` in the project directory.
+- `profile start NAME` and `profile stop NAME RESULT` measure elapsed time in milliseconds using a monotonic clock.
+
+Script assertions, the `test` runner commands, and `debug VARIABLE` already exist in the runtime; they are not duplicated as separate implementations.
+
 ### Groups and defaults
 
 A group's `default TYPE VALUE` setting applies only inside that group. Variables declared inside a group stay available afterward, and they are remembered as members of that group so `json` can serialize them. Variables in nested groups also belong to the outer group.
