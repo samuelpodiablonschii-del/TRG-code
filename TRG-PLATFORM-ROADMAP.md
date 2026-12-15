@@ -58,20 +58,24 @@ Next data milestones:
 6. Add train/test splitting and dataset-to-model workflows.
 7. Add charts that consume named dataset columns.
 
-### AI — foundational models and persistence implemented
+### AI — neural networks, HBL, and neuroscience simulation foundations
 
-The runtime includes a small logistic model and dense neural networks with backpropagation. It supports model evaluation and versioned, validated model persistence.
+The runtime retains its existing CPU logistic/dense-network training and model persistence.
 
-`ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` currently evaluates the training examples. These values must not be described as held-out validation metrics.
+The C++ interpreter now also provides:
+- HBL network construction with named neurons, weighted directed connections, stimulation, activation reads, reset, and bounded Hebbian weight updates.
+- Configurable neuroscience simulation profiles for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets are normalized model parameters (0–1), not measurements of biological chemistry. A profile can modulate an HBL model's learning rate.
+- An experimental local next-token transition model under `ai llm`, with text ingestion, training, and short generation. This is a bounded n-gram baseline, **not a transformer LLM** and not a claim of large-language-model training.
+
+Examples and regression coverage are in `tests/ai_hbl_neuro_text.trg`; user-facing syntax is documented in `manual.txt` and `README.md`.
 
 Next AI milestones:
-1. Explicit train/validation/test splits and reproducible random seeds.
-2. Configurable activation functions, loss functions, optimizers, and batch sizes.
-3. Regression and multi-class classification.
-4. Decision trees, random forests, k-means, and nearest-neighbour models.
-5. Feature scaling, categorical encoding, and batch prediction.
-6. Dataset-to-model training and prediction workflows.
-7. Text tokenization and embedding interfaces for experiments.
+1. Implement a genuine small transformer language-model backend with tokenization, embeddings, attention, backpropagation, checkpoints, and dataset batching.
+2. Add explicit train/validation/test splits and reproducible random seeds.
+3. Add configurable activation functions, loss functions, optimizers, and batch sizes to neural networks.
+4. Add regression and multi-class classification, plus decision trees, random forests, k-means, and nearest-neighbour models.
+5. Add feature scaling, categorical encoding, batch prediction, and dataset-to-model workflows.
+6. Add HBL persistence, richer neuron dynamics, temporal traces, and associative recall.
 
 ## UI component catalogue — target 79 widgets
 
