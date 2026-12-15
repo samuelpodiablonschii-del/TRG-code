@@ -1639,7 +1639,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Blocks use parentheses: if score > 0 ( ... )\r\n"
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
         L"OUTPUT AND INPUT\r\n"
-        L"  say VALUE...              , or / = space; . = newline; adjacent values join\r\n"
+        L"  say VALUE...              , = space; . = newline; / = division; adjacent values join\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  var NAME = VALUE          Declare a value\r\n"
@@ -5370,9 +5370,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
                     quote = ch;
-                } else if (ch == ',' || ch == '/') {
-                    // Slash remains a supported space separator for existing
-                    // TRG scripts; comma is the preferred newer spelling.
+                } else if (ch == ',') {
                     flushSayItem();
                     message += ' ';
                 } else if (ch == '.') {
@@ -11613,19 +11611,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         // Quoted text must remain literal even when it matches a
                         // variable name (for example "subtract" beside code subtract).
                         variables[name] = valueTokens.front();
-                    } else if (std::find(valueTokens.begin(), valueTokens.end(), "/") != valueTokens.end()) {
+                    } else if (rawValue.find(',') != std::string::npos ||
+                               rawValue.find('.') != std::string::npos) {
                         std::string joined;
-                        bool separateNext = false;
-                        for (const std::string& part : valueTokens) {
-                            if (part == "/") {
-                                separateNext = true;
-                                continue;
+                        std::string item;
+                        bool quoted = false;
+                        char quote = '\0';
+                        bool escaped = false;
+                        auto flushAssignmentItem = [&]() {
+                            if (item.empty()) return;
+                            if (!joined.empty() && joined.back() != '\n') joined += "";
+                            joined += valueFor(item, variables);
+                            item.clear();
+                        };
+                        for (char ch : rawValue) {
+                            if (quoted) {
+                                if (escaped) { item += ch; escaped = false; }
+                                else if (ch == '\\') escaped = true;
+                                else if (ch == quote) quoted = false;
+                                else item += ch;
+                            } else if (ch == '"' || ch == 39) {
+                                quoted = true;
+                                quote = ch;
+                            } else if (ch == ',') {
+                                flushAssignmentItem();
+                                joined += ' ';
+                            } else if (ch == '.') {
+                                flushAssignmentItem();
+                                joined += '\n';
+                            } else if (std::isspace(static_cast<unsigned char>(ch))) {
+                                flushAssignmentItem();
+                            } else {
+                                item += ch;
                             }
-                            if (separateNext && !joined.empty()) joined += ' ';
-                            joined += valueFor(part, variables);
-                            separateNext = false;
                         }
+                        if (escaped) item += '\\';
+                        flushAssignmentItem();
                         variables[name] = joined;
+                    } else if (rawValue.find('/') != std::string::npos) {
+                        double numeric = 0;
+                        if (evaluateExpression(rawValue, variables, numeric))
+                            variables[name] = numberString(numeric);
+                        else
+                            variables[name] = rawValue;
                     } else if (valueTokens.size() == 1) {
                         variables[name] = valueFor(valueTokens[0], variables);
                     } else {
