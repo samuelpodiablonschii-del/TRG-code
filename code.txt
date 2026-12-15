@@ -9091,7 +9091,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::size_t closeLine = i + 1;
                 for (; closeLine < end; ++closeLine) {
                     const std::string candidate = trim(program[closeLine]);
-                    if (candidate == "(") {
+                    if (!candidate.empty() && candidate.back() == '(') {
                         ++depth;
                         body.push_back(program[closeLine]);
                     } else if (candidate == ")") {
