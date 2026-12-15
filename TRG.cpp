@@ -11548,8 +11548,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     variables[name] = value;
                 } else {
                     const std::vector<std::string> valueTokens = tokenize(rawValue);
+                    const bool quotedLiteral = rawValue.size() >= 2 &&
+                        ((rawValue.front() == '"' && rawValue.back() == '"') ||
+                         (rawValue.front() == 39 && rawValue.back() == 39));
                     if (valueTokens.empty()) {
                         variables[name].clear();
+                    } else if (quotedLiteral) {
+                        // Quoted text must remain literal even when it matches a
+                        // variable name (for example "subtract" beside code subtract).
+                        variables[name] = valueTokens.front();
                     } else if (std::find(valueTokens.begin(), valueTokens.end(), "/") != valueTokens.end()) {
                         std::string joined;
                         bool separateNext = false;
