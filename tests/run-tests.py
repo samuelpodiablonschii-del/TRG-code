@@ -59,17 +59,19 @@ def main():
         ("ui_layout.cpp", ROOT / "TRG-UI-layout-tests.cpp"),
         ("art_library.cpp", ROOT / "tests" / "art_library.cpp"),
     ]
+    cpp_failures = []
     for name, source in cpp_tests:
         binary = BUILD_DIR / (name.replace(".cpp", ".exe") if os.name == "nt" else name.replace(".cpp", ""))
         compiled = run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
                         "-pedantic", "-Wno-missing-field-initializers", str(source), "-o", str(binary)])
         if compiled.returncode:
             print(f"\nC++ TEST BUILD FAILED: {name}")
-            return compiled.returncode
+            cpp_failures.append(name + " (build)")
+            continue
         tested = run([str(binary)])
         if tested.returncode:
             print(f"\nC++ TEST FAILED: {name}")
-            return tested.returncode
+            cpp_failures.append(name)
 
     failures = []
     for test in TESTS:
@@ -94,10 +96,13 @@ def main():
             print(f"FAIL: {filename}")
         else:
             print(f"PASS: {filename}")
-    if failures:
-        print("\nFAILED TESTS: " + ", ".join(failures))
+    if failures or cpp_failures:
+        if failures:
+            print("\nFAILED TRG TESTS: " + ", ".join(failures))
+        if cpp_failures:
+            print("\nFAILED C++ TESTS: " + ", ".join(cpp_failures))
         return 1
-    print(f"\nALL {len(TESTS)} TRG TESTS PASSED")
+    print(f"\nALL {len(TESTS)} TRG AND C++ TESTS PASSED")
     return 0
 
 if __name__ == "__main__":
