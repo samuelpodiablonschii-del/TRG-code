@@ -241,6 +241,8 @@ Prefer these separate command families in new programs:
 Legacy spellings (`add (library)`, `add global`, `add connect`, `add REGISTER VALUE`, `record NAME ( ... )`, and database `record` CRUD actions) remain accepted for older projects.
 ### TRG-native database
 
+Full command reference: [DATABASE-GUIDE.md](DATABASE-GUIDE.md).
+
 The `database` library uses TRG's own compact record store and `.trgdb` files. It is not SQL and does not require SQLite or a database server. New programs should use this syntax:
 
 ```trg
