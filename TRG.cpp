@@ -6184,7 +6184,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" ||
-            cmd == "row" || cmd == "query" || cmd == "sql") {
+            cmd == "row" || cmd == "query" || cmd == "sql" || cmd == "store" || cmd == "change" ||
+            (cmd == "find" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "remove" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "sort" && tokens.size() >= 4 && lower(tokens[2]) == "by" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end())) {
             if (!databaseEnabled) { reportError(i + 1, "database commands need add (database)"); continue; }
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
             std::string dbError;
@@ -6198,6 +6206,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         trgDatabaseTables.clear(); trgDatabasePath = path;
                         if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
+                    }
+                    appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
+                } else if (action != "open" && action != "save" && action != "close" && action != "tables" && tokens.size() == 2) {
+                    bool validPath = false;
+                    const auto path = projectFilePath(valueFor(tokens[1], variables), validPath);
+                    if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[1]); continue; }
+                    if (std::filesystem::exists(path)) {
+                        if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
+                    } else {
+                        trgDatabaseTables.clear(); trgDatabasePath = path;
+                        if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
                 } else if (action == "save" && tokens.size() == 2) {
@@ -6214,7 +6233,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else reportError(i + 1, "use database open FILE, database save, database close, or database tables");
                 continue;
             }
-            if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database open FILE"); continue; }
+            if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
+            auto databaseMatches = [&](const TrgDatabaseTable& table, std::size_t rowIndex,
+                                       const std::string& field, const std::string& op,
+                                       const std::string& wanted) {
+                const std::size_t col = databaseColumnIndex(table, field);
+                if (col >= table.columns.size() || rowIndex >= table.rows.size() ||
+                    (op != "=" && op != "!=" && op != ">" && op != "<" && op != ">=" && op != "<=")) return false;
+                const std::string actual = table.rows[rowIndex][col]; double a = 0, b = 0;
+                const bool numeric = parseNumber(actual, a) && parseNumber(wanted, b);
+                return op == "=" ? actual == wanted : op == "!=" ? actual != wanted :
+                    op == ">" ? (numeric ? a > b : actual > wanted) : op == "<" ? (numeric ? a < b : actual < wanted) :
+                    op == ">=" ? (numeric ? a >= b : actual >= wanted) : (numeric ? a <= b : actual <= wanted);
+            };
             if (cmd == "table") {
                 if (action == "create" && tokens.size() >= 4) {
                     const std::string name = valueFor(tokens[2], variables);
@@ -6224,8 +6255,32 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         const std::string column = valueFor(tokens[n], variables);
                         if (!validName(column) || std::find(table.columns.begin(), table.columns.end(), column) != table.columns.end()) { valid = false; break; }
                         table.columns.push_back(column);
+                        table.columnTypes.push_back("word");
                     }
                     if (!valid) { reportError(i + 1, "table columns must be unique valid names"); continue; }
+                    trgDatabaseTables.emplace(name, std::move(table));
+                    if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                    else appendOutput("Created table " + name + ".\r\n");
+                } else if (tokens.size() >= 3 && validName(valueFor(tokens[1], variables))) {
+                    const std::string name = valueFor(tokens[1], variables);
+                    if (trgDatabaseTables.count(name)) { reportError(i + 1, "table already exists", name); continue; }
+                    TrgDatabaseTable table; bool valid = true;
+                    for (std::size_t n = 2; n < tokens.size(); ++n) {
+                        const std::string spec = valueFor(tokens[n], variables);
+                        const std::size_t colon = spec.find(':');
+                        const std::string column = colon == std::string::npos ? spec : spec.substr(0, colon);
+                        const std::string type = colon == std::string::npos ? "word" : lower(spec.substr(colon + 1));
+                        if (!validName(column) ||
+                            (type != "word" && type != "num" && type != "toggle" && type != "color") ||
+                            std::find(table.columns.begin(), table.columns.end(), column) != table.columns.end()) {
+                            valid = false; break;
+                        }
+                        table.columns.push_back(column);
+                        table.columnTypes.push_back(type);
+                    }
+                    if (!valid || table.columns.empty()) {
+                        reportError(i + 1, "use table NAME field:word field:num field:toggle field:color"); continue;
+                    }
                     trgDatabaseTables.emplace(name, std::move(table));
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Created table " + name + ".\r\n");
