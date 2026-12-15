@@ -137,7 +137,7 @@ static SDL_Color syntaxColor(const std::string& token,bool comment=false) {
     if(comment) return {125,137,154,255};
     const std::string t=lower(token);
     static const std::unordered_set<std::string> keywords={
-        "add","say","ask","if","else","while","for","each","in","function","return","stop",
+        "add","say","ask","if","else","while","loop","repeat","for","each","in","function","return","stop",
         "break","continue","try","catch","throw","num","word","var","toggle","list","map",
         "button","block","text","circle","sprite","style","ui","animate","every","studio"
     };
