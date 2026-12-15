@@ -5314,7 +5314,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::string message;
             std::string item;
             bool quoted = false;
-            char quote = '\\0';
+            char quote = '\0';
             bool escaped = false;
 
             auto flushSayItem = [&]() {
@@ -5324,9 +5324,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             };
 
-            // Parse the original source so punctuation remains meaningful:
-            // adjacent values concatenate, commas insert spaces, and periods
-            // insert line breaks. Quoted text keeps punctuation literally.
+            // Parse the original source so punctuation remains meaningful.
+            // Commas insert spaces, periods insert line breaks, and adjacent
+            // values concatenate. Punctuation inside quotes stays literal.
             std::size_t position = 0;
             while (position < line.size() &&
                    !std::isspace(static_cast<unsigned char>(line[position]))) ++position;
@@ -5339,7 +5339,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (escaped) {
                         item += ch;
                         escaped = false;
-                    } else if (ch == '\\\\') {
+                    } else if (ch == '\\') {
                         escaped = true;
                     } else if (ch == quote) {
                         quoted = false;
@@ -5349,7 +5349,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
 
-                if (ch == '"' || ch == '\\'') {
+                if (ch == '"' || ch == '\'') {
                     quoted = true;
                     quote = ch;
                 } else if (ch == ',') {
@@ -5357,16 +5357,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     message += ' ';
                 } else if (ch == '.') {
                     flushSayItem();
-                    message += "\\r\\n";
+                    message += "\r\n";
                 } else if (std::isspace(static_cast<unsigned char>(ch))) {
                     flushSayItem();
                 } else {
                     item += ch;
                 }
             }
-            if (escaped) item += '\\\\';
+            if (escaped) item += '\\';
             flushSayItem();
-            appendOutput(message + "\\r\\n");
+            appendOutput(message + "\r\n");
             continue;
         }
         if (cmd == "wait") {
