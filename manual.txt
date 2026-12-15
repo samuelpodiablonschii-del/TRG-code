@@ -486,9 +486,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // word title = "Level One"
 // Avoid adding quotes around ordinary single-token values.
 // The say command always uses speech marks for literal text:
-// say "Player:" / player
-// say "Score:" / score
-// say "Status:" / state
+// say "Player:" , player
+// say "Score:" , score
+// say "Status:" , state
 //
 // Variable names are case-sensitive. Command names are case-insensitive.
 // A declaration without an explicit value uses the current default for its type.
@@ -496,7 +496,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Example:
 // default num 100
 // num starting_health
-// say "Starting health:" / starting_health
+// say "Starting health:" , starting_health
 //
 // 3. OUTPUT AND INPUT
 // say prints text and variable values in order. Put literal text in speech marks.
@@ -514,7 +514,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // word variable = "variable"
 // word variable1 = "variable1"
 // ask variable / variable1 test
-// say "Your answer:" / test
+// say "Your answer:" , test
 // The prompt is built from variable, /, and variable1. The final token test
 // is not displayed as part of the prompt: it receives the user's response.
 // If the user types hello, test receives hello.
@@ -534,7 +534,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // num area = base * width
 // num doubled = area * 2
 // set area = area + 10
-// say "Area:" / area
+// say "Area:" , area
 //
 // 5. CONDITIONS
 // if CONDITION ( ... ) runs when the condition is true.
@@ -587,7 +587,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //     return points - penalty
 // )
 // calculate_score 14 3 -> league_score
-// say "League score:" / league_score
+// say "League score:" , league_score
 //
 // 8. LISTS
 // Lists preserve value types and can contain numbers, text, toggles, and nested data.
@@ -595,7 +595,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // list scores = 12, 18, 25, 31
 // push scores 40
 // get scores 2 selected_score
-// say "Selected score:" / selected_score
+// say "Selected score:" , selected_score
 // for each score in scores (
 //     say score
 // )
