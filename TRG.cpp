@@ -789,7 +789,7 @@ bool preparedLaunchProgramReady = false;
 std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
 bool jsonEnabled = false;
-struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
+struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
 std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
@@ -4286,19 +4286,28 @@ std::size_t databaseColumnIndex(const TrgDatabaseTable& table, const std::string
     const auto found = std::find(table.columns.begin(), table.columns.end(), name);
     return found == table.columns.end() ? table.columns.size() : static_cast<std::size_t>(found - table.columns.begin());
 }
+bool databaseValueMatchesType(const std::string& type, const std::string& value) {
+    if (type == "num") { double number = 0; return parseNumber(value, number); }
+    if (type == "toggle") { const std::string v = lower(value); return v == "true" || v == "false" || v == "1" || v == "0"; }
+    return type == "word" || type == "color";
+}
 bool saveTrgDatabase(std::string& error) {
     error.clear();
     if (trgDatabasePath.empty()) { error = "open a database first"; return false; }
     std::ofstream out(trgDatabasePath, std::ios::binary | std::ios::trunc);
     if (!out) { error = "could not write database file"; return false; }
-    out << "TRGDB1\n";
+    out << "TRGDB2\n";
     std::vector<std::string> names;
     for (const auto& item : trgDatabaseTables) names.push_back(item.first);
     std::sort(names.begin(), names.end());
     for (const auto& name : names) {
         const auto& table = trgDatabaseTables.at(name);
         out << "T\t" << databaseEncode(name) << "\t" << table.columns.size() << "\t" << table.rows.size() << "\n";
-        for (const auto& column : table.columns) out << "C\t" << databaseEncode(column) << "\n";
+        for (std::size_t c = 0; c < table.columns.size(); ++c) {
+            out << "C\t" << databaseEncode(table.columns[c]) << "\n";
+            const std::string type = c < table.columnTypes.size() ? table.columnTypes[c] : "word";
+            out << "Y\t" << databaseEncode(type) << "\n";
+        }
         for (const auto& row : table.rows) {
             out << "R";
             for (const auto& cell : row) out << "\t" << databaseEncode(cell);
@@ -4313,7 +4322,8 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     std::ifstream in(path, std::ios::binary);
     if (!in) { error = "could not read database file"; return false; }
     std::string line;
-    if (!std::getline(in, line) || line != "TRGDB1") { error = "not a supported TRG database file"; return false; }
+    if (!std::getline(in, line) || (line != "TRGDB1" && line != "TRGDB2")) { error = "not a supported TRG database file"; return false; }
+    const bool typedFormat = line == "TRGDB2";
     std::unordered_map<std::string, TrgDatabaseTable> loaded;
     while (std::getline(in, line)) {
         if (line.empty()) continue;
@@ -4335,6 +4345,15 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
             if (!databaseDecode(line.substr(2), value) || value.empty() ||
                 std::find(table.columns.begin(), table.columns.end(), value) != table.columns.end()) { error = "invalid or duplicate database column"; return false; }
             table.columns.push_back(std::move(value));
+            std::string type = "word";
+            if (typedFormat) {
+                if (!std::getline(in, line) || line.rfind("Y\t", 0) != 0 ||
+                    !databaseDecode(line.substr(2), type) ||
+                    (type != "word" && type != "num" && type != "toggle" && type != "color")) {
+                    error = "corrupt database column type"; return false;
+                }
+            }
+            table.columnTypes.push_back(std::move(type));
         }
         for (std::size_t r = 0; r < rows; ++r) {
             if (!std::getline(in, line)) { error = "incomplete database records"; return false; }
