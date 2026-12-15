@@ -15898,3 +15898,22 @@ int main(int argc, char** argv) {
 //     say "nah"
 // )
 // hehe
+
+
+// FIXED-COUNT REPEAT BLOCKS
+// repeat COUNT ( ... ) runs the block exactly COUNT times.
+// COUNT must evaluate to a whole number from 0 through 100000.
+// Example:
+// repeat 10
+// (
+//     say "hi"
+// )
+//
+// NUMERIC SHORTHAND
+// NAME += EXPRESSION adds the evaluated expression to an existing num variable.
+// NAME++ adds exactly 1 to an existing num variable.
+// Examples:
+// num score = 0
+// score += 5
+// score++
+// say score
