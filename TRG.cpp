@@ -465,6 +465,29 @@ struct AiModel {
     std::vector<AiDenseLayer> layers;
 };
 
+struct HblNeuron {
+    double activation = 0.0;
+    double threshold = 0.5;
+};
+struct HblConnection {
+    std::string from;
+    std::string to;
+    double weight = 0.0;
+};
+struct HblModel {
+    std::unordered_map<std::string, HblNeuron> neurons;
+    std::vector<HblConnection> connections;
+    std::string neuroProfile;
+};
+struct NeuroProfile {
+    std::unordered_map<std::string, double> values;
+};
+struct AiTextModel {
+    std::vector<std::string> corpusTokens;
+    std::unordered_map<std::string, std::unordered_map<std::string, std::size_t>> transitions;
+    bool trained = false;
+};
+
 std::vector<std::vector<double>> aiForwardPass(
     const AiModel& model, const std::vector<double>& inputs) {
     std::vector<std::vector<double>> activations;
@@ -776,6 +799,9 @@ std::vector<EveryTask> everyTasks;
 std::vector<CollisionWatch> collisionWatches;
 std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
+std::unordered_map<std::string, HblModel> aiHblModels;
+std::unordered_map<std::string, NeuroProfile> aiNeuroProfiles;
+std::unordered_map<std::string, AiTextModel> aiTextModels;
 std::vector<UiButton> uiButtons;
 std::vector<UiText> uiTexts;
 std::vector<trg::ui::LayoutSpec> uiLayouts;
@@ -7248,6 +7274,261 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, evaluate, save, or load"); continue; }
             const std::string action = lower(tokens[1]);
+            if (action == "hbl") {
+                if (tokens.size() < 4) {
+                    reportError(i + 1, "use ai hbl create|neuron|connect|stimulate|learn|activate|reset ...");
+                    continue;
+                }
+                const std::string operation = lower(tokens[2]);
+                if (operation == "create") {
+                    if (tokens.size() != 4 || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai hbl create MODEL");
+                        continue;
+                    }
+                    aiHblModels[tokens[3]] = HblModel{};
+                    appendOutput("Created HBL network " + tokens[3] + ".\r\n");
+                    continue;
+                }
+                if (!aiHblModels.count(tokens[3])) {
+                    reportError(i + 1, "HBL model does not exist; create it first", tokens[3]);
+                    continue;
+                }
+                HblModel& hbl = aiHblModels[tokens[3]];
+                if (operation == "neuron") {
+                    if ((tokens.size() != 5 && tokens.size() != 6) || !validName(tokens[4]) ||
+                        hbl.neurons.size() >= 10000 || hbl.neurons.count(tokens[4])) {
+                        reportError(i + 1, "use ai hbl neuron MODEL NEURON_ID [THRESHOLD]; IDs must be unique and models are limited to 10000 neurons");
+                        continue;
+                    }
+                    double threshold = 0.5;
+                    if (tokens.size() == 6 && (!parseNumber(tokens[5], threshold) || threshold < 0 || threshold > 1)) {
+                        reportError(i + 1, "neuron threshold must be between 0 and 1");
+                        continue;
+                    }
+                    hbl.neurons[tokens[4]] = HblNeuron{0.0, threshold};
+                    continue;
+                }
+                if (operation == "connect") {
+                    if (tokens.size() != 7 || !hbl.neurons.count(tokens[4]) || !hbl.neurons.count(tokens[5])) {
+                        reportError(i + 1, "use ai hbl connect MODEL FROM_NEURON TO_NEURON WEIGHT");
+                        continue;
+                    }
+                    double weight = 0;
+                    if (!parseNumber(tokens[6], weight) || !std::isfinite(weight) || weight < -1 || weight > 1 ||
+                        hbl.connections.size() >= 100000) {
+                        reportError(i + 1, "connection weight must be between -1 and 1; models are limited to 100000 connections");
+                        continue;
+                    }
+                    hbl.connections.push_back({tokens[4], tokens[5], weight});
+                    continue;
+                }
+                if (operation == "stimulate") {
+                    if (tokens.size() != 6 || !hbl.neurons.count(tokens[4])) {
+                        reportError(i + 1, "use ai hbl stimulate MODEL NEURON_ID STRENGTH");
+                        continue;
+                    }
+                    double strength = 0;
+                    if (!parseNumber(tokens[5], strength) || !std::isfinite(strength)) {
+                        reportError(i + 1, "stimulation strength must be a finite number");
+                        continue;
+                    }
+                    hbl.neurons[tokens[4]].activation = std::clamp(strength, 0.0, 1.0);
+                    const double sourceActivation = hbl.neurons[tokens[4]].activation;
+                    for (const HblConnection& edge : hbl.connections) {
+                        if (edge.from == tokens[4]) {
+                            HblNeuron& target = hbl.neurons[edge.to];
+                            target.activation = std::clamp(target.activation + sourceActivation * edge.weight, 0.0, 1.0);
+                        }
+                    }
+                    continue;
+                }
+                if (operation == "learn") {
+                    if (tokens.size() != 5) {
+                        reportError(i + 1, "use ai hbl learn MODEL LEARNING_RATE");
+                        continue;
+                    }
+                    double rate = 0;
+                    if (!parseNumber(tokens[4], rate) || !std::isfinite(rate) || rate <= 0 || rate > 1) {
+                        reportError(i + 1, "HBL learning rate must be greater than 0 and at most 1");
+                        continue;
+                    }
+                    double chemistryFactor = 1.0;
+                    if (!hbl.neuroProfile.empty() && aiNeuroProfiles.count(hbl.neuroProfile)) {
+                        const auto& chemicals = aiNeuroProfiles[hbl.neuroProfile].values;
+                        const double dopamine = chemicals.at("dopamine");
+                        const double acetylcholine = chemicals.at("acetylcholine");
+                        const double glutamate = chemicals.at("glutamate");
+                        chemistryFactor = std::clamp(0.5 + dopamine * 0.35 + acetylcholine * 0.35 + glutamate * 0.3, 0.25, 1.5);
+                    }
+                    const double effectiveRate = rate * chemistryFactor;
+                    for (HblConnection& edge : hbl.connections) {
+                        const double pre = hbl.neurons[edge.from].activation;
+                        const double post = hbl.neurons[edge.to].activation;
+                        edge.weight = std::clamp(edge.weight + effectiveRate * pre * post, -1.0, 1.0);
+                    }
+                    appendOutput("Applied Hebbian learning to " + std::to_string(hbl.connections.size()) + " HBL connections.\r\n");
+                    continue;
+                }
+                if (operation == "activate") {
+                    if (tokens.size() != 6 || !hbl.neurons.count(tokens[4]) || !validName(tokens[5])) {
+                        reportError(i + 1, "use ai hbl activate MODEL NEURON_ID RESULT");
+                        continue;
+                    }
+                    const HblNeuron& neuron = hbl.neurons[tokens[4]];
+                    variables[tokens[5]] = neuron.activation >= neuron.threshold;
+                    types[tokens[5]] = "toggle";
+                    continue;
+                }
+                if (operation == "reset") {
+                    if (tokens.size() != 4) { reportError(i + 1, "use ai hbl reset MODEL"); continue; }
+                    for (auto& entry : hbl.neurons) entry.second.activation = 0.0;
+                    continue;
+                }
+                reportError(i + 1, "unknown HBL operation; use create, neuron, connect, stimulate, learn, activate, or reset", operation);
+                continue;
+            }
+            if (action == "neuro") {
+                if (tokens.size() < 4) {
+                    reportError(i + 1, "use ai neuro create|preset|set|get|bind ...");
+                    continue;
+                }
+                const std::string operation = lower(tokens[2]);
+                if (operation == "create") {
+                    if (tokens.size() != 4 || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai neuro create PROFILE");
+                        continue;
+                    }
+                    NeuroProfile profile;
+                    profile.values = {{"dopamine",0.5},{"serotonin",0.5},{"norepinephrine",0.5},
+                        {"acetylcholine",0.5},{"gaba",0.5},{"glutamate",0.5},{"oxytocin",0.5}};
+                    aiNeuroProfiles[tokens[3]] = std::move(profile);
+                    continue;
+                }
+                if (operation == "preset") {
+                    if (tokens.size() != 5 || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai neuro preset PROFILE balanced|focus|calm|learning|alert");
+                        continue;
+                    }
+                    NeuroProfile profile;
+                    profile.values = {{"dopamine",0.5},{"serotonin",0.5},{"norepinephrine",0.5},
+                        {"acetylcholine",0.5},{"gaba",0.5},{"glutamate",0.5},{"oxytocin",0.5}};
+                    const std::string preset = lower(tokens[4]);
+                    if (preset == "balanced") profile.values = {{"dopamine",0.5},{"serotonin",0.5},{"norepinephrine",0.5},{"acetylcholine",0.5},{"gaba",0.5},{"glutamate",0.5},{"oxytocin",0.5}};
+                    else if (preset == "focus") profile.values = {{"dopamine",0.65},{"serotonin",0.55},{"norepinephrine",0.8},{"acetylcholine",0.85},{"gaba",0.45},{"glutamate",0.65},{"oxytocin",0.45}};
+                    else if (preset == "calm") profile.values = {{"dopamine",0.4},{"serotonin",0.75},{"norepinephrine",0.25},{"acetylcholine",0.4},{"gaba",0.8},{"glutamate",0.35},{"oxytocin",0.7}};
+                    else if (preset == "learning") profile.values = {{"dopamine",0.75},{"serotonin",0.55},{"norepinephrine",0.6},{"acetylcholine",0.9},{"gaba",0.4},{"glutamate",0.8},{"oxytocin",0.5}};
+                    else if (preset == "alert") profile.values = {{"dopamine",0.6},{"serotonin",0.4},{"norepinephrine",0.9},{"acetylcholine",0.7},{"gaba",0.25},{"glutamate",0.7},{"oxytocin",0.35}};
+                    else { reportError(i + 1, "unknown neuroscience preset; use balanced, focus, calm, learning, or alert", preset); continue; }
+                    aiNeuroProfiles[tokens[3]] = std::move(profile);
+                    continue;
+                }
+                if (operation == "set" || operation == "get") {
+                    const std::size_t expected = operation == "set" ? 6u : 6u;
+                    if (tokens.size() != expected || !aiNeuroProfiles.count(tokens[3])) {
+                        reportError(i + 1, operation == "set" ? "use ai neuro set PROFILE CHEMICAL VALUE" : "use ai neuro get PROFILE CHEMICAL RESULT");
+                        continue;
+                    }
+                    const std::string chemical = lower(tokens[4]);
+                    auto found = aiNeuroProfiles[tokens[3]].values.find(chemical);
+                    if (found == aiNeuroProfiles[tokens[3]].values.end()) {
+                        reportError(i + 1, "unknown neuroscience variable; use dopamine, serotonin, norepinephrine, acetylcholine, gaba, glutamate, or oxytocin", chemical);
+                        continue;
+                    }
+                    if (operation == "set") {
+                        double value = 0;
+                        if (!parseNumber(tokens[5], value) || !std::isfinite(value) || value < 0 || value > 1) {
+                            reportError(i + 1, "neuroscience simulation values must be between 0 and 1");
+                            continue;
+                        }
+                        found->second = value;
+                    } else {
+                        if (!validName(tokens[5])) { reportError(i + 1, "get needs a result variable name"); continue; }
+                        variables[tokens[5]] = found->second;
+                        types[tokens[5]] = "num";
+                    }
+                    continue;
+                }
+                if (operation == "bind") {
+                    if (tokens.size() != 5 || !aiNeuroProfiles.count(tokens[3]) || !aiHblModels.count(tokens[4])) {
+                        reportError(i + 1, "use ai neuro bind PROFILE HBL_MODEL");
+                        continue;
+                    }
+                    aiHblModels[tokens[4]].neuroProfile = tokens[3];
+                    continue;
+                }
+                reportError(i + 1, "unknown neuroscience operation; use create, preset, set, get, or bind", operation);
+                continue;
+            }
+            if (action == "llm") {
+                if (tokens.size() < 3) { reportError(i + 1, "use ai llm create|teach|train|generate ..."); continue; }
+                const std::string operation = lower(tokens[2]);
+                if (operation == "create") {
+                    if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use ai llm create MODEL"); continue; }
+                    aiTextModels[tokens[3]] = AiTextModel{};
+                    appendOutput("Created compact local text model " + tokens[3] + ".\r\n");
+                    continue;
+                }
+                if (tokens.size() < 4 || !aiTextModels.count(tokens[3])) {
+                    reportError(i + 1, "text model does not exist; use ai llm create MODEL first");
+                    continue;
+                }
+                AiTextModel& textModel = aiTextModels[tokens[3]];
+                if (operation == "teach") {
+                    if (tokens.size() != 5 || tokens[4].empty() || tokens[4].size() > 65536 ||
+                        textModel.corpusTokens.size() > 100000 - 1024) {
+                        reportError(i + 1, "use ai llm teach MODEL \"TEXT\"; each text sample is limited to 64 KiB");
+                        continue;
+                    }
+                    std::istringstream words(tokens[4]);
+                    std::string word;
+                    std::size_t added = 0;
+                    while (words >> word) {
+                        textModel.corpusTokens.push_back(word);
+                        if (++added > 1024) break;
+                    }
+                    textModel.trained = false;
+                    continue;
+                }
+                if (operation == "train") {
+                    if (tokens.size() != 4 || textModel.corpusTokens.size() < 2) {
+                        reportError(i + 1, "use ai llm train MODEL after adding at least two training tokens");
+                        continue;
+                    }
+                    textModel.transitions.clear();
+                    for (std::size_t index = 1; index < textModel.corpusTokens.size(); ++index)
+                        ++textModel.transitions[textModel.corpusTokens[index - 1]][textModel.corpusTokens[index]];
+                    textModel.trained = true;
+                    appendOutput("Trained compact next-token text model " + tokens[3] + " from " +
+                        std::to_string(textModel.corpusTokens.size()) + " tokens. This is a bounded n-gram baseline, not a transformer LLM.\r\n");
+                    continue;
+                }
+                if (operation == "generate") {
+                    if (tokens.size() != 7 || !textModel.trained || !validName(tokens[6])) {
+                        reportError(i + 1, "use ai llm generate MODEL START_WORD TOKEN_COUNT RESULT (train the model first)");
+                        continue;
+                    }
+                    double countValue = 0;
+                    if (!parseNumber(tokens[5], countValue) || countValue < 1 || countValue > 128 ||
+                        std::floor(countValue) != countValue) {
+                        reportError(i + 1, "generated token count must be a whole number from 1 to 128");
+                        continue;
+                    }
+                    std::string current = tokens[4], generated = current;
+                    for (int step = 0; step < static_cast<int>(countValue); ++step) {
+                        auto found = textModel.transitions.find(current);
+                        if (found == textModel.transitions.end() || found->second.empty()) break;
+                        const auto best = std::max_element(found->second.begin(), found->second.end(),
+                            [](const auto& a, const auto& b) { return a.second < b.second; });
+                        current = best->first;
+                        generated += " " + current;
+                    }
+                    variables[tokens[6]] = generated;
+                    types[tokens[6]] = "word";
+                    continue;
+                }
+                reportError(i + 1, "unknown text-model operation; use create, teach, train, or generate", operation);
+                continue;
+            }
             if (action == "create") {
                 if (tokens.size() != 4 || !validName(tokens[2])) {
                     reportError(i + 1, "use ai create MODEL INPUT_COUNT");
