@@ -116,7 +116,7 @@ public final class MainActivity extends Activity {
             "try", "catch", "throw", "lambda", "and", "or", "not",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
-            "define", "stop", "exit", "break", "continue", "add", "use", "global", "connect",
+            "define", "stop", "exit", "break", "continue", "repeat", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "art", "joystick", "animate",
             "ui", "3d", "studio", "set_text", "set_color", "dupe", "center",
             "register", "registry", "move", "subtract", "multiply", "divide", "increase", "decrease",
