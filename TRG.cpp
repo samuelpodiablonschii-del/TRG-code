@@ -6400,9 +6400,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
                 } else if (action == "save" && tokens.size() == 2) {
-                    if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                    if (trgDatabaseTransactionActive) appendOutput("Transaction active; changes will be saved on commit.\r\n");
+                    else if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Database saved.\r\n");
                 } else if (action == "close" && tokens.size() == 2) {
+                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before closing the database"); continue; }
                     trgDatabaseTables.clear(); trgDatabasePath.clear(); appendOutput("Database closed.\r\n");
                 } else if (action == "tables" && tokens.size() == 2) {
                     std::vector<std::string> names;
