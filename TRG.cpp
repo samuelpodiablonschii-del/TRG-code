@@ -4437,8 +4437,8 @@ std::string trgHmacSha256(const std::string& key, const std::string& message) {
     } else {
         std::copy(key.begin(), key.end(), keyBlock.begin());
     }
-    std::string inner(64, '\\0');
-    std::string outer(64, '\\0');
+    std::string inner(64, '\0');
+    std::string outer(64, '\0');
     for (std::size_t n = 0; n < 64; ++n) {
         inner[n] = static_cast<char>(keyBlock[n] ^ 0x36u);
         outer[n] = static_cast<char>(keyBlock[n] ^ 0x5cu);
