@@ -377,7 +377,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // - Use say for normal TRG output; do not substitute print as the preferred
 //   teaching style.
 // - Put literal text in speech marks in say commands.
-// - Use / in say when a visible space is needed before the next item.
+// - In say, commas insert spaces and periods insert line breaks.
+// - Adjacent say values concatenate directly; / is ordinary text.
 // - Ordinary single-token word values may be unquoted; use quotes when the
 //   text contains spaces or needs surrounding whitespace preserved.
 // - Use parentheses for code blocks and follow the syntax shown in this manual.
@@ -499,10 +500,13 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // 3. OUTPUT AND INPUT
 // say prints text and variable values in order. Put literal text in speech marks.
-// The / token inserts a space before the next item in the same say command.
-// Use / between a quoted label and a variable when you want a visible gap.
-// Example: say "Player:" / player
-// Without /, adjacent items are joined directly: say "Player:" player
+// Commas insert spaces; each comma adds one space. Periods insert line breaks.
+// Adjacent values concatenate directly. A slash is ordinary output text.
+// Examples:
+// say Num1 , Num2       -> x y
+// say Num1 . Num2       -> x (newline) y
+// say Num1 Num2         -> xy
+// say Num1 ,, Num2      -> x  y
 // ask reads user input and stores the response in a destination variable.
 // Preferred word-based form: every item after ask except the FINAL item builds
 // the prompt; the final item is the destination variable.
