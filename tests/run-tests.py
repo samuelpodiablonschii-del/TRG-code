@@ -15,6 +15,7 @@ TESTS = [
     ("code_blocks.trg", ["hi", "nah", "TRG_CODE_BLOCKS_PASSED"]),
     ("assignment_direction.trg", ["unknown command", "TRG_ASSIGNMENT_DIRECTION_TEST_REACHED"], True),
     ("database.trg", "TRG_DATABASE_ROW_NAMESPACE_PASSED"),
+    ("database_transactions.trg", "TRG_DATABASE_TRANSACTIONS_PASSED"),
     ("csv_multiline.trg", ["TRG_CSV_MULTILINE_PASSED", "second line", '"quoted"', "comma, inside"]),
     ("else_if.trg", "TRG_ELSE_IF_TEST_PASSED"),
     ("while_loop.trg", "TRG_WHILE_AND_LOOP_PASSED"),
