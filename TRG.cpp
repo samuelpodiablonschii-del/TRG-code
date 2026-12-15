@@ -14951,7 +14951,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
