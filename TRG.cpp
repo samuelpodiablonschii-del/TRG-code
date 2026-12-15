@@ -5352,7 +5352,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
                     quote = ch;
-                } else if (ch == ',') {
+                } else if (ch == ',' || ch == '/') {
+                    // Slash remains a supported space separator for existing
+                    // TRG scripts; comma is the preferred newer spelling.
                     flushSayItem();
                     message += ' ';
                 } else if (ch == '.') {
