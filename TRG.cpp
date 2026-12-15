@@ -6294,6 +6294,107 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else reportError(i + 1, "use table create NAME COLUMN... | table delete NAME | table count NAME RESULT");
                 continue;
             }
+            if (cmd == "store") {
+                if (tokens.size() < 4 || (tokens.size() - 2) % 2 != 0) {
+                    reportError(i + 1, "use store TABLE field value [field value ...]"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                std::vector<std::string> row(found->second.columns.size());
+                bool valid = true;
+                for (std::size_t n = 2; n + 1 < tokens.size(); n += 2) {
+                    const std::size_t col = databaseColumnIndex(found->second, valueFor(tokens[n], variables));
+                    if (col >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[n]); valid = false; break; }
+                    const std::string value = valueFor(tokens[n + 1], variables);
+                    const std::string type = col < found->second.columnTypes.size() ? found->second.columnTypes[col] : "word";
+                    if (!databaseValueMatchesType(type, value)) {
+                        reportError(i + 1, "value does not match field type " + type, tokens[n]); valid = false; break;
+                    }
+                    row[col] = value;
+                }
+                if (!valid) continue;
+                found->second.rows.push_back(std::move(row));
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                else { variables["last_record"] = static_cast<double>(found->second.rows.size() - 1); types["last_record"] = "num"; }
+                continue;
+            }
+            if (cmd == "find") {
+                if (tokens.size() != 8 || lower(tokens[2]) != "where" || lower(tokens[6]) != "into" || !validName(tokens[7])) {
+                    reportError(i + 1, "use find TABLE where FIELD OP VALUE into RESULT"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string field = valueFor(tokens[3], variables);
+                if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
+                std::vector<std::string> matches;
+                for (std::size_t n = 0; n < found->second.rows.size(); ++n)
+                    if (databaseMatches(found->second, n, field, tokens[4], valueFor(tokens[5], variables))) matches.push_back(std::to_string(n));
+                const std::size_t count = matches.size();
+                variables[tokens[7]] = std::move(matches); types[tokens[7]] = "list";
+                variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
+                continue;
+            }
+            if (cmd == "change") {
+                if (tokens.size() != 9 || lower(tokens[2]) != "where" || lower(tokens[6]) != "set") {
+                    reportError(i + 1, "use change TABLE where FIELD OP VALUE set FIELD VALUE"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string filterField = valueFor(tokens[3], variables);
+                const std::size_t targetCol = databaseColumnIndex(found->second, valueFor(tokens[7], variables));
+                if (targetCol >= found->second.columns.size() || databaseColumnIndex(found->second, filterField) >= found->second.columns.size()) {
+                    reportError(i + 1, "unknown field in change", tokens[7]); continue;
+                }
+                const std::string replacement = valueFor(tokens[8], variables);
+                const std::string targetType = targetCol < found->second.columnTypes.size() ? found->second.columnTypes[targetCol] : "word";
+                if (!databaseValueMatchesType(targetType, replacement)) {
+                    reportError(i + 1, "value does not match field type " + targetType, tokens[7]); continue;
+                }
+                std::size_t changed = 0;
+                for (std::size_t n = 0; n < found->second.rows.size(); ++n) {
+                    if (databaseMatches(found->second, n, filterField, tokens[4], valueFor(tokens[5], variables))) {
+                        found->second.rows[n][targetCol] = replacement; ++changed;
+                    }
+                }
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                variables["changed_count"] = static_cast<double>(changed); types["changed_count"] = "num";
+                continue;
+            }
+            if (cmd == "remove" && tokens.size() == 6 && lower(tokens[2]) == "where") {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string field = valueFor(tokens[3], variables);
+                if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
+                const std::size_t before = found->second.rows.size();
+                std::vector<std::vector<std::string>> kept; kept.reserve(before);
+                for (std::size_t n = 0; n < before; ++n) {
+                    if (!databaseMatches(found->second, n, field, tokens[4], valueFor(tokens[5], variables)))
+                        kept.push_back(std::move(found->second.rows[n]));
+                }
+                found->second.rows = std::move(kept);
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                variables["removed_count"] = static_cast<double>(before - found->second.rows.size()); types["removed_count"] = "num";
+                continue;
+            }
+            if (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" && validName(tokens[3])) {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                variables[tokens[3]] = static_cast<double>(found->second.rows.size()); types[tokens[3]] = "num";
+                continue;
+            }
+            if (cmd == "sort" && tokens.size() == 5 && lower(tokens[2]) == "by") {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::size_t col = databaseColumnIndex(found->second, valueFor(tokens[3], variables));
+                if (col >= found->second.columns.size()) { reportError(i + 1, "unknown sort field", tokens[3]); continue; }
+                const bool descending = lower(tokens[4]) == "descending" || lower(tokens[4]) == "desc";
+                std::stable_sort(found->second.rows.begin(), found->second.rows.end(), [&](const auto& left, const auto& right) {
+                    double a = 0, b = 0; const bool numeric = parseNumber(left[col], a) && parseNumber(right[col], b);
+                    return descending ? (numeric ? a > b : left[col] > right[col]) : (numeric ? a < b : left[col] < right[col]);
+                });
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                continue;
+            }
             if (cmd == "record" || cmd == "row") {
                 if (action == "add" && tokens.size() >= 5 && (tokens.size() - 3) % 2 == 0) {
                     const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables));
