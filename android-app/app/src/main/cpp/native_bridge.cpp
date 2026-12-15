@@ -127,7 +127,7 @@ std::string serializeState() {
     for (std::size_t index = 0; index < uiBlocks.size(); ++index) {
         const UiBlock& block = uiBlocks[index];
         if (index) result << ',';
-        result << "{\"name\":" << jsonString(block.name) << ",\"label\":" << jsonString(block.shape == "curve" ? std::string() : (block.label.empty() ? block.name : block.label))
+        result << "{\"name\":" << jsonString(block.name) << ",\"label\":" << jsonString(block.label)
                << ",\"group\":" << jsonString(block.group)
                << ",\"color\":" << jsonString(block.color)
                << ",\"shape\":" << jsonString(block.shape)
