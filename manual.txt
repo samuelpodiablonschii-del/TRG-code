@@ -15917,3 +15917,36 @@ int main(int argc, char** argv) {
 // score += 5
 // score++
 // say score
+
+
+// AI LIBRARY: HBL NETWORKS, NEUROSCIENCE PROFILES, AND TEXT MODELS
+// All commands below require add (ai).
+//
+// HBL NETWORKS
+// ai hbl create brain
+// ai hbl neuron brain input 0.5
+// ai hbl neuron brain concept 0.4
+// ai hbl connect brain input concept 0.7
+// ai hbl stimulate brain input 1
+// ai hbl activate brain concept is_active
+// ai hbl learn brain 0.05
+// ai hbl reset brain
+//
+// Neuroscience simulation profiles use normalized configurable values from 0 to 1.
+// These are computational controls, not measured or medically meaningful brain chemistry.
+// ai neuro preset focus_state focus
+// ai neuro set focus_state dopamine 0.7
+// ai neuro get focus_state acetylcholine attention_level
+// ai neuro bind focus_state brain
+// Presets: balanced, focus, calm, learning, alert.
+// Values: dopamine, serotonin, norepinephrine, acetylcholine, gaba, glutamate, oxytocin.
+// Binding a profile modulates the HBL Hebbian learning rate.
+//
+// Compact text-model baseline (not a transformer LLM):
+// ai llm create tiny_text
+// ai llm teach tiny_text "hello there hello world hello there"
+// ai llm train tiny_text
+// ai llm generate tiny_text hello 8 generated_text
+// This first baseline learns next-token transitions from local text. It is intentionally
+// bounded and is not equivalent to training a transformer-scale large language model.
+//
