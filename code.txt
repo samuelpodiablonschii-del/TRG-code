@@ -571,6 +571,7 @@ struct UiBlock {
     double opacity = 1.0;
     double angle = 0;
     double lineWidth = 1.0;
+    double curveStartX = 0, curveStartY = 0, curveEndX = 0, curveEndY = 0, curveBend = 0;
     bool stopsMomentum = false;
     bool noClip = false;
     bool isFlipped = false;
@@ -788,7 +789,7 @@ bool preparedLaunchProgramReady = false;
 std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
 bool jsonEnabled = false;
-struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
+struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
 std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
@@ -860,6 +861,10 @@ bool collisionEnabled = false;
 bool physicsEnabled = false;
 bool aiEnabled = false;
 bool dataEnabled = false;
+bool cryptoEnabled = false;
+bool loggingEnabled = false;
+bool profilerEnabled = false;
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> trgProfileStarts;
 bool mathEnabled = false;
 bool binaryEnabled = false;
 bool regexEnabled = false;
@@ -988,7 +993,7 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
-        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip;
+        w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip || item.shape == "curve";
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiJoystick& item : uiJoysticks) {
@@ -1634,7 +1639,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Blocks use parentheses: if score > 0 ( ... )\r\n"
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
         L"OUTPUT AND INPUT\r\n"
-        L"  say VALUE...              Join values; use / to insert a space\r\n"
+        L"  say VALUE...              , or / = space; . = newline; adjacent values join\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  var NAME = VALUE          Declare a value\r\n"
@@ -1705,13 +1710,14 @@ void showDesktopDictionary(HWND owner) {
         L"  json read (PATH)\r\n"
         L"  create FILE (LOCATION) RESULT\r\n\r\n"
         L"DATABASE  (add (database))\r\n"
-        L"  database open PATH | database save\r\n"
-        L"  table create NAME COLUMN... | table delete NAME | table count NAME RESULT\r\n"
-        L"  record add TABLE FIELD VALUE...\r\n"
-        L"  record get TABLE INDEX FIELD RESULT\r\n"
-        L"  record update TABLE INDEX FIELD VALUE | record delete TABLE INDEX\r\n"
-        L"  query TABLE FIELD OP VALUE RESULT\r\n"
-        L"  sql select from TABLE where FIELD OP VALUE into RESULT\r\n\r\n"
+        L"  database PATH | database save\r\n"
+        L"  table NAME field:word field:num field:toggle field:color\r\n"
+        L"  store TABLE field value [field value ...]\r\n"
+        L"  find TABLE where FIELD OP VALUE into RESULT\r\n"
+        L"  change TABLE where FIELD OP VALUE set FIELD VALUE\r\n"
+        L"  remove TABLE where FIELD OP VALUE\r\n"
+        L"  count TABLE into RESULT | sort TABLE by FIELD ascending|descending\r\n"
+        L"  Legacy: table create and record/row add/get/update/delete\r\n\r\n"
         L"UI AND 2D  (add (ui))\r\n"
         L"  text NAME VALUE x X y Y size SIZE color COLOR\r\n"
         L"  input NAME [label LABEL] [placeholder TEXT] [value TEXT] [x X y Y w W h H] [size SIZE] [color COLOR] [background COLOR] [noclip true|false]\r\n"
@@ -3840,6 +3846,9 @@ struct LibraryState {
     bool files = false;
     bool json = false;
     bool database = false;
+    bool crypto = false;
+    bool logging = false;
+    bool profiler = false;
     bool web = false;
     bool collision = false;
     bool manual = false;
@@ -3979,6 +3988,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         const std::string name = lower(second.substr(1, second.size() - 2));
         if (name == "all") {
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
+            libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.data = true;
             libraries.git = libraries.batch = true;
@@ -3996,6 +4006,9 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
+        else if (name == "crypto") libraries.crypto = true;
+        else if (name == "logging" || name == "log") libraries.logging = true;
+        else if (name == "profiler" || name == "profile") libraries.profiler = true;
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
@@ -4285,19 +4298,28 @@ std::size_t databaseColumnIndex(const TrgDatabaseTable& table, const std::string
     const auto found = std::find(table.columns.begin(), table.columns.end(), name);
     return found == table.columns.end() ? table.columns.size() : static_cast<std::size_t>(found - table.columns.begin());
 }
+bool databaseValueMatchesType(const std::string& type, const std::string& value) {
+    if (type == "num") { double number = 0; return parseNumber(value, number); }
+    if (type == "toggle") { const std::string v = lower(value); return v == "true" || v == "false" || v == "1" || v == "0"; }
+    return type == "word" || type == "color";
+}
 bool saveTrgDatabase(std::string& error) {
     error.clear();
     if (trgDatabasePath.empty()) { error = "open a database first"; return false; }
     std::ofstream out(trgDatabasePath, std::ios::binary | std::ios::trunc);
     if (!out) { error = "could not write database file"; return false; }
-    out << "TRGDB1\n";
+    out << "TRGDB2\n";
     std::vector<std::string> names;
     for (const auto& item : trgDatabaseTables) names.push_back(item.first);
     std::sort(names.begin(), names.end());
     for (const auto& name : names) {
         const auto& table = trgDatabaseTables.at(name);
         out << "T\t" << databaseEncode(name) << "\t" << table.columns.size() << "\t" << table.rows.size() << "\n";
-        for (const auto& column : table.columns) out << "C\t" << databaseEncode(column) << "\n";
+        for (std::size_t c = 0; c < table.columns.size(); ++c) {
+            out << "C\t" << databaseEncode(table.columns[c]) << "\n";
+            const std::string type = c < table.columnTypes.size() ? table.columnTypes[c] : "word";
+            out << "Y\t" << databaseEncode(type) << "\n";
+        }
         for (const auto& row : table.rows) {
             out << "R";
             for (const auto& cell : row) out << "\t" << databaseEncode(cell);
@@ -4312,7 +4334,8 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     std::ifstream in(path, std::ios::binary);
     if (!in) { error = "could not read database file"; return false; }
     std::string line;
-    if (!std::getline(in, line) || line != "TRGDB1") { error = "not a supported TRG database file"; return false; }
+    if (!std::getline(in, line) || (line != "TRGDB1" && line != "TRGDB2")) { error = "not a supported TRG database file"; return false; }
+    const bool typedFormat = line == "TRGDB2";
     std::unordered_map<std::string, TrgDatabaseTable> loaded;
     while (std::getline(in, line)) {
         if (line.empty()) continue;
@@ -4334,6 +4357,15 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
             if (!databaseDecode(line.substr(2), value) || value.empty() ||
                 std::find(table.columns.begin(), table.columns.end(), value) != table.columns.end()) { error = "invalid or duplicate database column"; return false; }
             table.columns.push_back(std::move(value));
+            std::string type = "word";
+            if (typedFormat) {
+                if (!std::getline(in, line) || line.rfind("Y\t", 0) != 0 ||
+                    !databaseDecode(line.substr(2), type) ||
+                    (type != "word" && type != "num" && type != "toggle" && type != "color")) {
+                    error = "corrupt database column type"; return false;
+                }
+            }
+            table.columnTypes.push_back(std::move(type));
         }
         for (std::size_t r = 0; r < rows; ++r) {
             if (!std::getline(in, line)) { error = "incomplete database records"; return false; }
@@ -4354,6 +4386,35 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     trgDatabaseTables = std::move(loaded);
     trgDatabasePath = path;
     return true;
+}
+
+std::string trgSha256(const std::string& input) {
+    static const std::uint32_t k[64] = {
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    };
+    auto rotr=[](std::uint32_t x,unsigned n){return (x>>n)|(x<<(32-n));};
+    std::vector<std::uint8_t> data(input.begin(),input.end());
+    const std::uint64_t bitLength=static_cast<std::uint64_t>(data.size())*8u;
+    data.push_back(0x80);
+    while(data.size()%64!=56)data.push_back(0);
+    for(int shift=56;shift>=0;shift-=8)data.push_back(static_cast<std::uint8_t>((bitLength>>shift)&0xffu));
+    std::uint32_t h[8]={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+    for(std::size_t offset=0;offset<data.size();offset+=64){
+        std::uint32_t w[64]{};
+        for(unsigned n=0;n<16;++n){const std::size_t p=offset+n*4;w[n]=(static_cast<std::uint32_t>(data[p])<<24)|(static_cast<std::uint32_t>(data[p+1])<<16)|(static_cast<std::uint32_t>(data[p+2])<<8)|data[p+3];}
+        for(unsigned n=16;n<64;++n){const std::uint32_t s0=rotr(w[n-15],7)^rotr(w[n-15],18)^(w[n-15]>>3);const std::uint32_t s1=rotr(w[n-2],17)^rotr(w[n-2],19)^(w[n-2]>>10);w[n]=w[n-16]+s0+w[n-7]+s1;}
+        std::uint32_t a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+        for(unsigned n=0;n<64;++n){const std::uint32_t s1=rotr(e,6)^rotr(e,11)^rotr(e,25);const std::uint32_t ch=(e&f)^((~e)&g);const std::uint32_t t1=hh+s1+ch+k[n]+w[n];const std::uint32_t s0=rotr(a,2)^rotr(a,13)^rotr(a,22);const std::uint32_t maj=(a&b)^(a&c)^(b&c);const std::uint32_t t2=s0+maj;hh=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;}
+        h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g;h[7]+=hh;
+    }
+    std::ostringstream out;out<<std::hex<<std::setfill('0');for(std::uint32_t value:h)out<<std::setw(8)<<value;return out.str();
 }
 
 struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
@@ -4562,6 +4623,24 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string codeSource = static_cast<std::string>(codeVariable->second);
             const std::size_t argumentStart = positionAfterArgument(sourceLine, cachedTokens[0]);
             const std::string arguments = argumentStart == std::string::npos ? "" : trim(sourceLine.substr(argumentStart));
+
+            // Parenthesized code variables are executable blocks, not single
+            // command substitutions. Run their stored lines through the same
+            // interpreter with the caller's variables, types and flow state.
+            if (codeSource.find_first_of("\r\n") != std::string::npos) {
+                std::vector<std::string> codeProgram;
+                std::istringstream codeInput(codeSource);
+                std::string codeLine;
+                while (std::getline(codeInput, codeLine)) codeProgram.push_back(codeLine);
+                if (!arguments.empty() && !codeProgram.empty()) {
+                    if (!codeProgram.back().empty()) codeProgram.back() += ' ';
+                    codeProgram.back() += arguments;
+                }
+                executeBlock(codeProgram, 0, codeProgram.size(), variables, types,
+                             defaults, flow, manualMode, uiMode);
+                continue;
+            }
+
             expandedLine = codeSource;
             if (!arguments.empty()) {
                 if (!expandedLine.empty() && expandedLine.back() != '\n' && expandedLine.back() != '\r') expandedLine += ' ';
@@ -5263,6 +5342,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             };
 
+            // Parse the original source so punctuation remains meaningful.
+            // Commas insert spaces, periods insert line breaks, and adjacent
+            // values concatenate. Punctuation inside quotes stays literal.
             std::size_t position = 0;
             while (position < line.size() &&
                    !std::isspace(static_cast<unsigned char>(line[position]))) ++position;
@@ -5288,7 +5370,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
                     quote = ch;
-                } else if (ch == ',') {
+                } else if (ch == ',' || ch == '/') {
+                    // Slash remains a supported space separator for existing
+                    // TRG scripts; comma is the preferred newer spelling.
                     flushSayItem();
                     message += ' ';
                 } else if (ch == '.') {
@@ -5940,6 +6024,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
+                if (library == "(crypto)") { cryptoEnabled = true; appendOutput("TRG Crypto library enabled.\r\n"); continue; }
+                if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("TRG Logging library enabled.\r\n"); continue; }
+                if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("TRG Profiler library enabled.\r\n"); continue; }
                 if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
                 if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
                 if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
@@ -5978,6 +6065,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 #endif
                 if (library == "(all)") {
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
+                    cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     systemEnabled = true;
@@ -6205,7 +6293,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" ||
-            cmd == "row" || cmd == "query" || cmd == "sql") {
+            cmd == "row" || cmd == "query" || cmd == "sql" || cmd == "store" || cmd == "change" ||
+            (cmd == "find" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "remove" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "sort" && tokens.size() >= 4 && lower(tokens[2]) == "by" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+            (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" &&
+             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end())) {
             if (!databaseEnabled) { reportError(i + 1, "database commands need add (database)"); continue; }
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
             std::string dbError;
@@ -6219,6 +6315,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         trgDatabaseTables.clear(); trgDatabasePath = path;
                         if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
+                    }
+                    appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
+                } else if (action != "open" && action != "save" && action != "close" && action != "tables" && tokens.size() == 2) {
+                    bool validPath = false;
+                    const auto path = projectFilePath(valueFor(tokens[1], variables), validPath);
+                    if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[1]); continue; }
+                    if (std::filesystem::exists(path)) {
+                        if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
+                    } else {
+                        trgDatabaseTables.clear(); trgDatabasePath = path;
+                        if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
                 } else if (action == "save" && tokens.size() == 2) {
@@ -6235,7 +6342,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else reportError(i + 1, "use database open FILE, database save, database close, or database tables");
                 continue;
             }
-            if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database open FILE"); continue; }
+            if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
+            auto databaseMatches = [&](const TrgDatabaseTable& table, std::size_t rowIndex,
+                                       const std::string& field, const std::string& op,
+                                       const std::string& wanted) {
+                const std::size_t col = databaseColumnIndex(table, field);
+                if (col >= table.columns.size() || rowIndex >= table.rows.size() ||
+                    (op != "=" && op != "!=" && op != ">" && op != "<" && op != ">=" && op != "<=")) return false;
+                const std::string actual = table.rows[rowIndex][col]; double a = 0, b = 0;
+                const bool numeric = parseNumber(actual, a) && parseNumber(wanted, b);
+                return op == "=" ? actual == wanted : op == "!=" ? actual != wanted :
+                    op == ">" ? (numeric ? a > b : actual > wanted) : op == "<" ? (numeric ? a < b : actual < wanted) :
+                    op == ">=" ? (numeric ? a >= b : actual >= wanted) : (numeric ? a <= b : actual <= wanted);
+            };
             if (cmd == "table") {
                 if (action == "create" && tokens.size() >= 4) {
                     const std::string name = valueFor(tokens[2], variables);
@@ -6245,8 +6364,32 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         const std::string column = valueFor(tokens[n], variables);
                         if (!validName(column) || std::find(table.columns.begin(), table.columns.end(), column) != table.columns.end()) { valid = false; break; }
                         table.columns.push_back(column);
+                        table.columnTypes.push_back("word");
                     }
                     if (!valid) { reportError(i + 1, "table columns must be unique valid names"); continue; }
+                    trgDatabaseTables.emplace(name, std::move(table));
+                    if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                    else appendOutput("Created table " + name + ".\r\n");
+                } else if (tokens.size() >= 3 && validName(valueFor(tokens[1], variables))) {
+                    const std::string name = valueFor(tokens[1], variables);
+                    if (trgDatabaseTables.count(name)) { reportError(i + 1, "table already exists", name); continue; }
+                    TrgDatabaseTable table; bool valid = true;
+                    for (std::size_t n = 2; n < tokens.size(); ++n) {
+                        const std::string spec = valueFor(tokens[n], variables);
+                        const std::size_t colon = spec.find(':');
+                        const std::string column = colon == std::string::npos ? spec : spec.substr(0, colon);
+                        const std::string type = colon == std::string::npos ? "word" : lower(spec.substr(colon + 1));
+                        if (!validName(column) ||
+                            (type != "word" && type != "num" && type != "toggle" && type != "color") ||
+                            std::find(table.columns.begin(), table.columns.end(), column) != table.columns.end()) {
+                            valid = false; break;
+                        }
+                        table.columns.push_back(column);
+                        table.columnTypes.push_back(type);
+                    }
+                    if (!valid || table.columns.empty()) {
+                        reportError(i + 1, "use table NAME field:word field:num field:toggle field:color"); continue;
+                    }
                     trgDatabaseTables.emplace(name, std::move(table));
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Created table " + name + ".\r\n");
@@ -6258,6 +6401,107 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
                     variables[tokens[3]] = static_cast<double>(found->second.rows.size()); types[tokens[3]] = "num";
                 } else reportError(i + 1, "use table create NAME COLUMN... | table delete NAME | table count NAME RESULT");
+                continue;
+            }
+            if (cmd == "store") {
+                if (tokens.size() < 4 || (tokens.size() - 2) % 2 != 0) {
+                    reportError(i + 1, "use store TABLE field value [field value ...]"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                std::vector<std::string> row(found->second.columns.size());
+                bool valid = true;
+                for (std::size_t n = 2; n + 1 < tokens.size(); n += 2) {
+                    const std::size_t col = databaseColumnIndex(found->second, valueFor(tokens[n], variables));
+                    if (col >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[n]); valid = false; break; }
+                    const std::string value = valueFor(tokens[n + 1], variables);
+                    const std::string type = col < found->second.columnTypes.size() ? found->second.columnTypes[col] : "word";
+                    if (!databaseValueMatchesType(type, value)) {
+                        reportError(i + 1, "value does not match field type " + type, tokens[n]); valid = false; break;
+                    }
+                    row[col] = value;
+                }
+                if (!valid) continue;
+                found->second.rows.push_back(std::move(row));
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                else { variables["last_record"] = static_cast<double>(found->second.rows.size() - 1); types["last_record"] = "num"; }
+                continue;
+            }
+            if (cmd == "find") {
+                if (tokens.size() != 8 || lower(tokens[2]) != "where" || lower(tokens[6]) != "into" || !validName(tokens[7])) {
+                    reportError(i + 1, "use find TABLE where FIELD OP VALUE into RESULT"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string field = valueFor(tokens[3], variables);
+                if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
+                std::vector<std::string> matches;
+                for (std::size_t n = 0; n < found->second.rows.size(); ++n)
+                    if (databaseMatches(found->second, n, field, tokens[4], valueFor(tokens[5], variables))) matches.push_back(std::to_string(n));
+                const std::size_t count = matches.size();
+                variables[tokens[7]] = std::move(matches); types[tokens[7]] = "list";
+                variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
+                continue;
+            }
+            if (cmd == "change") {
+                if (tokens.size() != 9 || lower(tokens[2]) != "where" || lower(tokens[6]) != "set") {
+                    reportError(i + 1, "use change TABLE where FIELD OP VALUE set FIELD VALUE"); continue;
+                }
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string filterField = valueFor(tokens[3], variables);
+                const std::size_t targetCol = databaseColumnIndex(found->second, valueFor(tokens[7], variables));
+                if (targetCol >= found->second.columns.size() || databaseColumnIndex(found->second, filterField) >= found->second.columns.size()) {
+                    reportError(i + 1, "unknown field in change", tokens[7]); continue;
+                }
+                const std::string replacement = valueFor(tokens[8], variables);
+                const std::string targetType = targetCol < found->second.columnTypes.size() ? found->second.columnTypes[targetCol] : "word";
+                if (!databaseValueMatchesType(targetType, replacement)) {
+                    reportError(i + 1, "value does not match field type " + targetType, tokens[7]); continue;
+                }
+                std::size_t changed = 0;
+                for (std::size_t n = 0; n < found->second.rows.size(); ++n) {
+                    if (databaseMatches(found->second, n, filterField, tokens[4], valueFor(tokens[5], variables))) {
+                        found->second.rows[n][targetCol] = replacement; ++changed;
+                    }
+                }
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                variables["changed_count"] = static_cast<double>(changed); types["changed_count"] = "num";
+                continue;
+            }
+            if (cmd == "remove" && tokens.size() == 6 && lower(tokens[2]) == "where") {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::string field = valueFor(tokens[3], variables);
+                if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
+                const std::size_t before = found->second.rows.size();
+                std::vector<std::vector<std::string>> kept; kept.reserve(before);
+                for (std::size_t n = 0; n < before; ++n) {
+                    if (!databaseMatches(found->second, n, field, tokens[4], valueFor(tokens[5], variables)))
+                        kept.push_back(std::move(found->second.rows[n]));
+                }
+                found->second.rows = std::move(kept);
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
+                variables["removed_count"] = static_cast<double>(before - found->second.rows.size()); types["removed_count"] = "num";
+                continue;
+            }
+            if (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" && validName(tokens[3])) {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                variables[tokens[3]] = static_cast<double>(found->second.rows.size()); types[tokens[3]] = "num";
+                continue;
+            }
+            if (cmd == "sort" && tokens.size() == 5 && lower(tokens[2]) == "by") {
+                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const std::size_t col = databaseColumnIndex(found->second, valueFor(tokens[3], variables));
+                if (col >= found->second.columns.size()) { reportError(i + 1, "unknown sort field", tokens[3]); continue; }
+                const bool descending = lower(tokens[4]) == "descending" || lower(tokens[4]) == "desc";
+                std::stable_sort(found->second.rows.begin(), found->second.rows.end(), [&](const auto& left, const auto& right) {
+                    double a = 0, b = 0; const bool numeric = parseNumber(left[col], a) && parseNumber(right[col], b);
+                    return descending ? (numeric ? a > b : left[col] > right[col]) : (numeric ? a < b : left[col] < right[col]);
+                });
+                if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                 continue;
             }
             if (cmd == "record" || cmd == "row") {
@@ -6336,6 +6580,55 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
                 continue;
             }
+        }
+
+        if (cmd == "crypto") {
+            if (!cryptoEnabled) { reportError(i + 1, "crypto commands need add (crypto)"); continue; }
+            if (tokens.size() != 4 || lower(tokens[1]) != "sha256" || !validName(tokens[3])) {
+                reportError(i + 1, "use crypto sha256 TEXT RESULT"); continue;
+            }
+            variables[tokens[3]] = trgSha256(valueFor(tokens[2], variables));
+            types[tokens[3]] = "word";
+            continue;
+        }
+        if (cmd == "log") {
+            if (!loggingEnabled) { reportError(i + 1, "log commands need add (logging)"); continue; }
+            if (tokens.size() < 3) { reportError(i + 1, "use log info|warn|error MESSAGE"); continue; }
+            const std::string level = lower(tokens[1]);
+            if (level != "info" && level != "warn" && level != "error" && level != "debug") {
+                reportError(i + 1, "log level must be info, warn, error, or debug", tokens[1]); continue;
+            }
+            std::string message;
+            for (std::size_t n = 2; n < tokens.size(); ++n) {
+                if (!message.empty()) message += " ";
+                message += valueFor(tokens[n], variables);
+            }
+            bool validPath = false;
+            const auto path = projectFilePath("trg.log", validPath);
+            if (!validPath) { reportError(i + 1, "log path must stay inside the project folder"); continue; }
+            std::ofstream output(path, std::ios::binary | std::ios::app);
+            if (!output) { reportError(i + 1, "could not open trg.log for writing"); continue; }
+            output << "[" << level << "] " << message << "\n";
+            if (!output) reportError(i + 1, "could not write trg.log");
+            continue;
+        }
+        if (cmd == "profile") {
+            if (!profilerEnabled) { reportError(i + 1, "profile commands need add (profiler)"); continue; }
+            if (tokens.size() == 3 && lower(tokens[1]) == "start" && validName(tokens[2])) {
+                trgProfileStarts[valueFor(tokens[2], variables)] = std::chrono::steady_clock::now();
+                continue;
+            }
+            if (tokens.size() == 4 && lower(tokens[1]) == "stop" && validName(tokens[2]) && validName(tokens[3])) {
+                const std::string name = valueFor(tokens[2], variables);
+                const auto started = trgProfileStarts.find(name);
+                if (started == trgProfileStarts.end()) { reportError(i + 1, "profile timer was not started", name); continue; }
+                const double elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started->second).count();
+                trgProfileStarts.erase(started);
+                variables[tokens[3]] = elapsed; types[tokens[3]] = "num";
+                continue;
+            }
+            reportError(i + 1, "use profile start NAME or profile stop NAME RESULT");
+            continue;
         }
 
         if (cmd == "json") {
@@ -8787,6 +9080,42 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!rawValue.empty() && rawValue[0] == '=') rawValue = trim(rawValue.substr(1));
             else if (!rawValue.empty()) { reportError(i + 1, "expected '=' before value", name); continue; }
 
+            // Parenthesized code variable declaration:
+            // code name = (
+            //     command
+            //     command
+            // )
+            if (cmd == "code" && rawValue == "(") {
+                std::vector<std::string> body;
+                std::size_t depth = 1;
+                std::size_t closeLine = i + 1;
+                for (; closeLine < end; ++closeLine) {
+                    const std::string candidate = trim(program[closeLine]);
+                    if (candidate == "(") {
+                        ++depth;
+                        body.push_back(program[closeLine]);
+                    } else if (candidate == ")") {
+                        if (--depth == 0) break;
+                        body.push_back(program[closeLine]);
+                    } else {
+                        body.push_back(program[closeLine]);
+                    }
+                }
+                if (closeLine >= end) {
+                    reportError(i + 1, "code block is missing its closing ')'", name);
+                    continue;
+                }
+                std::string source;
+                for (const std::string& bodyLine : body) {
+                    if (!source.empty()) source += '\n';
+                    source += bodyLine;
+                }
+                variables[name] = std::move(source);
+                types[name] = "code";
+                i = closeLine;
+                continue;
+            }
+
             std::string value = defaults[cmd];
             if (!rawValue.empty()) {
                 const std::vector<std::string> valueTokens = tokenize(rawValue);
@@ -8796,7 +9125,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (cmd == "code") value = rawValue;
                 if (cmd == "num") {
                     double numeric = 0;
-                    if (!evaluateExpression(rawValue, variables, numeric)) { reportError(i + 1, "invalid number", rawValue); continue; }
+                    bool evaluated = false;
+                    if (valueTokens.size() == 1) {
+                        const auto expression = variables.find(valueTokens.front());
+                        if (expression != variables.end() && types.count(valueTokens.front()) &&
+                            types[valueTokens.front()] == "code") {
+                            evaluated = evaluateExpression(static_cast<std::string>(expression->second), variables, numeric);
+                        }
+                    }
+                    if (!evaluated) evaluated = evaluateExpression(rawValue, variables, numeric);
+                    if (!evaluated) { reportError(i + 1, "invalid number", rawValue); continue; }
                     value = numberString(numeric);
                 } else if (cmd == "toggle") {
                     value = lower(value);
@@ -10834,6 +11172,52 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "curve") {
+            if (!uiMode) { reportError(i + 1, "curve needs add (ui)"); continue; }
+            if (tokens.size() < 13 || lower(tokens[1]) != "from" || lower(tokens[2]) != "x" ||
+                lower(tokens[4]) != "y" || lower(tokens[6]) != "to" || lower(tokens[7]) != "x" ||
+                lower(tokens[9]) != "y" || lower(tokens[11]) != "bend") {
+                reportError(i + 1, "use curve from x X y Y to x X y Y bend AMOUNT [color COLOR] [z Z] [width WIDTH]");
+                continue;
+            }
+            UiBlock item; item.group=currentUiGroup; item.shape="curve"; item.noClip=true;
+            item.color="#FFFFFFFF";
+            if (!parseUiMeasurement(valueFor(tokens[3],variables),0,item.curveStartX) ||
+                !parseUiMeasurement(valueFor(tokens[5],variables),1,item.curveStartY) ||
+                !parseUiMeasurement(valueFor(tokens[8],variables),0,item.curveEndX) ||
+                !parseUiMeasurement(valueFor(tokens[10],variables),1,item.curveEndY) ||
+                !parseNumber(valueFor(tokens[12],variables),item.curveBend)) {
+                reportError(i+1,"curve coordinates and bend must be valid numbers"); continue;
+            }
+            item.x=std::min(item.curveStartX,item.curveEndX);
+            item.y=std::min(item.curveStartY,item.curveEndY);
+            item.width=std::abs(item.curveEndX-item.curveStartX);
+            item.height=std::abs(item.curveEndY-item.curveStartY);
+            item.name="curve_"+std::to_string(uiAutoNameCounter++);
+            bool validCurve=true;
+            if ((tokens.size()-13)%2!=0) { reportError(i+1,"curve properties need key/value pairs"); continue; }
+            for(std::size_t a=13;a+1<tokens.size();a+=2) {
+                const std::string key=lower(tokens[a]), value=valueFor(tokens[a+1],variables);
+                double number=0;
+                if(key=="color") item.color=value;
+                else if(key=="z") {
+                    if(!parseNumber(value,number)||number < -50000||number > 50000) {
+                        reportError(i+1,"curve z must be between -50000 and 50000",value); validCurve=false; break;
+                    }
+                    item.z=static_cast<int>(number);
+                } else if(key=="width") {
+                    if(!parseNumber(value,item.lineWidth)||item.lineWidth<=0||item.lineWidth>20) {
+                        reportError(i+1,"curve width must be greater than 0 and at most 20",value); validCurve=false; break;
+                    }
+                } else { reportError(i+1,"curve supports color, z, and width properties",key); validCurve=false; break; }
+            }
+            if(!validCurve) continue;
+            unsigned cr=0,cg=0,cb=0;
+            if(!parseColor(item.color,cr,cg,cb)) { reportError(i+1,"curve color must be a valid color",item.color); continue; }
+            uiBlocks.push_back(std::move(item));
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
@@ -11199,7 +11583,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(rawValue, variables);
                 if (type == "num") {
                     double numeric = 0;
-                    if (!evaluateExpression(rawValue, variables, numeric)) { reportError(i + 1, "invalid number", rawValue); continue; }
+                    bool evaluated = false;
+                    const std::vector<std::string> valueTokens = tokenize(rawValue);
+                    if (valueTokens.size() == 1) {
+                        const auto expression = variables.find(valueTokens.front());
+                        if (expression != variables.end() && types.count(valueTokens.front()) &&
+                            types[valueTokens.front()] == "code") {
+                            evaluated = evaluateExpression(static_cast<std::string>(expression->second), variables, numeric);
+                        }
+                    }
+                    if (!evaluated) evaluated = evaluateExpression(rawValue, variables, numeric);
+                    if (!evaluated) { reportError(i + 1, "invalid number", rawValue); continue; }
                     variables[name] = numeric;
                 } else if (type == "toggle") {
                     if (lower(value) != "true" && lower(value) != "false") { reportError(i + 1, "toggle must be true or false", value); continue; }
@@ -11210,9 +11604,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     variables[name] = value;
                 } else {
                     const std::vector<std::string> valueTokens = tokenize(rawValue);
-                    if (valueTokens.empty()) variables[name].clear();
-                    else if (valueTokens.size() == 1) variables[name] = valueFor(valueTokens[0], variables);
-                    else variables[name] = rawValue;
+                    const bool quotedLiteral = rawValue.size() >= 2 &&
+                        ((rawValue.front() == '"' && rawValue.back() == '"') ||
+                         (rawValue.front() == 39 && rawValue.back() == 39));
+                    if (valueTokens.empty()) {
+                        variables[name].clear();
+                    } else if (quotedLiteral) {
+                        // Quoted text must remain literal even when it matches a
+                        // variable name (for example "subtract" beside code subtract).
+                        variables[name] = valueTokens.front();
+                    } else if (std::find(valueTokens.begin(), valueTokens.end(), "/") != valueTokens.end()) {
+                        std::string joined;
+                        bool separateNext = false;
+                        for (const std::string& part : valueTokens) {
+                            if (part == "/") {
+                                separateNext = true;
+                                continue;
+                            }
+                            if (separateNext && !joined.empty()) joined += ' ';
+                            joined += valueFor(part, variables);
+                            separateNext = false;
+                        }
+                        variables[name] = joined;
+                    } else if (valueTokens.size() == 1) {
+                        variables[name] = valueFor(valueTokens[0], variables);
+                    } else {
+                        variables[name] = rawValue;
+                    }
                 }
                 continue;
             }
@@ -13131,7 +13549,23 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const int centerX = (area.left + area.right) / 2;
             const int centerY = (area.top + area.bottom) / 2;
             const int radius = std::max(1, static_cast<int>(std::min(block->width, block->height) * std::min(canvasWidth, canvasHeight) / 200.0));
-            if (block->shape == "circle") {
+            if (block->shape == "curve") {
+                SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+                HPEN curvePen = CreatePen(PS_SOLID, std::max(1, static_cast<int>(block->lineWidth * std::min(canvasWidth, canvasHeight) / 100.0)), RGB(red, green, blue));
+                HGDIOBJ oldCurvePen = SelectObject(dc, curvePen);
+                const double sx = (block->curveStartX - viewportX) * canvasWidth / 100.0;
+                const double sy = layout.headerHeight + (100.0 - (block->curveStartY - viewportY)) * canvasHeight / 100.0;
+                const double ex = (block->curveEndX - viewportX) * canvasWidth / 100.0;
+                const double ey = layout.headerHeight + (100.0 - (block->curveEndY - viewportY)) * canvasHeight / 100.0;
+                POINT points[33];
+                for (int k = 0; k <= 32; ++k) {
+                    const double t=k/32.0,u=1.0-t;
+                    points[k].x=static_cast<LONG>(u*u*sx+2*u*t*((sx+ex)/2.0)+t*t*ex);
+                    points[k].y=static_cast<LONG>(u*u*sy+2*u*t*((sy+ey)/2.0-block->curveBend*canvasHeight/100.0)+t*t*ey);
+                }
+                Polyline(dc,points,33);
+                SelectObject(dc,oldCurvePen); DeleteObject(curvePen);
+            } else if (block->shape == "circle") {
                 const LONG diameter = std::min(area.right - area.left, area.bottom - area.top);
                 const LONG circleX = (area.left + area.right) / 2;
                 const LONG circleY = (area.top + area.bottom) / 2;
@@ -13181,9 +13615,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(255, 255, 255));
-            const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
-            const std::wstring label = wideFromUtf8(visibleLabel);
-            DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (block->shape != "curve") {
+                const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
+                const std::wstring label = wideFromUtf8(visibleLabel);
+                DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            }
         }
         
         if (gdiplusToken != 0) {
