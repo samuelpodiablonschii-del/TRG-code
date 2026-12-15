@@ -9085,11 +9085,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             //     command
             //     command
             // )
-            if (cmd == "code") {
-                if (rawValue != "(") {
-                    reportError(i + 1, "code variables must use a parenthesized block: code NAME = (", name);
-                    continue;
-                }
+            if (cmd == "code" && rawValue == "(") {
                 std::vector<std::string> body;
                 std::size_t depth = 1;
                 std::size_t closeLine = i + 1;
