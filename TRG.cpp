@@ -4627,7 +4627,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             // Parenthesized code variables are executable blocks, not single
             // command substitutions. Run their stored lines through the same
             // interpreter with the caller's variables, types and flow state.
-            if (codeSource.find_first_of("\\r\\n") != std::string::npos) {
+            if (codeSource.find_first_of("\r\n") != std::string::npos) {
                 std::vector<std::string> codeProgram;
                 std::istringstream codeInput(codeSource);
                 std::string codeLine;
@@ -9111,7 +9111,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 std::string source;
                 for (const std::string& bodyLine : body) {
-                    if (!source.empty()) source += '\\n';
+                    if (!source.empty()) source += '\n';
                     source += bodyLine;
                 }
                 variables[name] = std::move(source);
