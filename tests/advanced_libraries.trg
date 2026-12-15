@@ -37,6 +37,17 @@ say "regex=" regex_match
 say "regex_position=" regex_position
 say "replaced=" replaced_text
 say "restored=" restored
+add (crypto)
+add (logging)
+add (profiler)
+crypto sha256 "abc" sha256_abc
+assert_equal sha256_abc "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+log info "advanced library regression test"
+profile start advanced_smoke
+wait 1ms
+profile stop advanced_smoke elapsed_ms
+assert elapsed_ms >= 0
+
 say "TRG_ADVANCED_LIBRARIES_PASSED"
 
 ai network logic_net 2;4;1
