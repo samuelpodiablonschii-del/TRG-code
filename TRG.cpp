@@ -9025,7 +9025,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (cmd == "code") value = rawValue;
                 if (cmd == "num") {
                     double numeric = 0;
-                    if (!evaluateExpression(rawValue, variables, numeric)) { reportError(i + 1, "invalid number", rawValue); continue; }
+                    bool evaluated = false;
+                    if (valueTokens.size() == 1) {
+                        const auto expression = variables.find(valueTokens.front());
+                        if (expression != variables.end() && types.count(valueTokens.front()) &&
+                            types[valueTokens.front()] == "code") {
+                            evaluated = evaluateExpression(static_cast<std::string>(expression->second), variables, numeric);
+                        }
+                    }
+                    if (!evaluated) evaluated = evaluateExpression(rawValue, variables, numeric);
+                    if (!evaluated) { reportError(i + 1, "invalid number", rawValue); continue; }
                     value = numberString(numeric);
                 } else if (cmd == "toggle") {
                     value = lower(value);
@@ -11474,7 +11483,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string value = valueFor(rawValue, variables);
                 if (type == "num") {
                     double numeric = 0;
-                    if (!evaluateExpression(rawValue, variables, numeric)) { reportError(i + 1, "invalid number", rawValue); continue; }
+                    bool evaluated = false;
+                    const std::vector<std::string> valueTokens = tokenize(rawValue);
+                    if (valueTokens.size() == 1) {
+                        const auto expression = variables.find(valueTokens.front());
+                        if (expression != variables.end() && types.count(valueTokens.front()) &&
+                            types[valueTokens.front()] == "code") {
+                            evaluated = evaluateExpression(static_cast<std::string>(expression->second), variables, numeric);
+                        }
+                    }
+                    if (!evaluated) evaluated = evaluateExpression(rawValue, variables, numeric);
+                    if (!evaluated) { reportError(i + 1, "invalid number", rawValue); continue; }
                     variables[name] = numeric;
                 } else if (type == "toggle") {
                     if (lower(value) != "true" && lower(value) != "false") { reportError(i + 1, "toggle must be true or false", value); continue; }
@@ -11485,9 +11504,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     variables[name] = value;
                 } else {
                     const std::vector<std::string> valueTokens = tokenize(rawValue);
-                    if (valueTokens.empty()) variables[name].clear();
-                    else if (valueTokens.size() == 1) variables[name] = valueFor(valueTokens[0], variables);
-                    else variables[name] = rawValue;
+                    if (valueTokens.empty()) {
+                        variables[name].clear();
+                    } else if (std::find(valueTokens.begin(), valueTokens.end(), "/") != valueTokens.end()) {
+                        std::string joined;
+                        bool separateNext = false;
+                        for (const std::string& part : valueTokens) {
+                            if (part == "/") {
+                                separateNext = true;
+                                continue;
+                            }
+                            if (separateNext && !joined.empty()) joined += ' ';
+                            joined += valueFor(part, variables);
+                            separateNext = false;
+                        }
+                        variables[name] = joined;
+                    } else if (valueTokens.size() == 1) {
+                        variables[name] = valueFor(valueTokens[0], variables);
+                    } else {
+                        variables[name] = rawValue;
+                    }
                 }
                 continue;
             }
