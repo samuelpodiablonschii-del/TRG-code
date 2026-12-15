@@ -671,145 +671,32 @@ RLE output is text-safe and stores each run as a count plus a hexadecimal byte. 
 
 ### AI and machine learning
 
-`add (ai)` provides a small CPU machine-learning toolkit. It supports a single-layer logistic model and configurable dense neural networks trained with backpropagation. It is useful for learning, small classifiers, and compact numeric experiments; it is not an LLM runtime or a replacement for large GPU frameworks.
+`add (ai)` provides CPU-based neural networks and an experimental neuroscience toolkit. Existing dense-network training remains available. New HBL commands create neuron networks, connect neurons, stimulate activations, apply Hebbian learning, and read neuron activation states.
+
+Neuroscience profiles provide normalized, configurable simulation variables for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets include `balanced`, `focus`, `calm`, `learning`, and `alert`. These are model parameters, not measurements of real human brain chemistry.
+
+The first `ai llm` implementation is a compact next-token transition baseline: it can ingest local text samples, train token-transition counts, and generate short continuations. It is **not a transformer LLM** and does not provide large-scale language-model training yet.
 
 ```text
 add (ai)
 
-ai network gate 2;4;1
-ai teach gate 0;0 0
-ai teach gate 0;1 1
-ai teach gate 1;0 1
-ai teach gate 1;1 1
-ai train gate 4000 0.4
+ai hbl create brain
+ai hbl neuron brain input 0.5
+ai hbl neuron brain concept 0.4
+ai hbl connect brain input concept 0.7
+ai hbl stimulate brain input 1
+ai hbl learn brain 0.05
+ai hbl activate brain concept active
 
-ai classify gate 1;0 answer
-ai predict gate 1;1 confidence
-say "Prediction:" answer "confidence:" confidence
+ai neuro preset focus_state focus
+ai neuro bind focus_state brain
+ai neuro get focus_state dopamine dopamine_level
+
+ai llm create tiny_text
+ai llm teach tiny_text "hello there hello world hello there"
+ai llm train tiny_text
+ai llm generate tiny_text hello 8 generated_text
 ```
-
-- `ai create MODEL INPUT_COUNT` creates the compact logistic model.
-- `ai network MODEL INPUTS;HIDDEN...;1` creates a dense network with 2-6 layers, layer sizes from 1-64, and one output.
-- `ai teach MODEL INPUTS EXPECTED` adds a numeric training example. Separate input values with semicolons; the current target format is binary (0 or 1).
-- `ai train MODEL EPOCHS [LEARNING_RATE]` trains the model on its examples.
-- `ai predict MODEL INPUTS RESULT` stores a probability from 0 to 1.
-- `ai classify MODEL INPUTS RESULT` stores a boolean using a 0.5 threshold.
-- `ai evaluate MODEL ACCURACY_RESULT MSE_RESULT` reports accuracy and mean squared error over the teaching examples; this is training-set evaluation, not a held-out test score.
-- `ai save MODEL FILE` writes a versioned model file inside the project folder; `ai load FILE MODEL` validates and restores it.
-
-### Data science
-
-`add (data)` adds a beginner-friendly, dependency-free CSV and tabular-data toolkit. A dataset has named columns and rows, and can be loaded, inspected, filtered, sorted, transformed, and exported on both Windows and Android. CSV paths stay inside the current TRG project folder.
-
-```text
-add (data)
-
-data load "students.csv" students
-data rows students row_count
-data columns students column_count
-data mean students score average_score
-data median students score middle_score
-data std students score score_spread
-
-data filter students score >= 80 high_scores
-data sort high_scores score descending
-data unique students grade grades
-data show high_scores
-data save high_scores "high-scores.csv"
-```
-
-Commands:
-- `data load FILE DATASET` loads a CSV with a header row.
-- `data save DATASET FILE` exports a dataset as CSV.
-- `data show DATASET` displays the first 20 rows; `data head DATASET ROW_COUNT` chooses a display limit.
-- `data rows DATASET RESULT` and `data columns DATASET RESULT` return row and column counts.
-- `data sum|mean|average|median|std|min|max DATASET COLUMN RESULT` calculates a numeric statistic. Standard deviation is population standard deviation; empty cells are skipped.
-- `data filter DATASET COLUMN OP VALUE RESULT` creates a filtered dataset. Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, and `contains`.
-- `data sort DATASET COLUMN ascending|descending` sorts the dataset in place, numerically when both compared cells are numbers and lexically otherwise.
-- `data unique DATASET COLUMN RESULT` stores sorted unique values joined with semicolons.
-- `data group DATASET COLUMN RESULT` creates category counts.
-- `data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT` performs an inner join.
-- `data drop DATASET COLUMN` removes a column; `data rename DATASET OLD_COLUMN NEW_COLUMN` renames one.
-
-CSV loading supports escaped quotes, commas and newlines inside quoted fields, LF/CRLF line endings, and UTF-8 BOM headers. Malformed quoting and rows with more fields than the header are rejected. Limits are 16 MiB per field, 10,000 columns, and 1,000,000 data rows. Cells are still stored as text; typed column storage, general DataFrame expressions, pivot tables, plotting, SQL interoperability, and accelerated array/matrix operations remain future work.
-### Files
-
-File commands stay inside the project folder. Windows uses the folder containing the running `.trg` file; Android Studio uses the app's private project folder. Import assets in Android Studio before using them.
-
-```text
-add (files)
-read_file "notes.txt" notes
-append_file "notes.txt" "New note"
-add (plugin.trg)
-```
-
-`add (plugin.trg)` executes that project-local file at that point and makes its functions available to the rest of the program. File commands are `read_file PATH VARIABLE`, `write_file PATH TEXT...`, `append_file PATH TEXT...`, `file_exists PATH VARIABLE`, and `delete_file PATH`.
-
-### JSON
-
-`add (json)` provides JSON creation and reading without any external dependency.
-
-```text
-add (json)
-
-group MyGroup (
-    num score = 10
-    word name = "Alex"
-    toggle ready = true
-    list tags = "a", "b"
-)
-
-json MyGroup clean MyGroup_json
-json MyGroup compressed MyGroup_compact
-
-create "MyGroup.json" (saves) MyGroup_json
-json read (saves/MyGroup.json)
-```
-
-- `json GROUP clean RESULT` stores pretty JSON in `RESULT`: one key per line, keys sorted longest-first (top longer, bottom shorter).
-- `json GROUP compressed RESULT` stores compact JSON with no spaces.
-- `GROUP` is the name used by `group GROUP ( ... )`. Variables from nested groups are included in the outer group's JSON.
-- `create FILE (LOCATION) RESULT` writes the JSON text held in `RESULT` to `LOCATION/FILE`. The location is created if needed, and the path must stay inside the project folder.
-- `json read (LOCATION/FILE)` reads a JSON file and sets variables. Numbers become `num`, `true`/`false` become `toggle`, strings become `word`, arrays become `list`, and nested objects become dotted names such as `player.name`.
-
-Example `MyGroup_json`:
-
-```json
-{
-  "long_variable_name": 42,
-  "nested_flag": true,
-  "short": "hi",
-  "tags": ["a","b"],
-  "z": 7
-}
-```
-
-### Project-wide globals
-
-`global ( ... )` runs its block once before the project's programs and makes its variables and libraries available to every `.trg` file in the project folder and in subfolders. The old `global ( ... )` form remains supported.
-
-```text
-add global (
-    num ProjectVersion = 1
-    word ProjectName = "My Game"
-    add (json)
-)
-```
-
-Project-wide discovery is performed for saved files inside a project folder. An untitled editor tab is treated as a standalone program, so save it into the project folder to load globals declared by other files. The current tab's own `global` block still works before it is saved.
-
-### Connected files and run
-
-`connect file.trg` treats another project file as part of the same program. The old `add connect (file.trg)` spelling remains supported. Connected files run once, share variables and data, and follow their own connections, so connections are transitive and undirected: if one file connects A and B, then A and B are connected too. A file can also run another file explicitly with `run (file.trg)`; if that file already ran as part of the connected program, `run` skips it instead of running it twice.
-
-```text
-connect player.trg
-connect levels/level1.trg
-
-run (tools/helpers.trg)
-```
-
-Both `connect` and `run` only accept files inside the project folder. Absolute paths, `..` paths, and paths that resolve outside the project (including through symlinks) are rejected.
 
 ## Web, media, and low-level libraries
 
