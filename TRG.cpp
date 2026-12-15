@@ -4623,6 +4623,24 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string codeSource = static_cast<std::string>(codeVariable->second);
             const std::size_t argumentStart = positionAfterArgument(sourceLine, cachedTokens[0]);
             const std::string arguments = argumentStart == std::string::npos ? "" : trim(sourceLine.substr(argumentStart));
+
+            // Parenthesized code variables are executable blocks, not single
+            // command substitutions. Run their stored lines through the same
+            // interpreter with the caller's variables, types and flow state.
+            if (codeSource.find_first_of("\\r\\n") != std::string::npos) {
+                std::vector<std::string> codeProgram;
+                std::istringstream codeInput(codeSource);
+                std::string codeLine;
+                while (std::getline(codeInput, codeLine)) codeProgram.push_back(codeLine);
+                if (!arguments.empty() && !codeProgram.empty()) {
+                    if (!codeProgram.back().empty()) codeProgram.back() += ' ';
+                    codeProgram.back() += arguments;
+                }
+                executeBlock(codeProgram, 0, codeProgram.size(), variables, types,
+                             defaults, flow, manualMode, uiMode);
+                continue;
+            }
+
             expandedLine = codeSource;
             if (!arguments.empty()) {
                 if (!expandedLine.empty() && expandedLine.back() != '\n' && expandedLine.back() != '\r') expandedLine += ' ';
@@ -9061,6 +9079,46 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             rawValue = trim(line.substr(namePos));
             if (!rawValue.empty() && rawValue[0] == '=') rawValue = trim(rawValue.substr(1));
             else if (!rawValue.empty()) { reportError(i + 1, "expected '=' before value", name); continue; }
+
+            // Parenthesized code variable declaration:
+            // code name = (
+            //     command
+            //     command
+            // )
+            if (cmd == "code") {
+                if (rawValue != "(") {
+                    reportError(i + 1, "code variables must use a parenthesized block: code NAME = (", name);
+                    continue;
+                }
+                std::vector<std::string> body;
+                std::size_t depth = 1;
+                std::size_t closeLine = i + 1;
+                for (; closeLine < end; ++closeLine) {
+                    const std::string candidate = trim(program[closeLine]);
+                    if (candidate == "(") {
+                        ++depth;
+                        body.push_back(program[closeLine]);
+                    } else if (candidate == ")") {
+                        if (--depth == 0) break;
+                        body.push_back(program[closeLine]);
+                    } else {
+                        body.push_back(program[closeLine]);
+                    }
+                }
+                if (closeLine >= end) {
+                    reportError(i + 1, "code block is missing its closing ')'", name);
+                    continue;
+                }
+                std::string source;
+                for (const std::string& bodyLine : body) {
+                    if (!source.empty()) source += '\\n';
+                    source += bodyLine;
+                }
+                variables[name] = std::move(source);
+                types[name] = "code";
+                i = closeLine;
+                continue;
+            }
 
             std::string value = defaults[cmd];
             if (!rawValue.empty()) {
