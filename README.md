@@ -239,6 +239,33 @@ Prefer these separate command families in new programs:
 - `set NAME = EXPRESSION` assigns to the named variable. The shorthand `NAME = EXPRESSION` has the same left-to-right direction. TRG does not infer a target from the right side of an assignment.
 
 Legacy spellings (`add (library)`, `add global`, `add connect`, `add REGISTER VALUE`, `record NAME ( ... )`, and database `record` CRUD actions) remain accepted for older projects.
+### TRG-native database
+
+The `database` library uses TRG's own compact record store and `.trgdb` files. It is not SQL and does not require SQLite or a database server. New programs should use this syntax:
+
+```trg
+use database
+database "game.trgdb"
+
+table players name:word score:num active:toggle
+store players name "Ari" score 120 active true
+store players name "Bea" score 95 active false
+
+find players where score >= 100 into winners
+say "Matching players:" query_count
+
+change players where name = "Bea" set score 110
+sort players by score descending
+count players into player_count
+remove players where active = false
+
+database save
+```
+
+Supported field types are `word`, `num`, `toggle`, and `color`. Numeric and toggle values are validated when stored or changed. `find` returns a list of matching row indexes and sets `query_count`. `change` and `remove` affect every matching row and expose `changed_count` or `removed_count`. `sort` uses numeric ordering when both values are numeric, otherwise text ordering.
+
+The new `TRGDB2` format persists field types and remains able to read older `TRGDB1` files. Database paths are confined to the current project directory. Existing `table create`, `record`, and `row` commands remain available for older projects.
+
 ### Groups and defaults
 
 A group's `default TYPE VALUE` setting applies only inside that group. Variables declared inside a group stay available afterward, and they are remembered as members of that group so `json` can serialize them. Variables in nested groups also belong to the outer group.
