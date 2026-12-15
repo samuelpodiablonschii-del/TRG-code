@@ -989,7 +989,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"loop",L"every",L"wait",L"break",L"stop",L"return",L"function",L"call",
+        L"if",L"else",L"loop",L"repeat",L"every",L"wait",L"break",L"stop",L"return",L"function",L"call",
         L"say",L"print",L"show",L"ask",L"random",L"add",L"create",L"json",L"read_file",
         L"write_file",L"append_file",L"file_exists",L"delete_file",L"push",L"insert",L"get",
         L"set",L"remove",L"pop",L"join",L"split",L"upper",L"lower",L"trim",L"length",
