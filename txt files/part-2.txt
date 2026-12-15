@@ -581,6 +581,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!types.count(tokens[1])) types[tokens[1]] = type;
             continue;
         }
+        // Numeric shorthand: NAME += EXPRESSION and NAME++.
+        {
+            const std::string compactLine = trim(line);
+            if (compactLine.size() > 2 && compactLine.compare(compactLine.size() - 2, 2, "++") == 0) {
+                const std::string variableName = trim(compactLine.substr(0, compactLine.size() - 2));
+                if (validVariablePath(variableName) && variables.count(variableName) &&
+                    types.count(variableName) && types[variableName] == "num") {
+                    double current = 0;
+                    if (!parseNumber(static_cast<std::string>(variables[variableName]), current))
+                        reportError(i + 1, "increment needs a numeric variable", variableName);
+                    else variables[variableName] = current + 1.0;
+                    continue;
+                }
+            }
+            const std::size_t addAssign = compactLine.find("+=");
+            if (addAssign != std::string::npos) {
+                const std::string variableName = trim(compactLine.substr(0, addAssign));
+                const std::string amountExpression = trim(compactLine.substr(addAssign + 2));
+                if (validVariablePath(variableName) && variables.count(variableName) &&
+                    types.count(variableName) && types[variableName] == "num") {
+                    double current = 0, amount = 0;
+                    if (amountExpression.empty() ||
+                        !parseNumber(static_cast<std::string>(variables[variableName]), current) ||
+                        !evaluateExpression(amountExpression, variables, amount))
+                        reportError(i + 1, "addition assignment needs a numeric variable and expression", variableName);
+                    else variables[variableName] = current + amount;
+                    continue;
+                }
+            }
+        }
         if (cmd == "increase" || cmd == "decrease") {
             if ((tokens.size() != 2 && tokens.size() != 3) || !validVariablePath(tokens[1]) ||
                 !variables.count(tokens[1]) || !types.count(tokens[1]) || types[tokens[1]] != "num") {
