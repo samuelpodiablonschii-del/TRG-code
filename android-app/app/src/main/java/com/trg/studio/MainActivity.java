@@ -250,13 +250,54 @@ public final class MainActivity extends Activity {
     private final HashMap<Integer, Runnable> scheduledEveryTasks = new HashMap<>();
     private String everyScheduleSignature = "";
 
+    private final class LineNumberGutter extends TextView {
+        private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        LineNumberGutter() {
+            super(MainActivity.this);
+            setBackgroundColor(Color.rgb(25, 18, 39));
+            setPadding(dp(10), dp(12), dp(9), dp(10));
+            setIncludeFontPadding(false);
+            setWillNotDraw(false);
+            numberPaint.setColor(Color.rgb(133, 115, 163));
+            numberPaint.setTypeface(fixedUiFont);
+            numberPaint.setTextAlign(Paint.Align.RIGHT);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            // Draw each gutter label against the actual EditText layout baseline.
+            // This keeps numbers attached to code rows despite wrapping, font
+            // metrics, scrolling, keyboard resizing, and viewport changes.
+            if (editor == null || editor.getLayout() == null) return;
+            android.text.Layout codeLayout = editor.getLayout();
+            CharSequence code = editor.getText();
+            numberPaint.setTextSize(getTextSize());
+            float x = getWidth() - getPaddingRight();
+            float scrollY = editor.getScrollY();
+            int sourceLine = 1;
+            for (int visualLine = 0; visualLine < codeLayout.getLineCount(); visualLine++) {
+                int start = codeLayout.getLineStart(visualLine);
+                if (visualLine > 0 && start > 0 && start <= code.length()
+                        && code.charAt(start - 1) == '\\n') sourceLine++;
+                String label = (editorBreakpoints.contains(sourceLine) ? "●" : "")
+                        + sourceLine;
+                float baseline = getPaddingTop()
+                        + codeLayout.getLineBaseline(visualLine)
+                        + editor.getCompoundPaddingTop() - scrollY;
+                if (baseline >= -getTextSize() && baseline <= getHeight() + getTextSize())
+                    canvas.drawText(label, x, baseline, numberPaint);
+            }
+        }
+    }
+
     private final class LineNumberEditText extends EditText {
         LineNumberEditText() { super(MainActivity.this); }
 
         @Override
         protected void onScrollChanged(int x, int y, int oldX, int oldY) {
             super.onScrollChanged(x, y, oldX, oldY);
-            if (lineNumbers != null && lineNumbers.getScrollY() != y) lineNumbers.scrollTo(0, y);
+            if (lineNumbers != null) lineNumbers.invalidate();
         }
 
         @Override
@@ -924,19 +965,12 @@ public final class MainActivity extends Activity {
         LinearLayout codePane = new LinearLayout(this);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.setBackgroundColor(Color.rgb(16, 12, 27));
-        lineNumbers = new TextView(this);
-        lineNumbers.setText("1");
+        lineNumbers = new LineNumberGutter();
         lineNumbers.setTextColor(Color.rgb(133, 115, 163));
         lineNumbers.setTextSize(editorFontSize);
         lineNumbers.setTypeface(fixedUiFont);
-        lineNumbers.setMaxLines(Integer.MAX_VALUE);
-        lineNumbers.setSingleLine(false);
-        lineNumbers.setHorizontallyScrolling(false);
         lineNumbers.setIncludeFontPadding(false);
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
-        lineNumbers.setPadding(dp(10), dp(12), dp(9), dp(10));
-        lineNumbers.setLineSpacing(0f, 1f);
-        lineNumbers.setBackgroundColor(Color.rgb(25, 18, 39));
         lineNumbers.setOnClickListener(view -> toggleEditorBreakpoint());
         codePane.addView(lineNumbers, new LinearLayout.LayoutParams(dp(42), -1));
 
@@ -2405,7 +2439,7 @@ public final class MainActivity extends Activity {
             gutterParams.width = dp(24 + widestDigits * (widestDigits >= 3 ? 8 : 9));
             lineNumbers.setLayoutParams(gutterParams);
         }
-        lineNumbers.setText(numbers);
+        lineNumbers.invalidate();
     }
 
     private void applyEditorHighlighting(Editable source) {
