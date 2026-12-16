@@ -307,10 +307,10 @@ public final class MainActivity extends Activity {
                 Editable content=getText();
                 if (start==end && start>0 && start<content.length() && content.charAt(start-1)=='(' && content.charAt(start)==')') {
                     int lineStart=start-1;
-                    while(lineStart>0 && content.charAt(lineStart-1)!='\\n') lineStart--;
+                    while(lineStart>0 && content.charAt(lineStart-1)!='\n') lineStart--;
                     int indent=0;
                     while(lineStart+indent<content.length() && content.charAt(lineStart+indent)==' ') indent++;
-                    String insertion="\\n"+repeatSpaces(indent+4)+"\\n"+repeatSpaces(indent);
+                    String insertion="\n"+repeatSpaces(indent+4)+"\n"+repeatSpaces(indent);
                     content.replace(start,end,insertion);
                     setSelection(start+1+indent+4);
                     return true;
@@ -745,7 +745,7 @@ public final class MainActivity extends Activity {
         if (demoTypoApplied || editor == null || isFinishing()) return;
         demoTypoApplied = true;
         String altered = demoOriginalSource.replaceFirst("\\bword\\b", "w0rd");
-        if (altered.equals(demoOriginalSource)) altered = demoOriginalSource + "\\n\\n# editor refresh";
+        if (altered.equals(demoOriginalSource)) altered = demoOriginalSource + "\n\n# editor refresh";
         editor.setText(altered);
         editor.setSelection(Math.min(editor.length(), 0));
         status.setText("Editor refreshed");
@@ -1206,7 +1206,7 @@ public final class MainActivity extends Activity {
         // Breakpoints are stored by source-line number. Editing the file can
         // leave a breakpoint pointing at a now-empty line (for example line 37),
         // which otherwise pauses every run on a line with no executable code.
-        String[] sourceLines = source.split("\\n", -1);
+        String[] sourceLines = source.split("\n", -1);
         editorBreakpoints.removeIf(line ->
                 line == null || line < 1 || line > sourceLines.length
                         || sourceLines[line - 1].trim().isEmpty()
@@ -1277,7 +1277,7 @@ public final class MainActivity extends Activity {
     private void toggleEditorBreakpoint() {
         if (editor == null) return;
         int cursor = Math.max(0, editor.getSelectionStart());
-        int line = editor.getText().toString().substring(0, Math.min(cursor, editor.length())).split("\\n", -1).length;
+        int line = editor.getText().toString().substring(0, Math.min(cursor, editor.length())).split("\n", -1).length;
         if (!editorBreakpoints.add(line)) editorBreakpoints.remove(line);
         status.setText((editorBreakpoints.contains(line) ? "Breakpoint added" : "Breakpoint removed") + "  |  line " + line);
         updateLineNumbers(editor.getText());
@@ -2160,7 +2160,7 @@ public final class MainActivity extends Activity {
     private void autoOrganizeSource() {
         if (editor == null) return;
         String original = editor.getText().toString();
-        String[] lines = original.split("\\n", -1);
+        String[] lines = original.split("\n", -1);
         StringBuilder formatted = new StringBuilder(original.length() + 32);
         int depth = 0;
         for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
@@ -2464,7 +2464,7 @@ public final class MainActivity extends Activity {
             }
         }
         if (numbers.length() == 0) numbers.append('1');
-        int widestDigits = Math.max(1, String.valueOf(Math.max(1, source.toString().split("\\n", -1).length)).length());
+        int widestDigits = Math.max(1, String.valueOf(Math.max(1, source.toString().split("\n", -1).length)).length());
         lineNumbers.setTextSize(widestDigits >= 3 ? Math.max(9f, editorFontSize * 0.78f)
                 : widestDigits == 2 ? Math.max(10f, editorFontSize * 0.9f) : editorFontSize);
         if (editor != null) {
@@ -2491,7 +2491,7 @@ public final class MainActivity extends Activity {
             }
             String text = source.toString();
             HashSet<String> knownCommands = new HashSet<>(BASE_COMMANDS);
-            for (String sourceLine : text.split("\\n")) {
+            for (String sourceLine : text.split("\n")) {
                 String[] declaration = sourceLine.trim().split("\\s+");
                 if (declaration.length >= 2 && declaration[0].equalsIgnoreCase("define")) knownCommands.add(declaration[1].toLowerCase(Locale.ROOT));
                 if (declaration.length >= 2 && (declaration[0].equalsIgnoreCase("block")
@@ -4064,7 +4064,7 @@ public final class MainActivity extends Activity {
                             : button.optBoolean("bold", true) ? fixedUiFontBold : fixedUiFont);
                     paint.setTextSize((float) (button.optDouble("text_size", 0.34)
                             * Math.min(buttonRect.height(), buttonRect.width())));
-                    String[] labelLines = button.optString("label").split("\\n", -1);
+                    String[] labelLines = button.optString("label").split("\n", -1);
                     float lineHeight = paint.getTextSize() * 1.12f;
                     float firstBaseline = (top + bottom) * 0.5f
                             - (labelLines.length - 1) * lineHeight * 0.5f
