@@ -819,6 +819,7 @@ struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::str
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
 std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
+std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::size_t>>> trgDatabaseIndexes;
 std::filesystem::path trgDatabasePath;
 bool databaseEnabled = false;
 bool trgDatabaseTransactionActive = false;
@@ -6402,7 +6403,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" ||
-            cmd == "row" || cmd == "query" || cmd == "sql" || cmd == "store" || cmd == "change" ||
+            cmd == "row" || cmd == "query" || cmd == "sql" || cmd == "store" || cmd == "change" || cmd == "index" ||
             (cmd == "find" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
              trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
             (cmd == "remove" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
@@ -6482,6 +6483,35 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
+            if (cmd == "store" || cmd == "row" || cmd == "record" || cmd == "change" || cmd == "remove" ||
+                (cmd == "table" && (action == "create" || action == "delete"))) {
+                trgDatabaseIndexes.clear();
+            }
+            if (cmd == "index") {
+                if (tokens.size() != 4 || (action != "create" && action != "drop")) {
+                    reportError(i + 1, "use index create TABLE FIELD or index drop TABLE FIELD"); continue;
+                }
+                const std::string tableName = valueFor(tokens[2], variables);
+                const std::string fieldName = valueFor(tokens[3], variables);
+                const auto table = trgDatabaseTables.find(tableName);
+                if (table == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tableName); continue; }
+                const std::size_t column = databaseColumnIndex(table->second, fieldName);
+                if (column >= table->second.columns.size()) { reportError(i + 1, "unknown field", fieldName); continue; }
+                const std::string key = tableName + "\\x1f" + fieldName;
+                if (action == "drop") {
+                    if (!trgDatabaseIndexes.erase(key)) appendOutput("Index did not exist.\\r\\n");
+                    else appendOutput("Index dropped.\\r\\n");
+                } else {
+                    auto& index = trgDatabaseIndexes[key];
+                    index.clear();
+                    for (std::size_t row = 0; row < table->second.rows.size(); ++row) {
+                        if (column < table->second.rows[row].size())
+                            index[table->second.rows[row][column]].push_back(row);
+                    }
+                    appendOutput("Index created for " + tableName + "." + fieldName + ".\\r\\n");
+                }
+                continue;
+            }
             auto databaseMatches = [&](const TrgDatabaseTable& table, std::size_t rowIndex,
                                        const std::string& field, const std::string& op,
                                        const std::string& wanted) {
@@ -6575,8 +6605,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string field = valueFor(tokens[3], variables);
                 if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
                 std::vector<std::string> matches;
-                for (std::size_t n = 0; n < found->second.rows.size(); ++n)
-                    if (databaseMatches(found->second, n, field, tokens[4], valueFor(tokens[5], variables))) matches.push_back(std::to_string(n));
+                const std::string wanted = valueFor(tokens[5], variables);
+                const std::string indexKey = valueFor(tokens[1], variables) + "\\x1f" + field;
+                const auto indexed = tokens[4] == "=" ? trgDatabaseIndexes.find(indexKey) : trgDatabaseIndexes.end();
+                if (indexed != trgDatabaseIndexes.end()) {
+                    const auto bucket = indexed->second.find(wanted);
+                    if (bucket != indexed->second.end())
+                        for (const std::size_t row : bucket->second) matches.push_back(std::to_string(row));
+                } else {
+                    for (std::size_t n = 0; n < found->second.rows.size(); ++n)
+                        if (databaseMatches(found->second, n, field, tokens[4], wanted)) matches.push_back(std::to_string(n));
+                }
                 const std::size_t count = matches.size();
                 variables[tokens[7]] = std::move(matches); types[tokens[7]] = "list";
                 variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
