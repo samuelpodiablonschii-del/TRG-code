@@ -215,6 +215,7 @@ public final class MainActivity extends Activity {
     private boolean toolbarInitialized;
     private boolean showingOutput;
     private boolean softKeyboardVisible;
+    private View editorRoot;
     private String lastRunError = "";
     private float editorFontSize = 14;
     private boolean formattingEditor;
@@ -348,7 +349,9 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         enableImmersiveMode();
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        // Reserve the IME area explicitly; OEM adjustResize behavior is inconsistent
+        // on edge-to-edge Android versions.
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
@@ -828,28 +831,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void applyEditorImeInset(int bottomInset) {
+        if (editorRoot == null) return;
+        editorRoot.setPadding(
+                editorRoot.getPaddingLeft(),
+                editorRoot.getPaddingTop(),
+                editorRoot.getPaddingRight(),
+                Math.max(0, bottomInset));
+        editorRoot.requestLayout();
+    }
+
     private void updateKeyboardVisibility(boolean visible) {
-        if (softKeyboardVisible == visible) return;
-        softKeyboardVisible = visible;
-        if (visible) {
-            // Removing fullscreen/layout-stable flags is essential: otherwise
-            // Android may leave the editor behind the keyboard instead of
-            // resizing its weighted content area.
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            getWindow().getDecorView().setSystemUiVisibility(0);
-        } else {
-            enableImmersiveMode();
+        if (softKeyboardVisible != visible) {
+            softKeyboardVisible = visible;
+            if (visible) {
+                // The root view reserves the keyboard height itself. This avoids
+                // depending on device-specific adjustResize and edge-to-edge behavior.
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                getWindow().getDecorView().setSystemUiVisibility(0);
+            } else {
+                applyEditorImeInset(0);
+                enableImmersiveMode();
+            }
         }
-        View content = findViewById(android.R.id.content);
-        if (content != null) {
-            content.requestLayout();
-            content.post(() -> {
-                // Avoid caret auto-scrolling here: this callback can run while
-                // the user is manually scrolling the editor with the IME open.
-                if (lineNumbers != null && editor != null)
-                    updateLineNumbers(editor.getText());
-            });
-        }
+        if (lineNumbers != null && editor != null)
+            updateLineNumbers(editor.getText());
     }
 
     private void enableImmersiveMode() {
@@ -859,7 +865,7 @@ public final class MainActivity extends Activity {
         // Keep system bars visible for the whole editing session; restore
         // immersive mode after focus moves away from the editor.
         if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             getWindow().getDecorView().setSystemUiVisibility(0);
             return;
         }
@@ -926,6 +932,7 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(15, 11, 26));
+        editorRoot = root;
 
         // Keep the runtime preview renderer available, but do not embed the Studio
         // landing/menu preview above the code editor.
@@ -1030,7 +1037,7 @@ public final class MainActivity extends Activity {
                 // Leave immersive fullscreen before Android presents the IME.
                 // This makes adjustResize reliable on devices that otherwise
                 // place the keyboard over the editor instead of resizing it.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
                 getWindow().getDecorView().setSystemUiVisibility(0);
                 View content = findViewById(android.R.id.content);
                 if (content != null) {
@@ -1166,10 +1173,13 @@ public final class MainActivity extends Activity {
         // the keyboard, then restored when the keyboard closes.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             boolean imeVisible = false;
+            int imeBottom = 0;
             if (android.os.Build.VERSION.SDK_INT >= 30) {
+                imeBottom = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
                 imeVisible = insets.isVisible(android.view.WindowInsets.Type.ime());
             }
             updateKeyboardVisibility(imeVisible);
+            applyEditorImeInset(imeVisible ? imeBottom : 0);
             return insets;
         });
         root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
@@ -1177,11 +1187,12 @@ public final class MainActivity extends Activity {
                 android.graphics.Rect visibleFrame = new android.graphics.Rect();
                 root.getWindowVisibleDisplayFrame(visibleFrame);
                 int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
-                updateKeyboardVisibility(coveredHeight > dp(180));
+                boolean imeVisible = coveredHeight > dp(180);
+                updateKeyboardVisibility(imeVisible);
+                applyEditorImeInset(imeVisible ? coveredHeight : 0);
             }
-            // Do not force-scroll from global/layout callbacks. Android fires
-            // these repeatedly during IME animation and while the user scrolls;
-            // doing so steals manual scrolling and snaps back to the caret.
+            // Never auto-scroll from layout callbacks; manual editor scrolling
+            // must remain under the user's control while the keyboard is open.
         });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
