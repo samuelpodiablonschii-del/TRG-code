@@ -413,7 +413,7 @@ Java_com_trg_studio_MainActivity_nativeDebugConfigure(JNIEnv* env, jclass, jstri
     }
     trgStudioDebugStepMode = 0;
     trgStudioDebugPaused = false;
-    trgStudioDebugEnabled = true;
+    trgStudioDebugEnabled = !trgStudioBreakpoints.empty();
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_trg_studio_MainActivity_nativeDebugPaused(JNIEnv*, jclass) {
@@ -462,8 +462,7 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
     if (isolatedStudioMenu) currentSourcePath.clear();
 
     try {
-        trgStudioLineHook = [](std::size_t line, const Vars& variables) {
-            if (!trgStudioDebugEnabled) return;
+        if (trgStudioDebugEnabled) trgStudioLineHook = [](std::size_t line, const Vars& variables) {
             std::unique_lock<std::mutex> lock(trgStudioDebugMutex);
             const std::size_t depth = trgCallStack.size();
             bool pause = trgStudioBreakpoints.count(line) != 0;
@@ -485,6 +484,7 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
             trgStudioDebugPaused = true;
             trgStudioDebugCondition.wait(lock, [] { return !trgStudioDebugPaused; });
         };
+        else trgStudioLineHook = {};
         std::istringstream input(sourceText);
         executeProgram(readProgram(input));
         trgStudioLineHook = {};
