@@ -648,7 +648,6 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         bool type_of=isword(c,"type_of");c->at++;int known_type=DECL_DYNAMIC;
         const trg_token *input=cur(c);if(type_of&&input&&input->kind==TRG_TOKEN_IDENTIFIER){int source_id=find_var(c,c->source+input->offset,input->length);if(source_id>=0)known_type=c->out->vars[source_id].declared_type;}
         if(!expression(c,1))return false;
-        if(!type_of&&!expression(c,1))return false;
         const trg_token *target=cur(c);if(!target||target->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"value conversion requires a destination variable");
         int dest=find_var(c,c->source+target->offset,target->length);if(dest<0)dest=declare_var(c,c->source+target->offset,target->length,DECL_DYNAMIC);if(dest<0)return fail(c,"unable to allocate conversion destination");c->at++;
         return emit(c,type_of?BC_TYPE_OF:BC_FORMAT_NUMBER,known_type,0,NULL)&&emit(c,BC_STORE,dest,0,NULL);
