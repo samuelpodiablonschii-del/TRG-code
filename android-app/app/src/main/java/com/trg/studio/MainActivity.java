@@ -216,6 +216,7 @@ public final class MainActivity extends Activity {
     private boolean showingOutput;
     private boolean softKeyboardVisible;
     private View editorRoot;
+    private ScrollView editorScrollView;
     private String lastRunError = "";
     private float editorFontSize = 14;
     private boolean formattingEditor;
@@ -276,7 +277,7 @@ public final class MainActivity extends Activity {
             numberPaint.setTextSize(getTextSize());
             numberPaint.setTypeface(editor.getTypeface());
             float x = getWidth() - getPaddingRight();
-            float scrollY = editor.getScrollY();
+            float scrollY = editorScrollView == null ? 0 : editorScrollView.getScrollY();
             int sourceLine = 1;
             for (int visualLine = 0; visualLine < codeLayout.getLineCount(); visualLine++) {
                 int start = codeLayout.getLineStart(visualLine);
@@ -295,7 +296,7 @@ public final class MainActivity extends Activity {
     private final class LineNumberEditText extends EditText {
         LineNumberEditText() {
             super(MainActivity.this);
-            setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+            setOverScrollMode(View.OVER_SCROLL_NEVER);
         }
         @Override protected void onScrollChanged(int x,int y,int oldX,int oldY) {
             super.onScrollChanged(x,y,oldX,oldY);
@@ -345,7 +346,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         enableImmersiveMode();
         // Use Android's normal resize behavior so the editor viewport fits above the IME.
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
@@ -872,10 +873,13 @@ public final class MainActivity extends Activity {
         int line=textLayout.getLineForOffset(selection);
         int lineTop=textLayout.getLineTop(line)+editor.getTotalPaddingTop();
         int lineBottom=textLayout.getLineBottom(line)+editor.getTotalPaddingTop();
-        int scrollY=editor.getScrollY(), viewportHeight=editor.getHeight();
-        int viewportBottom=scrollY+viewportHeight-editor.getPaddingBottom();
-        if(lineTop<scrollY) editor.scrollTo(0,Math.max(0,lineTop-dp(8)));
-        else if(lineBottom>viewportBottom) editor.scrollTo(0,Math.max(0,lineBottom-viewportHeight+dp(12)));
+        if (editorScrollView == null) return;
+        int scrollY = editorScrollView.getScrollY();
+        int viewportHeight = editorScrollView.getHeight();
+        int viewportBottom = scrollY + viewportHeight;
+        if (lineTop < scrollY) editorScrollView.smoothScrollTo(0, Math.max(0, lineTop - dp(8)));
+        else if (lineBottom > viewportBottom)
+            editorScrollView.smoothScrollTo(0, Math.max(0, lineBottom - viewportHeight + dp(12)));
     }
 
     @Override
@@ -1018,22 +1022,47 @@ public final class MainActivity extends Activity {
                 // Leave immersive fullscreen before Android presents the IME.
                 // This makes adjustResize reliable on devices that otherwise
                 // place the keyboard over the editor instead of resizing it.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                // Keep the editor viewport stationary. The keyboard overlays its
+                // lower portion instead of resizing or shifting the code surface.
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
                 getWindow().getDecorView().setSystemUiVisibility(0);
-                View content = findViewById(android.R.id.content);
-                if (content != null) {
-                    content.requestApplyInsets();
-                    content.requestLayout();
-                }
                 editor.post(this::keepEditorCaretVisible);
             } else if (!softKeyboardVisible) {
                 enableImmersiveMode();
             }
         });
-        // Use EditText's native vertical scrolling. The gutter shares its fixed
-        // viewport and redraws using editor.getScrollY(); no nested scroller.
-        codePane.addView(editor, new LinearLayout.LayoutParams(0, -1, 1));
-        editorScreen.addView(codePane, new LinearLayout.LayoutParams(-1, 0, 1));
+        // A single ScrollView owns vertical movement for both the code and gutter.
+        // Android's native OverScroller provides momentum and gradual deceleration
+        // after a fast swipe, without a second/nested scrolling system.
+        editor.setVerticalScrollBarEnabled(false);
+        editor.setMinHeight(dp(240));
+        codePane.setClipToPadding(false);
+        codePane.setOrientation(LinearLayout.HORIZONTAL);
+        codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
+        editorScrollView = new ScrollView(this) {
+            @Override
+            protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+                super.onSizeChanged(width, height, oldWidth, oldHeight);
+                if (height > 0) {
+                    // Extra scroll range lets the final source lines move up to
+                    // the upper quarter of the screen, clear of the overlaid IME.
+                    codePane.setPadding(0, 0, 0, Math.round(height * 0.75f));
+                    editor.setMinHeight(height);
+                    lineNumbers.setMinimumHeight(height);
+                }
+            }
+        };
+        editorScrollView.setFillViewport(true);
+        editorScrollView.setSmoothScrollingEnabled(true);
+        editorScrollView.setVerticalScrollBarEnabled(true);
+        editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+        editorScrollView.setClipToPadding(false);
+        editorScrollView.addView(codePane, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
+            if (lineNumbers != null) lineNumbers.invalidate();
+        });
+        editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
 
         outputScreen = new LinearLayout(this);
