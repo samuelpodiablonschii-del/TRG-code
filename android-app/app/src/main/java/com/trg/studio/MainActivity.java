@@ -171,6 +171,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
+    private ScrollView editorScrollView;
     private android.widget.PopupWindow completionPopup;
     private int editorThemeIndex = 0;
     private final HashSet<Integer> editorBreakpoints = new HashSet<>();
@@ -323,16 +324,17 @@ public final class MainActivity extends Activity {
         }
 
         private int editorScrollRange() {
-            android.text.Layout layout = getLayout();
-            if (layout == null) return 0;
-            return Math.max(0, layout.getHeight() + getTotalPaddingTop()
-                    + getTotalPaddingBottom() - getHeight());
+            if (editorScrollView == null || editorScrollView.getChildCount() == 0) return 0;
+            View content = editorScrollView.getChildAt(0);
+            return Math.max(0, content.getHeight() - editorScrollView.getHeight());
         }
 
         private void scrollEditorByFinger(float fingerDeltaY) {
+            if (editorScrollView == null) return;
             int range = editorScrollRange();
-            int target = Math.round(getScrollY() - fingerDeltaY);
-            scrollTo(0, Math.max(0, Math.min(range, target)));
+            int target = Math.round(editorScrollView.getScrollY() - fingerDeltaY);
+            editorScrollView.scrollTo(0, Math.max(0, Math.min(range, target)));
+            if (lineNumbers != null) lineNumbers.invalidate();
             awakenScrollBars();
         }
 
@@ -348,6 +350,11 @@ public final class MainActivity extends Activity {
                 if (velocityTracker != null) velocityTracker.recycle();
                 velocityTracker = VelocityTracker.obtain();
                 velocityTracker.addMovement(event);
+                // Keep the ScrollView from stealing the gesture. This editor
+                // handles vertical drags itself so taps and text selection still
+                // reach EditText, while the parent supplies the actual scroll range.
+                if (getParent() != null)
+                    getParent().requestDisallowInterceptTouchEvent(true);
                 return super.onTouchEvent(event);
             }
 
@@ -382,7 +389,8 @@ public final class MainActivity extends Activity {
                         float velocityY = velocityTracker.getYVelocity(event.getPointerId(0));
                         if (Math.abs(velocityY) >= minimumFlingVelocity) {
                             int range = editorScrollRange();
-                            editorScroller.fling(0, getScrollY(), 0, -(int) velocityY,
+                            int startY = editorScrollView != null ? editorScrollView.getScrollY() : 0;
+                            editorScroller.fling(0, startY, 0, -(int) velocityY,
                                     0, 0, 0, range);
                             postInvalidateOnAnimation();
                         }
@@ -421,7 +429,9 @@ public final class MainActivity extends Activity {
         public void computeScroll() {
             super.computeScroll();
             if (editorScroller.computeScrollOffset()) {
-                scrollTo(0, editorScroller.getCurrY());
+                if (editorScrollView != null)
+                    editorScrollView.scrollTo(0, editorScroller.getCurrY());
+                if (lineNumbers != null) lineNumbers.invalidate();
                 postInvalidateOnAnimation();
             }
         }
@@ -987,7 +997,8 @@ public final class MainActivity extends Activity {
                         if (editor == null) return;
                         // Reset after the restored viewport has completed layout.
                         // EditText is not a ScrollView, so use its native scroll API.
-                        editor.scrollTo(0, 0);
+                        if (editorScrollView != null) editorScrollView.scrollTo(0, 0);
+                        else editor.scrollTo(0, 0);
                         if (lineNumbers != null) lineNumbers.invalidate();
                     }));
                 }
@@ -1026,13 +1037,18 @@ public final class MainActivity extends Activity {
         int line = textLayout.getLineForOffset(selection);
         int lineTop = textLayout.getLineTop(line) + editor.getTotalPaddingTop();
         int lineBottom = textLayout.getLineBottom(line) + editor.getTotalPaddingTop();
-        int scrollY = editor.getScrollY();
-        int viewportBottom = scrollY + editor.getHeight() - editor.getPaddingBottom();
+        int scrollY = editorScrollView != null ? editorScrollView.getScrollY() : editor.getScrollY();
+        int viewportHeight = editorScrollView != null ? editorScrollView.getHeight() : editor.getHeight();
+        int viewportBottom = scrollY + viewportHeight
+                - (editorScrollView != null ? editorScrollView.getPaddingBottom() : editor.getPaddingBottom());
         if (lineTop < scrollY) {
-            editor.scrollTo(0, Math.max(0, lineTop - dp(8)));
+            int target = Math.max(0, lineTop - dp(8));
+            if (editorScrollView != null) editorScrollView.smoothScrollTo(0, target);
+            else editor.scrollTo(0, target);
         } else if (lineBottom > viewportBottom) {
-            editor.scrollTo(0, Math.max(0, lineBottom - editor.getHeight()
-                    + editor.getPaddingBottom() + dp(12)));
+            int target = Math.max(0, lineBottom - viewportHeight + dp(12));
+            if (editorScrollView != null) editorScrollView.smoothScrollTo(0, target);
+            else editor.scrollTo(0, target);
         }
     }
 
@@ -1188,8 +1204,16 @@ public final class MainActivity extends Activity {
                 enableImmersiveMode();
             }
         });
-        codePane.addView(editor, new LinearLayout.LayoutParams(0, -1, 1));
-        editorScreen.addView(codePane, new LinearLayout.LayoutParams(-1, 0, 1));
+        // Put the complete source document inside a real Android ScrollView.
+        // The editor and line-number gutter move as one surface; the ScrollView
+        // provides the correct content height and viewport bounds on all devices.
+        editorScrollView = new ScrollView(this);
+        editorScrollView.setFillViewport(true);
+        editorScrollView.setVerticalScrollBarEnabled(false);
+        editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+        codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
+        editorScrollView.addView(codePane, new ScrollView.LayoutParams(-1, -2));
+        editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
 
         outputScreen = new LinearLayout(this);
