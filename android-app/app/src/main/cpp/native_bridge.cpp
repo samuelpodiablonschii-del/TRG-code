@@ -493,6 +493,10 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         trgStudioLineHook = {};
         trgStudioDebugEnabled = false;
         appendOutput(std::string("ERROR: ") + error.what() + "\n");
+    } catch (...) {
+        trgStudioLineHook = {};
+        trgStudioDebugEnabled = false;
+        appendOutput("ERROR: Unknown native runtime exception\n");
     }
 
     if (isolatedStudioMenu) currentSourcePath = previousSourcePath;
