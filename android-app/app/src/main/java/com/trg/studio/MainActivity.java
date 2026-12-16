@@ -833,12 +833,9 @@ public final class MainActivity extends Activity {
                 getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
                 getWindow().getDecorView().setSystemUiVisibility(0);
             } else {
+                // Preserve the user's current code position when the keyboard closes.
                 enableImmersiveMode();
-                if (editor != null) editor.post(() -> editor.post(() -> {
-                    if (editor == null) return;
-                    if (editorScrollView != null) editorScrollView.scrollTo(0, 0);
-                    if (lineNumbers != null) lineNumbers.invalidate();
-                }));
+                if (lineNumbers != null) lineNumbers.invalidate();
             }
         }
         if (lineNumbers != null && editor != null) updateLineNumbers(editor.getText());
