@@ -1212,7 +1212,7 @@ public final class MainActivity extends Activity {
         editorScrollView.setVerticalScrollBarEnabled(false);
         editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
-        editorScrollView.addView(codePane, new ScrollView.LayoutParams(-1, -2));
+        editorScrollView.addView(codePane, new android.widget.FrameLayout.LayoutParams(-1, -2));
         editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
 
