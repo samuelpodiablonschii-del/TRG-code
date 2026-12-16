@@ -359,6 +359,9 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
+// Optional source-line callback installed by TRG Studio while debugging.
+std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
+
 // Used by the shared UI helpers before its interpreter implementation below.
 std::string valueFor(const std::string& word, const Vars& variables);
 
@@ -4633,6 +4636,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
+        if (trgStudioLineHook) trgStudioLineHook(i + 1, variables);
 #ifdef __ANDROID__
         if (controlsEnabled) {
             std::lock_guard<std::mutex> inputLock(androidInputMutex);
