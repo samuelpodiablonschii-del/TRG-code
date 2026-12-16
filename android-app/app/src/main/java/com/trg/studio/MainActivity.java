@@ -828,6 +828,29 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void updateKeyboardVisibility(boolean visible) {
+        if (softKeyboardVisible == visible) return;
+        softKeyboardVisible = visible;
+        if (visible) {
+            // Removing fullscreen/layout-stable flags is essential: otherwise
+            // Android may leave the editor behind the keyboard instead of
+            // resizing its weighted content area.
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        } else {
+            enableImmersiveMode();
+        }
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.requestLayout();
+            content.post(() -> {
+                if (softKeyboardVisible) keepEditorCaretVisible();
+                if (lineNumbers != null && editor != null)
+                    updateLineNumbers(editor.getText());
+            });
+        }
+    }
+
     private void enableImmersiveMode() {
         // Fullscreen + layout-stable prevents Android from resizing the editor
         // for the on-screen IME. Temporarily leave immersive mode while it is open.
@@ -1115,21 +1138,23 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        // Detect the Android on-screen keyboard and temporarily disable immersive
-        // fullscreen so SOFT_INPUT_ADJUST_RESIZE can shrink the editor viewport.
+        // Let the IME resize the activity content. Immersive layout-stable flags
+        // are disabled while typing so the complete editor viewport sits above
+        // the keyboard, then restored when the keyboard closes.
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            boolean imeVisible = false;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                imeVisible = insets.isVisible(android.view.WindowInsets.Type.ime());
+            }
+            updateKeyboardVisibility(imeVisible);
+            return insets;
+        });
         root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            android.graphics.Rect visibleFrame = new android.graphics.Rect();
-            root.getWindowVisibleDisplayFrame(visibleFrame);
-            int rootHeight = root.getRootView().getHeight();
-            int coveredHeight = rootHeight - visibleFrame.bottom;
-            boolean keyboardNowVisible = coveredHeight > dp(180);
-            if (keyboardNowVisible != softKeyboardVisible) {
-                softKeyboardVisible = keyboardNowVisible;
-                if (softKeyboardVisible) {
-                    getWindow().getDecorView().setSystemUiVisibility(0);
-                } else {
-                    enableImmersiveMode();
-                }
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                android.graphics.Rect visibleFrame = new android.graphics.Rect();
+                root.getWindowVisibleDisplayFrame(visibleFrame);
+                int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
+                updateKeyboardVisibility(coveredHeight > dp(180));
             }
             if (softKeyboardVisible) keepEditorCaretVisible();
         });
