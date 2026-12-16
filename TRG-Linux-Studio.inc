@@ -126,15 +126,16 @@ static void runSource(EditorState& e,const std::string& source,const std::string
         trgStudioLineHook = [&](std::size_t line, const Vars& variables) {
             e.currentLine = line;
             if (!e.breakpoints.count(line) && e.debugStep == 0) return;
-            e.output += "\n[DEBUG] Paused at line " + std::to_string(line) + "\n";
+            e.debugStep = 0;
+            std::cout << "\n[DEBUG] Paused at line " << line << "\n";
             std::vector<std::string> names;
             for (const auto& item : variables) names.push_back(item.first);
             std::sort(names.begin(), names.end());
             for (std::size_t n = 0; n < names.size() && n < 40; ++n) {
                 auto found = variables.find(names[n]);
-                if (found != variables.end()) e.output += "  " + names[n] + " = " + static_cast<std::string>(found->second) + "\n";
+                if (found != variables.end()) std::cout << "  " << names[n] << " = " << static_cast<std::string>(found->second) << "\n";
             }
-            e.output += "F5 continue | F10 step over | F11 step into | Shift+F11 step out\n";
+            std::cout << "F5 continue | F10 step over | F11 step into | Shift+F11 step out\n";
             bool paused = true;
             while (paused) {
                 SDL_Event debugEvent;
@@ -151,7 +152,6 @@ static void runSource(EditorState& e,const std::string& source,const std::string
                 }
                 SDL_Delay(8);
             }
-            if (e.debugStep == 1 || e.debugStep == 2 || e.debugStep == 3) e.debugStep = 0;
         };
         executeProgram(readProgram(in));
         trgStudioLineHook = {};
