@@ -159,8 +159,10 @@ static void runSource(EditorState& e,const std::string& source,const std::string
         executeProgram(readProgram(in));
         trgStudioLineHook = {};
     } catch(const std::exception& ex) {
+        trgStudioLineHook = {};
         captured<<"ERROR: "<<ex.what()<<"\n";
     } catch(...) {
+        trgStudioLineHook = {};
         captured<<"ERROR: Unknown runtime exception\n";
     }
     std::cout.rdbuf(old);
