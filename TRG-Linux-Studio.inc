@@ -356,7 +356,7 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     }
     if(ctrl && shift && key==SDLK_s){openPrompt(e,true);return;}
     if(ctrl && key==SDLK_s){save(e);return;}
-    if(ctrl && key==SDLK_SPACE){updateCompletions(e);e.completionVisible=!e.completionVisible;return;}
+    if(ctrl && key==SDLK_SPACE){updateCompletions(e);e.completionVisible=!e.completions.empty();return;}
     if(ctrl && key==SDLK_t){e.theme=(e.theme+1)%3;return;}
     if(key==SDLK_F9){const std::size_t line=static_cast<std::size_t>(lineNumber(e.source,e.cursor));if(e.breakpoints.erase(line)==0)e.breakpoints.insert(line);return;}
     if((key==SDLK_RETURN || key==SDLK_TAB) && e.completionVisible){acceptCompletion(e);return;}
