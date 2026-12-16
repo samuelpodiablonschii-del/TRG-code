@@ -22,6 +22,7 @@ struct EditorState {
     int debugStep=0;
     std::size_t debugStepDepth=0;
     std::size_t currentLine=1;
+    bool debugActive=false;
     bool completionVisible=false;
     std::vector<std::string> completions;
     std::unordered_set<std::size_t> breakpoints;
@@ -126,10 +127,12 @@ static void runSource(EditorState& e,const std::string& source,const std::string
         std::istringstream in(source);
         trgStudioLineHook = [&](std::size_t line, const Vars& variables) {
             e.currentLine = line;
+            e.debugActive = true;
             const std::size_t depth = trgCallStack.size();
             const bool stepPause = e.debugStep == 2 || (e.debugStep == 1 && depth <= e.debugStepDepth) || (e.debugStep == 3 && depth < e.debugStepDepth);
             if (!e.breakpoints.count(line) && !stepPause) return;
             e.debugStep = 0;
+            e.status = "Debugger paused at line " + std::to_string(line) + " — F5 continue, F10 over, F11 into, Shift+F11 out";
             std::cout << "\n[DEBUG] Paused at line " << line << "\n";
             std::vector<std::string> names;
             for (const auto& item : variables) names.push_back(item.first);
@@ -155,6 +158,7 @@ static void runSource(EditorState& e,const std::string& source,const std::string
                 }
                 SDL_Delay(8);
             }
+            e.status = "Resumed — execution line " + std::to_string(line);
         };
         executeProgram(readProgram(in));
         trgStudioLineHook = {};
@@ -167,6 +171,7 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     }
     std::cout.rdbuf(old);
     e.output=captured.str();
+    e.debugActive = false;
     if(e.output.empty()) e.output="Program finished with no console output.";
     e.status=labelText+" — close the preview window to return to Studio.";
     trgStudioLineHook = {};
@@ -241,7 +246,8 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     label(r,small,"Ctrl+Z / Y  Undo / Redo",16,398,{188,176,208,255});
     drawButton(r,small,12,430,148,30,e.theme==0?"THEME: DARK":(e.theme==1?"THEME: LIGHT":"THEME: OCEAN"));
     label(r,small,"F9  Breakpoint",16,468,{188,176,208,255});
-    label(r,small,"Ctrl+Space  Complete",16,490,{188,176,208,255});
+    label(r,small,"F10 / F11  Step",16,490,{188,176,208,255});
+    label(r,small,"Ctrl+Space / Tab  Complete",16,512,{188,176,208,255});
     fill(r,172,54,w-172,outputY-54,editorBg);
     fill(r,172,54,w-172,32,panel);
     label(r,small,"SOURCE",190,62,{191,165,238,255});
@@ -254,6 +260,7 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     for(int row=0;row<visible && e.firstLine+row<static_cast<int>(lines.size());++row){
         const int li=e.firstLine+row, y=94+row*lineHeight;
         if(li+1==lineNumber(e.source,e.cursor)) fill(r,172,y-2,w-172,lineHeight,e.theme==1?SDL_Color{237,232,246,255}:SDL_Color{28,23,42,255});
+        if(e.debugActive && li+1==static_cast<int>(e.currentLine)) fill(r,172,y-2,w-172,lineHeight,e.theme==1?SDL_Color{255,239,190,255}:SDL_Color{75,55,31,255});
         if(e.breakpoints.count(static_cast<std::size_t>(li+1))) fill(r,172,y-2,5,lineHeight,{235,92,112,255});
         label(r,small,std::to_string(li+1),184,y+2,e.breakpoints.count(static_cast<std::size_t>(li+1))?SDL_Color{255,112,130,255}:SDL_Color{111,101,132,255});
         const std::string& ln=lines[li];
@@ -312,7 +319,7 @@ static void ensureCursorVisible(EditorState& e,int h,TTF_Font* f) {
     if(line>=e.firstLine+visible)e.firstLine=line-visible+1;
 }
 static void updateCompletions(EditorState& e) {
-    static const std::vector<std::string> words={"add","animate","ask","block","break","button","call","catch","color","continue","create","else","every","function","group","if","import","list","loop","math","num","repeat","return","say","stop","text","toggle","try","ui","var","wait","while","word"};
+    static const std::vector<std::string> words={"add","all","animate","ask","assert","block","break","button","call","catch","circle","clear","color","continue","convert","copy","create","database","delete","else","each","every","exists","file","filter","for","format","function","get","group","if","import","input","insert","json","length","linux","list","load","loop","map","math","move","num","open","particle","physics","pixel","pop","push","query","random","read_file","rectangle","remove","repeat","return","say","save","set","set_color","set_text","sort","sprite","stop","style","table","text","time","toggle","try","ui","var","wait","while","word","write_file","3d","box","sphere","plane","camera","spawn","duplicate","rotate","scale","rename","visible","x","y","z","w","h","d","size","color","label","name","font","bold","opacity","animate","noclip","curve","from","to","bend"};
     const std::size_t start=lineStart(e.source,e.cursor);
     std::size_t token=e.cursor;
     while(token>start && (std::isalnum(static_cast<unsigned char>(e.source[token-1]))||e.source[token-1]=='_'))--token;
@@ -345,7 +352,7 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     if(ctrl && key==SDLK_SPACE){updateCompletions(e);e.completionVisible=!e.completionVisible;return;}
     if(ctrl && key==SDLK_t){e.theme=(e.theme+1)%3;return;}
     if(key==SDLK_F9){const std::size_t line=static_cast<std::size_t>(lineNumber(e.source,e.cursor));if(e.breakpoints.erase(line)==0)e.breakpoints.insert(line);return;}
-    if(key==SDLK_RETURN && e.completionVisible){acceptCompletion(e);return;}
+    if((key==SDLK_RETURN || key==SDLK_TAB) && e.completionVisible){acceptCompletion(e);return;}
     if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
     if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.undo.clear();e.redo.clear();e.status="New file";}return;}
     if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.redo.push_back(e.source);e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
