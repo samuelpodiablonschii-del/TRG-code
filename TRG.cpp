@@ -5444,9 +5444,25 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::size_t point = rendered.find('.');
             std::string integerPart = rendered.substr(0, point);
             std::string decimalPart = point == std::string::npos ? "" : rendered.substr(point + 1);
-            for (std::size_t position = integerPart.size(); position > groupingSize; position -= groupingSize) {
-                integerPart.insert(position - groupingSize, groupingSeparator);
-                if (groupingSize == 3 && locale == "en-in") groupingSize = 2;
+            if (locale == "en-in" && integerPart.size() > 3) {
+                std::vector<std::string> groups;
+                std::size_t end = integerPart.size();
+                std::size_t groupSize = 3;
+                while (end > groupSize) {
+                    groups.push_back(integerPart.substr(end - groupSize, groupSize));
+                    end -= groupSize;
+                    groupSize = 2;
+                }
+                groups.push_back(integerPart.substr(0, end));
+                std::reverse(groups.begin(), groups.end());
+                integerPart.clear();
+                for (std::size_t group = 0; group < groups.size(); ++group) {
+                    if (group) integerPart += groupingSeparator;
+                    integerPart += groups[group];
+                }
+            } else {
+                for (std::size_t position = integerPart.size(); position > groupingSize; position -= groupingSize)
+                    integerPart.insert(position - groupingSize, groupingSeparator);
             }
             if (number < 0) integerPart.insert(integerPart.begin(), '-');
             if (!decimalPart.empty()) rendered = integerPart + decimalSeparator + decimalPart;
