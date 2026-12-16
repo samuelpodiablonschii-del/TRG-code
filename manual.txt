@@ -10135,7 +10135,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 Flow switchFlow;
                 std::size_t branchLine = open + 1;
                 while (branchLine < close) {
-                    while (branchLine < close && trim(program[branchLine]).empty()) ++branchLine;
+                    while (branchLine < close) {
+                        const std::string candidate = trim(program[branchLine]);
+                        if (candidate.empty() || candidate.rfind("//", 0) == 0) ++branchLine;
+                        else break;
+                    }
                     if (branchLine >= close) break;
 
                     const std::string branchHeader = trim(program[branchLine]);
