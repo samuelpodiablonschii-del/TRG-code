@@ -301,9 +301,8 @@ public final class MainActivity extends Activity {
         private final int minimumFlingVelocity;
         private VelocityTracker velocityTracker;
         private float touchDownX;
-        private float touchDownY;
+        private float lastTouchY;
         private boolean scrollingGesture;
-        private boolean cancelledEditorTouch;
 
         LineNumberEditText() {
             super(MainActivity.this);
@@ -311,7 +310,7 @@ public final class MainActivity extends Activity {
             ViewConfiguration configuration = ViewConfiguration.get(MainActivity.this);
             touchSlop = configuration.getScaledTouchSlop();
             minimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
-            setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+            setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         }
 
         @Override
@@ -323,8 +322,15 @@ public final class MainActivity extends Activity {
         private int editorScrollRange() {
             android.text.Layout layout = getLayout();
             if (layout == null) return 0;
-            return Math.max(0, layout.getHeight() + getCompoundPaddingTop()
-                    + getCompoundPaddingBottom() - getHeight());
+            return Math.max(0, layout.getHeight() + getTotalPaddingTop()
+                    + getTotalPaddingBottom() - getHeight());
+        }
+
+        private void scrollEditorByFinger(float fingerDeltaY) {
+            int range = editorScrollRange();
+            int target = Math.round(getScrollY() - fingerDeltaY);
+            scrollTo(0, Math.max(0, Math.min(range, target)));
+            awakenScrollBars();
         }
 
         @Override
@@ -333,9 +339,8 @@ public final class MainActivity extends Activity {
             if (action == MotionEvent.ACTION_DOWN) {
                 editorScroller.forceFinished(true);
                 scrollingGesture = false;
-                cancelledEditorTouch = false;
                 touchDownX = event.getX();
-                touchDownY = event.getY();
+                lastTouchY = event.getY();
                 if (velocityTracker != null) velocityTracker.recycle();
                 velocityTracker = VelocityTracker.obtain();
                 velocityTracker.addMovement(event);
@@ -346,23 +351,21 @@ public final class MainActivity extends Activity {
 
             if (action == MotionEvent.ACTION_MOVE) {
                 float dx = event.getX() - touchDownX;
-                float dy = event.getY() - touchDownY;
-                if (!scrollingGesture && Math.abs(dy) > touchSlop
-                        && Math.abs(dy) > Math.abs(dx) * 1.15f
+                float dyFromStart = event.getY() - lastTouchY;
+                if (!scrollingGesture && Math.abs(dyFromStart) > touchSlop
+                        && Math.abs(dyFromStart) > Math.abs(dx) * 1.1f
                         && editorScrollRange() > 0) {
                     scrollingGesture = true;
-                    cancelledEditorTouch = true;
                     MotionEvent cancel = MotionEvent.obtain(event);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
                     super.onTouchEvent(cancel);
                     cancel.recycle();
-                    getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 if (scrollingGesture) {
-                    int deltaY = Math.round(touchDownY - event.getY());
-                    scrollTo(0, Math.max(0, Math.min(editorScrollRange(),
-                            getScrollY() + deltaY)));
-                    touchDownY = event.getY();
+                    if (getParent() != null)
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    scrollEditorByFinger(event.getY() - lastTouchY);
+                    lastTouchY = event.getY();
                     return true;
                 }
             } else if (action == MotionEvent.ACTION_UP) {
