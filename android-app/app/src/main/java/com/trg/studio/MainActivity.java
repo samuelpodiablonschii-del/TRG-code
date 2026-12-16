@@ -852,9 +852,13 @@ public final class MainActivity extends Activity {
     }
 
     private void enableImmersiveMode() {
-        // Fullscreen + layout-stable prevents Android from resizing the editor
-        // for the on-screen IME. Temporarily leave immersive mode while it is open.
-        if (softKeyboardVisible) {
+        // Do not use fullscreen/layout-stable while the code editor owns focus.
+        // On several Android builds this prevents adjustResize from shrinking
+        // the activity, so the IME is drawn over the lower lines of source code.
+        // Keep system bars visible for the whole editing session; restore
+        // immersive mode after focus moves away from the editor.
+        if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             getWindow().getDecorView().setSystemUiVisibility(0);
             return;
         }
@@ -1020,6 +1024,23 @@ public final class MainActivity extends Activity {
         editor.setBackgroundColor(Color.rgb(16, 12, 27));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
+        editor.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus) {
+                // Leave immersive fullscreen before Android presents the IME.
+                // This makes adjustResize reliable on devices that otherwise
+                // place the keyboard over the editor instead of resizing it.
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                getWindow().getDecorView().setSystemUiVisibility(0);
+                View content = findViewById(android.R.id.content);
+                if (content != null) {
+                    content.requestApplyInsets();
+                    content.requestLayout();
+                }
+                editor.post(this::keepEditorCaretVisible);
+            } else if (!softKeyboardVisible) {
+                enableImmersiveMode();
+            }
+        });
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -1, 1));
         editorScreen.addView(codePane, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
