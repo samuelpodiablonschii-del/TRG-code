@@ -1132,6 +1132,15 @@ public final class MainActivity extends Activity {
         outputScreen.setVisibility(View.VISIBLE);
         output.setText("Running...\n");
         status.setText("Running  |  " + currentDocumentName);
+        // Breakpoints are stored by source-line number. Editing the file can
+        // leave a breakpoint pointing at a now-empty line (for example line 37),
+        // which otherwise pauses every run on a line with no executable code.
+        String[] sourceLines = source.split("\\n", -1);
+        editorBreakpoints.removeIf(line ->
+                line == null || line < 1 || line > sourceLines.length
+                        || sourceLines[line - 1].trim().isEmpty()
+                        || sourceLines[line - 1].trim().startsWith("//"));
+        updateLineNumbers(source);
         StringBuilder configuredBreakpoints = new StringBuilder();
         for (Integer line : editorBreakpoints) {
             if (configuredBreakpoints.length() > 0) configuredBreakpoints.append(',');
