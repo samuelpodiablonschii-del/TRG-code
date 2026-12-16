@@ -30,6 +30,7 @@ TESTS = [
     ("collections_strings.trg", "TRG_FEATURE_TESTS_PASSED"),
     ("advanced_libraries.trg", "TRG_ADVANCED_LIBRARIES_PASSED"),
     ("math_library.trg", "TRG_MATH_TESTS_PASSED"),
+    ("locale_formatting.trg", "TRG_LOCALE_FORMATTING_PASSED"),
     ("style_library.trg", "TRG_STYLE_LIBRARY_PASSED"),
     ("style_shorthand.trg", "TRG_STYLE_SHORTHAND_PASSED"),
     ("block_label.trg", "TRG_BLOCK_LABEL_PASSED"),
