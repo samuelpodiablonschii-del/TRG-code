@@ -5410,8 +5410,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "format_number") {
-            if (tokens.size() != 4 || !validName(tokens[3])) {
-                reportError(i + 1, "use format_number VALUE DECIMAL_PLACES RESULT");
+            if ((tokens.size() != 4 && tokens.size() != 5) || !validName(tokens[3])) {
+                reportError(i + 1, "use format_number VALUE DECIMAL_PLACES RESULT [LOCALE]");
                 continue;
             }
             double number = 0, places = 0;
@@ -5421,9 +5421,37 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "format_number needs a number and 0-12 decimal places");
                 continue;
             }
+            const std::string locale = tokens.size() == 5 ? lower(valueFor(tokens[4], variables)) : "en-us";
+            char decimalSeparator = '.';
+            std::string groupingSeparator = ",";
+            std::size_t groupingSize = 3;
+            if (locale == "de" || locale == "de-de" || locale == "es" || locale == "es-es" ||
+                locale == "it-it" || locale == "pt-br") {
+                decimalSeparator = ',';
+                groupingSeparator = ".";
+            } else if (locale == "fr" || locale == "fr-fr") {
+                decimalSeparator = ',';
+                groupingSeparator = " ";
+            } else if (locale == "en-in") {
+                groupingSize = 2;
+            } else if (locale != "en" && locale != "en-us" && locale != "en-gb") {
+                reportError(i + 1, "unsupported locale; use en-US, en-GB, en-IN, de-DE, fr-FR, es-ES, it-IT, or pt-BR");
+                continue;
+            }
             std::ostringstream formatted;
-            formatted << std::fixed << std::setprecision(static_cast<int>(places)) << number;
-            variables[tokens[3]] = formatted.str();
+            formatted << std::fixed << std::setprecision(static_cast<int>(places)) << std::fabs(number);
+            std::string rendered = formatted.str();
+            const std::size_t point = rendered.find('.');
+            std::string integerPart = rendered.substr(0, point);
+            std::string decimalPart = point == std::string::npos ? "" : rendered.substr(point + 1);
+            for (std::size_t position = integerPart.size(); position > groupingSize; position -= groupingSize) {
+                integerPart.insert(position - groupingSize, groupingSeparator);
+                if (groupingSize == 3 && locale == "en-in") groupingSize = 2;
+            }
+            if (number < 0) integerPart.insert(integerPart.begin(), '-');
+            if (!decimalPart.empty()) rendered = integerPart + decimalSeparator + decimalPart;
+            else rendered = integerPart;
+            variables[tokens[3]] = std::move(rendered);
             types[tokens[3]] = "word";
             continue;
         }
