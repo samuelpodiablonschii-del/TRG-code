@@ -273,17 +273,17 @@ public final class MainActivity extends Activity {
             android.text.Layout codeLayout = editor.getLayout();
             CharSequence code = editor.getText();
             numberPaint.setTextSize(getTextSize());
+            numberPaint.setTypeface(editor.getTypeface());
             float x = getWidth() - getPaddingRight();
             float scrollY = editor.getScrollY();
             int sourceLine = 1;
             for (int visualLine = 0; visualLine < codeLayout.getLineCount(); visualLine++) {
                 int start = codeLayout.getLineStart(visualLine);
                 if (visualLine > 0 && start > 0 && start <= code.length()
-                        && code.charAt(start - 1) == '\\n') sourceLine++;
+                        && code.charAt(start - 1) == '\n') sourceLine++;
                 String label = (editorBreakpoints.contains(sourceLine) ? "●" : "")
                         + sourceLine;
-                float baseline = getPaddingTop()
-                        + codeLayout.getLineBaseline(visualLine)
+                float baseline = codeLayout.getLineBaseline(visualLine)
                         + editor.getCompoundPaddingTop() - scrollY;
                 if (baseline >= -getTextSize() && baseline <= getHeight() + getTextSize())
                     canvas.drawText(label, x, baseline, numberPaint);
