@@ -1298,7 +1298,7 @@ double desktop3DDragStartWidth = 2.0, desktop3DDragStartHeight = 2.0, desktop3DD
 double desktop3DDragStartRotX = 0.0, desktop3DDragStartRotY = 0.0;
 void updateWindowsAutocomplete(){
  if(!codeEditor||!autocompletePopup||applyingAutocomplete)return;DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);if(c!=e)return;
- int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
+ int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
  static const std::vector<std::wstring> words={L"add",L"animate",L"ask",L"block",L"break",L"button",L"call",L"catch",L"color",L"continue",L"create",L"else",L"every",L"function",L"group",L"if",L"import",L"list",L"loop",L"math",L"num",L"repeat",L"return",L"say",L"stop",L"text",L"toggle",L"try",L"ui",L"var",L"wait",L"while",L"word"};
@@ -1308,8 +1308,8 @@ void updateWindowsAutocomplete(){
 }
 void applyWindowsAutocomplete(){
  if(!codeEditor||!autocompletePopup||!IsWindowVisible(autocompletePopup))return;int sel=(int)SendMessageW(autocompletePopup,LB_GETCURSEL,0,0);if(sel==LB_ERR)return;
- int n=(int)SendMessageW(autocompletePopup,LB_GETTEXTLEN,sel,0);if(n<=0||n>128)return;std::wstring word((size_t)n+1,L'\\0');SendMessageW(autocompletePopup,LB_GETTEXT,sel,(LPARAM)word.data());word.resize(n);
- DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);int len=GetWindowTextLengthW(codeEditor);std::wstring src((size_t)len+1,L'\\0');GetWindowTextW(codeEditor,src.data(),len+1);src.resize(len);
+ int n=(int)SendMessageW(autocompletePopup,LB_GETTEXTLEN,sel,0);if(n<=0||n>128)return;std::wstring word((size_t)n+1,L'\0');SendMessageW(autocompletePopup,LB_GETTEXT,sel,(LPARAM)word.data());word.resize(n);
+ DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);int len=GetWindowTextLengthW(codeEditor);std::wstring src((size_t)len+1,L'\0');GetWindowTextW(codeEditor,src.data(),len+1);src.resize(len);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;applyingAutocomplete=true;SendMessageW(codeEditor,EM_SETSEL,p,e);SendMessageW(codeEditor,EM_REPLACESEL,TRUE,(LPARAM)word.c_str());DWORD next=(DWORD)(p+word.size());SendMessageW(codeEditor,EM_SETSEL,next,next);applyingAutocomplete=false;ShowWindow(autocompletePopup,SW_HIDE);applyEditorSyntaxHighlighting();
 }
 
@@ -15422,10 +15422,12 @@ bool runEditorSource() {
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
         return true;
     } catch (const std::exception& error) {
+        trgStudioLineHook = {};
         ++errorCount;
         try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\r\n"); }
         catch (...) { MessageBoxW(mainWindow, L"TRG could not finish running this program.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
     } catch (...) {
+        trgStudioLineHook = {};
         ++errorCount;
         try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\r\n"); }
         catch (...) { MessageBoxW(mainWindow, L"TRG encountered an unknown runtime error.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
