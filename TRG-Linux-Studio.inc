@@ -140,10 +140,18 @@ static void runSource(EditorState& e,const std::string& source,const std::string
             std::vector<std::string> names;
             for (const auto& item : variables) names.push_back(item.first);
             std::sort(names.begin(), names.end());
+            std::ostringstream debugView;
+            debugView << "[DEBUG] Paused at line " << line << "\n";
             for (std::size_t n = 0; n < names.size() && n < 40; ++n) {
                 auto found = variables.find(names[n]);
-                if (found != variables.end()) std::cout << "  " << names[n] << " = " << static_cast<std::string>(found->second) << "\n";
+                if (found != variables.end()) {
+                    const std::string value = static_cast<std::string>(found->second);
+                    std::cout << "  " << names[n] << " = " << value << "\n";
+                    debugView << "  " << names[n] << " = " << value << "\n";
+                }
             }
+            debugView << "F5 continue | F10 step over | F11 step into | Shift+F11 step out\n";
+            e.output = debugView.str();
             std::cout << "F5 continue | F10 step over | F11 step into | Shift+F11 step out\n";
             bool paused = true;
             while (paused) {
