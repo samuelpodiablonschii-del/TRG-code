@@ -976,10 +976,8 @@ public final class MainActivity extends Activity {
                 if (editor != null) {
                     editor.post(() -> editor.post(() -> {
                         if (editor == null) return;
-                        // Use the text view's own full-scroll operation after its
-                        // viewport has been restored; a raw scrollTo can be clamped
-                        // against the stale keyboard-era layout on some devices.
-                        editor.fullScroll(View.FOCUS_UP);
+                        // Reset after the restored viewport has completed layout.
+                        // EditText is not a ScrollView, so use its native scroll API.
                         editor.scrollTo(0, 0);
                         if (lineNumbers != null) lineNumbers.invalidate();
                     }));
