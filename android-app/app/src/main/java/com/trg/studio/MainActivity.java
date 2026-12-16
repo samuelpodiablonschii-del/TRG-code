@@ -178,12 +178,23 @@ public final class MainActivity extends Activity {
             if (showingOutput && nativeDebugPaused() && !debugDialogShown && !isFinishing()) {
                 debugDialogShown = true;
                 int line = nativeDebugCurrentLine();
-                new AlertDialog.Builder(MainActivity.this).setTitle("Debugger paused — line " + line)
+                AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Debugger paused — line " + line)
                         .setMessage(nativeDebugSnapshot())
                         .setItems(new String[]{"Continue", "Step over", "Step into", "Step out"},
-                                (dialog, which) -> nativeDebugResume(which == 0 ? 0 : which == 1 ? 1 : which == 2 ? 2 : 3))
-                        .setOnDismissListener(d -> { debugDialogShown = false; })
-                        .show();
+                                (popup, which) -> nativeDebugResume(which == 0 ? 0 : which == 1 ? 1 : which == 2 ? 2 : 3))
+                        .create();
+                dialog.setCancelable(true);
+                dialog.setOnCancelListener(popup -> {
+                    if (nativeDebugPaused()) nativeDebugResume(0);
+                });
+                dialog.setOnDismissListener(popup -> {
+                    debugDialogShown = false;
+                    // Dismissing with Back/outside tap must never leave the
+                    // interpreter blocked on its debugger condition variable.
+                    if (nativeDebugPaused()) nativeDebugResume(0);
+                });
+                dialog.show();
             }
             if (showingOutput) debuggerUiHandler.postDelayed(this, 120);
         }
@@ -245,7 +256,7 @@ public final class MainActivity extends Activity {
         @Override
         protected void onScrollChanged(int x, int y, int oldX, int oldY) {
             super.onScrollChanged(x, y, oldX, oldY);
-            if (lineNumbers != null) lineNumbers.scrollTo(0, y);
+            if (lineNumbers != null && lineNumbers.getScrollY() != y) lineNumbers.scrollTo(0, y);
         }
 
         @Override
@@ -919,9 +930,12 @@ public final class MainActivity extends Activity {
         lineNumbers.setTextSize(editorFontSize);
         lineNumbers.setTypeface(fixedUiFont);
         lineNumbers.setMaxLines(Integer.MAX_VALUE);
+        lineNumbers.setSingleLine(false);
+        lineNumbers.setHorizontallyScrolling(false);
         lineNumbers.setIncludeFontPadding(false);
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
         lineNumbers.setPadding(dp(10), dp(12), dp(9), dp(10));
+        lineNumbers.setLineSpacing(0f, 1f);
         lineNumbers.setBackgroundColor(Color.rgb(25, 18, 39));
         lineNumbers.setOnClickListener(view -> toggleEditorBreakpoint());
         codePane.addView(lineNumbers, new LinearLayout.LayoutParams(dp(42), -1));
@@ -2341,8 +2355,16 @@ public final class MainActivity extends Activity {
     private void updateLineNumbers(CharSequence source) {
         if (lineNumbers == null || source == null) return;
         android.text.Layout editorLayout = editor == null ? null : editor.getLayout();
-        if (editorLayout != null && editorLayout.getText().length() != source.length()) {
-            editorLayout = null;
+        if (editorLayout == null || editorLayout.getText().length() != source.length()
+                || editorLayout.getLineCount() == 0) {
+            // During IME resize Android temporarily invalidates EditText's Layout.
+            // Keep the last correct visual-row map rather than replacing it with
+            // plain source-line numbers (which causes the gutter to jump to 1).
+            if (editor != null) editor.postOnAnimation(() -> {
+                if (editor != null && editor.getLayout() != null)
+                    updateLineNumbers(editor.getText());
+            });
+            return;
         }
         StringBuilder numbers = new StringBuilder(Math.max(8, source.length() / 8));
         if (editorLayout != null && editorLayout.getLineCount() > 0) {
@@ -2359,14 +2381,6 @@ public final class MainActivity extends Activity {
                 if (startsNewSourceLine && visualLine > 0) sourceLineNumber++;
                 numbers.append(editorBreakpoints.contains(sourceLineNumber)
                         ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
-            }
-        } else {
-            int sourceLineNumber = 1;
-            numbers.append(editorBreakpoints.contains(sourceLineNumber) ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
-            for (int i = 0; i < source.length(); i++) {
-                if (source.charAt(i) == '\n') {
-                    numbers.append('\n').append(++sourceLineNumber);
-                }
             }
         }
         if (numbers.length() == 0) numbers.append('1');
