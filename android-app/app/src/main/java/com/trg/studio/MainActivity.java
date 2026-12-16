@@ -277,7 +277,6 @@ public final class MainActivity extends Activity {
             numberPaint.setTextSize(getTextSize());
             numberPaint.setTypeface(editor.getTypeface());
             float x = getWidth() - getPaddingRight();
-            float scrollY = editorScrollView == null ? 0 : editorScrollView.getScrollY();
             int sourceLine = 1;
             for (int visualLine = 0; visualLine < codeLayout.getLineCount(); visualLine++) {
                 int start = codeLayout.getLineStart(visualLine);
@@ -286,7 +285,7 @@ public final class MainActivity extends Activity {
                 String label = (editorBreakpoints.contains(sourceLine) ? "●" : "")
                         + sourceLine;
                 float baseline = codeLayout.getLineBaseline(visualLine)
-                        + editor.getCompoundPaddingTop() - scrollY;
+                        + editor.getCompoundPaddingTop();
                 if (baseline >= -getTextSize() && baseline <= getHeight() + getTextSize())
                     canvas.drawText(label, x, baseline, numberPaint);
             }
@@ -297,6 +296,18 @@ public final class MainActivity extends Activity {
         LineNumberEditText() {
             super(MainActivity.this);
             setOverScrollMode(View.OVER_SCROLL_NEVER);
+        }
+        // Let the outer ScrollView own vertical gestures. EditText remains
+        // responsible for cursor taps and text selection, but must not capture
+        // a vertical drag and strand the outer scroller.
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            android.view.ViewParent parent = getParent();
+            if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
+            return super.onTouchEvent(event);
+        }
+        @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+            android.view.ViewParent parent = getParent();
+            if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
         }
         @Override protected void onScrollChanged(int x,int y,int oldX,int oldY) {
             super.onScrollChanged(x,y,oldX,oldY);
@@ -1048,7 +1059,10 @@ public final class MainActivity extends Activity {
             }
         };
         editorScrollView.setFillViewport(true);
+        editorScrollView.setVerticalFadingEdgeEnabled(false);
         editorScrollView.setSmoothScrollingEnabled(true);
+        editorScrollView.setFocusable(false);
+        editorScrollView.setFocusableInTouchMode(false);
         editorScrollView.setVerticalScrollBarEnabled(true);
         editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         editorScrollView.setClipToPadding(false);
