@@ -21,7 +21,7 @@ The Linux renderer draws 2D blocks and circles, text, buttons, pixel buffers, an
 
 The Linux TRG Studio milestone now includes a native SDL2 source editor launched by `./trg-linux` or `./trg-linux --studio`. Open a specific file with `./trg-linux edit path/to/file.trg`. The editor includes a resizable workspace, source view with line numbers and basic syntax colouring, keyboard text editing, indentation, clipboard shortcuts, undo, open/save path prompts, output display, and F5 execution. Runtime UI opens in a separate SDL2 preview window; closing it returns to the editor. The Studio and runtime share the same interpreter source and Linux renderer.
 
-Remaining Linux parity work: 3D viewport rendering and interaction, full image-format support, multi-document tabs, richer diagnostics/debugging, native file-picker dialogs, and full parity with the Windows editor. The current editor is a useful native first release, not a feature-complete replacement for every Windows Studio feature.
+Remaining Linux parity work: interactive 3D viewport selection/manipulation, full image-format support, multi-document tabs, richer diagnostics and variable watches, native file-picker dialogs, and full parity with the Windows editor. Linux Studio now has source breakpoints, step over/into/out controls, execution-line highlighting, and keyword/command/property autocomplete. The Linux runtime now renders 3D scene objects with an isometric projection, rotation, face shading, depth sorting, and a ground grid.
 
 Run `bash install-linux.sh` to install the launcher in `~/.local`, register `application/x-trg`, and associate the `.trg` extension with program execution. The installer also adds a separate TRG Studio application launcher.
 
