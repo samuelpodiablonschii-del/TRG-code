@@ -361,6 +361,14 @@ using Types = std::unordered_map<std::string, std::string>;
 
 // Optional source-line callback installed by TRG Studio while debugging.
 std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
+std::mutex trgStudioDebugMutex;
+std::condition_variable trgStudioDebugCondition;
+std::unordered_set<std::size_t> trgStudioBreakpoints;
+std::unordered_map<std::string, std::string> trgStudioDebugVariables;
+bool trgStudioDebugPaused = false;
+std::size_t trgStudioDebugCurrentLine = 0;
+std::size_t trgStudioDebugStepDepth = 0;
+int trgStudioDebugStepMode = 0;
 
 // Used by the shared UI helpers before its interpreter implementation below.
 std::string valueFor(const std::string& word, const Vars& variables);
