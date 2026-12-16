@@ -38,6 +38,7 @@ switch fallback (
 )
 
 switch mode (
+    // This comment is ignored by the switch parser.
     default (
         say "wrong early default"
     )
