@@ -10114,11 +10114,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "switch") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "switch" || cmd == "choose") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
-            if (cmd == "switch") {
-                std::string selectorExpression = trim(line.substr(std::string("switch").size()));
+            if (cmd == "switch" || cmd == "choose") {
+                const std::string branchCommand = cmd == "choose" ? "choose" : "switch";
+                std::string selectorExpression = trim(line.substr(branchCommand.size()));
                 if (!selectorExpression.empty() &&
                     (selectorExpression.back() == '(' || selectorExpression.back() == '{'))
                     selectorExpression = trim(selectorExpression.substr(0, selectorExpression.size() - 1));
@@ -10144,16 +10145,25 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
                     const std::string branchHeader = trim(program[branchLine]);
                     const std::string loweredBranch = lower(branchHeader);
-                    const bool isCase = loweredBranch.rfind("case", 0) == 0 &&
+                    const bool isChoose = cmd == "choose";
+                    const bool isCase = !isChoose && loweredBranch.rfind("case", 0) == 0 &&
                         (loweredBranch.size() == 4 ||
                          std::isspace(static_cast<unsigned char>(loweredBranch[4])) ||
                          loweredBranch[4] == '(');
-                    const bool isDefault = loweredBranch == "default" ||
+                    const bool isDefault = (!isChoose && (loweredBranch == "default" ||
                         loweredBranch.rfind("default(", 0) == 0 ||
                         (loweredBranch.rfind("default", 0) == 0 && loweredBranch.size() > 7 &&
-                         std::isspace(static_cast<unsigned char>(loweredBranch[7])));
-                    if (!isCase && !isDefault) {
-                        reportError(branchLine + 1, "switch blocks may contain only case VALUE ( ... ) or default ( ... ) branches");
+                         std::isspace(static_cast<unsigned char>(loweredBranch[7]))))) ||
+                        (isChoose && loweredBranch.rfind("otherwise", 0) == 0 &&
+                         (loweredBranch.size() == 9 || loweredBranch[9] == '(' ||
+                          std::isspace(static_cast<unsigned char>(loweredBranch[9]))));
+                    const bool isValueBranch = isChoose
+                        ? (!branchHeader.empty() && branchHeader.front() == '"')
+                        : isCase;
+                    if (!isValueBranch && !isDefault) {
+                        reportError(branchLine + 1, isChoose
+                            ? "choose blocks use quoted values or otherwise ( ... ) branches"
+                            : "switch blocks may contain only case VALUE ( ... ) or default ( ... ) branches");
                         malformedBranch = true;
                         break;
                     }
@@ -10169,7 +10179,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     bool matches = false;
                     if (isDefault) {
                         if (sawDefault) {
-                            reportError(branchLine + 1, "switch can contain only one default branch");
+                            reportError(branchLine + 1, cmd == "choose"
+                                ? "choose can contain only one otherwise branch"
+                                : "switch can contain only one default branch");
                             malformedBranch = true;
                             break;
                         }
@@ -10177,12 +10189,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         defaultOpen = branchOpen;
                         defaultClose = branchClose;
                     } else {
-                        std::string caseExpression = trim(branchHeader.substr(4));
+                        std::string caseExpression = isChoose
+                            ? branchHeader
+                            : trim(branchHeader.substr(4));
                         if (!caseExpression.empty() &&
                             (caseExpression.back() == '(' || caseExpression.back() == '{'))
                             caseExpression = trim(caseExpression.substr(0, caseExpression.size() - 1));
-                        if (caseExpression.empty()) {
-                            reportError(branchLine + 1, "case needs a value");
+                        if (caseExpression.empty() || (isChoose &&
+                            (caseExpression.size() < 2 || caseExpression.front() != '"' ||
+                             caseExpression.back() != '"'))) {
+                            reportError(branchLine + 1, isChoose
+                                ? "choose value branches must use quoted text, such as \"north\" ("
+                                : "case needs a value");
                             malformedBranch = true;
                             break;
                         }
