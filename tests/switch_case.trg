@@ -36,3 +36,12 @@ switch fallback (
         say "default passed"
     )
 )
+
+switch mode (
+    default (
+        say "wrong early default"
+    )
+    case "ready" (
+        say "default order passed"
+    )
+)
