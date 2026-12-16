@@ -1275,7 +1275,7 @@ static void normalize_number(vm_value *v){
     if(fabs(x-nearest)<=integer_tolerance){
         v->number=nearest;
         if(nearest>=(double)INT_MIN&&nearest<=(double)INT_MAX){v->number_kind=NUM_KIND_INT;v->integer=(long long)nearest;return;}
-        if(nearest>=(double)LLONG_MIN&&nearest<=(double)LLONG_MAX){v->number_kind=NUM_KIND_LONG_LONG;v->integer=(long long)nearest;return;}
+        if(nearest>=-9223372036854775808.0&&nearest<9223372036854775808.0){v->number_kind=NUM_KIND_LONG_LONG;v->integer=(long long)nearest;return;}
         v->number_kind=NUM_KIND_DOUBLE;return;
     }
     const float as_float=(float)x;
