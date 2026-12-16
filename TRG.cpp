@@ -4917,6 +4917,54 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         
+        if (cmd == "enum") {
+            const bool headerShape = tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(");
+            std::size_t open = 0, close = 0;
+            if (!headerShape || !validName(tokens[1]) ||
+                !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use enum NAME ( with one member name per line");
+                continue;
+            }
+
+            std::vector<std::string> members;
+            std::unordered_set<std::string> seenMembers;
+            bool validEnum = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                std::string memberLine = trim(program[row]);
+                if (memberLine.empty()) continue;
+                const std::size_t comment = memberLine.find("//");
+                if (comment != std::string::npos) memberLine = trim(memberLine.substr(0, comment));
+                if (memberLine.empty()) continue;
+                if (!memberLine.empty() && memberLine.back() == ',')
+                    memberLine = trim(memberLine.substr(0, memberLine.size() - 1));
+                const auto memberTokens = tokenize(memberLine);
+                if (memberTokens.size() != 1 || !validName(memberTokens[0])) {
+                    reportError(row + 1, "enum members must be one valid name per line");
+                    validEnum = false;
+                    continue;
+                }
+                const std::string qualifiedName = tokens[1] + "." + memberTokens[0];
+                if (!seenMembers.insert(memberTokens[0]).second || variables.count(qualifiedName)) {
+                    reportError(row + 1, "duplicate enum member", qualifiedName);
+                    validEnum = false;
+                    continue;
+                }
+                members.push_back(memberTokens[0]);
+            }
+
+            if (validEnum && !members.empty()) {
+                for (const std::string& member : members) {
+                    const std::string qualifiedName = tokens[1] + "." + member;
+                    variables[qualifiedName] = member;
+                    types[qualifiedName] = "word";
+                }
+            } else if (members.empty() && validEnum) {
+                reportError(i + 1, "enum must contain at least one member", tokens[1]);
+            }
+            i = close;
+            continue;
+        }
+
         const bool recordDefinition = cmd == "struct" || cmd == "class" ||
             (cmd == "record" && (tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(")));
         if (recordDefinition) {
