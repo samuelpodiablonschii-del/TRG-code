@@ -1562,6 +1562,7 @@ LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam,
     if(message==WM_KEYDOWN && wParam==VK_SPACE && (GetKeyState(VK_CONTROL)&0x8000)){updateWindowsAutocomplete();return 0;}
     if(message==WM_KEYDOWN && (wParam==VK_RETURN||wParam==VK_TAB) && autocompletePopup && IsWindowVisible(autocompletePopup)){applyWindowsAutocomplete();return 0;}
     if(message==WM_KEYDOWN && wParam==VK_ESCAPE && autocompletePopup && IsWindowVisible(autocompletePopup)){ShowWindow(autocompletePopup,SW_HIDE);return 0;}
+    if(message==WM_KEYDOWN && (wParam==VK_F5||wParam==VK_F9||wParam==VK_F10||wParam==VK_F11)){if(mainWindow)SendMessageW(mainWindow,WM_APP+41,wParam,(GetKeyState(VK_SHIFT)&0x8000)!=0);return 0;}
     if (message == WM_KEYDOWN && wParam == VK_TAB) {
         SendMessageW(control, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L"    "));
         return 0;
@@ -13247,6 +13248,20 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     if (message == WM_COMMAND && LOWORD(wParam) == runButtonId) { runEditorSource(); return 0; }
     if (message == WM_COMMAND && LOWORD(wParam) == themeButtonId) { editorThemeIndex=(editorThemeIndex+1)%3; const wchar_t* n[]={L"Theme: Dark",L"Theme: Light",L"Theme: Ocean"}; SetWindowTextW(themeButton,n[editorThemeIndex]); applyEditorSyntaxHighlighting(); InvalidateRect(window,nullptr,TRUE); return 0; }
     if (message == WM_COMMAND && LOWORD(wParam) == autocompleteListId && HIWORD(wParam) == LBN_DBLCLK) { applyWindowsAutocomplete(); return 0; }
+    if(message==WM_APP+41){
+        if(wParam==VK_F9){
+            DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);
+            size_t line=(size_t)std::max<LRESULT>(0,SendMessageW(codeEditor,EM_LINEFROMCHAR,c,0))+1;
+            if(trgStudioBreakpoints.erase(line)==0){trgStudioBreakpoints.insert(line);appendOutput("Breakpoint added at line "+std::to_string(line)+"\\r\\n");}
+            else appendOutput("Breakpoint removed from line "+std::to_string(line)+"\\r\\n");
+        }else if(wParam==VK_F5||wParam==VK_F10||wParam==VK_F11){
+            if(trgStudioDebugPaused){
+                {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugStepMode=wParam==VK_F5?0:(wParam==VK_F10?1:(lParam?3:2));trgStudioDebugStepDepth=trgCallStack.size();trgStudioDebugPaused=false;}
+                trgStudioDebugCondition.notify_all();
+            }else if(wParam==VK_F5)runEditorSource();
+        }
+        return 0;
+    }
     if (message == WM_COMMAND && LOWORD(wParam) == editor2DButtonId) {
         launchDesktopVisualEditor("2D Editor");
         return 0;
@@ -15378,7 +15393,31 @@ bool runEditorSource() {
         else projectRoot = std::filesystem::current_path();
         clearDesktopOutput();
         std::istringstream input(source);
+        {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugPaused=false;trgStudioDebugStepMode=0;}
+        trgStudioLineHook = [](std::size_t line,const Vars& variables){
+            std::unique_lock<std::mutex> lk(trgStudioDebugMutex);
+            const size_t depth=trgCallStack.size();bool pause=trgStudioBreakpoints.count(line)!=0;
+            if(trgStudioDebugStepMode==1)pause=pause||depth<=trgStudioDebugStepDepth;
+            else if(trgStudioDebugStepMode==2)pause=true;
+            else if(trgStudioDebugStepMode==3)pause=pause||depth<trgStudioDebugStepDepth;
+            if(!pause)return;
+            trgStudioDebugStepMode=0;trgStudioDebugCurrentLine=line;trgStudioDebugVariables.clear();
+            for(const auto&v:variables)trgStudioDebugVariables[v.first]=static_cast<std::string>(v.second);
+            trgStudioDebugPaused=true;lk.unlock();
+            appendOutput("\\r\\n--- DEBUG PAUSED at line "+std::to_string(line)+" ---\\r\\n");
+            std::vector<std::string> names;for(const auto&v:variables)names.push_back(v.first);std::sort(names.begin(),names.end());
+            for(size_t n=0;n<names.size()&&n<60;++n)appendOutput("  "+names[n]+" = "+static_cast<std::string>(variables.at(names[n]))+"\\r\\n");
+            appendOutput("F5 continue | F10 step over | F11 step into | Shift+F11 step out\\r\\n");
+            while(true){
+                {std::lock_guard<std::mutex> state(trgStudioDebugMutex);if(!trgStudioDebugPaused)break;}
+                MSG msg={};while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+                    if(msg.message==WM_QUIT){PostQuitMessage((int)msg.wParam);std::lock_guard<std::mutex> state(trgStudioDebugMutex);trgStudioDebugPaused=false;break;}
+                    TranslateMessage(&msg);DispatchMessageW(&msg);
+                } Sleep(8);
+            }
+        };
         executeProgram(readProgram(input));
+        trgStudioLineHook = {};
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
         return true;
     } catch (const std::exception& error) {
