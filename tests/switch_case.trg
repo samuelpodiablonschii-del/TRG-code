@@ -45,3 +45,18 @@ switch mode (
         say "default order passed"
     )
 )
+
+enum Direction (
+    north
+    east
+    south
+    west
+)
+switch Direction.north (
+    case "north" (
+        say "enum member passed"
+    )
+    default (
+        say "enum member failed"
+    )
+)
