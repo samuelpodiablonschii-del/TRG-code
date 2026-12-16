@@ -1099,6 +1099,16 @@ public final class MainActivity extends Activity {
         cancelEverySchedules();
         if (editor != null) sourceText = editor.getText().toString();
         String source = sourceText;
+        String immediateSyntaxError = findImmediateSyntaxError(source);
+        if (!immediateSyntaxError.isEmpty()) {
+            lastRunError = immediateSyntaxError;
+            showingOutput = true;
+            editorScreen.setVisibility(View.GONE);
+            outputScreen.setVisibility(View.VISIBLE);
+            output.setText(immediateSyntaxError + "\\n");
+            status.setText("Error detected before execution");
+            return;
+        }
         InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (keyboard != null && editor != null) {
             keyboard.hideSoftInputFromWindow(editor.getWindowToken(), 0);
@@ -1124,6 +1134,32 @@ public final class MainActivity extends Activity {
                 applyState(result);
             });
         });
+    }
+
+    private String findImmediateSyntaxError(String source) {
+        int parentheses = 0;
+        int line = 1;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < source.length(); i++) {
+            char ch = source.charAt(i);
+            if (ch == '\\n') line++;
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch == '\\\\') escaped = true;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+            if (ch == '"') inString = true;
+            else if (ch == '(') parentheses++;
+            else if (ch == ')') {
+                if (parentheses == 0) return "ERROR line " + line + ": unexpected closing parenthesis.";
+                parentheses--;
+            }
+        }
+        if (inString) return "ERROR: unclosed text string.";
+        if (parentheses > 0) return "ERROR: " + parentheses + " opening parenthesis(es) are not closed.";
+        return "";
     }
 
     private void cycleEditorTheme() {
@@ -2496,13 +2532,13 @@ public final class MainActivity extends Activity {
                 String[] lines = state.optString("output").split("\\R");
                 lastRunError = "";
                 for (String line : lines) if (line.startsWith("ERROR")) { lastRunError = line; break; }
-                status.setText("Finished with " + state.optInt("errors") + " error(s).");
+                status.setText("Error: " + state.optInt("errors") + " issue(s)");
             } else if (!showingOutput) {
                 status.setText("Ready  |  TRG C++ interpreter");
             } else if (state.optJSONArray("every") != null && state.optJSONArray("every").length() > 0) {
                 status.setText("Running  |  repeating game/update code");
             } else {
-                status.setText("Finished  |  use MENU to return to code");
+                status.setText("Running  |  " + currentDocumentName);
             }
             if (!toolbarInitialized) {
                 preview.setState(state);
