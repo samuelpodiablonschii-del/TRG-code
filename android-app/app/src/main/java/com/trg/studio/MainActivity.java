@@ -2222,9 +2222,9 @@ public final class MainActivity extends Activity {
         }
         StringBuilder numbers = new StringBuilder(Math.max(8, source.length() / 8));
         if (editorLayout != null && editorLayout.getLineCount() > 0) {
-            // Mirror every visual row in the editor. Soft-wrapped continuation
-            // rows deliberately stay blank; only a real newline advances the
-            // source line number, like a desktop IDE gutter.
+            // Give every visible editor row a gutter label. When a long source
+            // line wraps, repeat its source line number on each continuation
+            // row; only an actual newline advances the source line number.
             int sourceLineNumber = 1;
             for (int visualLine = 0; visualLine < editorLayout.getLineCount(); visualLine++) {
                 if (visualLine > 0) numbers.append('\n');
@@ -2232,10 +2232,9 @@ public final class MainActivity extends Activity {
                 boolean startsNewSourceLine = visualLine == 0 || lineStart == 0
                         || (lineStart > 0 && source.charAt(Math.min(lineStart - 1,
                                 source.length() - 1)) == '\n');
-                if (startsNewSourceLine) {
-                    if (visualLine > 0) sourceLineNumber++;
-                    numbers.append(editorBreakpoints.contains(sourceLineNumber) ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
-                }
+                if (startsNewSourceLine && visualLine > 0) sourceLineNumber++;
+                numbers.append(editorBreakpoints.contains(sourceLineNumber)
+                        ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
             }
         } else {
             int sourceLineNumber = 1;
