@@ -1296,6 +1296,7 @@ int desktop3DToolMode = 1;
 bool desktop3DGridVisible = true;
 double desktop3DDragStartWidth = 2.0, desktop3DDragStartHeight = 2.0, desktop3DDragStartDepth = 2.0;
 double desktop3DDragStartRotX = 0.0, desktop3DDragStartRotY = 0.0;
+void applyEditorSyntaxHighlighting();
 void updateWindowsAutocomplete(){
  if(!codeEditor||!autocompletePopup||applyingAutocomplete)return;DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);if(c!=e)return;
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
@@ -1324,7 +1325,6 @@ bool saveSourceFile();
 void saveDesktopAutosave();
 void restoreDesktopAutosave();
 bool runEditorSource();
-void applyEditorSyntaxHighlighting();
 bool launchDesktopVisualEditor(const std::string& fileName);
 bool returnFromDesktopVisualEditor();
 void clearDesktopOutput();
