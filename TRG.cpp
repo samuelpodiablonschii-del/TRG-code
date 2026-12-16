@@ -369,6 +369,7 @@ bool trgStudioDebugPaused = false;
 std::size_t trgStudioDebugCurrentLine = 0;
 std::size_t trgStudioDebugStepDepth = 0;
 int trgStudioDebugStepMode = 0;
+bool trgStudioDebugEnabled = false;
 
 // Used by the shared UI helpers before its interpreter implementation below.
 std::string valueFor(const std::string& word, const Vars& variables);
