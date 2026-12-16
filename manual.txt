@@ -11508,11 +11508,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (isInput) { text.color = "#20202A"; text.background = "#FFFFFFFF"; }
             std::size_t firstProperty = 2;
             if (isInput) {
-                if (!validName(tokens[1])) { reportError(i + 1, "input needs a valid object name"); continue; }
-                text.name = tokens[1];
+                const std::string first = lower(tokens[1]);
+                if (first == "name" && tokens.size() >= 3) {
+                    text.name = valueFor(tokens[2], variables);
+                    firstProperty = 3;
+                } else if (first == "label" || first == "placeholder" || first == "value" ||
+                           first == "text" || first == "x" || first == "y" || first == "w" ||
+                           first == "h" || first == "width" || first == "height" ||
+                           first == "size" || first == "color" || first == "background" ||
+                           first == "parent" || first == "z" || first == "noclip") {
+                    firstProperty = 1;
+                } else {
+                    text.name = valueFor(tokens[1], variables);
+                }
                 text.value.clear();
+                if (text.name.empty()) {
+                    do { text.name = "input_" + std::to_string(uiAutoNameCounter++); }
+                    while (std::any_of(uiTexts.begin(), uiTexts.end(),
+                        [&](const UiText& item) { return item.name == text.name; }));
+                }
             }
-            const bool named = !isInput && tokens.size() >= 3 && validName(tokens[1]) &&
+            const bool explicitTextName = !isInput && lower(tokens[1]) == "name" && tokens.size() >= 4;
+            const bool named = !isInput && !explicitTextName && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
                 lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
@@ -11520,9 +11537,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
                 lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
                 lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
-                lower(tokens[2]) != "height";
-            if (named) {
-                text.name = tokens[1];
+                lower(tokens[2]) != "height" && lower(tokens[2]) != "name";
+            if (explicitTextName) {
+                text.name = valueFor(tokens[2], variables);
+                text.value = valueFor(tokens[3], variables);
+                firstProperty = 4;
+            } else if (named) {
+                text.name = valueFor(tokens[1], variables);
                 text.value = valueFor(tokens[2], variables);
                 firstProperty = 3;
             } else if (!isInput) {
@@ -11539,7 +11560,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (key == "text_align" || key == "text-align") key = "align";
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
-                if (key == "parent") text.parent = value;
+                if (key == "name") text.name = value;
+                else if (key == "parent") text.parent = value;
                 else if (key == "label" && isInput) text.label = value;
                 else if (key == "placeholder" && isInput) text.placeholder = value;
                 else if ((key == "value" || key == "text") && isInput) text.value = value;
@@ -11581,6 +11603,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 return std::any_of(uiTexts.begin(), uiTexts.end(),
                     [&](const UiText& item) { return item.name == candidate; });
             };
+            if (text.name.empty()) {
+                do { text.name = std::string(isInput ? "input_" : "text_") + std::to_string(uiAutoNameCounter++); }
+                while (textNameExists(text.name));
+            }
             if (isInput) {
                 const bool nameUsed = textNameExists(text.name) ||
                     std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == text.name; }) ||
@@ -11927,7 +11953,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
-                const std::string property = valueFor(tokens[a + 1], variables);
+                std::size_t valueIndex = a + 1;
+                if (tokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
+                const std::string property = valueFor(tokens[valueIndex], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
                 if (k == "font_color" || k == "font-color") k = "text_color";
@@ -12009,11 +12037,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else button.height = number;
                     }
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
-                a += 2;
+                a = valueIndex + 1;
             }
             if (button.name.empty()) {
-                reportError(i + 1, "button name is required");
-                validButton = false;
+                do {
+                    button.name = "button_" + std::to_string(uiAutoNameCounter++);
+                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                    [&](const UiButton& item) { return item.name == button.name; }));
             }
             if (button.label.empty()) {
                 reportError(i + 1, "button label is required");
@@ -12252,7 +12282,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[a]);
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
-                if (key == "name") block.name = tokens[a + 1];
+                if (key == "name") block.name = value;
                 else if (key == "label") block.label = value;
                 else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
@@ -12358,17 +12388,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
         if (cmd == "image" || cmd == "sprite") {
-            if (!uiMode || tokens.size() < 3 || !validName(tokens[1]) ||
-                (tokens.size() - 3) % 2 != 0) {
-                reportError(i + 1, "use image NAME FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
+            if (!uiMode || tokens.size() < 2) {
+                reportError(i + 1, "use image [NAME] FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
+                continue;
+            }
+            const bool namedSprite = tokens.size() >= 3 && validName(tokens[1]) &&
+                lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
+                lower(tokens[2]) != "w" && lower(tokens[2]) != "h" &&
+                lower(tokens[2]) != "width" && lower(tokens[2]) != "height" &&
+                lower(tokens[2]) != "parent" && lower(tokens[2]) != "opacity";
+            const std::size_t spritePathIndex = namedSprite ? 2 : 1;
+            const std::size_t spriteProperties = spritePathIndex + 1;
+            if (tokens.size() < spriteProperties || (tokens.size() - spriteProperties) % 2 != 0) {
+                reportError(i + 1, "image properties need key/value pairs");
                 continue;
             }
             UiSprite sprite;
-            sprite.name = tokens[1];
+            sprite.name = namedSprite ? valueFor(tokens[1], variables) :
+                "image_" + std::to_string(uiAutoNameCounter++);
             sprite.group = currentUiGroup;
-            sprite.path = valueFor(tokens[2], variables);
+            sprite.path = valueFor(tokens[spritePathIndex], variables);
             bool valid = true;
-            for (std::size_t a = 3; a + 1 < tokens.size(); a += 2) {
+            for (std::size_t a = spriteProperties; a + 1 < tokens.size(); a += 2) {
                 const std::string key = lower(tokens[a]);
                 const std::string property = valueFor(tokens[a + 1], variables);
                 const std::string setting = lower(property);
