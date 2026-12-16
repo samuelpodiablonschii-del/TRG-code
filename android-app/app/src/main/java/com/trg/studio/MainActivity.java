@@ -41,10 +41,13 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.UnderlineSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.OverScroller;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.HorizontalScrollView;
@@ -293,12 +296,125 @@ public final class MainActivity extends Activity {
     }
 
     private final class LineNumberEditText extends EditText {
-        LineNumberEditText() { super(MainActivity.this); }
+        private final OverScroller editorScroller;
+        private final int touchSlop;
+        private final int minimumFlingVelocity;
+        private VelocityTracker velocityTracker;
+        private float touchDownX;
+        private float touchDownY;
+        private boolean scrollingGesture;
+        private boolean cancelledEditorTouch;
+
+        LineNumberEditText() {
+            super(MainActivity.this);
+            editorScroller = new OverScroller(MainActivity.this);
+            ViewConfiguration configuration = ViewConfiguration.get(MainActivity.this);
+            touchSlop = configuration.getScaledTouchSlop();
+            minimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
+            setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        }
 
         @Override
         protected void onScrollChanged(int x, int y, int oldX, int oldY) {
             super.onScrollChanged(x, y, oldX, oldY);
             if (lineNumbers != null) lineNumbers.invalidate();
+        }
+
+        private int editorScrollRange() {
+            android.text.Layout layout = getLayout();
+            if (layout == null) return 0;
+            return Math.max(0, layout.getHeight() + getCompoundPaddingTop()
+                    + getCompoundPaddingBottom() - getHeight());
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                editorScroller.forceFinished(true);
+                scrollingGesture = false;
+                cancelledEditorTouch = false;
+                touchDownX = event.getX();
+                touchDownY = event.getY();
+                if (velocityTracker != null) velocityTracker.recycle();
+                velocityTracker = VelocityTracker.obtain();
+                velocityTracker.addMovement(event);
+                return super.onTouchEvent(event);
+            }
+
+            if (velocityTracker != null) velocityTracker.addMovement(event);
+
+            if (action == MotionEvent.ACTION_MOVE) {
+                float dx = event.getX() - touchDownX;
+                float dy = event.getY() - touchDownY;
+                if (!scrollingGesture && Math.abs(dy) > touchSlop
+                        && Math.abs(dy) > Math.abs(dx) * 1.15f
+                        && editorScrollRange() > 0) {
+                    scrollingGesture = true;
+                    cancelledEditorTouch = true;
+                    MotionEvent cancel = MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.onTouchEvent(cancel);
+                    cancel.recycle();
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (scrollingGesture) {
+                    int deltaY = Math.round(touchDownY - event.getY());
+                    scrollTo(0, Math.max(0, Math.min(editorScrollRange(),
+                            getScrollY() + deltaY)));
+                    touchDownY = event.getY();
+                    return true;
+                }
+            } else if (action == MotionEvent.ACTION_UP) {
+                if (scrollingGesture) {
+                    if (velocityTracker != null) {
+                        velocityTracker.computeCurrentVelocity(1000);
+                        float velocityY = velocityTracker.getYVelocity(event.getPointerId(0));
+                        if (Math.abs(velocityY) >= minimumFlingVelocity) {
+                            int range = editorScrollRange();
+                            editorScroller.fling(0, getScrollY(), 0, -(int) velocityY,
+                                    0, 0, 0, range);
+                            postInvalidateOnAnimation();
+                        }
+                    }
+                    finishScrollTouch();
+                    performClick();
+                    return true;
+                }
+                finishScrollTouch();
+                return super.onTouchEvent(event);
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                boolean wasScrolling = scrollingGesture;
+                finishScrollTouch();
+                if (wasScrolling) return true;
+            }
+            return super.onTouchEvent(event);
+        }
+
+        private void finishScrollTouch() {
+            if (velocityTracker != null) {
+                velocityTracker.recycle();
+                velocityTracker = null;
+            }
+            scrollingGesture = false;
+            cancelledEditorTouch = false;
+            if (getParent() != null)
+                getParent().requestDisallowInterceptTouchEvent(false);
+        }
+
+        @Override
+        public boolean performClick() {
+            super.performClick();
+            return true;
+        }
+
+        @Override
+        public void computeScroll() {
+            super.computeScroll();
+            if (editorScroller.computeScrollOffset()) {
+                scrollTo(0, editorScroller.getCurrY());
+                postInvalidateOnAnimation();
+            }
         }
 
         @Override
@@ -860,6 +976,10 @@ public final class MainActivity extends Activity {
                 if (editor != null) {
                     editor.post(() -> editor.post(() -> {
                         if (editor == null) return;
+                        // Use the text view's own full-scroll operation after its
+                        // viewport has been restored; a raw scrollTo can be clamped
+                        // against the stale keyboard-era layout on some devices.
+                        editor.fullScroll(View.FOCUS_UP);
                         editor.scrollTo(0, 0);
                         if (lineNumbers != null) lineNumbers.invalidate();
                     }));
