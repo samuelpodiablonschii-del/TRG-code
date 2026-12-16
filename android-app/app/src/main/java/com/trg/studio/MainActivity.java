@@ -301,13 +301,16 @@ public final class MainActivity extends Activity {
         // responsible for cursor taps and text selection, but must not capture
         // a vertical drag and strand the outer scroller.
         @Override public boolean onTouchEvent(MotionEvent event) {
+            boolean handled = super.onTouchEvent(event);
+            // EditText may ask its parent not to intercept after ACTION_DOWN.
+            // Clear that request after super so the outer ScrollView can take
+            // over vertical drags while taps and text selection still work.
             android.view.ViewParent parent = getParent();
-            if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
-            return super.onTouchEvent(event);
-        }
-        @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
-            android.view.ViewParent parent = getParent();
-            if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
+            if (parent != null && event.getActionMasked() != MotionEvent.ACTION_UP
+                    && event.getActionMasked() != MotionEvent.ACTION_CANCEL) {
+                parent.requestDisallowInterceptTouchEvent(false);
+            }
+            return handled;
         }
         @Override protected void onScrollChanged(int x,int y,int oldX,int oldY) {
             super.onScrollChanged(x,y,oldX,oldY);
