@@ -146,6 +146,10 @@ public final class MainActivity extends Activity {
 
     private static native void nativeInitialize(MainActivity activity);
     private static native String nativeRun(String source);
+    private static native void nativeDebugConfigure(String breakpoints);
+    private static native boolean nativeDebugPaused();
+    private static native int nativeDebugCurrentLine();
+    private static native void nativeDebugResume(int mode);
     public static native String nativeCompileBytecode(String sourcePath, String bytecodePath);
     public static native String nativeRunBytecode(String bytecodePath);
     private static native String nativeRunEvery(int index);
@@ -163,6 +167,27 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
+    private android.widget.PopupWindow completionPopup;
+    private int editorThemeIndex = 0;
+    private final HashSet<Integer> editorBreakpoints = new HashSet<>();
+    private boolean debugDialogShown = false;
+    private final Handler debuggerUiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable debuggerPoll = new Runnable() {
+        @Override public void run() {
+            if (showingOutput && nativeDebugPaused() && !debugDialogShown && !isFinishing()) {
+                debugDialogShown = true;
+                int line = nativeDebugCurrentLine();
+                new AlertDialog.Builder(MainActivity.this).setTitle("Debugger paused — line " + line)
+                        .setMessage("Execution is paused. Inspect the current variables in the output, then choose how to continue.")
+                        .setPositiveButton("Continue", (d,w) -> nativeDebugResume(0))
+                        .setNeutralButton("Step over", (d,w) -> nativeDebugResume(1))
+                        .setNegativeButton("Step into", (d,w) -> nativeDebugResume(2))
+                        .setOnDismissListener(d -> { debugDialogShown = false; })
+                        .show();
+            }
+            if (showingOutput) debuggerUiHandler.postDelayed(this, 120);
+        }
+    };
     private TextView lineNumbers;
     private TextView output;
     private TextView status;
@@ -871,6 +896,10 @@ public final class MainActivity extends Activity {
                 this::showProjectFolders, 1f);
         addEditorToolbarAction(editorToolbar, "ORGANIZE", Color.rgb(45, 33, 66),
                 this::autoOrganizeSource, 1f);
+        addEditorToolbarAction(editorToolbar, "THEME", Color.rgb(61, 43, 88),
+                this::cycleEditorTheme, 0.8f);
+        addEditorToolbarAction(editorToolbar, "DEBUG", Color.rgb(78, 48, 116),
+                this::toggleEditorBreakpoint, 0.8f);
         editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
@@ -894,6 +923,7 @@ public final class MainActivity extends Activity {
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
         lineNumbers.setPadding(dp(10), dp(12), dp(9), dp(10));
         lineNumbers.setBackgroundColor(Color.rgb(25, 18, 39));
+        lineNumbers.setOnClickListener(view -> toggleEditorBreakpoint());
         codePane.addView(lineNumbers, new LinearLayout.LayoutParams(dp(42), -1));
 
         editor = new LineNumberEditText();
@@ -1027,6 +1057,7 @@ public final class MainActivity extends Activity {
                     if (softKeyboardVisible) keepEditorCaretVisible();
                 });
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
+                if (!formattingEditor) editor.post(() -> updateAutocompleteSuggestions());
             }
 
             @Override
@@ -1074,10 +1105,90 @@ public final class MainActivity extends Activity {
         outputScreen.setVisibility(View.VISIBLE);
         output.setText("Running...\n");
         status.setText("Running  |  " + currentDocumentName);
+        StringBuilder configuredBreakpoints = new StringBuilder();
+        for (Integer line : editorBreakpoints) {
+            if (configuredBreakpoints.length() > 0) configuredBreakpoints.append(',');
+            configuredBreakpoints.append(line);
+        }
+        nativeDebugConfigure(configuredBreakpoints.toString());
+        debugDialogShown = false;
+        debuggerUiHandler.removeCallbacks(debuggerPoll);
+        debuggerUiHandler.post(debuggerPoll);
         executor.execute(() -> {
             String result = nativeRun(source);
-            runOnUiThread(() -> applyState(result));
+            runOnUiThread(() -> {
+                debuggerUiHandler.removeCallbacks(debuggerPoll);
+                applyState(result);
+            });
         });
+    }
+
+    private void cycleEditorTheme() {
+        editorThemeIndex = (editorThemeIndex + 1) % 3;
+        applyEditorTheme();
+        status.setText("Editor theme: " + (editorThemeIndex == 0 ? "Dark" : editorThemeIndex == 1 ? "Light" : "Ocean"));
+    }
+
+    private void applyEditorTheme() {
+        if (editor == null || lineNumbers == null) return;
+        int editorBg = editorThemeIndex == 1 ? Color.rgb(250,248,253) : editorThemeIndex == 2 ? Color.rgb(7,22,30) : Color.rgb(16,12,27);
+        int gutterBg = editorThemeIndex == 1 ? Color.rgb(235,230,243) : editorThemeIndex == 2 ? Color.rgb(13,35,45) : Color.rgb(25,18,39);
+        int foreground = editorThemeIndex == 1 ? Color.rgb(45,37,57) : Color.rgb(240,234,251);
+        editor.setBackgroundColor(editorBg);
+        editor.setTextColor(foreground);
+        lineNumbers.setBackgroundColor(gutterBg);
+        lineNumbers.setTextColor(editorThemeIndex == 1 ? Color.rgb(94,76,119) : Color.rgb(150,132,180));
+        if (editorScreen != null) editorScreen.setBackgroundColor(editorBg);
+    }
+
+    private void toggleEditorBreakpoint() {
+        if (editor == null) return;
+        int cursor = Math.max(0, editor.getSelectionStart());
+        int line = editor.getText().toString().substring(0, Math.min(cursor, editor.length())).split("\\n", -1).length;
+        if (!editorBreakpoints.add(line)) editorBreakpoints.remove(line);
+        status.setText((editorBreakpoints.contains(line) ? "Breakpoint added" : "Breakpoint removed") + "  |  line " + line);
+    }
+
+    private void updateAutocompleteSuggestions() {
+        if (editor == null || isFinishing()) return;
+        int cursor = Math.max(0, editor.getSelectionStart());
+        if (cursor > editor.length()) return;
+        String source = editor.getText().toString();
+        int start = cursor;
+        while (start > 0 && (Character.isLetterOrDigit(source.charAt(start - 1)) || source.charAt(start - 1) == '_')) start--;
+        String prefix = source.substring(start, cursor).toLowerCase(Locale.ROOT);
+        if (prefix.length() < 2) {
+            if (completionPopup != null) completionPopup.dismiss();
+            return;
+        }
+        ArrayList<String> matches = new ArrayList<>();
+        for (String command : BASE_COMMANDS) {
+            String candidate = command.toLowerCase(Locale.ROOT);
+            if (candidate.startsWith(prefix) && !candidate.equals(prefix)) matches.add(command);
+        }
+        java.util.Collections.sort(matches);
+        if (matches.isEmpty()) {
+            if (completionPopup != null) completionPopup.dismiss();
+            return;
+        }
+        if (matches.size() > 7) matches.subList(7, matches.size()).clear();
+        android.widget.ListView list = new android.widget.ListView(this);
+        list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, matches));
+        list.setBackgroundColor(editorThemeIndex == 1 ? Color.rgb(248,246,252) : Color.rgb(39,30,55));
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            int current = Math.max(0, editor.getSelectionStart());
+            Editable editable = editor.getText();
+            int tokenStart = current;
+            while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1)) || editable.charAt(tokenStart - 1) == '_')) tokenStart--;
+            editable.replace(tokenStart, current, matches.get(position));
+            editor.setSelection(tokenStart + matches.get(position).length());
+            if (completionPopup != null) completionPopup.dismiss();
+        });
+        if (completionPopup != null) completionPopup.dismiss();
+        completionPopup = new android.widget.PopupWindow(list, dp(220), dp(Math.min(7, matches.size()) * 42), true);
+        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
+        completionPopup.setOutsideTouchable(true);
+        completionPopup.showAsDropDown(editor, 0, 0);
     }
 
     public void onTrgStudioAction(String action) {
