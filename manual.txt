@@ -143,6 +143,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   data
 //   database
 //   db
+//   index
 //   table
 //   row
 //   record
