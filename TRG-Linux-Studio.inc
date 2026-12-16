@@ -139,7 +139,7 @@ static void runSource(EditorState& e,const std::string& source,const std::string
             while (paused) {
                 SDL_Event debugEvent;
                 while (SDL_PollEvent(&debugEvent)) {
-                    if (debugEvent.type == SDL_QUIT) { paused = false; flow_dummy:; }
+                    if (debugEvent.type == SDL_QUIT) { paused = false; }
                     else if (debugEvent.type == SDL_KEYDOWN) {
                         const SDL_Keycode key = debugEvent.key.keysym.sym;
                         const bool shift = (debugEvent.key.keysym.mod & KMOD_SHIFT) != 0;
