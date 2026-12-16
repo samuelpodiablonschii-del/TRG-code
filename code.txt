@@ -11130,7 +11130,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!validText) break;
             }
             if (!validText || text.color.empty() || text.size <= 0 ||
-                (isInput && (text.width <= 0 || text.height <= 0))) {
+                (isInput && (text.width <= 0 || text.height <= 0 || !validName(text.name)))) {
                 reportError(i + 1, "invalid text position, size, color, font, alignment, or opacity", text.name);
                 continue;
             }
