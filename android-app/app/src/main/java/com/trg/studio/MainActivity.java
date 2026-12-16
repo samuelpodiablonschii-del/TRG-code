@@ -1322,38 +1322,60 @@ public final class MainActivity extends Activity {
         cancelEverySchedules();
         nativeStop();
         status.setText("Opening TRG Studio menu...");
-        executor.execute(() -> {
-            String rawState = nativeRun(studioMenuSource);
-            runOnUiThread(() -> {
-                studioMenuOpening = false;
+        try {
+            executor.execute(() -> {
+                final String rawState;
                 try {
-                    JSONObject menuState = new JSONObject(rawState);
-                    PreviewView menuView = new PreviewView();
-                    menuView.setState(menuState);
-                    Dialog dialog = new Dialog(this);
-                    studioMenuDialog = dialog;
-                    studioMenuPreview = menuView;
-                    FrameLayout surface = new FrameLayout(this);
-                    surface.setBackgroundColor(Color.rgb(15, 11, 26));
-                    surface.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
-                    dialog.setCancelable(true);
-                    dialog.setOnCancelListener(ignored -> {
-                        if (studioMenuDialog == dialog) closeStudioMenu(null);
+                    rawState = nativeRun(studioMenuSource);
+                } catch (RuntimeException exception) {
+                    runOnUiThread(() -> {
+                        studioMenuOpening = false;
+                        status.setText("Menu failed to load. Tap MENU to retry.");
+                        showError("Could not run TRG Studio menu", exception);
                     });
-                    dialog.setOnDismissListener(ignored -> {
-                        if (studioMenuDialog == dialog) {
-                            studioMenuDialog = null;
-                            studioMenuPreview = null;
-                        }
-                    });
-                    dialog.setContentView(surface);
-                    dialog.show();
-                    makeImmersive(dialog);
-                } catch (JSONException exception) {
-                    showError("Could not open TRG Studio menu", exception);
+                    return;
                 }
+                runOnUiThread(() -> {
+                    studioMenuOpening = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    try {
+                        JSONObject menuState = new JSONObject(rawState);
+                        PreviewView menuView = new PreviewView();
+                        menuView.setState(menuState);
+                        Dialog dialog = new Dialog(this);
+                        studioMenuDialog = dialog;
+                        studioMenuPreview = menuView;
+                        FrameLayout surface = new FrameLayout(this);
+                        surface.setBackgroundColor(Color.rgb(15, 11, 26));
+                        surface.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
+                        dialog.setCancelable(true);
+                        dialog.setOnCancelListener(ignored -> {
+                            if (studioMenuDialog == dialog) closeStudioMenu(null);
+                        });
+                        dialog.setOnDismissListener(ignored -> {
+                            if (studioMenuDialog == dialog) {
+                                studioMenuDialog = null;
+                                studioMenuPreview = null;
+                                studioMenuOpening = false;
+                            }
+                        });
+                        dialog.setContentView(surface);
+                        dialog.show();
+                        makeImmersive(dialog);
+                    } catch (JSONException | RuntimeException exception) {
+                        studioMenuDialog = null;
+                        studioMenuPreview = null;
+                        studioMenuOpening = false;
+                        status.setText("Menu failed to open. Tap MENU to retry.");
+                        showError("Could not open TRG Studio menu", exception);
+                    }
+                });
             });
-        });
+        } catch (RuntimeException exception) {
+            studioMenuOpening = false;
+            status.setText("Menu could not start. Tap MENU to retry.");
+            showError("Could not start TRG Studio menu", exception);
+        }
     }
 
     private void closeStudioMenu(Runnable afterClose) {
@@ -1822,7 +1844,12 @@ public final class MainActivity extends Activity {
         button.setTypeface(fixedUiFontBold);
         button.setGravity(Gravity.CENTER);
         button.setBackgroundColor(background);
-        button.setOnClickListener(view -> action.run());
+        button.setMinHeight(dp(44));
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setOnClickListener(view -> {
+            if (view.isEnabled()) action.run();
+        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), weight);
         params.setMargins(dp(4), 0, dp(4), 0);
         parent.addView(button, params);
