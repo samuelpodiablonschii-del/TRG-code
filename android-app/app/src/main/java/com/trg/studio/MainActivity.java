@@ -344,8 +344,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         enableImmersiveMode();
-        // Reserve the IME area explicitly; OEM adjustResize behavior is inconsistent
-        // on edge-to-edge Android versions.
+        // Use Android's normal resize behavior so the editor viewport fits above the IME.
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
@@ -1166,7 +1165,6 @@ public final class MainActivity extends Activity {
                 int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
                 boolean imeVisible = coveredHeight > dp(180);
                 updateKeyboardVisibility(imeVisible);
-
             }
             // Never auto-scroll from layout callbacks; manual editor scrolling
             // must remain under the user's control while the keyboard is open.
