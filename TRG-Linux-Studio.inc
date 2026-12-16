@@ -18,6 +18,12 @@ struct EditorState {
     int horizontalOffset=0;
     int outputScroll=0;
     int fontSize=16;
+    int theme=0;
+    int debugStep=0;
+    std::size_t currentLine=1;
+    bool completionVisible=false;
+    std::vector<std::string> completions;
+    std::unordered_set<std::size_t> breakpoints;
     std::vector<std::string> undo;
     std::vector<std::string> redo;
 };
@@ -117,7 +123,38 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     auto* old=std::cout.rdbuf(captured.rdbuf());
     try {
         std::istringstream in(source);
+        trgStudioLineHook = [&](std::size_t line, const Vars& variables) {
+            e.currentLine = line;
+            if (!e.breakpoints.count(line) && e.debugStep == 0) return;
+            e.output += "\n[DEBUG] Paused at line " + std::to_string(line) + "\n";
+            std::vector<std::string> names;
+            for (const auto& item : variables) names.push_back(item.first);
+            std::sort(names.begin(), names.end());
+            for (std::size_t n = 0; n < names.size() && n < 40; ++n) {
+                auto found = variables.find(names[n]);
+                if (found != variables.end()) e.output += "  " + names[n] + " = " + static_cast<std::string>(found->second) + "\n";
+            }
+            e.output += "F5 continue | F10 step over | F11 step into | Shift+F11 step out\n";
+            bool paused = true;
+            while (paused) {
+                SDL_Event debugEvent;
+                while (SDL_PollEvent(&debugEvent)) {
+                    if (debugEvent.type == SDL_QUIT) { paused = false; flow_dummy:; }
+                    else if (debugEvent.type == SDL_KEYDOWN) {
+                        const SDL_Keycode key = debugEvent.key.keysym.sym;
+                        const bool shift = (debugEvent.key.keysym.mod & KMOD_SHIFT) != 0;
+                        if (key == SDLK_F5) { e.debugStep = 0; paused = false; }
+                        else if (key == SDLK_F10) { e.debugStep = 1; paused = false; }
+                        else if (key == SDLK_F11) { e.debugStep = shift ? 3 : 2; paused = false; }
+                        else if (key == SDLK_ESCAPE) { e.debugStep = 0; paused = false; }
+                    }
+                }
+                SDL_Delay(8);
+            }
+            if (e.debugStep == 1 || e.debugStep == 2 || e.debugStep == 3) e.debugStep = 0;
+        };
         executeProgram(readProgram(in));
+        trgStudioLineHook = {};
     } catch(const std::exception& ex) {
         captured<<"ERROR: "<<ex.what()<<"\n";
     } catch(...) {
@@ -127,6 +164,7 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     e.output=captured.str();
     if(e.output.empty()) e.output="Program finished with no console output.";
     e.status=labelText+" — close the preview window to return to Studio.";
+    trgStudioLineHook = {};
     currentSourcePath=previous;projectRoot=previousRoot;
 }
 static void run(EditorState& e) {
@@ -169,8 +207,11 @@ static void drawButton(SDL_Renderer* r,TTF_Font* f,int x,int y,int w,int h,const
     label(r,f,text,x+12,y+(h-(f?TTF_FontHeight(f):16))/2,{245,239,255,255});
 }
 static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font,TTF_Font* small) {
-    fill(r,0,0,w,h,{15,12,23,255});
-    fill(r,0,0,w,54,{25,19,37,255});fill(r,0,52,w,2,{153,103,238,255});
+    const SDL_Color bg = e.theme==1 ? SDL_Color{246,244,250,255} : (e.theme==2 ? SDL_Color{9,25,34,255} : SDL_Color{15,12,23,255});
+    const SDL_Color panel = e.theme==1 ? SDL_Color{231,226,240,255} : (e.theme==2 ? SDL_Color{14,39,50,255} : SDL_Color{25,19,37,255});
+    const SDL_Color editorBg = e.theme==1 ? SDL_Color{255,255,255,255} : (e.theme==2 ? SDL_Color{7,20,28,255} : SDL_Color{18,15,27,255});
+    fill(r,0,0,w,h,bg);
+    fill(r,0,0,w,54,panel);fill(r,0,52,w,2,{153,103,238,255});
     label(r,small,"TRG",18,12,{184,145,255,255});
     label(r,font,"STUDIO",62,10,{247,241,255,255});
     label(r,small,e.path.empty()?"Untitled.trg":e.path.filename().string()+(e.dirty?" *":""),160,17,{177,165,196,255});
@@ -178,10 +219,10 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     drawButton(r,small,w-330,10,78,34,"OPEN");
     drawButton(r,small,w-244,10,78,34,"SAVE");
     drawButton(r,small,w-158,10,78,34,"RUN",true);
-    drawButton(r,small,w-72,10,54,34,"?");
+    drawButton(r,small,w-72,10,54,34,e.theme==0?"DARK":(e.theme==1?"LIGHT":"OCEAN"));
     const int bottom=112;
     const int outputY=h-bottom;
-    fill(r,0,54,172,outputY-54,{23,18,34,255});
+    fill(r,0,54,172,outputY-54,panel);
     label(r,small,"WORKSPACE",16,70,{170,151,204,255});
     drawButton(r,small,12,96,148,34,"NEW FILE");
     drawButton(r,small,12,138,148,34,"OPEN FILE");
@@ -193,8 +234,11 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     label(r,small,"Ctrl+O  Open",16,350,{188,176,208,255});
     label(r,small,"Ctrl+N  New",16,374,{188,176,208,255});
     label(r,small,"Ctrl+Z / Y  Undo / Redo",16,398,{188,176,208,255});
-    fill(r,172,54,w-172,outputY-54,{18,15,27,255});
-    fill(r,172,54,w-172,32,{26,21,38,255});
+    drawButton(r,small,12,430,148,30,e.theme==0?"THEME: DARK":(e.theme==1?"THEME: LIGHT":"THEME: OCEAN"));
+    label(r,small,"F9  Breakpoint",16,468,{188,176,208,255});
+    label(r,small,"Ctrl+Space  Complete",16,490,{188,176,208,255});
+    fill(r,172,54,w-172,outputY-54,editorBg);
+    fill(r,172,54,w-172,32,panel);
     label(r,small,"SOURCE",190,62,{191,165,238,255});
     label(r,small,"TRG",w-78,62,{151,132,180,255});
     const int lineHeight=std::max(17,TTF_FontHeight(font)+5);
@@ -204,8 +248,9 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     e.firstLine=std::clamp(e.firstLine,0,std::max(0,static_cast<int>(lines.size())-visible));
     for(int row=0;row<visible && e.firstLine+row<static_cast<int>(lines.size());++row){
         const int li=e.firstLine+row, y=94+row*lineHeight;
-        if(li+1==lineNumber(e.source,e.cursor)) fill(r,172,y-2,w-172,lineHeight,{28,23,42,255});
-        label(r,small,std::to_string(li+1),184,y+2,{111,101,132,255});
+        if(li+1==lineNumber(e.source,e.cursor)) fill(r,172,y-2,w-172,lineHeight,e.theme==1?SDL_Color{237,232,246,255}:SDL_Color{28,23,42,255});
+        if(e.breakpoints.count(static_cast<std::size_t>(li+1))) fill(r,172,y-2,5,lineHeight,{235,92,112,255});
+        label(r,small,std::to_string(li+1),184,y+2,e.breakpoints.count(static_cast<std::size_t>(li+1))?SDL_Color{255,112,130,255}:SDL_Color{111,101,132,255});
         const std::string& ln=lines[li];
         int x=172+gutter-e.horizontalOffset;
         std::size_t p=0;
@@ -221,6 +266,12 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
             label(r,font,token,x,y,syntaxColor(token,token.rfind("//",0)==0));
             x+=textWidth(font,token);p=q;
         }
+    }
+    if(e.completionVisible && !e.completions.empty()) {
+        const int boxX=172+70, boxY=std::min(outputY-132,94+(lineNumber(e.source,e.cursor)-1-e.firstLine)*lineHeight+lineHeight);
+        fill(r,boxX,boxY,245,std::min(7,static_cast<int>(e.completions.size()))*22+8,e.theme==1?SDL_Color{248,246,252,255}:SDL_Color{39,30,55,255});
+        for(std::size_t n=0;n<e.completions.size()&&n<7;++n)
+            label(r,small,e.completions[n],boxX+9,boxY+5+static_cast<int>(n)*22,e.theme==1?SDL_Color{65,48,90,255}:SDL_Color{224,211,247,255});
     }
     const int caretLine=lineNumber(e.source,e.cursor);
     const int caretCol=columnNumber(e.source,e.cursor);
@@ -255,6 +306,25 @@ static void ensureCursorVisible(EditorState& e,int h,TTF_Font* f) {
     if(line<e.firstLine)e.firstLine=line;
     if(line>=e.firstLine+visible)e.firstLine=line-visible+1;
 }
+static void updateCompletions(EditorState& e) {
+    static const std::vector<std::string> words={"add","animate","ask","block","break","button","call","catch","color","continue","create","else","every","function","group","if","import","list","loop","math","num","repeat","return","say","stop","text","toggle","try","ui","var","wait","while","word"};
+    const std::size_t start=lineStart(e.source,e.cursor);
+    std::size_t token=e.cursor;
+    while(token>start && (std::isalnum(static_cast<unsigned char>(e.source[token-1]))||e.source[token-1]=='_'))--token;
+    const std::string prefix=lower(e.source.substr(token,e.cursor-token));
+    e.completions.clear();
+    if(prefix.size()<2){e.completionVisible=false;return;}
+    for(const auto& word:words)if(word.rfind(prefix,0)==0)e.completions.push_back(word);
+    e.completionVisible=!e.completions.empty();
+}
+static void acceptCompletion(EditorState& e) {
+    if(!e.completionVisible||e.completions.empty())return;
+    const std::size_t start=lineStart(e.source,e.cursor);
+    std::size_t token=e.cursor;
+    while(token>start && (std::isalnum(static_cast<unsigned char>(e.source[token-1]))||e.source[token-1]=='_'))--token;
+    remember(e);e.source.replace(token,e.cursor-token,e.completions.front());
+    e.cursor=e.anchor=token+e.completions.front().size();e.dirty=true;e.completionVisible=false;
+}
 static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     const SDL_Keycode key=k.keysym.sym;
     const SDL_Keymod mod=static_cast<SDL_Keymod>(k.keysym.mod);
@@ -267,6 +337,10 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
     }
     if(ctrl && shift && key==SDLK_s){openPrompt(e,true);return;}
     if(ctrl && key==SDLK_s){save(e);return;}
+    if(ctrl && key==SDLK_SPACE){updateCompletions(e);e.completionVisible=!e.completionVisible;return;}
+    if(ctrl && key==SDLK_t){e.theme=(e.theme+1)%3;return;}
+    if(key==SDLK_F9){const std::size_t line=static_cast<std::size_t>(lineNumber(e.source,e.cursor));if(e.breakpoints.erase(line)==0)e.breakpoints.insert(line);return;}
+    if(key==SDLK_RETURN && e.completionVisible){acceptCompletion(e);return;}
     if(ctrl && key==SDLK_o){openPrompt(e,false);return;}
     if(ctrl && key==SDLK_n){if(e.dirty)e.status="Save first (Ctrl+S) before creating a new file.";else{e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.undo.clear();e.redo.clear();e.status="New file";}return;}
     if(ctrl && key==SDLK_z){if(!e.undo.empty()){e.redo.push_back(e.source);e.source=e.undo.back();e.undo.pop_back();e.cursor=e.anchor=std::min(e.cursor,e.source.size());e.dirty=true;}return;}
@@ -285,8 +359,8 @@ static void handleKey(EditorState& e,const SDL_KeyboardEvent& k) {
         if(key==SDLK_DOWN){const auto end=lineEnd(e.source,e.cursor);if(end<e.source.size()){const auto nextStart=end+1;e.cursor=std::min(nextStart+col,lineEnd(e.source,nextStart));}}
         if(!shift)e.anchor=e.cursor;
     }
-    else if(key==SDLK_BACKSPACE){if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor){remember(e);auto p=previousUtf8(e.source,e.cursor);e.source.erase(p,e.cursor-p);e.cursor=e.anchor=p;e.dirty=true;}}
-    else if(key==SDLK_DELETE){if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor<e.source.size()){remember(e);auto n=nextUtf8(e.source,e.cursor);e.source.erase(e.cursor,n-e.cursor);e.dirty=true;}}
+    else if(key==SDLK_BACKSPACE){e.completionVisible=false;if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor){remember(e);auto p=previousUtf8(e.source,e.cursor);e.source.erase(p,e.cursor-p);e.cursor=e.anchor=p;e.dirty=true;}}
+    else if(key==SDLK_DELETE){e.completionVisible=false;if(e.cursor!=e.anchor){remember(e);eraseSelection(e);e.dirty=true;}else if(e.cursor<e.source.size()){remember(e);auto n=nextUtf8(e.source,e.cursor);e.source.erase(e.cursor,n-e.cursor);e.dirty=true;}}
     else if(key==SDLK_RETURN){
         const auto start=lineStart(e.source,e.cursor);std::size_t n=start;while(n<e.source.size()&&(e.source[n]==' '||e.source[n]=='\t'))++n;
         insertText(e,"\n"+e.source.substr(start,n-start));
@@ -318,7 +392,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
             if(ev.type==SDL_QUIT)running=false;
             else if(ev.type==SDL_TEXTINPUT){
                 if(e.pathPrompt)e.pathText+=ev.text.text;
-                else insertText(e,ev.text.text);
+                else {insertText(e,ev.text.text);updateCompletions(e);}
             }
             else if(ev.type==SDL_KEYDOWN){
                 if(!e.pathPrompt && ev.key.keysym.sym==SDLK_F5)run(e);
@@ -335,6 +409,9 @@ static int runStudio(const std::filesystem::path& initial={}) {
                 else if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
                 else if(hit(x,y,w-244,10,78,34))save(e);
                 else if(hit(x,y,w-158,10,78,34))run(e);
+                else if(hit(x,y,w-72,10,54,34))e.theme=(e.theme+1)%3;
+                else if(hit(x,y,12,430,148,30))e.theme=(e.theme+1)%3;
+                else if(x>=172 && x<234 && y>=94 && y<h-112){const int row=std::max(0,(y-94)/std::max(17,TTF_FontHeight(font)+5));const std::size_t line=static_cast<std::size_t>(e.firstLine+row+1);if(e.breakpoints.erase(line)==0)e.breakpoints.insert(line);}
                 else if(hit(x,y,12,96,148,34)){e.source.clear();e.path.clear();e.cursor=e.anchor=0;e.dirty=false;e.undo.clear();e.redo.clear();e.status="New file";}
                 else if(hit(x,y,12,138,148,34))openPrompt(e,false);
                 else if(y>=94 && y<h-112 && x>=234){
