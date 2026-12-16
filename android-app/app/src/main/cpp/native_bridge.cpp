@@ -424,12 +424,23 @@ Java_com_trg_studio_MainActivity_nativeDebugCurrentLine(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
     return static_cast<jint>(trgStudioDebugCurrentLine);
 }
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_trg_studio_MainActivity_nativeDebugSnapshot(JNIEnv* env, jclass) {
+    std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
+    std::string result = "Execution paused at source line " + std::to_string(trgStudioDebugCurrentLine) + "\n\nVariables:\n";
+    std::vector<std::string> names;
+    for (const auto& entry : trgStudioDebugVariables) names.push_back(entry.first);
+    std::sort(names.begin(), names.end());
+    for (std::size_t i = 0; i < names.size() && i < 80; ++i)
+        result += names[i] + " = " + trgStudioDebugVariables[names[i]] + "\n";
+    if (names.empty()) result += "(No variables yet)";
+    return toJavaString(env, result);
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mode) {
     {
         std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
         trgStudioDebugStepMode = std::clamp(static_cast<int>(mode), 0, 3);
-        trgStudioDebugStepDepth = trgCallStack.size();
         trgStudioDebugPaused = false;
     }
     trgStudioDebugCondition.notify_all();
@@ -468,6 +479,7 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
                 auto found = variables.find(name);
                 if (found != variables.end()) trgStudioDebugVariables[name] = static_cast<std::string>(found->second);
             }
+            trgStudioDebugStepDepth = depth;
             trgStudioDebugPaused = true;
             trgStudioDebugCondition.wait(lock, [] { return !trgStudioDebugPaused; });
         };
