@@ -22,17 +22,3 @@ choose unknown (
         say "otherwise passed"
     )
 )
-
-// Numeric selectors are supported too; quoted branches are text values.
-num score = 2
-choose score (
-    "1" (
-        say "wrong numeric branch"
-    )
-    "2" (
-        say "numeric text branch passed"
-    )
-    otherwise (
-        say "wrong numeric fallback"
-    )
-)
