@@ -402,6 +402,39 @@ Java_com_trg_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobject a
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_trg_studio_MainActivity_nativeDebugConfigure(JNIEnv* env, jclass, jstring breakpoints) {
+    std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
+    trgStudioBreakpoints.clear();
+    std::stringstream input(fromJavaString(env, breakpoints));
+    std::string item;
+    while (std::getline(input, item, ',')) {
+        try { const int line = std::stoi(item); if (line > 0) trgStudioBreakpoints.insert(static_cast<std::size_t>(line)); } catch (...) {}
+    }
+    trgStudioDebugStepMode = 0;
+    trgStudioDebugPaused = false;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_trg_studio_MainActivity_nativeDebugPaused(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
+    return trgStudioDebugPaused ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_trg_studio_MainActivity_nativeDebugCurrentLine(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
+    return static_cast<jint>(trgStudioDebugCurrentLine);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_trg_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mode) {
+    {
+        std::lock_guard<std::mutex> lock(trgStudioDebugMutex);
+        trgStudioDebugStepMode = std::clamp(static_cast<int>(mode), 0, 3);
+        trgStudioDebugStepDepth = trgCallStack.size();
+        trgStudioDebugPaused = false;
+    }
+    trgStudioDebugCondition.notify_all();
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
     androidOutput.clear();
@@ -417,9 +450,32 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
     if (isolatedStudioMenu) currentSourcePath.clear();
 
     try {
+        trgStudioLineHook = [](std::size_t line, const Vars& variables) {
+            std::unique_lock<std::mutex> lock(trgStudioDebugMutex);
+            const std::size_t depth = trgCallStack.size();
+            bool pause = trgStudioBreakpoints.count(line) != 0;
+            if (trgStudioDebugStepMode == 1) pause = pause || depth <= trgStudioDebugStepDepth;
+            else if (trgStudioDebugStepMode == 2) pause = true;
+            else if (trgStudioDebugStepMode == 3) pause = pause || depth < trgStudioDebugStepDepth;
+            if (!pause) return;
+            trgStudioDebugStepMode = 0;
+            trgStudioDebugCurrentLine = line;
+            trgStudioDebugVariables.clear();
+            std::vector<std::string> names;
+            for (const auto& entry : variables) names.push_back(entry.first);
+            std::sort(names.begin(), names.end());
+            for (const auto& name : names) {
+                auto found = variables.find(name);
+                if (found != variables.end()) trgStudioDebugVariables[name] = static_cast<std::string>(found->second);
+            }
+            trgStudioDebugPaused = true;
+            trgStudioDebugCondition.wait(lock, [] { return !trgStudioDebugPaused; });
+        };
         std::istringstream input(sourceText);
         executeProgram(readProgram(input));
+        trgStudioLineHook = {};
     } catch (const std::exception& error) {
+        trgStudioLineHook = {};
         appendOutput(std::string("ERROR: ") + error.what() + "\n");
     }
 
