@@ -1105,7 +1105,7 @@ public final class MainActivity extends Activity {
             showingOutput = true;
             editorScreen.setVisibility(View.GONE);
             outputScreen.setVisibility(View.VISIBLE);
-            output.setText(immediateSyntaxError + "\\n");
+            output.setText(immediateSyntaxError + "\n");
             status.setText("Error detected before execution");
             return;
         }
@@ -1143,10 +1143,10 @@ public final class MainActivity extends Activity {
         boolean escaped = false;
         for (int i = 0; i < source.length(); i++) {
             char ch = source.charAt(i);
-            if (ch == '\\n') line++;
+            if (ch == '\n') line++;
             if (inString) {
                 if (escaped) escaped = false;
-                else if (ch == '\\\\') escaped = true;
+                else if (ch == '\\') escaped = true;
                 else if (ch == '"') inString = false;
                 continue;
             }
