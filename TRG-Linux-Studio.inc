@@ -30,6 +30,8 @@ struct EditorState {
     std::vector<std::string> redo;
 };
 
+static void drawEditor(SDL_Renderer*,EditorState&,int,int,TTF_Font*,TTF_Font*);
+
 static std::vector<std::string> linesOf(const std::string& s) {
     std::vector<std::string> out;
     std::istringstream in(s);
@@ -116,7 +118,7 @@ static void finishPrompt(EditorState& e) {
     if(e.promptSave) save(e,p); else load(e,p);
     e.pathPrompt=false;
 }
-static void runSource(EditorState& e,const std::string& source,const std::string& labelText) {
+static void runSource(EditorState& e,const std::string& source,const std::string& labelText,SDL_Window* window,SDL_Renderer* renderer,TTF_Font* font,TTF_Font* small) {
     e.debugActive = (labelText == "Run finished");
     const auto previous=currentSourcePath;
     const auto previousRoot=projectRoot;
@@ -157,6 +159,11 @@ static void runSource(EditorState& e,const std::string& source,const std::string
                         else if (key == SDLK_ESCAPE) { e.debugStep = 0; paused = false; }
                     }
                 }
+                if(window && renderer && font && small) {
+                    int width=1,height=1;SDL_GetWindowSize(window,&width,&height);
+                    drawEditor(renderer,e,width,height,font,small);
+                    SDL_RenderPresent(renderer);
+                }
                 SDL_Delay(8);
             }
             e.status = "Resumed — execution line " + std::to_string(line);
@@ -177,9 +184,9 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     trgStudioLineHook = {};
     currentSourcePath=previous;projectRoot=previousRoot;
 }
-static void run(EditorState& e) {
+static void run(EditorState& e,SDL_Window* window,SDL_Renderer* renderer,TTF_Font* font,TTF_Font* small) {
     if(e.dirty && !e.path.empty()) save(e);
-    runSource(e,e.source,"Run finished");
+    runSource(e,e.source,"Run finished",window,renderer,font,small);
 }
 static SDL_Color syntaxColor(const std::string& token,bool comment=false) {
     if(comment) return {125,137,154,255};
@@ -407,7 +414,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
                 else {insertText(e,ev.text.text);updateCompletions(e);}
             }
             else if(ev.type==SDL_KEYDOWN){
-                if(!e.pathPrompt && ev.key.keysym.sym==SDLK_F5)run(e);
+                if(!e.pathPrompt && ev.key.keysym.sym==SDLK_F5)run(e,window,renderer,font,small);
                 else handleKey(e,ev.key);
             }
             else if(ev.type==SDL_MOUSEWHEEL){
@@ -417,7 +424,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
             else if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT){
                 int w=1,h=1;SDL_GetWindowSize(window,&w,&h);const int x=ev.button.x,y=ev.button.y;
                 if(e.pathPrompt)continue;
-                if(hit(x,y,w-420,10,80,34))runSource(e,trg_builtin::editor2D,"2D editor closed");
+                if(hit(x,y,w-420,10,80,34))runSource(e,trg_builtin::editor2D,"2D editor closed",window,renderer,font,small);
                 else if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
                 else if(hit(x,y,w-244,10,78,34))save(e);
                 else if(hit(x,y,w-158,10,78,34))run(e);
