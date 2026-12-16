@@ -1359,9 +1359,17 @@ public final class MainActivity extends Activity {
         });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
+            // The editor grows to the full document height inside the ScrollView.
+            // Keep the gutter exactly as tall so line numbers travel with every row.
+            if (lineNumbers != null && editor.getHeight() > 0) {
+                ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
+                if (gutterParams != null && gutterParams.height != editor.getHeight()) {
+                    gutterParams.height = editor.getHeight();
+                    lineNumbers.setLayoutParams(gutterParams);
+                }
+            }
             updateLineNumbers(editor.getText());
-            // Resizing updates the gutter only. Caret visibility is handled
-            // after actual typing, not during user-driven scrolling.
+            // Caret visibility is handled after actual typing, not during manual scrolling.
         });
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
