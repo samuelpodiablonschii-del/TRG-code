@@ -400,7 +400,6 @@ public final class MainActivity extends Activity {
                 velocityTracker = null;
             }
             scrollingGesture = false;
-            cancelledEditorTouch = false;
             if (getParent() != null)
                 getParent().requestDisallowInterceptTouchEvent(false);
         }
