@@ -9718,6 +9718,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
                 bool branchTaken = false;
                 bool sawDefault = false;
+                std::size_t defaultOpen = 0, defaultClose = 0;
                 bool malformedBranch = false;
                 Flow switchFlow;
                 std::size_t branchLine = open + 1;
@@ -9757,7 +9758,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             break;
                         }
                         sawDefault = true;
-                        matches = !branchTaken;
+                        defaultOpen = branchOpen;
+                        defaultClose = branchClose;
                     } else {
                         std::string caseExpression = trim(branchHeader.substr(4));
                         if (!caseExpression.empty() &&
@@ -9778,6 +9780,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                                      defaults, switchFlow, manualMode, uiMode, blockIndex);
                     }
                     branchLine = branchClose + 1;
+                }
+
+                // Default is order-independent: run it only after every case has been checked.
+                if (!malformedBranch && !branchTaken && sawDefault) {
+                    executeBlock(program, defaultOpen + 1, defaultClose, variables, types,
+                                 defaults, switchFlow, manualMode, uiMode, blockIndex);
                 }
 
                 if (switchFlow.stopped) { flow.stopped = true; return; }
