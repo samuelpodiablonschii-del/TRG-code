@@ -117,6 +117,7 @@ static void finishPrompt(EditorState& e) {
     e.pathPrompt=false;
 }
 static void runSource(EditorState& e,const std::string& source,const std::string& labelText) {
+    e.debugActive = (labelText == "Run finished");
     const auto previous=currentSourcePath;
     const auto previousRoot=projectRoot;
     if(!e.path.empty()){currentSourcePath=std::filesystem::absolute(e.path);projectRoot=currentSourcePath.parent_path();}
@@ -171,7 +172,6 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     }
     std::cout.rdbuf(old);
     e.output=captured.str();
-    e.debugActive = false;
     if(e.output.empty()) e.output="Program finished with no console output.";
     e.status=labelText+" — close the preview window to return to Studio.";
     trgStudioLineHook = {};
