@@ -1057,7 +1057,10 @@ public final class MainActivity extends Activity {
                     if (softKeyboardVisible) keepEditorCaretVisible();
                 });
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
-                if (!formattingEditor) editor.post(() -> updateAutocompleteSuggestions());
+                if (!formattingEditor) {
+                    editor.post(() -> updateAutocompleteSuggestions());
+                    editor.post(() -> updateLiveDiagnostics());
+                }
             }
 
             @Override
@@ -1150,6 +1153,47 @@ public final class MainActivity extends Activity {
         updateLineNumbers(editor.getText());
     }
 
+    private void updateLiveDiagnostics() {
+        if (editor == null || status == null || showingOutput) return;
+        String source = editor.getText().toString();
+        ArrayList<String> warnings = new ArrayList<>();
+        java.util.regex.Matcher declarations = java.util.regex.Pattern.compile(
+                "(?im)^\\s*(?:var|word|num|toggle|color)\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(source);
+        while (declarations.find()) {
+            String name = declarations.group(1);
+            java.util.regex.Matcher uses = java.util.regex.Pattern.compile(
+                    "(?<![A-Za-z0-9_])" + java.util.regex.Pattern.quote(name)
+                            + "(?![A-Za-z0-9_])").matcher(source);
+            int count = 0;
+            while (uses.find()) count++;
+            if (count <= 1) warnings.add("Unused variable: " + name);
+            if (warnings.size() >= 4) break;
+        }
+        int open = 0;
+        boolean inString = false, escaped = false;
+        for (int i = 0; i < source.length(); i++) {
+            char ch = source.charAt(i);
+            if (ch == '\\n') {
+                int lineStart = source.lastIndexOf('\\n', Math.max(0, i - 1)) + 1;
+                String line = source.substring(lineStart, i).trim();
+                if (line.startsWith("//")) continue;
+            }
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch == '\\\\') escaped = true;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+            if (ch == '"') { inString = true; continue; }
+            if (ch == '(') open++;
+            else if (ch == ')' && open > 0) open--;
+        }
+        if (open > 0) warnings.add("Unfinished expression: " + open + " opening parenthesis(es) not closed");
+        if (inString) warnings.add("Unclosed text string");
+        if (warnings.isEmpty()) status.setText("Ready  |  " + currentDocumentName);
+        else status.setText("⚠ " + warnings.size() + " warning(s)  |  " + warnings.get(0));
+    }
+
     private void updateAutocompleteSuggestions() {
         if (editor == null || isFinishing()) return;
         int cursor = Math.max(0, editor.getSelectionStart());
@@ -1174,8 +1218,25 @@ public final class MainActivity extends Activity {
         }
         if (matches.size() > 7) matches.subList(7, matches.size()).clear();
         android.widget.ListView list = new android.widget.ListView(this);
-        list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, matches));
+        list.setDivider(new android.graphics.drawable.ColorDrawable(
+                editorThemeIndex == 1 ? Color.rgb(210, 202, 222) : Color.rgb(65, 51, 84)));
+        list.setDividerHeight(dp(1));
         list.setBackgroundColor(editorThemeIndex == 1 ? Color.rgb(248,246,252) : Color.rgb(39,30,55));
+        list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, matches) {
+            @Override
+            public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView item = (TextView) (convertView instanceof TextView
+                        ? convertView : super.getView(position, convertView, parent));
+                item.setText(matches.get(position));
+                item.setTextColor(editorThemeIndex == 1 ? Color.rgb(35, 28, 48) : Color.WHITE);
+                item.setTextSize(14);
+                item.setTypeface(fixedUiFontBold);
+                item.setPadding(dp(14), dp(8), dp(10), dp(8));
+                item.setMinHeight(dp(42));
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                return item;
+            }
+        });
         list.setOnItemClickListener((parent, view, position, id) -> {
             int current = Math.max(0, editor.getSelectionStart());
             Editable editable = editor.getText();
