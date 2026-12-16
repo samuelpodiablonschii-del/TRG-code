@@ -25,7 +25,7 @@ The following language/runtime improvements have now been added to the C++ inter
 | Callable values | `lambda NAME PARAMS (...)`, `function ALIAS = NAME`, captured lexical values, and persistent captured assignments | Implemented for named lambdas and aliases; anonymous inline expressions and general function-valued parameters remain future work |
 | Collections | Sets, stacks, queues, `sort`, `reverse`, `unique`, `map`, and `filter`; for-each accepts lists, stacks, and queues | Implemented; collections remain dynamically typed |
 | Branching | `switch VALUE`, `case VALUE`, and `default` blocks with single-branch execution and `break` support | Implemented in the C++ interpreter; regression fixture added |
-| Symbolic enums | `enum NAME ( ... )` declares scoped text constants such as `Direction.north` | Implemented in the C++ interpreter; covered by the language regression fixture |
+| Symbolic enums | `enum NAME ( ... )` declares scoped text values such as `Direction.north` | Implemented in the C++ interpreter; covered by the language regression fixture |
 | Nested data | Dotted dictionary paths such as `dict_set settings display.theme "purple"` | Implemented for dictionaries; this does not yet provide general nested record/class field mutation |
 | Text formatting | `${name}` interpolation, `format TEMPLATE RESULT`, and `format_number VALUE DECIMAL_PLACES RESULT` | Implemented; interpolation is intentionally simple and does not yet support expression evaluation inside braces |
 | Testing and inspection | `type_of`, `exists`, `debug`, `assert`, `assert_equal`, and `test begin/assert/equal/summary` | Implemented; this is a script-level test runner, not an interactive debugger or breakpoint engine |
