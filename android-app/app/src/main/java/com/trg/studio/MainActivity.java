@@ -844,7 +844,8 @@ public final class MainActivity extends Activity {
         if (content != null) {
             content.requestLayout();
             content.post(() -> {
-                if (softKeyboardVisible) keepEditorCaretVisible();
+                // Avoid caret auto-scrolling here: this callback can run while
+                // the user is manually scrolling the editor with the IME open.
                 if (lineNumbers != null && editor != null)
                     updateLineNumbers(editor.getText());
             });
@@ -1146,7 +1147,8 @@ public final class MainActivity extends Activity {
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
                     updateLineNumbers(editor.getText());
-                    if (softKeyboardVisible) keepEditorCaretVisible();
+                    // Keep the insertion point visible after edits only.
+                    if (softKeyboardVisible && editor.hasFocus()) keepEditorCaretVisible();
                 });
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
                 if (!formattingEditor) {
@@ -1177,12 +1179,15 @@ public final class MainActivity extends Activity {
                 int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
                 updateKeyboardVisibility(coveredHeight > dp(180));
             }
-            if (softKeyboardVisible) keepEditorCaretVisible();
+            // Do not force-scroll from global/layout callbacks. Android fires
+            // these repeatedly during IME animation and while the user scrolls;
+            // doing so steals manual scrolling and snaps back to the caret.
         });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
             updateLineNumbers(editor.getText());
-            if (softKeyboardVisible) editor.post(this::keepEditorCaretVisible);
+            // Resizing updates the gutter only. Caret visibility is handled
+            // after actual typing, not during user-driven scrolling.
         });
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
