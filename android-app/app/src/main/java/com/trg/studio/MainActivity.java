@@ -1224,7 +1224,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < source.length(); i++) {
             char ch = source.charAt(i);
             if (ch == '\n') {
-                int lineStart = source.lastIndexOf('\\n', Math.max(0, i - 1)) + 1;
+                int lineStart = source.lastIndexOf('\n', Math.max(0, i - 1)) + 1;
                 String line = source.substring(lineStart, i).trim();
                 if (line.startsWith("//")) continue;
             }
