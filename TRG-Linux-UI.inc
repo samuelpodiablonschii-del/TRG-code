@@ -89,10 +89,121 @@ static TTF_Font* openFont(int pixelSize, bool bold=false) {
     return nullptr;
 }
 
+
+struct Projected3DPoint { double x=0, y=0, depth=0; };
+static Projected3DPoint project3D(double x,double y,double z,int width,int height) {
+    const double scale=std::min(width,height)*0.115;
+    return {width*0.5+(x-z*0.48)*scale,
+            height*0.53-(y-(x+z)*0.27)*scale,z};
+}
+static void fill3DPolygon(SDL_Renderer* renderer,const std::array<SDL_Point,4>& points,Color color) {
+    setColor(renderer,color);
+    int minY=points[0].y,maxY=points[0].y;
+    for(const auto& p:points){minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);}
+    for(int y=minY;y<=maxY;++y) {
+        double intersections[8];int count=0;
+        for(int i=0;i<4;++i) {
+            const SDL_Point& a=points[i];const SDL_Point& b=points[(i+1)%4];
+            if(a.y==b.y) continue;
+            const int low=std::min(a.y,b.y),high=std::max(a.y,b.y);
+            if(y<low || y>=high) continue;
+            const double t=static_cast<double>(y-a.y)/(b.y-a.y);
+            if(count<8) intersections[count++]=a.x+(b.x-a.x)*t;
+        }
+        if(count>=2) {
+            std::sort(intersections,intersections+count);
+            SDL_RenderDrawLine(renderer,static_cast<int>(std::ceil(intersections[0])),y,
+                               static_cast<int>(std::floor(intersections[count-1])),y);
+        }
+    }
+}
+static void render3DScene(SDL_Renderer* renderer,int width,int height) {
+    if(ui3DObjects.empty() || width<2 || height<2) return;
+    // Subtle ground grid gives the scene a stable depth reference.
+    const auto project=[&](double x,double y,double z){return project3D(x,y,z,width,height);};
+    SDL_SetRenderDrawColor(renderer,74,60,98,90);
+    for(int n=-10;n<=10;++n) {
+        auto a=project(n,-1.15,-10),b=project(n,-1.15,10);
+        auto c=project(-10,-1.15,n),d=project(10,-1.15,n);
+        SDL_RenderDrawLine(renderer,static_cast<int>(a.x),static_cast<int>(a.y),static_cast<int>(b.x),static_cast<int>(b.y));
+        SDL_RenderDrawLine(renderer,static_cast<int>(c.x),static_cast<int>(c.y),static_cast<int>(d.x),static_cast<int>(d.y));
+    }
+    const std::array<std::array<int,4>,6> faces={{
+        {{0,1,2,3}},{{4,5,6,7}},{{0,3,7,4}},
+        {{1,2,6,5}},{{0,1,5,4}},{{3,2,6,7}}
+    }};
+    const std::array<double,6> light={{0.58,1.0,0.68,0.78,0.52,0.90}};
+    for(const Ui3DObject& model:ui3DObjects) {
+        if(!model.visible || !uiGroupIsVisible(model.group)) continue;
+        Color base=colorFromString(model.color,static_cast<Uint8>(std::clamp(model.opacity,0.0,1.0)*255));
+        const double rx=model.rotateX*3.14159265358979323846/180.0;
+        const double ry=model.rotateY*3.14159265358979323846/180.0;
+        const double rz=model.rotateZ*3.14159265358979323846/180.0;
+        const double cx=std::cos(rx),sx=std::sin(rx),cy=std::cos(ry),sy=std::sin(ry),cz=std::cos(rz),sz=std::sin(rz);
+        const double hw=std::max(0.01,model.width*0.5),hh=std::max(0.01,model.height*0.5),hd=std::max(0.01,model.depth*0.5);
+        const std::array<std::array<double,3>,8> local={{
+            {{-hw,-hh,-hd}},{{hw,-hh,-hd}},{{hw,hh,-hd}},{{-hw,hh,-hd}},
+            {{-hw,-hh,hd}},{{hw,-hh,hd}},{{hw,hh,hd}},{{-hw,hh,hd}}
+        }};
+        std::array<Projected3DPoint,8> transformed{};
+        std::array<SDL_Point,8> screen{};
+        for(std::size_t i=0;i<local.size();++i) {
+            const double x=local[i][0];
+            const double y=local[i][1]*cx-local[i][2]*sx;
+            const double z=local[i][1]*sx+local[i][2]*cx;
+            const double x2=x*cy+z*sy;
+            const double z2=-x*sy+z*cy;
+            const double x3=x2*cz-y*sz+model.x;
+            const double y3=y*cz+x2*sz+model.y;
+            const double z3=z2+model.z;
+            transformed[i]={x3,y3,z3};
+            const auto p=project(x3,y3,z3);
+            screen[i]={static_cast<int>(std::lround(p.x)),static_cast<int>(std::lround(p.y))};
+        }
+        const std::string shape=lower(model.shape);
+        if(shape=="sphere") {
+            const auto center=project(model.x,model.y,model.z);
+            const int rxp=std::max(2,static_cast<int>(hw*std::min(width,height)*0.115));
+            const int ryp=std::max(2,static_cast<int>(hh*std::min(width,height)*0.115*0.82));
+            for(int dy=-ryp;dy<=ryp;++dy) {
+                const double t=static_cast<double>(dy)/ryp;
+                const int dx=static_cast<int>(rxp*std::sqrt(std::max(0.0,1.0-t*t)));
+                const double shade=0.58+0.42*std::sqrt(std::max(0.0,1.0-t*t));
+                SDL_SetRenderDrawColor(renderer,static_cast<Uint8>(base.r*shade),static_cast<Uint8>(base.g*shade),
+                    static_cast<Uint8>(base.b*shade),base.a);
+                SDL_RenderDrawLine(renderer,static_cast<int>(center.x)-dx,static_cast<int>(center.y)+dy,
+                    static_cast<int>(center.x)+dx,static_cast<int>(center.y)+dy);
+            }
+            SDL_SetRenderDrawColor(renderer,35,27,49,220);
+            SDL_Rect outline{static_cast<int>(center.x)-rxp,static_cast<int>(center.y)-ryp,rxp*2,ryp*2};
+            SDL_RenderDrawRect(renderer,&outline);
+            continue;
+        }
+        std::array<int,6> order={{0,1,2,3,4,5}};
+        std::stable_sort(order.begin(),order.end(),[&](int a,int b) {
+            double da=0,db=0;
+            for(int v:faces[a])da+=transformed[v].depth;
+            for(int v:faces[b])db+=transformed[v].depth;
+            return da<db;
+        });
+        for(int face:order) {
+            std::array<SDL_Point,4> polygon{};
+            for(int c=0;c<4;++c)polygon[c]=screen[faces[face][c]];
+            const double shade=light[face];
+            fill3DPolygon(renderer,polygon,{static_cast<Uint8>(base.r*shade),static_cast<Uint8>(base.g*shade),
+                static_cast<Uint8>(base.b*shade),base.a});
+            SDL_SetRenderDrawColor(renderer,25,20,36,230);
+            SDL_RenderDrawLines(renderer,polygon.data(),4);
+            SDL_RenderDrawLine(renderer,polygon[3].x,polygon[3].y,polygon[0].x,polygon[0].y);
+        }
+    }
+}
+
 static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbackFont) {
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer,17,12,27,255);
     SDL_RenderClear(renderer);
+    render3DScene(renderer,width,height);
 
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-uiStart).count();
     const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
@@ -216,11 +327,6 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         if(font && font!=fallbackFont) TTF_CloseFont(font);
     }
 
-    if(!ui3DObjects.empty()) {
-        TTF_Font* font=fallbackFont;
-        drawText(renderer,font,"3D objects: Linux 3D renderer is not enabled yet",
-                 Color{198,169,242,255},16,12,width-32,false);
-    }
     SDL_RenderPresent(renderer);
 }
 
