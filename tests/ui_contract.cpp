@@ -220,7 +220,7 @@ int main() {
     assert(tree.find("username")->value == "queued");
     assert(bounded.pop());
 
-    assert(tree.erase("plain_text") && tree.erase(generatedName));
+    assert(tree.size() == 8); // The generated and plain-text widgets were already erased above.
     assert(tree.erase("overlay") && tree.erase("save") && tree.size() == 6);
     assert(tree.erase("username") && tree.erase("mode") && tree.erase("volume") &&
            tree.erase("range") && tree.erase("notifications") && tree.erase("pages") && tree.size() == 0);
