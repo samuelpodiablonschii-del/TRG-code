@@ -149,6 +149,7 @@ public final class MainActivity extends Activity {
     private static native void nativeDebugConfigure(String breakpoints);
     private static native boolean nativeDebugPaused();
     private static native int nativeDebugCurrentLine();
+    private static native String nativeDebugSnapshot();
     private static native void nativeDebugResume(int mode);
     public static native String nativeCompileBytecode(String sourcePath, String bytecodePath);
     public static native String nativeRunBytecode(String bytecodePath);
@@ -178,10 +179,9 @@ public final class MainActivity extends Activity {
                 debugDialogShown = true;
                 int line = nativeDebugCurrentLine();
                 new AlertDialog.Builder(MainActivity.this).setTitle("Debugger paused — line " + line)
-                        .setMessage("Execution is paused. Inspect the current variables in the output, then choose how to continue.")
-                        .setPositiveButton("Continue", (d,w) -> nativeDebugResume(0))
-                        .setNeutralButton("Step over", (d,w) -> nativeDebugResume(1))
-                        .setNegativeButton("Step into", (d,w) -> nativeDebugResume(2))
+                        .setMessage(nativeDebugSnapshot())
+                        .setItems(new String[]{"Continue", "Step over", "Step into", "Step out"},
+                                (dialog, which) -> nativeDebugResume(which == 0 ? 0 : which == 1 ? 1 : which == 2 ? 2 : 3))
                         .setOnDismissListener(d -> { debugDialogShown = false; })
                         .show();
             }
