@@ -1218,6 +1218,9 @@ constexpr int dictionaryButtonId = 107;
 constexpr int editor2DButtonId = 108;
 constexpr int editor3DButtonId = 109;
 constexpr int codeEditorId = 301;
+constexpr int themeButtonId=111, autocompleteListId=305;
+HWND themeButton=nullptr, autocompletePopup=nullptr;
+int editorThemeIndex=0; bool applyingAutocomplete=false;
 HWND openButton = nullptr;
 HWND saveButton = nullptr;
 HWND runButton = nullptr;
@@ -1292,6 +1295,23 @@ int desktop3DToolMode = 1;
 bool desktop3DGridVisible = true;
 double desktop3DDragStartWidth = 2.0, desktop3DDragStartHeight = 2.0, desktop3DDragStartDepth = 2.0;
 double desktop3DDragStartRotX = 0.0, desktop3DDragStartRotY = 0.0;
+void updateWindowsAutocomplete(){
+ if(!codeEditor||!autocompletePopup||applyingAutocomplete)return;DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);if(c!=e)return;
+ int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
+ size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
+ std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
+ static const std::vector<std::wstring> words={L"add",L"animate",L"ask",L"block",L"break",L"button",L"call",L"catch",L"color",L"continue",L"create",L"else",L"every",L"function",L"group",L"if",L"import",L"list",L"loop",L"math",L"num",L"repeat",L"return",L"say",L"stop",L"text",L"toggle",L"try",L"ui",L"var",L"wait",L"while",L"word"};
+ SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
+ int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
+ POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+}
+void applyWindowsAutocomplete(){
+ if(!codeEditor||!autocompletePopup||!IsWindowVisible(autocompletePopup))return;int sel=(int)SendMessageW(autocompletePopup,LB_GETCURSEL,0,0);if(sel==LB_ERR)return;
+ int n=(int)SendMessageW(autocompletePopup,LB_GETTEXTLEN,sel,0);if(n<=0||n>128)return;std::wstring word((size_t)n+1,L'\\0');SendMessageW(autocompletePopup,LB_GETTEXT,sel,(LPARAM)word.data());word.resize(n);
+ DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);int len=GetWindowTextLengthW(codeEditor);std::wstring src((size_t)len+1,L'\\0');GetWindowTextW(codeEditor,src.data(),len+1);src.resize(len);
+ size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;applyingAutocomplete=true;SendMessageW(codeEditor,EM_SETSEL,p,e);SendMessageW(codeEditor,EM_REPLACESEL,TRUE,(LPARAM)word.c_str());DWORD next=(DWORD)(p+word.size());SendMessageW(codeEditor,EM_SETSEL,next,next);applyingAutocomplete=false;ShowWindow(autocompletePopup,SW_HIDE);applyEditorSyntaxHighlighting();
+}
+
 LRESULT CALLBACK codeEditorWindowProc(HWND, UINT, WPARAM, LPARAM);
 LRESULT CALLBACK terminalInputWindowProc(HWND, UINT, WPARAM, LPARAM);
 LRESULT CALLBACK outputWindowProc(HWND, UINT, WPARAM, LPARAM);
@@ -1344,7 +1364,7 @@ void setOpenButtonFont(HWND window) {
     openButtonFont = CreateFontW(scaleForDpi(window, 13), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-    const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton};
+    const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton};
     if (openButtonFont) for (HWND button : buttons) if (button)
         SendMessageW(button, WM_SETFONT, reinterpret_cast<WPARAM>(openButtonFont), TRUE);
     if (codeEditorFont) DeleteObject(codeEditorFont);
@@ -1394,21 +1414,21 @@ void layoutOutputControls(HWND window) {
     GetClientRect(window, &client);
     const LONG width = std::max<LONG>(0, client.right - client.left);
     const LONG height = std::max<LONG>(0, client.bottom - client.top);
-    const LONG headerHeight = scaleForDpi(window, 84);
+    const LONG headerHeight = scaleForDpi(window, 118);
     const LONG gap = scaleForDpi(window, 5);
     const LONG margin = scaleForDpi(window, 12);
 
     if (standaloneAppMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, codeEditor, outputControl, terminalInputControl, terminalSendButton};
+            exportButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         return;
     }
     if (standaloneTerminalMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, codeEditor};
+            exportButton, themeButton, autocompletePopup, codeEditor};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         const LONG terminalMargin = scaleForDpi(window, 16);
         const LONG header = scaleForDpi(window, 66);
@@ -1437,7 +1457,7 @@ void layoutOutputControls(HWND window) {
 
     if (previewMode) {
         const HWND controls[] = {openButton, saveButton, runButton, newButton, buildButton,
-            dictionaryButton, editor2DButton, editor3DButton, exportButton};
+            dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         if (previewButton) {
             if (standaloneAppMode) {
@@ -1455,7 +1475,7 @@ void layoutOutputControls(HWND window) {
         }
     } else {
         const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton,
-            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton};
+            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
         const LONG toolbarLeft = scaleForDpi(window, 170);
         const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 5 * 58),
             width - toolbarLeft - margin);
@@ -1539,6 +1559,9 @@ std::string utf8FromWide(const std::wstring& value) {
 
 
 LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
+    if(message==WM_KEYDOWN && wParam==VK_SPACE && (GetKeyState(VK_CONTROL)&0x8000)){updateWindowsAutocomplete();return 0;}
+    if(message==WM_KEYDOWN && (wParam==VK_RETURN||wParam==VK_TAB) && autocompletePopup && IsWindowVisible(autocompletePopup)){applyWindowsAutocomplete();return 0;}
+    if(message==WM_KEYDOWN && wParam==VK_ESCAPE && autocompletePopup && IsWindowVisible(autocompletePopup)){ShowWindow(autocompletePopup,SW_HIDE);return 0;}
     if (message == WM_KEYDOWN && wParam == VK_TAB) {
         SendMessageW(control, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L"    "));
         return 0;
@@ -12420,7 +12443,7 @@ DesktopLayout desktopLayout(HWND window, const RECT& client) {
             std::max<LONG>(1, panelTop - studioHeader),
             margin, panelTop, std::max<LONG>(panelTop, height - margin)};
     }
-    const LONG headerHeight = scaleForDpi(window, 84);
+    const LONG headerHeight = scaleForDpi(window, 118);
     const LONG outputMinimum = outputBuffer.empty() ? 0 : scaleForDpi(window, 112);
     const LONG canvasMinimum = scaleForDpi(window, 100);
     const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
@@ -13047,6 +13070,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
+        themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
+        autocompletePopup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LISTBOX",L"",WS_POPUP|WS_BORDER|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,230,150,window,(HMENU)autocompleteListId,GetModuleHandleW(nullptr),nullptr);
         richEditModule = LoadLibraryW(L"Msftedit.dll");
         const wchar_t* editorClass = richEditModule ? MSFTEDIT_CLASS : L"EDIT";
         codeEditor = CreateWindowExW(WS_EX_CLIENTEDGE, editorClass, L"",
@@ -13126,6 +13151,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 case editor2DButtonId:
                 case editor3DButtonId: fill = RGB(82, 55, 133); break;
                 case exportButtonId: fill = RGB(73, 55, 104); break;
+                case themeButtonId: fill = RGB(91, 67, 132); break;
                 default: break;
             }
             if (item->itemState & ODS_SELECTED) {
@@ -13205,7 +13231,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             editorDirty = true;
             updateEditorWindowTitle();
             SetTimer(window, 2, 500, nullptr);
-            applyEditorSyntaxHighlighting();
+            applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();
         }
         return 0;
     }
@@ -13218,10 +13244,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         saveSourceFile();
         return 0;
     }
-    if (message == WM_COMMAND && LOWORD(wParam) == runButtonId) {
-        runEditorSource();
-        return 0;
-    }
+    if (message == WM_COMMAND && LOWORD(wParam) == runButtonId) { runEditorSource(); return 0; }
+    if (message == WM_COMMAND && LOWORD(wParam) == themeButtonId) { editorThemeIndex=(editorThemeIndex+1)%3; const wchar_t* n[]={L"Theme: Dark",L"Theme: Light",L"Theme: Ocean"}; SetWindowTextW(themeButton,n[editorThemeIndex]); applyEditorSyntaxHighlighting(); InvalidateRect(window,nullptr,TRUE); return 0; }
+    if (message == WM_COMMAND && LOWORD(wParam) == autocompleteListId && HIWORD(wParam) == LBN_DBLCLK) { applyWindowsAutocomplete(); return 0; }
     if (message == WM_COMMAND && LOWORD(wParam) == editor2DButtonId) {
         launchDesktopVisualEditor("2D Editor");
         return 0;
@@ -15040,8 +15065,9 @@ void applyEditorSyntaxHighlighting() {
     CHARFORMAT2W base = {};
     base.cbSize = sizeof(base);
     base.dwMask = CFM_COLOR | CFM_BOLD;
-    base.crTextColor = RGB(220, 220, 220);
+    base.crTextColor = editorThemeIndex==1 ? RGB(45,37,57) : RGB(220,220,220);
     base.dwEffects = CFE_BOLD;
+    SendMessageW(codeEditor, EM_SETBKGNDCOLOR, 0, editorThemeIndex==1?RGB(250,248,253):(editorThemeIndex==2?RGB(10,25,34):RGB(19,13,31)));
     SendMessageW(codeEditor, EM_SETSEL, 0, length);
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
