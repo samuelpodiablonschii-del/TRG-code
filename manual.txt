@@ -1260,7 +1260,7 @@ The Android monetization bridge is not available in desktop or Linux builds. Bui
 //     case "south" ( say "Heading south" )
 //     default ( say "Other direction" )
 // )
-// Enum members are text constants accessed as EnumName.member.
+// Enum members are scoped text values accessed as EnumName.member.
 // Only the first matching case runs. default is used only when no case matches.
 // break exits the switch; continue and return keep their normal behaviour.
 //
