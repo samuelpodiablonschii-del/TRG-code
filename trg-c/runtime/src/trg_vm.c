@@ -1278,9 +1278,11 @@ static void normalize_number(vm_value *v){
         if(nearest>=-9223372036854775808.0&&nearest<9223372036854775808.0){v->number_kind=NUM_KIND_LONG_LONG;v->integer=(long long)nearest;return;}
         v->number_kind=NUM_KIND_DOUBLE;return;
     }
-    const float as_float=(float)x;
-    const double float_tolerance=(double)FLT_EPSILON*fmax(1.0,fabs(x))*0.125;
-    v->number_kind=fabs(x-(double)as_float)<=float_tolerance?NUM_KIND_FLOAT:NUM_KIND_DOUBLE;
+    char compact[64];char *end=NULL;
+    const int compact_length=snprintf(compact,sizeof(compact),"%.6g",x);
+    const double six_digit_value=compact_length>0&&(size_t)compact_length<sizeof(compact)?strtod(compact,&end):NAN;
+    const double decimal_tolerance=DBL_EPSILON*fmax(1.0,fabs(x))*4.0;
+    v->number_kind=end&&*end==0&&fabs(x-six_digit_value)<=decimal_tolerance?NUM_KIND_FLOAT:NUM_KIND_DOUBLE;
 }
 static const char *numeric_kind_name(int kind){switch(kind){case NUM_KIND_INT:return "int";case NUM_KIND_LONG_LONG:return "long long";case NUM_KIND_FLOAT:return "float";default:return "double";}}
 static bool push(vm_value *stack,size_t *sp,vm_value v){if(*sp>=VM_MAX_STACK)return false;if(v.type==V_NUMBER)normalize_number(&v);stack[(*sp)++]=v;return true;}
