@@ -6483,7 +6483,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
-            if (cmd == "store" || cmd == "row" || cmd == "record" || cmd == "change" || cmd == "remove" ||
+            if (cmd == "store" || cmd == "row" || cmd == "record" || cmd == "change" || cmd == "remove" || cmd == "sort" ||
                 (cmd == "table" && (action == "create" || action == "delete"))) {
                 trgDatabaseIndexes.clear();
             }
@@ -6497,10 +6497,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (table == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tableName); continue; }
                 const std::size_t column = databaseColumnIndex(table->second, fieldName);
                 if (column >= table->second.columns.size()) { reportError(i + 1, "unknown field", fieldName); continue; }
-                const std::string key = tableName + "\\x1f" + fieldName;
+                const std::string key = tableName + "\x1f" + fieldName;
                 if (action == "drop") {
-                    if (!trgDatabaseIndexes.erase(key)) appendOutput("Index did not exist.\\r\\n");
-                    else appendOutput("Index dropped.\\r\\n");
+                    if (!trgDatabaseIndexes.erase(key)) appendOutput("Index did not exist.\r\n");
+                    else appendOutput("Index dropped.\r\n");
                 } else {
                     auto& index = trgDatabaseIndexes[key];
                     index.clear();
@@ -6508,7 +6508,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         if (column < table->second.rows[row].size())
                             index[table->second.rows[row][column]].push_back(row);
                     }
-                    appendOutput("Index created for " + tableName + "." + fieldName + ".\\r\\n");
+                    appendOutput("Index created for " + tableName + "." + fieldName + ".\r\n");
                 }
                 continue;
             }
@@ -6606,7 +6606,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
                 std::vector<std::string> matches;
                 const std::string wanted = valueFor(tokens[5], variables);
-                const std::string indexKey = valueFor(tokens[1], variables) + "\\x1f" + field;
+                const std::string indexKey = valueFor(tokens[1], variables) + "\x1f" + field;
                 const auto indexed = tokens[4] == "=" ? trgDatabaseIndexes.find(indexKey) : trgDatabaseIndexes.end();
                 if (indexed != trgDatabaseIndexes.end()) {
                     const auto bucket = indexed->second.find(wanted);
