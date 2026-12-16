@@ -20,6 +20,7 @@ struct EditorState {
     int fontSize=16;
     int theme=0;
     int debugStep=0;
+    std::size_t debugStepDepth=0;
     std::size_t currentLine=1;
     bool completionVisible=false;
     std::vector<std::string> completions;
@@ -125,7 +126,9 @@ static void runSource(EditorState& e,const std::string& source,const std::string
         std::istringstream in(source);
         trgStudioLineHook = [&](std::size_t line, const Vars& variables) {
             e.currentLine = line;
-            if (!e.breakpoints.count(line) && e.debugStep == 0) return;
+            const std::size_t depth = trgCallStack.size();
+            const bool stepPause = e.debugStep == 2 || (e.debugStep == 1 && depth <= e.debugStepDepth) || (e.debugStep == 3 && depth < e.debugStepDepth);
+            if (!e.breakpoints.count(line) && !stepPause) return;
             e.debugStep = 0;
             std::cout << "\n[DEBUG] Paused at line " << line << "\n";
             std::vector<std::string> names;
@@ -145,8 +148,8 @@ static void runSource(EditorState& e,const std::string& source,const std::string
                         const SDL_Keycode key = debugEvent.key.keysym.sym;
                         const bool shift = (debugEvent.key.keysym.mod & KMOD_SHIFT) != 0;
                         if (key == SDLK_F5) { e.debugStep = 0; paused = false; }
-                        else if (key == SDLK_F10) { e.debugStep = 1; paused = false; }
-                        else if (key == SDLK_F11) { e.debugStep = shift ? 3 : 2; paused = false; }
+                        else if (key == SDLK_F10) { e.debugStep = 1; e.debugStepDepth = trgCallStack.size(); paused = false; }
+                        else if (key == SDLK_F11) { e.debugStep = shift ? 3 : 2; e.debugStepDepth = trgCallStack.size(); paused = false; }
                         else if (key == SDLK_ESCAPE) { e.debugStep = 0; paused = false; }
                     }
                 }
