@@ -10541,25 +10541,25 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const UiBlock& source : uiBlocks) if (source.name == sourceName) {
                     UiBlock copy = source; copy.name = newName; copy.group = currentUiGroup;
                     copy.x += 3.0;
-                    copy.y += 3.0;
+                    copy.y += 35.0;
                     copy.visible = true; uiBlocks.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiSprite& source : uiSprites) if (source.name == sourceName) {
                     UiSprite copy = source; copy.name = newName; copy.group = currentUiGroup;
                     copy.x += 3.0;
-                    copy.y += 3.0;
+                    copy.y += 35.0;
                     copy.visible = true; uiSprites.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiButton& source : uiButtons) if (source.name == sourceName) {
                     UiButton copy = source; copy.name = newName; copy.group = currentUiGroup;
                     copy.x += 3.0;
-                    copy.y += 3.0;
+                    copy.y += 35.0;
                     copy.visible = true; uiButtons.push_back(copy); created = true; break;
                 }
                 if (!created) for (const UiText& source : uiTexts) if (source.name == sourceName) {
                     UiText copy = source; copy.name = newName; copy.group = currentUiGroup;
                     copy.x += 3.0;
-                    copy.y += 3.0;
+                    copy.y += 35.0;
                     copy.visible = true; uiTexts.push_back(copy); created = true; break;
                 }
                 if (!created) reportError(i + 1, "ui duplicate needs an existing UI object", sourceName);
