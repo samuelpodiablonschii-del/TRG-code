@@ -1147,6 +1147,7 @@ public final class MainActivity extends Activity {
         int line = editor.getText().toString().substring(0, Math.min(cursor, editor.length())).split("\\n", -1).length;
         if (!editorBreakpoints.add(line)) editorBreakpoints.remove(line);
         status.setText((editorBreakpoints.contains(line) ? "Breakpoint added" : "Breakpoint removed") + "  |  line " + line);
+        updateLineNumbers(editor.getText());
     }
 
     private void updateAutocompleteSuggestions() {
@@ -2247,12 +2248,12 @@ public final class MainActivity extends Activity {
                                 source.length() - 1)) == '\n');
                 if (startsNewSourceLine) {
                     if (visualLine > 0) sourceLineNumber++;
-                    numbers.append(sourceLineNumber);
+                    numbers.append(editorBreakpoints.contains(sourceLineNumber) ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
                 }
             }
         } else {
             int sourceLineNumber = 1;
-            numbers.append(sourceLineNumber);
+            numbers.append(editorBreakpoints.contains(sourceLineNumber) ? ("●" + sourceLineNumber) : String.valueOf(sourceLineNumber));
             for (int i = 0; i < source.length(); i++) {
                 if (source.charAt(i) == '\n') {
                     numbers.append('\n').append(++sourceLineNumber);
