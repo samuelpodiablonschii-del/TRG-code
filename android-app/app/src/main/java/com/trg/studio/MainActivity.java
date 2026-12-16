@@ -1362,7 +1362,7 @@ public final class MainActivity extends Activity {
             // The editor grows to the full document height inside the ScrollView.
             // Keep the gutter exactly as tall so line numbers travel with every row.
             if (lineNumbers != null && editor.getHeight() > 0) {
-                ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
+                android.view.ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
                 if (gutterParams != null && gutterParams.height != editor.getHeight()) {
                     gutterParams.height = editor.getHeight();
                     lineNumbers.setLayoutParams(gutterParams);
