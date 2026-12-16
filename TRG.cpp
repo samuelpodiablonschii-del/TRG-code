@@ -12113,19 +12113,21 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "use image [NAME] FILE [parent PANEL] [x X] [y Y] [w WIDTH|auto] [h HEIGHT|auto] [opacity 0..1] inside add (ui)");
                 continue;
             }
-            const bool namedSprite = tokens.size() >= 3 && validName(tokens[1]) &&
+            const bool explicitSpriteName = lower(tokens[1]) == "name" && tokens.size() >= 4;
+            const bool namedSprite = !explicitSpriteName && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "w" && lower(tokens[2]) != "h" &&
                 lower(tokens[2]) != "width" && lower(tokens[2]) != "height" &&
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "opacity";
-            const std::size_t spritePathIndex = namedSprite ? 2 : 1;
+            const std::size_t spritePathIndex = explicitSpriteName ? 3 : namedSprite ? 2 : 1;
             const std::size_t spriteProperties = spritePathIndex + 1;
             if (tokens.size() < spriteProperties || (tokens.size() - spriteProperties) % 2 != 0) {
                 reportError(i + 1, "image properties need key/value pairs");
                 continue;
             }
             UiSprite sprite;
-            sprite.name = namedSprite ? valueFor(tokens[1], variables) :
+            sprite.name = explicitSpriteName ? valueFor(tokens[2], variables) :
+                namedSprite ? valueFor(tokens[1], variables) :
                 "image_" + std::to_string(uiAutoNameCounter++);
             sprite.group = currentUiGroup;
             sprite.path = valueFor(tokens[spritePathIndex], variables);
