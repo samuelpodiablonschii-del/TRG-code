@@ -22,6 +22,7 @@ The following language/runtime improvements have now been added to the C++ inter
 | Error recovery | `try (...)`, `catch error_name (...)`, and `throw`; runtime `reportError` failures inside a try block unwind into the catch handler | Implemented; uncaught errors still reach the normal error report |
 | Runtime diagnostics | `error_count` exposes the cumulative interpreter error count, including errors caught by `try/catch` | Implemented and regression tested |
 | Reusable UI styles | `style NAME ( ... )`, `button style NAME`, style application, and CSS-style hyphenated property aliases | Implemented; style-backed buttons require a label and derive a stable name from the style name |
+| UI widget naming | Button, text, input, block, image/sprite, and joystick names can be omitted; explicit `name` values resolve variables | Implemented in the C++ interpreter and mirrored sources; `tests/ui_optional_names.trg` added |
 | Callable values | `lambda NAME PARAMS (...)`, `function ALIAS = NAME`, captured lexical values, and persistent captured assignments | Implemented for named lambdas and aliases; anonymous inline expressions and general function-valued parameters remain future work |
 | Collections | Sets, stacks, queues, `sort`, `reverse`, `unique`, `map`, and `filter`; for-each accepts lists, stacks, and queues | Implemented; collections remain dynamically typed |
 | Beginner branching | `choose VALUE` with quoted value branches and `otherwise` fallback | Implemented in the C++ interpreter; regression fixture added |
