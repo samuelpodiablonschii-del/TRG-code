@@ -9702,9 +9702,96 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat" || cmd == "switch") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
+            if (cmd == "switch") {
+                std::string selectorExpression = trim(line.substr(std::string("switch").size()));
+                if (!selectorExpression.empty() &&
+                    (selectorExpression.back() == '(' || selectorExpression.back() == '{'))
+                    selectorExpression = trim(selectorExpression.substr(0, selectorExpression.size() - 1));
+                if (selectorExpression.empty()) {
+                    reportError(i + 1, "use switch VALUE ( with case VALUE ( ... ) branches");
+                    i = close;
+                    continue;
+                }
+
+                bool branchTaken = false;
+                bool sawDefault = false;
+                bool malformedBranch = false;
+                Flow switchFlow;
+                std::size_t branchLine = open + 1;
+                while (branchLine < close) {
+                    while (branchLine < close && trim(program[branchLine]).empty()) ++branchLine;
+                    if (branchLine >= close) break;
+
+                    const std::string branchHeader = trim(program[branchLine]);
+                    const std::string loweredBranch = lower(branchHeader);
+                    const bool isCase = loweredBranch.rfind("case", 0) == 0 &&
+                        (loweredBranch.size() == 4 ||
+                         std::isspace(static_cast<unsigned char>(loweredBranch[4])) ||
+                         loweredBranch[4] == '(');
+                    const bool isDefault = loweredBranch == "default" ||
+                        loweredBranch.rfind("default(", 0) == 0 ||
+                        (loweredBranch.rfind("default", 0) == 0 && loweredBranch.size() > 7 &&
+                         std::isspace(static_cast<unsigned char>(loweredBranch[7])));
+                    if (!isCase && !isDefault) {
+                        reportError(branchLine + 1, "switch blocks may contain only case VALUE ( ... ) or default ( ... ) branches");
+                        malformedBranch = true;
+                        break;
+                    }
+
+                    std::size_t branchOpen = 0, branchClose = 0;
+                    if (!findBlock(program, branchLine, close, branchOpen, branchClose, blockIndex) ||
+                        branchClose >= close) {
+                        reportError(branchLine + 1, "switch branch needs a code block");
+                        malformedBranch = true;
+                        break;
+                    }
+
+                    bool matches = false;
+                    if (isDefault) {
+                        if (sawDefault) {
+                            reportError(branchLine + 1, "switch can contain only one default branch");
+                            malformedBranch = true;
+                            break;
+                        }
+                        sawDefault = true;
+                        matches = !branchTaken;
+                    } else {
+                        std::string caseExpression = trim(branchHeader.substr(4));
+                        if (!caseExpression.empty() &&
+                            (caseExpression.back() == '(' || caseExpression.back() == '{'))
+                            caseExpression = trim(caseExpression.substr(0, caseExpression.size() - 1));
+                        if (caseExpression.empty()) {
+                            reportError(branchLine + 1, "case needs a value");
+                            malformedBranch = true;
+                            break;
+                        }
+                        matches = !branchTaken &&
+                            conditionIsTrue(selectorExpression + " = " + caseExpression, variables);
+                    }
+
+                    if (matches) {
+                        branchTaken = true;
+                        executeBlock(program, branchOpen + 1, branchClose, variables, types,
+                                     defaults, switchFlow, manualMode, uiMode, blockIndex);
+                    }
+                    branchLine = branchClose + 1;
+                }
+
+                if (switchFlow.stopped) { flow.stopped = true; return; }
+                if (switchFlow.returned) {
+                    flow.returned = true;
+                    flow.returnValue = switchFlow.returnValue;
+                    return;
+                }
+                if (switchFlow.continued) { flow.continued = true; return; }
+                // A break inside a selected case exits this switch, not its parent loop.
+                i = close;
+                if (malformedBranch) continue;
+                continue;
+            }
             if (cmd == "repeat") {
                 std::string countExpression = trim(line.substr(std::string("repeat").size()));
                 if (!countExpression.empty() && (countExpression.back() == '(' || countExpression.back() == '{'))
