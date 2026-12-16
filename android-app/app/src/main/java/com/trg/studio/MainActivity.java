@@ -830,13 +830,13 @@ public final class MainActivity extends Activity {
         if (softKeyboardVisible != visible) {
             softKeyboardVisible = visible;
             if (visible) {
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
                 getWindow().getDecorView().setSystemUiVisibility(0);
             } else {
                 enableImmersiveMode();
                 if (editor != null) editor.post(() -> editor.post(() -> {
                     if (editor == null) return;
-                    editor.scrollTo(0,0);
+                    if (editorScrollView != null) editorScrollView.scrollTo(0, 0);
                     if (lineNumbers != null) lineNumbers.invalidate();
                 }));
             }
@@ -845,9 +845,7 @@ public final class MainActivity extends Activity {
     }
 
     private void enableImmersiveMode() {
-        // Do not use fullscreen/layout-stable while the code editor owns focus.
-        // On several Android builds this prevents adjustResize from shrinking
-        // the activity, so the IME is drawn over the lower lines of source code.
+        // Keep the viewport stationary while editing; the keyboard overlays it.
         // Keep system bars visible for the whole editing session; restore
         // immersive mode after focus moves away from the editor.
         if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
@@ -1057,8 +1055,7 @@ public final class MainActivity extends Activity {
         editorScrollView.setVerticalScrollBarEnabled(true);
         editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         editorScrollView.setClipToPadding(false);
-        editorScrollView.addView(codePane, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        editorScrollView.addView(codePane, new FrameLayout.LayoutParams(-1, -2));
         editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
             if (lineNumbers != null) lineNumbers.invalidate();
         });
@@ -1180,7 +1177,7 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        // Android resizes the activity for the keyboard; do not also add IME padding.
+        // Detect keyboard visibility only; the IME overlays the unchanged editor viewport.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             boolean imeVisible = android.os.Build.VERSION.SDK_INT >= 30
                     && insets.isVisible(android.view.WindowInsets.Type.ime());
