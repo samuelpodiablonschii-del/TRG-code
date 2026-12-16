@@ -20,5 +20,9 @@ database close
 database "transaction-test.trgdb"
 count records into persisted_count
 assert_equal persisted_count 2
+index create records name
+find records where name = "committed" into committed_rows
+assert_equal query_count 1
+index drop records name
 database close
 say "TRG_DATABASE_TRANSACTIONS_PASSED"
