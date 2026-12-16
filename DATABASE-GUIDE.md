@@ -39,6 +39,10 @@ Transactions cannot be nested. A transaction must be active before `commit` or `
 - `remove TABLE where FIELD OP VALUE` deletes all matching rows.
 - `count TABLE into RESULT` returns the number of rows.
 - `sort TABLE by FIELD ascending|descending` sorts and saves the table.
+- `index create TABLE FIELD` builds an in-memory hash index for equality lookups on a field.
+- `index drop TABLE FIELD` removes that index.
+
+Indexes accelerate `find ... where FIELD = VALUE` lookups. Range comparisons continue to scan rows. Indexes are rebuilt on demand and invalidated by table mutations, so they do not change the on-disk database format.
 
 Comparison operators: `=`, `!=`, `<`, `<=`, `>`, and `>=`.
 
