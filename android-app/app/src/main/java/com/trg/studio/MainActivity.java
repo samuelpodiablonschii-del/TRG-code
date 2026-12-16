@@ -850,8 +850,20 @@ public final class MainActivity extends Activity {
                 getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
                 getWindow().getDecorView().setSystemUiVisibility(0);
             } else {
+                // Clear the keyboard reservation first, then restore the editor's
+                // normal top scroll position after Android finishes the IME resize
+                // and immersive-system-bar transition. This prevents a stale
+                // keyboard-era scroll offset from trapping the editor around the
+                // previously visible line.
                 applyEditorImeInset(0);
                 enableImmersiveMode();
+                if (editor != null) {
+                    editor.post(() -> editor.post(() -> {
+                        if (editor == null) return;
+                        editor.scrollTo(0, 0);
+                        if (lineNumbers != null) lineNumbers.invalidate();
+                    }));
+                }
             }
         }
         if (lineNumbers != null && editor != null)
