@@ -11736,15 +11736,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
         
         if (cmd == "joystick") {
-            if (!uiMode || !controlsEnabled || tokens.size() < 8 || !validName(tokens[1])) {
-                reportError(i + 1, "use joystick NAME x X y Y size SIZE [color COLOR] [thumb COLOR] inside add (ui) and add (controls)");
+            if (!uiMode || !controlsEnabled || tokens.size() < 7) {
+                reportError(i + 1, "use joystick [NAME] x X y Y size SIZE [color COLOR] [thumb COLOR] inside add (ui) and add (controls)");
                 continue;
             }
             UiJoystick joystick;
-            joystick.name = valueFor(tokens[1], variables);
+            std::size_t firstProperty = 1;
+            const std::string first = lower(tokens[1]);
+            if (first == "name" && tokens.size() >= 3) {
+                joystick.name = valueFor(tokens[2], variables);
+                firstProperty = 3;
+            } else if (first == "x" || first == "y" || first == "size" || first == "radius" ||
+                       first == "color" || first == "thumb" || first == "z") {
+                firstProperty = 1;
+            } else {
+                joystick.name = valueFor(tokens[1], variables);
+                firstProperty = 2;
+            }
+            if (joystick.name.empty()) {
+                do { joystick.name = "joystick_" + std::to_string(uiAutoNameCounter++); }
+                while (std::any_of(uiJoysticks.begin(), uiJoysticks.end(),
+                    [&](const UiJoystick& item) { return item.name == joystick.name; }));
+            }
             joystick.group = currentUiGroup;
             bool valid = true, hasX = false, hasY = false, hasSize = false;
-            for (std::size_t part = 2; part + 1 < tokens.size(); part += 2) {
+            for (std::size_t part = firstProperty; part + 1 < tokens.size(); part += 2) {
                 const std::string key = lower(tokens[part]);
                 const std::string value = valueFor(tokens[part + 1], variables);
                 double number = 0;
