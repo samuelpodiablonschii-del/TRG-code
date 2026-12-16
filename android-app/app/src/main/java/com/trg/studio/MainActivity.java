@@ -41,13 +41,10 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.UnderlineSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
-import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.OverScroller;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.HorizontalScrollView;
@@ -171,7 +168,6 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
-    private ScrollView editorScrollView;
     private android.widget.PopupWindow completionPopup;
     private int editorThemeIndex = 0;
     private final HashSet<Integer> editorBreakpoints = new HashSet<>();
@@ -297,166 +293,30 @@ public final class MainActivity extends Activity {
     }
 
     private final class LineNumberEditText extends EditText {
-        private final OverScroller editorScroller;
-        private final int touchSlop;
-        private final int minimumFlingVelocity;
-        private VelocityTracker velocityTracker;
-        private float touchDownX;
-        private float touchDownY;
-        private float lastTouchY;
-        private boolean scrollingGesture;
-
         LineNumberEditText() {
             super(MainActivity.this);
-            editorScroller = new OverScroller(MainActivity.this);
-            // Lower friction gives the editor a longer, gradual glide after release.
-            editorScroller.setFriction(0.008f);
-            ViewConfiguration configuration = ViewConfiguration.get(MainActivity.this);
-            touchSlop = configuration.getScaledTouchSlop();
-            minimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
             setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         }
-
-        @Override
-        protected void onScrollChanged(int x, int y, int oldX, int oldY) {
-            super.onScrollChanged(x, y, oldX, oldY);
+        @Override protected void onScrollChanged(int x,int y,int oldX,int oldY) {
+            super.onScrollChanged(x,y,oldX,oldY);
             if (lineNumbers != null) lineNumbers.invalidate();
         }
-
-        private int editorScrollRange() {
-            if (editorScrollView == null || editorScrollView.getChildCount() == 0) return 0;
-            View content = editorScrollView.getChildAt(0);
-            return Math.max(0, content.getHeight() - editorScrollView.getHeight());
-        }
-
-        private void scrollEditorByFinger(float fingerDeltaY) {
-            if (editorScrollView == null) return;
-            int range = editorScrollRange();
-            int target = Math.round(editorScrollView.getScrollY() - fingerDeltaY);
-            editorScrollView.scrollTo(0, Math.max(0, Math.min(range, target)));
-            if (lineNumbers != null) lineNumbers.invalidate();
-            awakenScrollBars();
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                editorScroller.forceFinished(true);
-                scrollingGesture = false;
-                touchDownX = event.getX();
-                touchDownY = event.getY();
-                lastTouchY = event.getY();
-                if (velocityTracker != null) velocityTracker.recycle();
-                velocityTracker = VelocityTracker.obtain();
-                velocityTracker.addMovement(event);
-                // Keep the ScrollView from stealing the gesture. This editor
-                // handles vertical drags itself so taps and text selection still
-                // reach EditText, while the parent supplies the actual scroll range.
-                if (getParent() != null)
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                return super.onTouchEvent(event);
-            }
-
-            if (velocityTracker != null) velocityTracker.addMovement(event);
-
-            if (action == MotionEvent.ACTION_MOVE) {
-                float dx = event.getX() - touchDownX;
-                // Compare against the original DOWN point. Comparing with lastTouchY
-                // meant small move events continually reset the threshold, so a swipe
-                // often never became a scrolling gesture.
-                float dyFromStart = event.getY() - touchDownY;
-                if (!scrollingGesture && Math.abs(dyFromStart) > touchSlop
-                        && Math.abs(dyFromStart) > Math.abs(dx) * 1.1f
-                        && editorScrollRange() > 0) {
-                    scrollingGesture = true;
-                    MotionEvent cancel = MotionEvent.obtain(event);
-                    cancel.setAction(MotionEvent.ACTION_CANCEL);
-                    super.onTouchEvent(cancel);
-                    cancel.recycle();
-                }
-                if (scrollingGesture) {
-                    if (getParent() != null)
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    scrollEditorByFinger(event.getY() - lastTouchY);
-                    lastTouchY = event.getY();
-                    return true;
-                }
-            } else if (action == MotionEvent.ACTION_UP) {
-                if (scrollingGesture) {
-                    if (velocityTracker != null) {
-                        velocityTracker.computeCurrentVelocity(1000);
-                        float velocityY = velocityTracker.getYVelocity(event.getPointerId(0));
-                        if (Math.abs(velocityY) >= minimumFlingVelocity) {
-                            int range = editorScrollRange();
-                            int startY = editorScrollView != null ? editorScrollView.getScrollY() : 0;
-                            editorScroller.fling(0, startY, 0, -(int) velocityY,
-                                    0, 0, 0, range);
-                            postInvalidateOnAnimation();
-                        }
-                    }
-                    finishScrollTouch();
-                    performClick();
-                    return true;
-                }
-                finishScrollTouch();
-                return super.onTouchEvent(event);
-            } else if (action == MotionEvent.ACTION_CANCEL) {
-                boolean wasScrolling = scrollingGesture;
-                finishScrollTouch();
-                if (wasScrolling) return true;
-            }
-            return super.onTouchEvent(event);
-        }
-
-        private void finishScrollTouch() {
-            if (velocityTracker != null) {
-                velocityTracker.recycle();
-                velocityTracker = null;
-            }
-            scrollingGesture = false;
-            if (getParent() != null)
-                getParent().requestDisallowInterceptTouchEvent(false);
-        }
-
-        @Override
-        public boolean performClick() {
-            super.performClick();
-            return true;
-        }
-
-        @Override
-        public void computeScroll() {
-            super.computeScroll();
-            if (editorScroller.computeScrollOffset()) {
-                if (editorScrollView != null)
-                    editorScrollView.scrollTo(0, editorScroller.getCurrY());
-                if (lineNumbers != null) lineNumbers.invalidate();
-                postInvalidateOnAnimation();
-            }
-        }
-
-        @Override
-        public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
-            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
-                    event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                int start = getSelectionStart();
-                int end = getSelectionEnd();
-                Editable content = getText();
-                if (start == end && start > 0 && start < content.length() &&
-                        content.charAt(start - 1) == '(' && content.charAt(start) == ')') {
-                    int lineStart = start - 1;
-                    while (lineStart > 0 && content.charAt(lineStart - 1) != '\n') lineStart--;
-                    int indent = 0;
-                    while (lineStart + indent < content.length() &&
-                            content.charAt(lineStart + indent) == ' ') indent++;
-                    String insertion = "\n" + repeatSpaces(indent + 4) + "\n" + repeatSpaces(indent);
-                    content.replace(start, end, insertion);
-                    setSelection(start + 1 + indent + 4);
+        @Override public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                int start=getSelectionStart(), end=getSelectionEnd();
+                Editable content=getText();
+                if (start==end && start>0 && start<content.length() && content.charAt(start-1)=='(' && content.charAt(start)==')') {
+                    int lineStart=start-1;
+                    while(lineStart>0 && content.charAt(lineStart-1)!='\\n') lineStart--;
+                    int indent=0;
+                    while(lineStart+indent<content.length() && content.charAt(lineStart+indent)==' ') indent++;
+                    String insertion="\\n"+repeatSpaces(indent+4)+"\\n"+repeatSpaces(indent);
+                    content.replace(start,end,insertion);
+                    setSelection(start+1+indent+4);
                     return true;
                 }
             }
-            return super.onKeyDown(keyCode, event);
+            return super.onKeyDown(keyCode,event);
         }
     }
 
@@ -486,7 +346,7 @@ public final class MainActivity extends Activity {
         enableImmersiveMode();
         // Reserve the IME area explicitly; OEM adjustResize behavior is inconsistent
         // on edge-to-edge Android versions.
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
@@ -966,46 +826,22 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void applyEditorImeInset(int bottomInset) {
-        if (editorRoot == null) return;
-        editorRoot.setPadding(
-                editorRoot.getPaddingLeft(),
-                editorRoot.getPaddingTop(),
-                editorRoot.getPaddingRight(),
-                Math.max(0, bottomInset));
-        editorRoot.requestLayout();
-    }
-
     private void updateKeyboardVisibility(boolean visible) {
         if (softKeyboardVisible != visible) {
             softKeyboardVisible = visible;
             if (visible) {
-                // The root view reserves the keyboard height itself. This avoids
-                // depending on device-specific adjustResize and edge-to-edge behavior.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
                 getWindow().getDecorView().setSystemUiVisibility(0);
             } else {
-                // Clear the keyboard reservation first, then restore the editor's
-                // normal top scroll position after Android finishes the IME resize
-                // and immersive-system-bar transition. This prevents a stale
-                // keyboard-era scroll offset from trapping the editor around the
-                // previously visible line.
-                applyEditorImeInset(0);
                 enableImmersiveMode();
-                if (editor != null) {
-                    editor.post(() -> editor.post(() -> {
-                        if (editor == null) return;
-                        // Reset after the restored viewport has completed layout.
-                        // EditText is not a ScrollView, so use its native scroll API.
-                        if (editorScrollView != null) editorScrollView.scrollTo(0, 0);
-                        else editor.scrollTo(0, 0);
-                        if (lineNumbers != null) lineNumbers.invalidate();
-                    }));
-                }
+                if (editor != null) editor.post(() -> editor.post(() -> {
+                    if (editor == null) return;
+                    editor.scrollTo(0,0);
+                    if (lineNumbers != null) lineNumbers.invalidate();
+                }));
             }
         }
-        if (lineNumbers != null && editor != null)
-            updateLineNumbers(editor.getText());
+        if (lineNumbers != null && editor != null) updateLineNumbers(editor.getText());
     }
 
     private void enableImmersiveMode() {
@@ -1015,7 +851,7 @@ public final class MainActivity extends Activity {
         // Keep system bars visible for the whole editing session; restore
         // immersive mode after focus moves away from the editor.
         if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             getWindow().getDecorView().setSystemUiVisibility(0);
             return;
         }
@@ -1030,26 +866,17 @@ public final class MainActivity extends Activity {
 
     private void keepEditorCaretVisible() {
         if (editor == null || !editor.hasFocus()) return;
-        android.text.Layout textLayout = editor.getLayout();
-        if (textLayout == null) return;
-        int selection = Math.max(0, editor.getSelectionStart());
-        selection = Math.min(selection, editor.length());
-        int line = textLayout.getLineForOffset(selection);
-        int lineTop = textLayout.getLineTop(line) + editor.getTotalPaddingTop();
-        int lineBottom = textLayout.getLineBottom(line) + editor.getTotalPaddingTop();
-        int scrollY = editorScrollView != null ? editorScrollView.getScrollY() : editor.getScrollY();
-        int viewportHeight = editorScrollView != null ? editorScrollView.getHeight() : editor.getHeight();
-        int viewportBottom = scrollY + viewportHeight
-                - (editorScrollView != null ? editorScrollView.getPaddingBottom() : editor.getPaddingBottom());
-        if (lineTop < scrollY) {
-            int target = Math.max(0, lineTop - dp(8));
-            if (editorScrollView != null) editorScrollView.smoothScrollTo(0, target);
-            else editor.scrollTo(0, target);
-        } else if (lineBottom > viewportBottom) {
-            int target = Math.max(0, lineBottom - viewportHeight + dp(12));
-            if (editorScrollView != null) editorScrollView.smoothScrollTo(0, target);
-            else editor.scrollTo(0, target);
-        }
+        android.text.Layout textLayout=editor.getLayout();
+        if (textLayout==null) return;
+        int selection=Math.max(0,editor.getSelectionStart());
+        selection=Math.min(selection,editor.length());
+        int line=textLayout.getLineForOffset(selection);
+        int lineTop=textLayout.getLineTop(line)+editor.getTotalPaddingTop();
+        int lineBottom=textLayout.getLineBottom(line)+editor.getTotalPaddingTop();
+        int scrollY=editor.getScrollY(), viewportHeight=editor.getHeight();
+        int viewportBottom=scrollY+viewportHeight-editor.getPaddingBottom();
+        if(lineTop<scrollY) editor.smoothScrollTo(0,Math.max(0,lineTop-dp(8)));
+        else if(lineBottom>viewportBottom) editor.smoothScrollTo(0,Math.max(0,lineBottom-viewportHeight+dp(12)));
     }
 
     @Override
@@ -1192,7 +1019,7 @@ public final class MainActivity extends Activity {
                 // Leave immersive fullscreen before Android presents the IME.
                 // This makes adjustResize reliable on devices that otherwise
                 // place the keyboard over the editor instead of resizing it.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
                 getWindow().getDecorView().setSystemUiVisibility(0);
                 View content = findViewById(android.R.id.content);
                 if (content != null) {
@@ -1204,16 +1031,10 @@ public final class MainActivity extends Activity {
                 enableImmersiveMode();
             }
         });
-        // Put the complete source document inside a real Android ScrollView.
-        // The editor and line-number gutter move as one surface; the ScrollView
-        // provides the correct content height and viewport bounds on all devices.
-        editorScrollView = new ScrollView(this);
-        editorScrollView.setFillViewport(true);
-        editorScrollView.setVerticalScrollBarEnabled(false);
-        editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
-        codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
-        editorScrollView.addView(codePane, new android.widget.FrameLayout.LayoutParams(-1, -2));
-        editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
+        // Use EditText's native vertical scrolling. The gutter shares its fixed
+        // viewport and redraws using editor.getScrollY(); no nested scroller.
+        codePane.addView(editor, new LinearLayout.LayoutParams(0, -1, 1));
+        editorScreen.addView(codePane, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
 
         outputScreen = new LinearLayout(this);
@@ -1331,18 +1152,11 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        // Let the IME resize the activity content. Immersive layout-stable flags
-        // are disabled while typing so the complete editor viewport sits above
-        // the keyboard, then restored when the keyboard closes.
+        // Android resizes the activity for the keyboard; do not also add IME padding.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            boolean imeVisible = false;
-            int imeBottom = 0;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                imeBottom = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
-                imeVisible = insets.isVisible(android.view.WindowInsets.Type.ime());
-            }
+            boolean imeVisible = android.os.Build.VERSION.SDK_INT >= 30
+                    && insets.isVisible(android.view.WindowInsets.Type.ime());
             updateKeyboardVisibility(imeVisible);
-            applyEditorImeInset(imeVisible ? imeBottom : 0);
             return insets;
         });
         root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
@@ -1352,24 +1166,14 @@ public final class MainActivity extends Activity {
                 int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
                 boolean imeVisible = coveredHeight > dp(180);
                 updateKeyboardVisibility(imeVisible);
-                applyEditorImeInset(imeVisible ? coveredHeight : 0);
+
             }
             // Never auto-scroll from layout callbacks; manual editor scrolling
             // must remain under the user's control while the keyboard is open.
         });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
-            // The editor grows to the full document height inside the ScrollView.
-            // Keep the gutter exactly as tall so line numbers travel with every row.
-            if (lineNumbers != null && editor.getHeight() > 0) {
-                android.view.ViewGroup.LayoutParams gutterParams = lineNumbers.getLayoutParams();
-                if (gutterParams != null && gutterParams.height != editor.getHeight()) {
-                    gutterParams.height = editor.getHeight();
-                    lineNumbers.setLayoutParams(gutterParams);
-                }
-            }
             updateLineNumbers(editor.getText());
-            // Caret visibility is handled after actual typing, not during manual scrolling.
         });
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
