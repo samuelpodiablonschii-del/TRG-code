@@ -1173,14 +1173,14 @@ public final class MainActivity extends Activity {
         boolean inString = false, escaped = false;
         for (int i = 0; i < source.length(); i++) {
             char ch = source.charAt(i);
-            if (ch == '\\n') {
+            if (ch == '\n') {
                 int lineStart = source.lastIndexOf('\\n', Math.max(0, i - 1)) + 1;
                 String line = source.substring(lineStart, i).trim();
                 if (line.startsWith("//")) continue;
             }
             if (inString) {
                 if (escaped) escaped = false;
-                else if (ch == '\\\\') escaped = true;
+                else if (ch == '\\') escaped = true;
                 else if (ch == '"') inString = false;
                 continue;
             }
