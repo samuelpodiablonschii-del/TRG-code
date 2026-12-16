@@ -301,12 +301,15 @@ public final class MainActivity extends Activity {
         private final int minimumFlingVelocity;
         private VelocityTracker velocityTracker;
         private float touchDownX;
+        private float touchDownY;
         private float lastTouchY;
         private boolean scrollingGesture;
 
         LineNumberEditText() {
             super(MainActivity.this);
             editorScroller = new OverScroller(MainActivity.this);
+            // Lower friction gives the editor a longer, gradual glide after release.
+            editorScroller.setFriction(0.008f);
             ViewConfiguration configuration = ViewConfiguration.get(MainActivity.this);
             touchSlop = configuration.getScaledTouchSlop();
             minimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
@@ -340,6 +343,7 @@ public final class MainActivity extends Activity {
                 editorScroller.forceFinished(true);
                 scrollingGesture = false;
                 touchDownX = event.getX();
+                touchDownY = event.getY();
                 lastTouchY = event.getY();
                 if (velocityTracker != null) velocityTracker.recycle();
                 velocityTracker = VelocityTracker.obtain();
@@ -351,7 +355,10 @@ public final class MainActivity extends Activity {
 
             if (action == MotionEvent.ACTION_MOVE) {
                 float dx = event.getX() - touchDownX;
-                float dyFromStart = event.getY() - lastTouchY;
+                // Compare against the original DOWN point. Comparing with lastTouchY
+                // meant small move events continually reset the threshold, so a swipe
+                // often never became a scrolling gesture.
+                float dyFromStart = event.getY() - touchDownY;
                 if (!scrollingGesture && Math.abs(dyFromStart) > touchSlop
                         && Math.abs(dyFromStart) > Math.abs(dx) * 1.1f
                         && editorScrollRange() > 0) {
