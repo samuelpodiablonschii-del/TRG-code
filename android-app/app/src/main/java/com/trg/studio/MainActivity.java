@@ -336,10 +336,6 @@ public final class MainActivity extends Activity {
         buildInterface();
         if (isDemoBuild()) startDemoEffects();
         saveWorkspace();
-        executor.execute(() -> {
-            String result = nativeRun(studioSource);
-            runOnUiThread(() -> applyState(result));
-        });
     }
 
     private boolean isDemoBuild() {
@@ -882,11 +878,16 @@ public final class MainActivity extends Activity {
             editorScreen.addView(demoBadge, new LinearLayout.LayoutParams(-1, dp(24)));
         }
 
-        // File actions remain available in a smaller secondary toolbar.
+        // Keep every action readable on narrow phones. The toolbar scrolls
+        // horizontally instead of compressing labels into multiple lines.
+        HorizontalScrollView toolbarScroller = new HorizontalScrollView(this);
+        toolbarScroller.setHorizontalScrollBarEnabled(false);
+        toolbarScroller.setFillViewport(false);
+        toolbarScroller.setBackgroundColor(Color.rgb(32, 23, 48));
         LinearLayout editorToolbar = new LinearLayout(this);
         editorToolbar.setOrientation(LinearLayout.HORIZONTAL);
         editorToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        editorToolbar.setPadding(dp(8), dp(3), dp(8), dp(3));
+        editorToolbar.setPadding(dp(5), dp(3), dp(5), dp(3));
         editorToolbar.setBackgroundColor(Color.rgb(32, 23, 48));
         addEditorToolbarAction(editorToolbar, "＋ NEW", Color.rgb(45, 33, 66), this::createNewDocument, 1f);
         addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
@@ -896,11 +897,10 @@ public final class MainActivity extends Activity {
                 this::showProjectFolders, 1f);
         addEditorToolbarAction(editorToolbar, "ORGANIZE", Color.rgb(45, 33, 66),
                 this::autoOrganizeSource, 1f);
-        addEditorToolbarAction(editorToolbar, "THEME", Color.rgb(61, 43, 88),
-                this::cycleEditorTheme, 0.8f);
-        addEditorToolbarAction(editorToolbar, "DEBUG", Color.rgb(78, 48, 116),
-                this::toggleEditorBreakpoint, 0.8f);
-        editorScreen.addView(editorToolbar, new LinearLayout.LayoutParams(-1, dp(42)));
+        addEditorToolbarAction(editorToolbar, "THEME", Color.rgb(61, 43, 88), this::cycleEditorTheme, 1f);
+        addEditorToolbarAction(editorToolbar, "DEBUG", Color.rgb(78, 48, 116), this::toggleEditorBreakpoint, 1f);
+        toolbarScroller.addView(editorToolbar);
+        editorScreen.addView(toolbarScroller, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
         tabScroller.setHorizontalScrollBarEnabled(false);
@@ -1363,30 +1363,14 @@ public final class MainActivity extends Activity {
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         studioMenuOpening = false;
         final boolean restoreOutput = menuReturnShowingOutput;
-        final String restoreSource = restoreOutput ? sourceText : studioSource;
-        executor.execute(() -> {
-            String restored = nativeRun(restoreSource);
-            runOnUiThread(() -> {
-                try {
-                    JSONObject restoredState = new JSONObject(restored);
-                    lastRunState = restoredState;
-                    updateEverySchedules(restoredState);
-                    if (restoreOutput) {
-                        applyState(restored);
-                    } else {
-                        if (preview != null) {
-                            preview.setState(restoredState);
-                            toolbarInitialized = true;
-                        }
-                        status.setText("Editor ready  |  " + currentDocumentName);
-                    }
-                } catch (JSONException exception) {
-                    status.setText("Menu closed; the previous view could not be restored.");
-                    output.setText("Interpreter response error: " + exception.getMessage());
-                }
-                if (afterClose != null) afterClose.run();
-            });
-        });
+        if (restoreOutput) {
+            // The program state is already retained in lastRunState. Re-running
+            // the editor's source here would execute it twice and can duplicate UI.
+            applyState(lastRunState.toString());
+        } else {
+            status.setText("Editor ready  |  " + currentDocumentName);
+        }
+        if (afterClose != null) afterClose.run();
     }
 
     private void showCommandDictionary() {
@@ -1852,10 +1836,12 @@ public final class MainActivity extends Activity {
         button.setTextSize(11);
         button.setTypeface(fixedUiFontBold);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(10), 0, dp(10), 0);
+        button.setPadding(dp(5), 0, dp(5), 0);
+        button.setSingleLine(true);
+        button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         button.setBackgroundColor(background);
         button.setOnClickListener(view -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(36), weight);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(88), dp(36));
         params.setMargins(dp(3), 0, dp(3), 0);
         parent.addView(button, params);
     }
@@ -2403,7 +2389,9 @@ public final class MainActivity extends Activity {
             if (activeProgramPreview != null) activeProgramPreview.setState(state);
             if (runtimeOutputPreview != null) {
                 runtimeOutputPreview.setState(state);
-                boolean visual = hasRenderableOutput(state);
+                // A previous Studio/menu screen must never leak into a plain
+                // console program. Only show the canvas when this source imports UI.
+                boolean visual = sourceDeclaresUi(sourceText) && hasRenderableOutput(state);
                 runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
                 if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
             }
@@ -2583,6 +2571,12 @@ public final class MainActivity extends Activity {
         } catch (Exception exception) {
             Toast.makeText(this, "Android operation failed: " + exception.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    private boolean sourceDeclaresUi(String source) {
+        if (source == null || source.isEmpty()) return false;
+        return java.util.regex.Pattern.compile("(?i)\\badd\\s*\\(\\s*(?:ui|all)\\s*\\)")
+                .matcher(source).find();
     }
 
     private boolean hasRenderableOutput(JSONObject state) {
