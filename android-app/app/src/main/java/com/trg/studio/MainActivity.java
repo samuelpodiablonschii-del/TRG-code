@@ -874,8 +874,8 @@ public final class MainActivity extends Activity {
         int lineBottom=textLayout.getLineBottom(line)+editor.getTotalPaddingTop();
         int scrollY=editor.getScrollY(), viewportHeight=editor.getHeight();
         int viewportBottom=scrollY+viewportHeight-editor.getPaddingBottom();
-        if(lineTop<scrollY) editor.smoothScrollTo(0,Math.max(0,lineTop-dp(8)));
-        else if(lineBottom>viewportBottom) editor.smoothScrollTo(0,Math.max(0,lineBottom-viewportHeight+dp(12)));
+        if(lineTop<scrollY) editor.scrollTo(0,Math.max(0,lineTop-dp(8)));
+        else if(lineBottom>viewportBottom) editor.scrollTo(0,Math.max(0,lineBottom-viewportHeight+dp(12)));
     }
 
     @Override
