@@ -849,7 +849,7 @@ public final class MainActivity extends Activity {
         // Keep system bars visible for the whole editing session; restore
         // immersive mode after focus moves away from the editor.
         if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             getWindow().getDecorView().setSystemUiVisibility(0);
             return;
         }
