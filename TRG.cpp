@@ -2630,6 +2630,163 @@ struct TrgExpressionInstruction {
     std::string variable;
 };
 
+// Fast fixed-point decimal used by the expression evaluator. Basic arithmetic
+// stays in signed integer space; conversion to double happens only at the API
+// boundary where the rest of the interpreter currently expects a double.
+struct TrgDecimal {
+    std::int64_t coefficient = 0;
+    std::uint8_t scale = 0;
+};
+
+static std::int64_t trgPow10(unsigned scale) {
+    static constexpr std::int64_t powers[] = {
+        1LL, 10LL, 100LL, 1000LL, 10000LL, 100000LL,
+        1000000LL, 10000000LL, 100000000LL, 1000000000LL
+    };
+    return scale <= 9 ? powers[scale] : 0;
+}
+
+static bool trgCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
+    if (a == 0 || b == 0) { out = 0; return true; }
+    if (a == -1 && b == std::numeric_limits<std::int64_t>::min()) return false;
+    if (b == -1 && a == std::numeric_limits<std::int64_t>::min()) return false;
+    if (a > 0) {
+        if (b > 0 ? a > std::numeric_limits<std::int64_t>::max() / b
+                  : b < std::numeric_limits<std::int64_t>::min() / a) return false;
+    } else {
+        if (b > 0 ? a < std::numeric_limits<std::int64_t>::min() / b
+                  : a < std::numeric_limits<std::int64_t>::max() / b) return false;
+    }
+    out = a * b;
+    return true;
+}
+
+static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
+    if (raw.empty()) return false;
+    std::size_t i = 0;
+    bool negative = false;
+    if (raw[i] == '+' || raw[i] == '-') { negative = raw[i] == '-'; if (++i == raw.size()) return false; }
+    std::uint64_t magnitude = 0;
+    unsigned scale = 0;
+    bool point = false, digit = false;
+    for (; i < raw.size(); ++i) {
+        const char c = raw[i];
+        if (c == '.' && !point) { point = true; continue; }
+        if (c < '0' || c > '9') return false;
+        digit = true;
+        if (point) ++scale;
+        if (scale > 9) {
+            // Extra trailing zeroes do not change the represented value.
+            if (c != '0') return false;
+            continue;
+        }
+        const std::uint64_t limit = negative
+            ? static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL
+            : static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+        if (magnitude > (limit - static_cast<unsigned>(c - '0')) / 10ULL) return false;
+        magnitude = magnitude * 10ULL + static_cast<unsigned>(c - '0');
+    }
+    if (!digit) return false;
+    while (scale && magnitude % 10ULL == 0) { magnitude /= 10ULL; --scale; }
+    if (negative) {
+        const std::uint64_t minMagnitude = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL;
+        out.coefficient = magnitude == minMagnitude ? std::numeric_limits<std::int64_t>::min()
+                                                     : -static_cast<std::int64_t>(magnitude);
+    } else out.coefficient = static_cast<std::int64_t>(magnitude);
+    out.scale = static_cast<std::uint8_t>(scale);
+    return true;
+}
+
+static bool trgAlignDecimals(TrgDecimal& a, TrgDecimal& b) {
+    const unsigned scale = std::max<unsigned>(a.scale, b.scale);
+    const std::int64_t am = trgPow10(scale - a.scale), bm = trgPow10(scale - b.scale);
+    std::int64_t ac = 0, bc = 0;
+    if (!trgCheckedMul(a.coefficient, am, ac) || !trgCheckedMul(b.coefficient, bm, bc)) return false;
+    a.coefficient = ac; b.coefficient = bc;
+    a.scale = b.scale = static_cast<std::uint8_t>(scale);
+    return true;
+}
+
+static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal right, TrgDecimal& out) {
+    if (op == TrgExpressionOp::Add || op == TrgExpressionOp::Subtract ||
+        op == TrgExpressionOp::Modulo) {
+        if (!trgAlignDecimals(left, right)) return false;
+        if (op == TrgExpressionOp::Add) {
+            if ((right.coefficient > 0 && left.coefficient > std::numeric_limits<std::int64_t>::max() - right.coefficient) ||
+                (right.coefficient < 0 && left.coefficient < std::numeric_limits<std::int64_t>::min() - right.coefficient)) return false;
+            out.coefficient = left.coefficient + right.coefficient;
+        } else if (op == TrgExpressionOp::Subtract) {
+            if ((right.coefficient < 0 && left.coefficient > std::numeric_limits<std::int64_t>::max() + right.coefficient) ||
+                (right.coefficient > 0 && left.coefficient < std::numeric_limits<std::int64_t>::min() + right.coefficient)) return false;
+            out.coefficient = left.coefficient - right.coefficient;
+        } else {
+            if (right.coefficient == 0) return false;
+            out.coefficient = left.coefficient % right.coefficient;
+        }
+        out.scale = left.scale;
+        return true;
+    }
+    if (op == TrgExpressionOp::Multiply) {
+        if (!trgCheckedMul(left.coefficient, right.coefficient, out.coefficient)) return false;
+        unsigned scale = left.scale + right.scale;
+        while (scale > 9 && out.coefficient % 10 == 0) { out.coefficient /= 10; --scale; }
+        if (scale > 9) return false;
+        out.scale = static_cast<std::uint8_t>(scale);
+        return true;
+    }
+    if (op == TrgExpressionOp::Divide) {
+        if (right.coefficient == 0) return false;
+        // Reduce the ratio first, then generate up to nine decimal places
+        // using integer division. Precision is lowered only when necessary
+        // to keep every intermediate safely inside int64.
+        TrgDecimal a = left, b = right;
+        if (!trgAlignDecimals(a, b)) {
+            // Equivalent ratio without forcing a common scale.
+            a = left; b = right;
+        }
+        std::int64_t numerator = left.coefficient;
+        std::int64_t denominator = right.coefficient;
+        const std::int64_t divisor = std::gcd(numerator, denominator);
+        if (divisor != 0) { numerator /= divisor; denominator /= divisor; }
+        if (denominator < 0) {
+            if (numerator == std::numeric_limits<std::int64_t>::min() ||
+                denominator == std::numeric_limits<std::int64_t>::min()) return false;
+            numerator = -numerator; denominator = -denominator;
+        }
+        // Account for the source scales by moving powers of ten across the ratio.
+        unsigned p = 9;
+        for (;;) {
+            std::int64_t scaledNumerator = numerator;
+            const unsigned power = right.scale + p;
+            bool ok = power <= 9 && trgCheckedMul(scaledNumerator, trgPow10(power), scaledNumerator);
+            if (ok && left.scale) {
+                std::int64_t scaledDenominator = 0;
+                ok = trgCheckedMul(denominator, trgPow10(left.scale), scaledDenominator);
+                if (ok) denominator = scaledDenominator;
+            }
+            if (ok) {
+                out.coefficient = scaledNumerator / denominator;
+                out.scale = static_cast<std::uint8_t>(p);
+                while (out.scale && out.coefficient % 10 == 0) { out.coefficient /= 10; --out.scale; }
+                return true;
+            }
+            // Restore the reduced denominator before trying lower precision.
+            denominator = right.coefficient;
+            std::int64_t ignored = 0;
+            const std::int64_t g = std::gcd(left.coefficient, right.coefficient);
+            if (g) denominator = right.coefficient / g;
+            if (denominator < 0) denominator = -denominator;
+            if (p == 0) return false;
+            --p;
+        }
+    }
+    return false;
+}
+
+static double trgDecimalToDouble(const TrgDecimal& value) {
+    return static_cast<double>(value.coefficient) / static_cast<double>(trgPow10(value.scale));
+}
+
 struct TrgExpressionProgram {
     std::vector<TrgExpressionInstruction> code;
     bool valid = false;
@@ -2661,7 +2818,7 @@ class TrgExpressionCompiler {
             return true;
         }
         double literal = 0.0;
-        if (parseNumber(token, literal)) emit(TrgExpressionOp::PushNumber, literal);
+        if (parseNumber(token, literal)) emit(TrgExpressionOp::PushNumber, literal, token);
         else emit(TrgExpressionOp::LoadVariable, 0.0, token);
         return true;
     }
@@ -2736,10 +2893,10 @@ static const TrgExpressionProgram& cachedExpressionProgram(const std::string& ex
 static bool executeExpressionProgram(const TrgExpressionProgram& program,
                                      const Vars& variables, double& result) {
     if (!program.valid) return false;
-    thread_local std::vector<double> stack;
+    thread_local std::vector<TrgDecimal> stack;
     stack.clear();
     if (stack.capacity() < program.code.size()) stack.reserve(program.code.size());
-    const auto pop = [](double& value) {
+    const auto pop = [](TrgDecimal& value) {
         if (stack.empty()) return false;
         value = stack.back();
         stack.pop_back();
@@ -2747,54 +2904,47 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
     };
     for (const auto& instruction : program.code) {
         if (instruction.op == TrgExpressionOp::PushNumber) {
-            stack.push_back(instruction.number);
+            TrgDecimal value;
+            if (!trgParseDecimal(instruction.variable, value)) return false;
+            stack.push_back(value);
             continue;
         }
         if (instruction.op == TrgExpressionOp::LoadVariable) {
             const auto variable = variables.find(instruction.variable);
             if (variable == variables.end()) return false;
-            double value = 0.0;
-            if (!parseNumber(static_cast<std::string>(variable->second), value) || !std::isfinite(value))
-                return false;
+            TrgDecimal value;
+            if (!trgParseDecimal(static_cast<std::string>(variable->second), value)) return false;
             stack.push_back(value);
             continue;
         }
-        if (instruction.op == TrgExpressionOp::Negate ||
-            instruction.op == TrgExpressionOp::SquareRoot) {
-            double value = 0.0;
-            if (!pop(value)) return false;
-            if (instruction.op == TrgExpressionOp::Negate) value = -value;
-            else {
-                if (value < 0.0) return false;
-                value = std::sqrt(value);
-            }
-            if (!std::isfinite(value)) return false;
+        if (instruction.op == TrgExpressionOp::Negate) {
+            TrgDecimal value;
+            if (!pop(value) || value.coefficient == std::numeric_limits<std::int64_t>::min()) return false;
+            value.coefficient = -value.coefficient;
             stack.push_back(value);
             continue;
         }
-        double right = 0.0, left = 0.0;
+        if (instruction.op == TrgExpressionOp::SquareRoot) {
+            TrgDecimal value;
+            if (!pop(value) || value.coefficient < 0) return false;
+            const double root = std::sqrt(trgDecimalToDouble(value));
+            if (!std::isfinite(root) || !trgParseDecimal(numberString(root), value)) return false;
+            stack.push_back(value);
+            continue;
+        }
+        TrgDecimal right, left, calculated;
         if (!pop(right) || !pop(left)) return false;
-        switch (instruction.op) {
-            case TrgExpressionOp::Add: left += right; break;
-            case TrgExpressionOp::Subtract: left -= right; break;
-            case TrgExpressionOp::Multiply: left *= right; break;
-            case TrgExpressionOp::Divide:
-                if (right == 0.0) return false;
-                left /= right;
-                break;
-            case TrgExpressionOp::Modulo:
-                if (right == 0.0) return false;
-                left = std::fmod(left, right);
-                break;
-            case TrgExpressionOp::Power: left = std::pow(left, right); break;
-            default: return false;
+        if (instruction.op == TrgExpressionOp::Power) {
+            const double powered = std::pow(trgDecimalToDouble(left), trgDecimalToDouble(right));
+            if (!std::isfinite(powered) || !trgParseDecimal(numberString(powered), calculated)) return false;
+        } else if (!trgDecimalBinary(instruction.op, left, right, calculated)) {
+            return false;
         }
-        if (!std::isfinite(left)) return false;
-        stack.push_back(left);
+        stack.push_back(calculated);
     }
-    if (stack.size() != 1 || !std::isfinite(stack.back())) return false;
-    result = stack.back();
-    return true;
+    if (stack.size() != 1) return false;
+    result = trgDecimalToDouble(stack.back());
+    return std::isfinite(result);
 }
 
 bool evaluateExpression(const std::string& expr, Vars& variables, double& result) {
