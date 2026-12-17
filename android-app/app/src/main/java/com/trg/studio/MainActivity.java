@@ -297,6 +297,16 @@ public final class MainActivity extends Activity {
             super(MainActivity.this);
             setOverScrollMode(View.OVER_SCROLL_NEVER);
         }
+
+        // The parent ScrollView owns vertical scrolling. Measure this editor
+        // using the full text height so its scroll range is not capped at the
+        // viewport height present when the keyboard first opens.
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int unboundedHeight = MeasureSpec.makeMeasureSpec(
+                    0, MeasureSpec.UNSPECIFIED);
+            super.onMeasure(widthMeasureSpec, unboundedHeight);
+        }
         // Let the outer ScrollView own vertical gestures. EditText remains
         // responsible for cursor taps and text selection, but must not capture
         // a vertical drag and strand the outer scroller.
