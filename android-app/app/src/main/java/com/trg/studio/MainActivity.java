@@ -369,7 +369,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         enableImmersiveMode();
-        // Resize the editor viewport above the IME; the document remains fully scrollable.
+        // Keep the app layout fixed; the IME overlays the lower part of the window.
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
@@ -865,8 +865,7 @@ public final class MainActivity extends Activity {
     }
 
     private void enableImmersiveMode() {
-        // Keep system bars visible while editing; the editor viewport resizes
-        // above the keyboard and restores immersive mode after focus leaves.
+        // Keep the editor window in its normal immersive layout while the IME overlays it.
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                         | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -1034,11 +1033,7 @@ public final class MainActivity extends Activity {
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
         editor.setOnFocusChangeListener((view, hasFocus) -> {
             if (hasFocus) {
-                // Leave immersive fullscreen before Android presents the IME.
-                // This makes adjustResize reliable on devices that otherwise
-                // place the keyboard over the editor instead of resizing it.
-                // Resize the editor viewport above the keyboard instead of letting
-                // the IME cover the document's lower lines.
+                // Do not resize or pan the editor when Android presents the IME.
                 getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             } else if (!softKeyboardVisible) {
                 enableImmersiveMode();
@@ -1052,9 +1047,7 @@ public final class MainActivity extends Activity {
         codePane.setClipToPadding(false);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
-        // Keep the viewport sized to the area above the keyboard. The editor
-        // itself is measured to the full document height, so the ScrollView's
-        // range is independent of the caret position when the IME opens.
+        // The ScrollView keeps its original bounds while the keyboard overlays it.
         editorScrollView = new ScrollView(this);
         editorScrollView.setFillViewport(true);
         editorScrollView.setVerticalFadingEdgeEnabled(false);
