@@ -1,0 +1,161 @@
+// TRG Native Compiler: emits a standalone x86-64 Linux ELF executable directly.
+// This backend deliberately accepts only compile-time constant programs. It does
+// not invoke a C/C++ compiler, assembler, linker, VM, or interpreter for output.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace {
+using Value = std::variant<double, std::string>;
+struct Line { std::string text; int number; };
+
+std::string trim(const std::string& s) {
+    const auto a=s.find_first_not_of(" \t\r");
+    if(a==std::string::npos) return {};
+    return s.substr(a,s.find_last_not_of(" \t\r")-a+1);
+}
+bool starts(const std::string& s,const std::string& p) {
+    return s.size()>=p.size() && s.compare(0,p.size(),p)==0;
+}
+std::string numberText(double v) {
+    if(!std::isfinite(v)) throw std::runtime_error("non-finite numeric result");
+    if(v==0) v=0;
+    std::ostringstream o; o<<std::setprecision(std::numeric_limits<double>::max_digits10)<<v;
+    std::string s=o.str();
+    if(s.find('.')!=std::string::npos && s.find_first_of("eE")==std::string::npos) {
+        while(!s.empty()&&s.back()=='0') s.pop_back();
+        if(!s.empty()&&s.back()=='.') s.pop_back();
+    }
+    return s;
+}
+
+class Expr {
+    const std::string& s; size_t p=0; const std::map<std::string,Value>& vars;
+    void ws(){while(p<s.size()&&(s[p]==' '||s[p]=='\t'))++p;}
+    bool take(char c){ws();if(p<s.size()&&s[p]==c){++p;return true;}return false;}
+    double primary(){
+        ws();
+        if(take('(')){double v=add();if(!take(')'))throw std::runtime_error("missing ')' in expression");return v;}
+        if(take('-'))return -primary();
+        if(p<s.size()&&(std::isdigit((unsigned char)s[p])||s[p]=='.')){
+            size_t q=p; while(p<s.size()&&(std::isdigit((unsigned char)s[p])||s[p]=='.'||s[p]=='e'||s[p]=='E'||((s[p]=='+'||s[p]=='-')&&p>q&&(s[p-1]=='e'||s[p-1]=='E'))))++p;
+            try{return std::stod(s.substr(q,p-q));}catch(...){throw std::runtime_error("invalid number");}
+        }
+        if(p<s.size()&&(std::isalpha((unsigned char)s[p])||s[p]=='_')){
+            size_t q=p++;while(p<s.size()&&(std::isalnum((unsigned char)s[p])||s[p]=='_'))++p;
+            auto it=vars.find(s.substr(q,p-q)); if(it==vars.end())throw std::runtime_error("unknown variable '"+s.substr(q,p-q)+"'");
+            if(!std::holds_alternative<double>(it->second))throw std::runtime_error("text variable used as a number");
+            return std::get<double>(it->second);
+        }
+        throw std::runtime_error("expected a number, variable, or '('");
+    }
+    double mul(){double v=primary();for(;;){if(take('*'))v*=primary();else if(take('/')){double r=primary();if(r==0)throw std::runtime_error("division by zero");v/=r;}else if(take('%')){double r=primary();if(r==0)throw std::runtime_error("remainder by zero");v=std::fmod(v,r);}else return v;}}
+    double add(){double v=mul();for(;;){if(take('+'))v+=mul();else if(take('-'))v-=mul();else return v;}}
+public:
+    Expr(const std::string& x,const std::map<std::string,Value>& v):s(x),vars(v){}
+    double run(){double v=add();ws();if(p!=s.size())throw std::runtime_error("unsupported token in expression");if(!std::isfinite(v))throw std::runtime_error("non-finite numeric result");return v;}
+};
+
+void put16(std::vector<uint8_t>& b,size_t p,uint16_t v){b[p]=uint8_t(v);b[p+1]=uint8_t(v>>8);}
+void put32(std::vector<uint8_t>& b,size_t p,uint32_t v){for(int i=0;i<4;i++)b[p+i]=uint8_t(v>>(i*8));}
+void put64(std::vector<uint8_t>& b,size_t p,uint64_t v){for(int i=0;i<8;i++)b[p+i]=uint8_t(v>>(i*8));}
+void imm32(std::vector<uint8_t>& c,uint32_t v){for(int i=0;i<4;i++)c.push_back(uint8_t(v>>(i*8)));}
+
+class Compiler {
+    std::map<std::string,Value> vars;
+    std::vector<std::string> output;
+    void statement(const Line& ln) {
+        std::string s=trim(ln.text); if(s.empty()||starts(s,"//"))return;
+        if(starts(s,"num ")||starts(s,"var ")||starts(s,"word ")) {
+            size_t sp=s.find(' '),eq=s.find('=');
+            std::string name=trim(s.substr(sp+1,eq==std::string::npos?std::string::npos:eq-sp-1));
+            if(name.empty()||!(std::isalpha((unsigned char)name[0])||name[0]=='_'))throw std::runtime_error("line "+std::to_string(ln.number)+": invalid variable name");
+            for(char c:name)if(!(std::isalnum((unsigned char)c)||c=='_'))throw std::runtime_error("line "+std::to_string(ln.number)+": invalid variable name");
+            if(vars.count(name))throw std::runtime_error("line "+std::to_string(ln.number)+": duplicate variable '"+name+"'");
+            std::string rhs=eq==std::string::npos?"0":trim(s.substr(eq+1));
+            if(starts(s,"word ")) {
+                if(rhs.size()<2||(rhs.front()!='"'&&rhs.front()!='\'')||rhs.back()!=rhs.front())throw std::runtime_error("line "+std::to_string(ln.number)+": native word initializer must be quoted");
+                vars[name]=rhs.substr(1,rhs.size()-2);
+            } else vars[name]=Expr(rhs,vars).run();
+            return;
+        }
+        if(starts(s,"say ")) {
+            std::string v=trim(s.substr(4));
+            if(v.size()>=2&&(v.front()=='"'||v.front()=='\'')&&v.back()==v.front()) output.push_back(v.substr(1,v.size()-2));
+            else {
+                auto it=vars.find(v);
+                if(it!=vars.end()&&std::holds_alternative<std::string>(it->second)) output.push_back(std::get<std::string>(it->second));
+                else output.push_back(numberText(Expr(v,vars).run()));
+            }
+            return;
+        }
+        size_t eq=s.find('=');
+        if(eq!=std::string::npos) {
+            std::string name=trim(s.substr(0,eq));
+            auto it=vars.find(name); if(it==vars.end())throw std::runtime_error("line "+std::to_string(ln.number)+": assignment to undeclared variable '"+name+"'");
+            std::string rhs=trim(s.substr(eq+1));
+            if(std::holds_alternative<std::string>(it->second)) {
+                if(rhs.size()<2||(rhs.front()!='"'&&rhs.front()!='\'')||rhs.back()!=rhs.front())throw std::runtime_error("line "+std::to_string(ln.number)+": text assignment must be quoted");
+                it->second=rhs.substr(1,rhs.size()-2);
+            } else it->second=Expr(rhs,vars).run();
+            return;
+        }
+        throw std::runtime_error("line "+std::to_string(ln.number)+": unsupported native statement: "+s);
+    }
+public:
+    bool compile(const std::string& input,const std::string& outputPath) {
+        std::ifstream in(input); if(!in)throw std::runtime_error("cannot open input file");
+        std::string line;int n=0;while(std::getline(in,line))statement({line,++n});
+        std::vector<uint8_t> code;
+        std::vector<std::string> data=output;
+        // Linux x86-64 write(1, message, length) syscall for every say.
+        size_t dataOffset=0;
+        for(const auto& msg:data) {
+            code.insert(code.end(),{0xb8,1,0,0,0,0xbf,1,0,0,0,0x48,0x8d,0x35});
+            size_t dispAt=code.size(); imm32(code,0);
+            code.push_back(0xba);imm32(code,(uint32_t)msg.size());code.insert(code.end(),{0x0f,0x05});
+            (void)dispAt;(void)dataOffset;
+        }
+        code.insert(code.end(),{0xb8,60,0,0,0,0x31,0xff,0x0f,0x05});
+        const uint64_t base=0x400000, codeOff=0x1000;
+        uint64_t dataOff=(codeOff+code.size()+15)&~uint64_t(15);
+        uint64_t total=dataOff;for(const auto& x:data)total+=x.size()+1;
+        size_t ci=0;uint64_t dp=dataOff;
+        for(const auto& msg:data) {
+            // lea rsi,[rip+disp32], RIP points just after the displacement.
+            int64_t rel=(int64_t)(dp-(codeOff+ci+15));
+            if(rel<INT32_MIN||rel>INT32_MAX)throw std::runtime_error("output section too large");
+            put32(code,ci+13,(uint32_t)(int32_t)rel);
+            ci+=24;dp+=msg.size()+1;
+        }
+        std::vector<uint8_t> file((size_t)total,0);
+        // ELF64 little-endian executable, one identity-mapped PT_LOAD segment.
+        file[0]=0x7f;file[1]='E';file[2]='L';file[3]='F';file[4]=2;file[5]=1;file[6]=1;
+        put16(file,16,2);put16(file,18,62);put32(file,20,1);put64(file,24,base+codeOff);
+        put64(file,32,64);put16(file,52,64);put16(file,54,56);put16(file,56,1);
+        put32(file,64,1);put32(file,68,5);put64(file,72,0);put64(file,80,base);
+        put64(file,88,base);put64(file,96,total);put64(file,104,total);put64(file,112,0x1000);
+        std::copy(code.begin(),code.end(),file.begin()+codeOff);
+        size_t pos=(size_t)dataOff;for(const auto& msg:data){std::copy(msg.begin(),msg.end(),file.begin()+pos);pos+=msg.size();file[pos++]= '\n';}
+        std::ofstream out(outputPath,std::ios::binary);if(!out)throw std::runtime_error("cannot create output file");
+        out.write((const char*)file.data(),(std::streamsize)file.size());if(!out)throw std::runtime_error("failed writing ELF output");
+        return true;
+    }
+};
+}
+int main(int argc,char** argv) {
+    if(argc!=3){std::cerr<<"Usage: trg-native <input.trg> <output.elf>\n";return 2;}
+    try {Compiler c;c.compile(argv[1],argv[2]);std::cout<<"Native x86-64 ELF generated: "<<argv[2]<<"\n";return 0;}
+    catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\n";return 1;}
+}
