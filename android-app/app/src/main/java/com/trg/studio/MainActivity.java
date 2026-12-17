@@ -1394,7 +1394,7 @@ public final class MainActivity extends Activity {
 
         String[] allowed = null;
         if (command.equals("button")) {
-            allowed = new String[]{"parent", "name", "label", "noclip", "no_clip",
+            allowed = new String[]{"style", "parent", "name", "label", "noclip", "no_clip",
                     "color", "background", "text_color", "font_color", "font-color",
                     "gradient", "shadow", "gradient_angle", "shadow_blur", "shadow_x",
                     "shadow_y", "font", "bold", "text-bold", "text_bold", "text_size",
@@ -1424,21 +1424,51 @@ public final class MainActivity extends Activity {
 
         if (allowed == null) return candidates;
 
-        // A property always consumes its value before another property can be suggested.
-        // Count completed tokens after the command: even = next property, odd = value.
-        boolean expectingValue = (completedCount % 2) == 1;
+        // Walk actual key/value pairs rather than guessing from the number of tokens.
+        // This prevents a property value from being mistaken for another property.
+        int completedEnd = trailingSpace ? tokens.size() : tokens.size() - 1;
+        HashSet<String> used = new HashSet<>();
         String activeProperty = "";
-        if (expectingValue && completedCount > 0) {
-            activeProperty = tokens.get(tokens.size() - (trailingSpace ? 1 : 2))
-                    .toLowerCase(Locale.ROOT);
+        boolean expectingValue = false;
+        boolean expectingGlowIntensity = false;
+        int index = 1;
+        while (index < completedEnd) {
+            String key = tokens.get(index).toLowerCase(Locale.ROOT);
+            boolean recognized = false;
+            for (String item : allowed) if (item.equalsIgnoreCase(key)) { recognized = true; break; }
+            if (!recognized) return candidates;
+            activeProperty = key;
+            if (index + 1 >= completedEnd) {
+                expectingValue = true;
+                break;
+            }
+            used.add(key);
+            index += 2;
+            if (command.equals("block") && key.equals("glow")) {
+                if (index >= completedEnd) {
+                    expectingGlowIntensity = true;
+                    break;
+                }
+                // The interpreter consumes an optional intensity after glow COLOR.
+                String possibleIntensity = tokens.get(index);
+                try {
+                    Double.parseDouble(possibleIntensity);
+                    index++;
+                } catch (NumberFormatException ignored) {
+                    // Without a numeric intensity, the next token would be consumed
+                    // as the intensity by the interpreter, so do not suggest keys yet.
+                    expectingGlowIntensity = true;
+                    break;
+                }
+            }
         }
 
-        if (expectingValue) {
-            if (currentIsQuoted) return candidates;
+        if (expectingValue || expectingGlowIntensity) {
+            if (expectingGlowIntensity || currentIsQuoted) return candidates;
             String[] values = null;
             String key = activeProperty.replace('_', '-');
             if (key.equals("font")) values = new String[]{"sans", "serif", "mono"};
-            else if (key.equals("bold") || key.equals("text-bold") || key.equals("text-bold")
+            else if (key.equals("bold") || key.equals("text-bold")
                     || key.equals("noclip") || key.equals("no-clip"))
                 values = new String[]{"true", "false"};
             else if (key.equals("align") || key.equals("text-align"))
@@ -1457,21 +1487,27 @@ public final class MainActivity extends Activity {
         }
 
         String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-        HashSet<String> used = new HashSet<>();
-        int pairLimit = Math.min(completedCount, tokens.size() - 1);
-        for (int i = 0; i + 1 < pairLimit; i += 2) {
-            String usedProperty = tokens.get(i + 1).toLowerCase(Locale.ROOT);
-            used.add(usedProperty);
-            // block glow optionally consumes an additional intensity value.
-            if (command.equals("block") && usedProperty.equals("glow") && i + 2 < pairLimit) i += 2;
-        }
+        java.util.function.Function<String, String> normalize = key -> {
+            String value = key.toLowerCase(Locale.ROOT).replace('_', '-');
+            if (value.equals("background")) return "color";
+            if (value.equals("font-color")) return "text-color";
+            if (value.equals("font-size")) return "text-size";
+            if (value.equals("text-bold")) return "bold";
+            if (value.equals("text-align")) return "align";
+            if (value.equals("rounding")) return "edges";
+            if (value.equals("no-clip")) return "noclip";
+            if (value.equals("width")) return "w";
+            if (value.equals("height")) return "h";
+            return value;
+        };
+        HashSet<String> usedNormalized = new HashSet<>();
+        for (String key : used) usedNormalized.add(normalize.apply(key));
         for (String property : allowed) {
-            if (!used.contains(property.toLowerCase(Locale.ROOT))
+            if (!usedNormalized.contains(normalize.apply(property))
                     && property.toLowerCase(Locale.ROOT).startsWith(prefix)
                     && !property.equalsIgnoreCase(prefix)) candidates.add(property);
         }
         java.util.Collections.sort(candidates);
-        return candidates;
     }
 
     private void updateAutocompleteSuggestions() {
