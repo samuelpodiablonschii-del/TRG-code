@@ -332,6 +332,21 @@ public final class MainActivity extends Activity {
             super.onScrollChanged(x,y,oldX,oldY);
             if (lineNumbers != null) lineNumbers.invalidate();
         }
+        @Override protected void onSelectionChanged(int selStart, int selEnd) {
+            super.onSelectionChanged(selStart, selEnd);
+            // Refresh completions when the caret moves or the user taps another line,
+            // not only after characters are inserted.
+            if (editor == this && hasFocus() && !formattingEditor) {
+                post(() -> {
+                    if (editor == this && hasFocus() && !isFinishing()) {
+                        try { updateAutocompleteSuggestions(); }
+                        catch (RuntimeException exception) {
+                            android.util.Log.e("TRGEditor", "Autocomplete cursor refresh failed", exception);
+                        }
+                    }
+                });
+            }
+        }
         @Override public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
             if (keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 int start=getSelectionStart(), end=getSelectionEnd();
@@ -1443,7 +1458,11 @@ public final class MainActivity extends Activity {
         int safeCursor = Math.max(0, Math.min(cursor, source.length()));
         int lineStart = source.lastIndexOf('\n', Math.max(0, safeCursor - 1)) + 1;
         String line = source.substring(lineStart, safeCursor);
-        if (line.trim().isEmpty()) return candidates;
+        if (line.trim().isEmpty()) {
+            candidates.addAll(BASE_COMMANDS);
+            java.util.Collections.sort(candidates);
+            return candidates;
+        }
 
         boolean trailingSpace = Character.isWhitespace(line.charAt(line.length() - 1));
         ArrayList<String> tokens = tokenizeAutocompleteLine(line);
