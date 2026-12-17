@@ -11,6 +11,14 @@ The compiler executable is built from C++17 source. A host C++ compiler is curre
 
 This host compiler is not used to compile TRG programs. The TRG-to-ELF stage is implemented by the code in `trg_native.cpp`.
 
+## Run the local regression test
+
+```sh
+bash test-native.sh
+```
+
+This builds the compiler in a temporary directory, emits the test ELF, executes it, and compares its output with `tests/basic.expected`.
+
 ## Compile a program
 
 ```sh
