@@ -1031,7 +1031,9 @@ public final class MainActivity extends Activity {
         editor.setInputType(trgCodeInputType);
         editor.setRawInputType(trgCodeInputType);
         editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        editor.setPadding(dp(12), dp(12), dp(12), dp(10));
+        // Keep the footer inside the measured EditText content so the ScrollView
+        // includes it in the document height and can reach both true boundaries.
+        editor.setPadding(dp(12), dp(12), dp(12), dp(46));
         editor.setBackgroundColor(Color.rgb(16, 12, 27));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
@@ -1055,9 +1057,6 @@ public final class MainActivity extends Activity {
         editor.setVerticalScrollBarEnabled(false);
         editor.setMinHeight(dp(240));
         codePane.setClipToPadding(false);
-        // A small, consistent footer gives the final line breathing room
-        // without creating an oversized blank area after the document.
-        codePane.setPadding(0, 0, 0, dp(36));
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
         // Keep the viewport sized to the area above the keyboard. The editor
