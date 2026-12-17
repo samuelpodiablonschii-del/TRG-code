@@ -2621,7 +2621,7 @@ static const std::vector<std::string>& cachedExpressionTokens(const std::string&
 
 enum class TrgExpressionOp : std::uint8_t {
     PushNumber, LoadVariable, Add, Subtract, Multiply, Divide, Modulo,
-    Power, Negate, SquareRoot, Precision
+    Power, Negate, SquareRoot, Precision, Round
 };
 
 struct TrgExpressionInstruction {
@@ -2896,15 +2896,15 @@ public:
     TrgExpressionProgram compile() {
         TrgExpressionProgram program;
         if (!tokens.empty() && parseSum()) {
-            // Optional trailing precision step: "expression p0.01".
-            // It rounds the completed expression to the nearest multiple of
-            // the supplied decimal step; exact halfway cases use ties-to-even.
+            // p truncates to a decimal step; r rounds to the nearest step.
             if (position < tokens.size() && tokens[position].size() > 1 &&
-                (tokens[position][0] == 'p' || tokens[position][0] == 'P')) {
+                (tokens[position][0] == 'p' || tokens[position][0] == 'P' ||
+                 tokens[position][0] == 'r' || tokens[position][0] == 'R')) {
+                const char mode = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[position][0])));
                 const std::string precision = tokens[position].substr(1);
                 TrgDecimal step;
                 if (!trgParseDecimal(precision, step) || step.coefficient <= 0) return program;
-                emit(TrgExpressionOp::Precision, 0.0, precision);
+                emit(mode == 'p' ? TrgExpressionOp::Precision : TrgExpressionOp::Round, 0.0, precision);
                 ++position;
             }
             if (position == tokens.size()) {
@@ -2973,10 +2973,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
                 ? static_cast<std::uint64_t>(-(remainder + 1)) + 1ULL
                 : static_cast<std::uint64_t>(remainder);
             const std::uint64_t absStep = static_cast<std::uint64_t>(step.coefficient);
-            const std::uint64_t doubledRemainder = absRemainder * 2ULL;
-            const bool aboveHalf = doubledRemainder > absStep;
-            const bool exactHalf = doubledRemainder == absStep;
-            if (aboveHalf || (exactHalf && (quotient & 1LL))) {
+            if (instruction.op == TrgExpressionOp::Round && absRemainder * 2ULL >= absStep) {
                 if ((value.coefficient < 0 && quotient == std::numeric_limits<std::int64_t>::min()) ||
                     (value.coefficient >= 0 && quotient == std::numeric_limits<std::int64_t>::max())) return false;
                 quotient += value.coefficient < 0 ? -1 : 1;
