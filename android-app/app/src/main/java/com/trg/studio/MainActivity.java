@@ -1666,6 +1666,9 @@ public final class MainActivity extends Activity {
                 && (spaceBelow >= desiredHeight || spaceBelow >= spaceAbove);
         int availableSpace = placeBelow ? spaceBelow : spaceAbove;
         if (availableSpace < rowHeight) {
+            // Dismiss any previously displayed popup before clearing the
+            // reference. Otherwise an old popup can remain over the keyboard.
+            if (completionPopup != null) completionPopup.dismiss();
             completionPopup = null;
             return;
         }
@@ -1833,7 +1836,7 @@ public final class MainActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     try {
                         JSONObject menuState = new JSONObject(rawState);
-                        PreviewView menuView = new PreviewView();
+                        PreviewView menuView = new PreviewView(true);
                         menuView.setState(menuState);
                         Dialog dialog = new Dialog(this);
                         studioMenuDialog = dialog;
@@ -2372,6 +2375,16 @@ public final class MainActivity extends Activity {
                 new FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         edgeParams.setMargins(dp(13), dp(2), dp(13), 0);
         outlinedButton.addView(topEdge, edgeParams);
+        View fullOutline = new View(this);
+        android.graphics.drawable.GradientDrawable fullOutlineShape =
+                new android.graphics.drawable.GradientDrawable();
+        fullOutlineShape.setColor(Color.TRANSPARENT);
+        fullOutlineShape.setCornerRadius(dp(13));
+        fullOutlineShape.setStroke(dp(1), Color.argb(155, 214, 190, 255));
+        fullOutline.setBackground(fullOutlineShape);
+        fullOutline.setClickable(false);
+        fullOutline.setFocusable(false);
+        outlinedButton.addView(fullOutline, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), weight);
         params.setMargins(dp(4), 0, dp(4), 0);
         parent.addView(outlinedButton, params);
@@ -2410,6 +2423,16 @@ public final class MainActivity extends Activity {
                 new FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         edgeParams.setMargins(dp(11), dp(2), dp(11), 0);
         outlinedButton.addView(topEdge, edgeParams);
+        View fullOutline = new View(this);
+        android.graphics.drawable.GradientDrawable fullOutlineShape =
+                new android.graphics.drawable.GradientDrawable();
+        fullOutlineShape.setColor(Color.TRANSPARENT);
+        fullOutlineShape.setCornerRadius(dp(10));
+        fullOutlineShape.setStroke(dp(1), Color.argb(145, 214, 190, 255));
+        fullOutline.setBackground(fullOutlineShape);
+        fullOutline.setClickable(false);
+        fullOutline.setFocusable(false);
+        outlinedButton.addView(fullOutline, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(88), dp(36));
         params.setMargins(dp(3), 0, dp(3), 0);
         parent.addView(outlinedButton, params);
