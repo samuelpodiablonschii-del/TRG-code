@@ -1031,9 +1031,10 @@ public final class MainActivity extends Activity {
         editor.setInputType(trgCodeInputType);
         editor.setRawInputType(trgCodeInputType);
         editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        // Keep the footer inside the measured EditText content so the ScrollView
-        // includes it in the document height and can reach both true boundaries.
-        editor.setPadding(dp(12), dp(12), dp(12), dp(46));
+        // Keep the EditText padding small. The separate footer view below is
+        // measured as part of the ScrollView document, so its height cannot be
+        // lost when Android measures the text editor or resizes for the keyboard.
+        editor.setPadding(dp(12), dp(12), dp(12), dp(10));
         editor.setBackgroundColor(Color.rgb(16, 12, 27));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
@@ -1072,20 +1073,28 @@ public final class MainActivity extends Activity {
         // Stop at the document boundaries without Android's edge stretch/bounce.
         editorScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         editorScrollView.setClipToPadding(false);
-        // Keep trailing editor space at 50% of the visible viewport.
-        // Recalculate when the keyboard opens/closes or the available height changes.
+        // Put the editor and its trailing space in one vertical document.
+        // A separate measured footer guarantees the ScrollView includes all
+        // of the extra space in its scroll range.
+        LinearLayout editorDocument = new LinearLayout(this);
+        editorDocument.setOrientation(LinearLayout.VERTICAL);
+        editorDocument.setBackgroundColor(Color.rgb(16, 12, 27));
+        editorDocument.addView(codePane, new LinearLayout.LayoutParams(-1, -2));
+        View editorBottomSpace = new View(this);
+        editorBottomSpace.setBackgroundColor(Color.rgb(16, 12, 27));
+        LinearLayout.LayoutParams bottomSpaceParams =
+                new LinearLayout.LayoutParams(-1, dp(200));
+        editorDocument.addView(editorBottomSpace, bottomSpaceParams);
         editorScrollView.addOnLayoutChangeListener((view, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             int viewportHeight = bottom - top;
-            if (viewportHeight > 0 && editor != null) {
-                int desiredBottomPadding = viewportHeight / 2;
-                if (editor.getPaddingBottom() != desiredBottomPadding) {
-                    editor.setPadding(editor.getPaddingLeft(), editor.getPaddingTop(),
-                            editor.getPaddingRight(), desiredBottomPadding);
-                }
+            int desiredHeight = Math.max(1, viewportHeight / 2);
+            if (bottomSpaceParams.height != desiredHeight) {
+                bottomSpaceParams.height = desiredHeight;
+                editorBottomSpace.setLayoutParams(bottomSpaceParams);
             }
         });
-        editorScrollView.addView(codePane, new FrameLayout.LayoutParams(-1, -2));
+        editorScrollView.addView(editorDocument, new FrameLayout.LayoutParams(-1, -2));
         editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
             if (lineNumbers != null) lineNumbers.invalidate();
         });
