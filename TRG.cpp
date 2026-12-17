@@ -4180,16 +4180,6 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
         const std::string line = trim(stripComment(rawLine));
         if (line.empty()) continue;
 
-        // Bare connect is a project directive too; recognize it before
-        // applying the add-only fast filter used for library declarations.
-        const std::string command = lower(line.substr(0, line.find_first_of(" \t")));
-        if (command == "connect") {
-            const std::vector<std::string> tokens = tokenize(line);
-            std::string kind;
-            if (addDirectiveKind(tokens, kind) && kind == "global") return true;
-            continue;
-        }
-
         if (line.size() < 3 || lower(line.substr(0, 3)) != "add") continue;
         if (line.size() > 3 &&
             !std::isspace(static_cast<unsigned char>(line[3])) &&
