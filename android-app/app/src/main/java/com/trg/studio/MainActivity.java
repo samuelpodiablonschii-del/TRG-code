@@ -370,7 +370,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         enableImmersiveMode();
         // Resize the editor viewport above the IME; the document remains fully scrollable.
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
@@ -854,8 +854,7 @@ public final class MainActivity extends Activity {
         if (softKeyboardVisible != visible) {
             softKeyboardVisible = visible;
             if (visible) {
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                getWindow().getDecorView().setSystemUiVisibility(0);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             } else {
                 // Preserve the user's current code position when the keyboard closes.
                 enableImmersiveMode();
@@ -868,11 +867,6 @@ public final class MainActivity extends Activity {
     private void enableImmersiveMode() {
         // Keep system bars visible while editing; the editor viewport resizes
         // above the keyboard and restores immersive mode after focus leaves.
-        if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            getWindow().getDecorView().setSystemUiVisibility(0);
-            return;
-        }
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                         | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -1045,9 +1039,7 @@ public final class MainActivity extends Activity {
                 // place the keyboard over the editor instead of resizing it.
                 // Resize the editor viewport above the keyboard instead of letting
                 // the IME cover the document's lower lines.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                getWindow().getDecorView().setSystemUiVisibility(0);
-                editor.post(this::keepEditorCaretVisible);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             } else if (!softKeyboardVisible) {
                 enableImmersiveMode();
             }
