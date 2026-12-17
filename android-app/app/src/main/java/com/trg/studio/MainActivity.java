@@ -169,6 +169,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
     private android.widget.PopupWindow completionPopup;
+    private boolean autocompleteLayoutWatcherInstalled;
     private int editorThemeIndex = 0;
     private final HashSet<Integer> editorBreakpoints = new HashSet<>();
     private boolean debugDialogShown = false;
@@ -1638,9 +1639,50 @@ public final class MainActivity extends Activity {
         android.view.View decor = getWindow().getDecorView();
         android.graphics.Rect visibleFrame = new android.graphics.Rect();
         decor.getWindowVisibleDisplayFrame(visibleFrame);
+        // Some Android builds report a stale visible display frame while the
+        // IME is animating. Use the actual IME inset as an additional hard limit.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsets rootInsets = decor.getRootWindowInsets();
+            if (rootInsets != null && rootInsets.isVisible(android.view.WindowInsets.Type.ime())) {
+                int imeBottom = rootInsets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                int[] decorScreenLocation = new int[2];
+                decor.getLocationOnScreen(decorScreenLocation);
+                int imeTop = decorScreenLocation[1] + decor.getHeight() - imeBottom;
+                visibleFrame.bottom = Math.min(visibleFrame.bottom, imeTop);
+            }
+        }
+        // Re-check the existing popup whenever Android relays out the window.
+        // This catches the keyboard opening after suggestions were already shown.
+        if (!autocompleteLayoutWatcherInstalled) {
+            decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                android.widget.PopupWindow popup = completionPopup;
+                if (popup == null || !popup.isShowing()) return;
+                android.graphics.Rect currentVisible = new android.graphics.Rect();
+                decor.getWindowVisibleDisplayFrame(currentVisible);
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsets insets = decor.getRootWindowInsets();
+                    if (insets != null && insets.isVisible(android.view.WindowInsets.Type.ime())) {
+                        int imeBottom = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                        int[] screenLocation = new int[2];
+                        decor.getLocationOnScreen(screenLocation);
+                        currentVisible.bottom = Math.min(currentVisible.bottom,
+                                screenLocation[1] + decor.getHeight() - imeBottom);
+                    }
+                }
+                View popupContent = popup.getContentView();
+                int[] popupLocation = new int[2];
+                popupContent.getLocationOnScreen(popupLocation);
+                int popupBottom = popupLocation[1] + popup.getHeight();
+                if (popupLocation[1] < currentVisible.top
+                        || popupBottom > currentVisible.bottom - dp(2)) {
+                    popup.dismiss();
+                    if (completionPopup == popup) completionPopup = null;
+                }
+            });
+            autocompleteLayoutWatcherInstalled = true;
+        }
         // Anchor suggestions to the caret and constrain them strictly to the
-        // currently visible window area. Android's visible frame ends above the
-        // soft keyboard; never use a fallback position that can cross that edge.
+        // currently visible window area, including the live soft-keyboard inset.
         android.text.Layout textLayout = editor.getLayout();
         int[] editorLocation = new int[2];
         int[] decorLocation = new int[2];
@@ -1684,6 +1726,7 @@ public final class MainActivity extends Activity {
         completionPopup.setOutsideTouchable(true);
         completionPopup.setFocusable(false);
         completionPopup.setClippingEnabled(true);
+        completionPopup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
         completionPopup.showAtLocation(decor, Gravity.TOP | Gravity.LEFT,
                 popupScreenX - decorLocation[0], popupScreenY - decorLocation[1]);
     }
@@ -1858,6 +1901,7 @@ public final class MainActivity extends Activity {
                         dialog.setContentView(surface);
                         dialog.show();
                         makeImmersive(dialog);
+                        installStudioMenuHitTargets(surface, menuState, dialog);
                     } catch (JSONException | RuntimeException exception) {
                         studioMenuDialog = null;
                         studioMenuPreview = null;
@@ -1872,6 +1916,45 @@ public final class MainActivity extends Activity {
             status.setText("Menu could not start. Tap MENU to retry.");
             showError("Could not start TRG Studio menu", exception);
         }
+    }
+
+    private void installStudioMenuHitTargets(FrameLayout surface, JSONObject menuState, Dialog dialog) {
+        // Keep the TRG-rendered menu, but give each visible button a native
+        // Android hit target. This avoids missed taps caused by preview scaling,
+        // canvas coordinate conversion, or stale button-order metadata.
+        surface.post(() -> {
+            if (studioMenuDialog != dialog || !dialog.isShowing()) return;
+            int surfaceWidth = surface.getWidth();
+            int surfaceHeight = surface.getHeight();
+            if (surfaceWidth <= 0 || surfaceHeight <= 0) return;
+            JSONArray buttons = menuState.optJSONArray("buttons");
+            if (buttons == null) return;
+            for (int i = 0; i < buttons.length(); i++) {
+                JSONObject button = buttons.optJSONObject(i);
+                if (button == null || !button.optBoolean("visible", true)) continue;
+                String action = button.optString("name", "").trim();
+                if (action.isEmpty()) continue;
+                int left = Math.round((float) (button.optDouble("x") * surfaceWidth / 100.0));
+                int top = Math.round((float) ((100.0 - button.optDouble("y")
+                        - button.optDouble("h")) * surfaceHeight / 100.0));
+                int width = Math.round((float) (button.optDouble("w") * surfaceWidth / 100.0));
+                int height = Math.round((float) (button.optDouble("h") * surfaceHeight / 100.0));
+                if (width <= 0 || height <= 0) continue;
+                View hitTarget = new View(this);
+                hitTarget.setBackgroundColor(Color.TRANSPARENT);
+                hitTarget.setClickable(true);
+                hitTarget.setFocusable(false);
+                hitTarget.setContentDescription(button.optString("label", action));
+                hitTarget.setOnClickListener(view -> {
+                    if (studioMenuDialog == dialog) onTrgStudioAction(action);
+                });
+                FrameLayout.LayoutParams targetParams =
+                        new FrameLayout.LayoutParams(width, height);
+                targetParams.leftMargin = left;
+                targetParams.topMargin = top;
+                surface.addView(hitTarget, targetParams);
+            }
+        });
     }
 
     private void closeStudioMenu(Runnable afterClose) {
@@ -2380,7 +2463,7 @@ public final class MainActivity extends Activity {
                 new android.graphics.drawable.GradientDrawable();
         fullOutlineShape.setColor(Color.TRANSPARENT);
         fullOutlineShape.setCornerRadius(dp(13));
-        fullOutlineShape.setStroke(dp(1), Color.argb(155, 214, 190, 255));
+        fullOutlineShape.setStroke(dp(1), Color.argb(225, 224, 207, 255));
         fullOutline.setBackground(fullOutlineShape);
         fullOutline.setClickable(false);
         fullOutline.setFocusable(false);
@@ -2428,7 +2511,7 @@ public final class MainActivity extends Activity {
                 new android.graphics.drawable.GradientDrawable();
         fullOutlineShape.setColor(Color.TRANSPARENT);
         fullOutlineShape.setCornerRadius(dp(10));
-        fullOutlineShape.setStroke(dp(1), Color.argb(145, 214, 190, 255));
+        fullOutlineShape.setStroke(dp(1), Color.argb(215, 224, 207, 255));
         fullOutline.setBackground(fullOutlineShape);
         fullOutline.setClickable(false);
         fullOutline.setFocusable(false);
