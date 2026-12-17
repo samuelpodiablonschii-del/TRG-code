@@ -2678,7 +2678,7 @@ static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
         if (c < '0' || c > '9') return false;
         digit = true;
         if (point) {
-            if (scale == 9) {
+            if (scale == 18) {
                 // Ignore additional fractional zeroes without increasing scale.
                 if (c != '0') return false;
                 continue;
@@ -2734,8 +2734,8 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
     if (op == TrgExpressionOp::Multiply) {
         if (!trgCheckedMul(left.coefficient, right.coefficient, out.coefficient)) return false;
         unsigned scale = left.scale + right.scale;
-        while (scale > 9 && out.coefficient % 10 == 0) { out.coefficient /= 10; --scale; }
-        if (scale > 9) return false;
+        while (scale > 18 && out.coefficient % 10 == 0) { out.coefficient /= 10; --scale; }
+        if (scale > 18) return false;
         out.scale = static_cast<std::uint8_t>(scale);
         return true;
     }
