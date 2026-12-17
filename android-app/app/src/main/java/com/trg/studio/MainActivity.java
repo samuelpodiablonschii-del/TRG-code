@@ -1849,7 +1849,8 @@ public final class MainActivity extends Activity {
     private void showStudioMenu(View anchor) {
         if (studioMenuDialog != null || studioMenuOpening) return;
         if (studioMenuSource == null || studioMenuSource.trim().isEmpty()) {
-            showError("TRG menu is unavailable", new IllegalStateException("StudioMenu.trg was not loaded."));
+            menuReturnShowingOutput = showingOutput || programPreviewDialog != null;
+            showNativeStudioMenuFallback();
             return;
         }
         if (editor != null && !showingOutput) {
@@ -1869,8 +1870,8 @@ public final class MainActivity extends Activity {
                 } catch (RuntimeException exception) {
                     runOnUiThread(() -> {
                         studioMenuOpening = false;
-                        status.setText("Menu failed to load. Tap MENU to retry.");
-                        showError("Could not run TRG Studio menu", exception);
+                        status.setText("Using the built-in Studio menu.");
+                        showNativeStudioMenuFallback();
                     });
                     return;
                 }
@@ -1879,6 +1880,12 @@ public final class MainActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     try {
                         JSONObject menuState = new JSONObject(rawState);
+                        JSONArray menuButtons = menuState.optJSONArray("buttons");
+                        if (menuButtons == null || menuButtons.length() == 0) {
+                            status.setText("Using the built-in Studio menu.");
+                            showNativeStudioMenuFallback();
+                            return;
+                        }
                         PreviewView menuView = new PreviewView(true);
                         menuView.setState(menuState);
                         Dialog dialog = new Dialog(this);
@@ -1906,8 +1913,8 @@ public final class MainActivity extends Activity {
                         studioMenuDialog = null;
                         studioMenuPreview = null;
                         studioMenuOpening = false;
-                        status.setText("Menu failed to open. Tap MENU to retry.");
-                        showError("Could not open TRG Studio menu", exception);
+                        status.setText("Using the built-in Studio menu.");
+                        showNativeStudioMenuFallback();
                     }
                 });
             });
@@ -1916,6 +1923,52 @@ public final class MainActivity extends Activity {
             status.setText("Menu could not start. Tap MENU to retry.");
             showError("Could not start TRG Studio menu", exception);
         }
+    }
+
+    private void showNativeStudioMenuFallback() {
+        final String[] labels = {
+                "Run program", "Back to code", "Load example", "Import file",
+                "Export source", "Create TRGPack", "Full-screen preview",
+                "Command dictionary", "Editor settings", "Explain last error",
+                "Compile bytecode", "Run bytecode"
+        };
+        final String[] actions = {
+                "run", "code", "example", "import", "export", "package",
+                "preview", "dictionary", "settings", "debug", "vm_compile", "vm_run"
+        };
+        final AlertDialog[] holder = new AlertDialog[1];
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("TRG STUDIO")
+                .setItems(labels, (selected, which) -> {
+                    String action = actions[which];
+                    if (studioMenuDialog == holder[0]) {
+                        studioMenuDialog = null;
+                        studioMenuPreview = null;
+                        studioMenuOpening = false;
+                    }
+                    if (holder[0] != null && holder[0].isShowing()) holder[0].dismiss();
+                    dispatchStudioAction(action);
+                })
+                .setNegativeButton("CLOSE", (selected, which) -> {
+                    if (studioMenuDialog == holder[0]) {
+                        studioMenuDialog = null;
+                        studioMenuPreview = null;
+                        studioMenuOpening = false;
+                    }
+                })
+                .create();
+        holder[0] = dialog;
+        studioMenuDialog = dialog;
+        studioMenuPreview = null;
+        studioMenuOpening = false;
+        dialog.setOnDismissListener(ignored -> {
+            if (studioMenuDialog == dialog) {
+                studioMenuDialog = null;
+                studioMenuPreview = null;
+                studioMenuOpening = false;
+            }
+        });
+        dialog.show();
     }
 
     private void installStudioMenuHitTargets(FrameLayout surface, JSONObject menuState, Dialog dialog) {
