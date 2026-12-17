@@ -3,8 +3,6 @@
 // This backend deliberately accepts only compile-time constant programs. It does
 // not invoke a C/C++ compiler, assembler, linker, VM, or interpreter for output.
 #include <algorithm>
-#include <charconv>
-#include <system_error>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -34,10 +32,9 @@ bool starts(const std::string& s,const std::string& p) {
 std::string numberText(double v) {
     if(!std::isfinite(v)) throw std::runtime_error("non-finite numeric result");
     if(v==0) v=0;
-    char buffer[128];
-    const auto result=std::to_chars(buffer,buffer+sizeof(buffer),v,std::chars_format::general);
-    if(result.ec!=std::errc{}) throw std::runtime_error("could not format numeric result");
-    return std::string(buffer,result.ptr);
+    std::ostringstream o;
+    o<<std::setprecision(15)<<std::defaultfloat<<v;
+    return o.str();
 }
 
 class Expr {
