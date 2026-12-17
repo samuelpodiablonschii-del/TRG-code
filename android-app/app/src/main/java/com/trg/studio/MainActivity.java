@@ -1704,12 +1704,9 @@ public final class MainActivity extends Activity {
                 + Math.round(caretX) - editor.getScrollX();
         int caretScreenY = editorLocation[1] + caretBottom - editor.getScrollY();
 
-        // Keep autocomplete compact and entirely inside the code editor.
-        // This prevents it from covering MENU/RUN, the toolbar, or the keyboard.
-        int editorTop = editorLocation[1];
-        int editorBottom = editorTop + editor.getHeight();
-        visibleFrame.top = Math.max(visibleFrame.top, editorTop);
-        visibleFrame.bottom = Math.min(visibleFrame.bottom, editorBottom);
+        // Use the full keyboard-safe visible window for placement. The EditText
+        // can measure only its content height, so clipping to editor.getHeight()
+        // can leave no room and hide every suggestion.
         int margin = dp(5);
         int rowHeight = dp(30);
         int visibleRows = Math.min(3, matches.size());
