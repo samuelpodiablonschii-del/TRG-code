@@ -3065,22 +3065,44 @@ static std::string resolveConditionOperand(const TrgConditionOperand& operand, c
     return operand.text;
 }
 
+static bool evaluateCodeVariableNumber(const std::string& expression, Vars& variables,
+                                           const Types* types, double& result) {
+    if (!types) return false;
+    const std::string name = trim(expression);
+    const auto type = types->find(name);
+    const auto variable = variables.find(name);
+    if (type == types->end() || type->second != "code" || variable == variables.end()) return false;
+    std::istringstream input(static_cast<std::string>(variable->second));
+    std::string line;
+    bool foundSay = false;
+    while (std::getline(input, line)) {
+        line = trim(line);
+        if (line.empty() || line == "(" || line == ")") continue;
+        const std::size_t commandEnd = line.find_first_of(" \t");
+        if (commandEnd == std::string::npos || lower(line.substr(0, commandEnd)) != "say" || foundSay) return false;
+        const std::string valueExpression = trim(line.substr(commandEnd + 1));
+        if (valueExpression.empty() || !evaluateExpression(valueExpression, variables, result)) return false;
+        foundSay = true;
+    }
+    return foundSay;
+}
+
 static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
-                                  Vars& variables) {
+                                  Vars& variables, const Types* types = nullptr) {
     if (!node) return false;
     switch (node->kind) {
         case TrgConditionNode::Kind::And:
-            return evaluateConditionNode(node->left, variables) &&
-                   evaluateConditionNode(node->right, variables);
+            return evaluateConditionNode(node->left, variables, types) &&
+                   evaluateConditionNode(node->right, variables, types);
         case TrgConditionNode::Kind::Or:
-            return evaluateConditionNode(node->left, variables) ||
-                   evaluateConditionNode(node->right, variables);
+            return evaluateConditionNode(node->left, variables, types) ||
+                   evaluateConditionNode(node->right, variables, types);
         case TrgConditionNode::Kind::Not:
-            return !evaluateConditionNode(node->left, variables);
+            return !evaluateConditionNode(node->left, variables, types);
         case TrgConditionNode::Kind::Compare: {
             double leftNumber = 0.0, rightNumber = 0.0;
-            if (evaluateExpression(node->leftText, variables, leftNumber) &&
-                evaluateExpression(node->rightText, variables, rightNumber)) {
+            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateExpression(node->leftText, variables, leftNumber)) &&
+                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateExpression(node->rightText, variables, rightNumber))) {
                 if (node->operation == "==" || node->operation == "=") return leftNumber == rightNumber;
                 if (node->operation == "!=") return leftNumber != rightNumber;
                 if (node->operation == "<=") return leftNumber <= rightNumber;
@@ -3115,7 +3137,7 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
     return false;
 }
 
-bool conditionIsTrue(const std::string& cond, Vars& variables) {
+bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* types = nullptr) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (controlsEnabled) {
         for (const auto& control : keyboardControls) {
@@ -3176,7 +3198,7 @@ bool conditionIsTrue(const std::string& cond, Vars& variables) {
         }
     }
 #endif
-    return evaluateConditionNode(cachedConditionProgram(trim(cond)), variables);
+    return evaluateConditionNode(cachedConditionProgram(trim(cond)), variables, types);
 }
 
 bool askForInput(const std::string& prompt, std::string& answer);
@@ -9862,7 +9884,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             break;
                         }
                         matches = !branchTaken &&
-                            conditionIsTrue(selectorExpression + " = " + caseExpression, variables);
+                            conditionIsTrue(selectorExpression + " = " + caseExpression, variables, &types);
                     }
 
                     if (matches) {
@@ -10105,7 +10127,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 bool branchTaken = false;
                 Flow branchFlow;
                 const std::string firstHeader = trim(line);
-                if (conditionIsTrue(conditionFromHeader(firstHeader, "if"), variables)) {
+                if (conditionIsTrue(conditionFromHeader(firstHeader, "if"), variables, &types)) {
                     branchTaken = true;
                     executeBlock(program, open + 1, close, variables, types, defaults, branchFlow, manualMode, uiMode, blockIndex);
                 }
@@ -10126,7 +10148,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     std::size_t chainOpen = 0, chainClose = 0;
                     if (!findBlock(program, chainLine, end, chainOpen, chainClose, blockIndex)) break;
                     finalChainClose = chainClose;
-                    const bool matches = isElse || conditionIsTrue(conditionFromHeader(chainHeader, "else if"), variables);
+                    const bool matches = isElse || conditionIsTrue(conditionFromHeader(chainHeader, "else if"), variables, &types);
                     if (!branchTaken && matches) {
                         branchTaken = true;
                         executeBlock(program, chainOpen + 1, chainClose, variables, types, defaults, branchFlow, manualMode, uiMode, blockIndex);
@@ -10155,7 +10177,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         loopLimit = static_cast<std::uint64_t>(parsedLimit);
                 }
                 std::uint64_t guard = 0;
-                while (conditionIsTrue(condition, variables)) {
+                while (conditionIsTrue(condition, variables, &types)) {
                     if (loopLimit != 0 && ++guard > loopLimit) {
                         reportError(i + 1, "loop limit reached (set TRG_LOOP_LIMIT to change it; 0 disables the cap)");
                         break;
@@ -10229,7 +10251,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::size_t start = line.find_first_of(" \t");
                 const std::string condition = start == std::string::npos
                     ? "" : trim(line.substr(start + 1));
-                if (condition.empty() || !conditionIsTrue(condition, variables))
+                if (condition.empty() || !conditionIsTrue(condition, variables, &types))
                     reportError(i + 1, "assertion failed", condition);
             } else {
                 if (tokens.size() != 3) {
@@ -10269,7 +10291,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::size_t conditionStart = positionAfterArgument(line, tokens[1]);
                 const std::string condition = conditionStart == std::string::npos
                     ? "" : trim(line.substr(conditionStart));
-                const bool passed = !condition.empty() && conditionIsTrue(condition, variables);
+                const bool passed = !condition.empty() && conditionIsTrue(condition, variables, &types);
                 if (passed) ++trgTestRunner.passed;
                 else ++trgTestRunner.failed;
                 appendOutput(std::string(passed ? "PASS " : "FAIL ") + condition + "\r\n");
