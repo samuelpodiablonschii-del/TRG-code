@@ -134,7 +134,7 @@ public:
         size_t ci=0;uint64_t dp=dataOff;
         for(const auto& msg:data) {
             // lea rsi,[rip+disp32], RIP points just after the displacement.
-            int64_t rel=(int64_t)(dp-(codeOff+ci+15));
+            int64_t rel=(int64_t)(dp-(codeOff+ci+17));
             if(rel<INT32_MIN||rel>INT32_MAX)throw std::runtime_error("output section too large");
             put32(code,ci+13,(uint32_t)(int32_t)rel);
             ci+=24;dp+=msg.size()+1;
