@@ -1638,20 +1638,9 @@ public final class MainActivity extends Activity {
         android.view.View decor = getWindow().getDecorView();
         android.graphics.Rect visibleFrame = new android.graphics.Rect();
         decor.getWindowVisibleDisplayFrame(visibleFrame);
-        int availableHeight = Math.max(dp(84), visibleFrame.height());
-        int maxHeight = Math.min(dp(280), Math.max(dp(84), availableHeight / 3));
-        int popupHeight = Math.min(maxHeight, dp(matches.size() * 42));
-        int popupWidth = Math.min(dp(240), Math.max(dp(160), visibleFrame.width() - dp(16)));
-        completionPopup = new android.widget.PopupWindow(list, popupWidth, popupHeight, true);
-        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
-                editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
-        completionPopup.setOutsideTouchable(true);
-        completionPopup.setFocusable(false);
-        completionPopup.setClippingEnabled(true);
-
-        // Anchor suggestions to the caret, not the bottom of the full-height
-        // editor. The editor can extend behind the soft keyboard, so
-        // showAsDropDown(editor) incorrectly places suggestions on the keyboard.
+        // Anchor suggestions to the caret and constrain them strictly to the
+        // currently visible window area. Android's visible frame ends above the
+        // soft keyboard; never use a fallback position that can cross that edge.
         android.text.Layout textLayout = editor.getLayout();
         int[] editorLocation = new int[2];
         int[] decorLocation = new int[2];
@@ -1668,19 +1657,30 @@ public final class MainActivity extends Activity {
         int caretScreenY = editorLocation[1] + caretBottom - editor.getScrollY();
 
         int margin = dp(8);
+        int rowHeight = dp(42);
+        int desiredHeight = Math.min(dp(280), dp(matches.size() * 42));
+        int belowY = caretScreenY + dp(4);
+        int spaceBelow = Math.max(0, visibleFrame.bottom - margin - belowY);
+        int spaceAbove = Math.max(0, caretScreenY - dp(4) - visibleFrame.top - margin);
+        boolean placeBelow = spaceBelow >= rowHeight
+                && (spaceBelow >= desiredHeight || spaceBelow >= spaceAbove);
+        int availableSpace = placeBelow ? spaceBelow : spaceAbove;
+        if (availableSpace < rowHeight) {
+            completionPopup = null;
+            return;
+        }
+        int popupHeight = Math.min(desiredHeight, availableSpace);
+        int popupWidth = Math.max(dp(1), Math.min(dp(240), visibleFrame.width() - dp(16)));
         int popupScreenX = Math.max(visibleFrame.left + margin,
                 Math.min(caretScreenX, visibleFrame.right - popupWidth - margin));
-        int belowY = caretScreenY + dp(4);
-        int aboveY = caretScreenY - popupHeight - dp(4);
-        int popupScreenY;
-        if (belowY + popupHeight <= visibleFrame.bottom - margin) {
-            popupScreenY = belowY;
-        } else if (aboveY >= visibleFrame.top + margin) {
-            popupScreenY = aboveY;
-        } else {
-            popupScreenY = Math.max(visibleFrame.top + margin,
-                    Math.min(belowY, visibleFrame.bottom - popupHeight - margin));
-        }
+        int popupScreenY = placeBelow ? belowY : caretScreenY - dp(4) - popupHeight;
+
+        completionPopup = new android.widget.PopupWindow(list, popupWidth, popupHeight, true);
+        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
+        completionPopup.setOutsideTouchable(true);
+        completionPopup.setFocusable(false);
+        completionPopup.setClippingEnabled(true);
         completionPopup.showAtLocation(decor, Gravity.TOP | Gravity.LEFT,
                 popupScreenX - decorLocation[0], popupScreenY - decorLocation[1]);
     }
