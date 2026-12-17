@@ -1,12 +1,13 @@
 // Decimal arithmetic regression checks for the interpreter and bytecode VM.
-// Expected: 0.3, 0.8, 0.3, 0.1, 5.25, 0.333333333, 0.01, 35.04, 35.06
+// Expected: 0.3, 0.8, 0.3, 0.1, 35.04 (truncate), 35.05 (round), 35.06 (round)
 
 say 0.1 + 0.2
 say 0.7 + 0.1
 say 0.1 * 3
 say 0.3 - 0.2
 say 35 + 0.045 p0.01
-say 35 + 0.055 p0.01
+say 35 + 0.045 r0.01
+say 35 + 0.055 r0.01
 
 num half = 10.5 / 2
 num third = 1 / 3
