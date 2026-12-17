@@ -2741,52 +2741,42 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
     }
     if (op == TrgExpressionOp::Divide) {
         if (right.coefficient == 0) return false;
-        // Reduce the ratio first, then generate up to nine decimal places
-        // using integer division. Precision is lowered only when necessary
-        // to keep every intermediate safely inside int64.
-        TrgDecimal a = left, b = right;
-        if (!trgAlignDecimals(a, b)) {
-            // Equivalent ratio without forcing a common scale.
-            a = left; b = right;
-        }
         std::int64_t numerator = left.coefficient;
         std::int64_t denominator = right.coefficient;
-        const std::int64_t divisor = std::gcd(numerator, denominator);
-        if (divisor != 0) { numerator /= divisor; denominator /= divisor; }
+        // Avoid std::gcd's signed-minimum edge case.
+        if (numerator != std::numeric_limits<std::int64_t>::min() &&
+            denominator != std::numeric_limits<std::int64_t>::min()) {
+            const std::int64_t divisor = std::gcd(numerator, denominator);
+            if (divisor > 1 || divisor < -1) { numerator /= divisor; denominator /= divisor; }
+        }
         if (denominator < 0) {
             if (numerator == std::numeric_limits<std::int64_t>::min() ||
                 denominator == std::numeric_limits<std::int64_t>::min()) return false;
-            numerator = -numerator; denominator = -denominator;
+            numerator = -numerator;
+            denominator = -denominator;
         }
-        // Account for the source scales by moving powers of ten across the ratio.
-        unsigned p = 9;
-        for (;;) {
-            std::int64_t scaledNumerator = numerator;
-            const unsigned power = right.scale + p;
-            bool ok = power <= 18 && trgCheckedMul(scaledNumerator, trgPow10(power), scaledNumerator);
-            if (ok && left.scale) {
-                std::int64_t scaledDenominator = 0;
-                ok = trgCheckedMul(denominator, trgPow10(left.scale), scaledDenominator);
-                if (ok) denominator = scaledDenominator;
+        std::int64_t scaledDenominator = 0;
+        if (!trgCheckedMul(denominator, trgPow10(left.scale), scaledDenominator) ||
+            scaledDenominator == 0) return false;
+        // (a / 10^as) / (b / 10^bs) = a * 10^bs / (b * 10^as).
+        // Produce up to nine fractional digits, reducing precision only if
+        // the scaled numerator would exceed the signed 64-bit range.
+        for (int precision = 9; precision >= 0; --precision) {
+            std::int64_t scaledNumerator = 0;
+            const unsigned power = static_cast<unsigned>(right.scale) + static_cast<unsigned>(precision);
+            if (power > 18 ||
+                !trgCheckedMul(numerator, trgPow10(power), scaledNumerator)) continue;
+            out.coefficient = scaledNumerator / scaledDenominator;
+            out.scale = static_cast<std::uint8_t>(precision);
+            while (out.scale && out.coefficient % 10 == 0) {
+                out.coefficient /= 10;
+                --out.scale;
             }
-            if (ok) {
-                out.coefficient = scaledNumerator / denominator;
-                out.scale = static_cast<std::uint8_t>(p);
-                while (out.scale && out.coefficient % 10 == 0) { out.coefficient /= 10; --out.scale; }
-                return true;
-            }
-            // Restore the reduced denominator before trying lower precision.
-            denominator = right.coefficient;
-            std::int64_t ignored = 0;
-            const std::int64_t g = std::gcd(left.coefficient, right.coefficient);
-            if (g) denominator = right.coefficient / g;
-            if (denominator < 0) denominator = -denominator;
-            if (p == 0) return false;
-            --p;
+            return true;
         }
+        return false;
     }
-    return false;
-}
+
 
 static double trgDecimalToDouble(const TrgDecimal& value) {
     return static_cast<double>(value.coefficient) / static_cast<double>(trgPow10(value.scale));
