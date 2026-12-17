@@ -1422,8 +1422,6 @@ public final class MainActivity extends Activity {
             while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1))
                     || editable.charAt(tokenStart - 1) == '_' || editable.charAt(tokenStart - 1) == '-')) tokenStart--;
             String selected = matches.get(position);
-            int lineStart = editable.toString().lastIndexOf('\n', Math.max(0, current - 1)) + 1;
-            boolean commandCompletion = editable.subSequence(lineStart, tokenStart).toString().trim().isEmpty();
             editable.replace(tokenStart, current, selected);
             int nextCursor = tokenStart + selected.length();
             if (nextCursor >= editable.length()
@@ -1779,7 +1777,6 @@ public final class MainActivity extends Activity {
                         if (!enabled && completionPopup != null) completionPopup.dismiss();
                         Toast.makeText(this, "Autocomplete " + (enabled ? "enabled" : "disabled"),
                                 Toast.LENGTH_SHORT).show();
-                        showEditorSettings();
                     }
                 }).show();
     }
