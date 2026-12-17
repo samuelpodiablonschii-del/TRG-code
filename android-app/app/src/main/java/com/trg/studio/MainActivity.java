@@ -1070,12 +1070,14 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams bottomSpaceParams =
                 new LinearLayout.LayoutParams(-1, dp(200));
         editorDocument.addView(editorBottomSpace, bottomSpaceParams);
-        editorScrollView.addOnLayoutChangeListener((view, left, top, right, bottom,
-                oldLeft, oldTop, oldRight, oldBottom) -> {
-            int viewportHeight = bottom - top;
-            int desiredHeight = Math.max(1, viewportHeight / 2);
-            if (bottomSpaceParams.height != desiredHeight) {
-                bottomSpaceParams.height = desiredHeight;
+        // Capture the spacer once, before the IME is opened. Never tie document
+        // height to the live viewport: Android may report a smaller viewport
+        // while the keyboard is visible, which would otherwise shrink the
+        // document and silently reduce the available scroll range.
+        editorScrollView.post(() -> {
+            int initialViewportHeight = editorScrollView.getHeight();
+            if (initialViewportHeight > 0) {
+                bottomSpaceParams.height = Math.max(dp(1), initialViewportHeight / 2);
                 editorBottomSpace.setLayoutParams(bottomSpaceParams);
             }
         });
