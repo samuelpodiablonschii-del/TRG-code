@@ -1067,7 +1067,8 @@ public final class MainActivity extends Activity {
         editorScrollView.setFocusable(false);
         editorScrollView.setFocusableInTouchMode(false);
         editorScrollView.setVerticalScrollBarEnabled(true);
-        editorScrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+        // Stop at the document boundaries without Android's edge stretch/bounce.
+        editorScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         editorScrollView.setClipToPadding(false);
         editorScrollView.addView(codePane, new FrameLayout.LayoutParams(-1, -2));
         editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
