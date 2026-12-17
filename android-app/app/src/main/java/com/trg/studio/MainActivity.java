@@ -1055,6 +1055,9 @@ public final class MainActivity extends Activity {
         editor.setVerticalScrollBarEnabled(false);
         editor.setMinHeight(dp(240));
         codePane.setClipToPadding(false);
+        // A small, consistent footer gives the final line breathing room
+        // without creating an oversized blank area after the document.
+        codePane.setPadding(0, 0, 0, dp(36));
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
         // Keep the viewport sized to the area above the keyboard. The editor
