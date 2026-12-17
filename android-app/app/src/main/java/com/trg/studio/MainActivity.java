@@ -369,8 +369,8 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         enableImmersiveMode();
-        // Use Android's normal resize behavior so the editor viewport fits above the IME.
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        // Resize the editor viewport above the IME; the document remains fully scrollable.
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
@@ -854,7 +854,7 @@ public final class MainActivity extends Activity {
         if (softKeyboardVisible != visible) {
             softKeyboardVisible = visible;
             if (visible) {
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
                 getWindow().getDecorView().setSystemUiVisibility(0);
             } else {
                 // Preserve the user's current code position when the keyboard closes.
@@ -866,11 +866,10 @@ public final class MainActivity extends Activity {
     }
 
     private void enableImmersiveMode() {
-        // Keep the viewport stationary while editing; the keyboard overlays it.
-        // Keep system bars visible for the whole editing session; restore
-        // immersive mode after focus moves away from the editor.
+        // Keep system bars visible while editing; the editor viewport resizes
+        // above the keyboard and restores immersive mode after focus leaves.
         if (softKeyboardVisible || (editor != null && editor.hasFocus())) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             getWindow().getDecorView().setSystemUiVisibility(0);
             return;
         }
@@ -1041,9 +1040,9 @@ public final class MainActivity extends Activity {
                 // Leave immersive fullscreen before Android presents the IME.
                 // This makes adjustResize reliable on devices that otherwise
                 // place the keyboard over the editor instead of resizing it.
-                // Keep the editor viewport stationary. The keyboard overlays its
-                // lower portion instead of resizing or shifting the code surface.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                // Resize the editor viewport above the keyboard instead of letting
+                // the IME cover the document's lower lines.
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
                 getWindow().getDecorView().setSystemUiVisibility(0);
                 editor.post(this::keepEditorCaretVisible);
             } else if (!softKeyboardVisible) {
@@ -1058,19 +1057,10 @@ public final class MainActivity extends Activity {
         codePane.setClipToPadding(false);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.addView(editor, new LinearLayout.LayoutParams(0, -2, 1));
-        editorScrollView = new ScrollView(this) {
-            @Override
-            protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-                super.onSizeChanged(width, height, oldWidth, oldHeight);
-                if (height > 0) {
-                    // Extra scroll range lets the final source lines move up to
-                    // the upper quarter of the screen, clear of the overlaid IME.
-                    codePane.setPadding(0, 0, 0, Math.round(height * 0.75f));
-                    editor.setMinHeight(height);
-                    lineNumbers.setMinimumHeight(height);
-                }
-            }
-        };
+        // Keep the viewport sized to the area above the keyboard. The editor
+        // itself is measured to the full document height, so the ScrollView's
+        // range is independent of the caret position when the IME opens.
+        editorScrollView = new ScrollView(this);
         editorScrollView.setFillViewport(true);
         editorScrollView.setVerticalFadingEdgeEnabled(false);
         editorScrollView.setSmoothScrollingEnabled(true);
