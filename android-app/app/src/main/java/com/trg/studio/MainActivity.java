@@ -2492,14 +2492,15 @@ public final class MainActivity extends Activity {
         button.setBackground(primaryShape);
         button.setElevation(dp(2));
         button.setMinHeight(dp(44));
-        button.setClickable(true);
-        button.setFocusable(true);
-        button.setOnClickListener(view -> {
-            if (view.isEnabled()) action.run();
-        });
+        button.setClickable(false);
+        button.setFocusable(false);
         FrameLayout outlinedButton = new FrameLayout(this);
         outlinedButton.setClipChildren(false);
         outlinedButton.setClipToPadding(false);
+        outlinedButton.setClickable(true);
+        outlinedButton.setFocusable(true);
+        outlinedButton.setContentDescription(label);
+        outlinedButton.setOnClickListener(view -> action.run());
         outlinedButton.addView(button, new FrameLayout.LayoutParams(-1, -1));
         View topEdge = new View(this);
         android.graphics.drawable.GradientDrawable topEdgeShape =
@@ -2544,10 +2545,15 @@ public final class MainActivity extends Activity {
         toolbarShape.setStroke(dp(1), Color.argb(35, 220, 205, 255));
         button.setBackground(toolbarShape);
         button.setElevation(dp(1));
-        button.setOnClickListener(view -> action.run());
+        button.setClickable(false);
+        button.setFocusable(false);
         FrameLayout outlinedButton = new FrameLayout(this);
         outlinedButton.setClipChildren(false);
         outlinedButton.setClipToPadding(false);
+        outlinedButton.setClickable(true);
+        outlinedButton.setFocusable(true);
+        outlinedButton.setContentDescription(label);
+        outlinedButton.setOnClickListener(view -> action.run());
         outlinedButton.addView(button, new FrameLayout.LayoutParams(-1, -1));
         View topEdge = new View(this);
         android.graphics.drawable.GradientDrawable topEdgeShape =
