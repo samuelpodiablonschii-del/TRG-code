@@ -841,14 +841,6 @@ public final class MainActivity extends Activity {
         demoHandler.removeCallbacksAndMessages(null);
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            enableImmersiveMode();
-        }
-    }
-
     private void enableImmersiveMode() {
         // Keep the editor window in its normal immersive layout while the IME overlays it.
         getWindow().getDecorView().setSystemUiVisibility(
