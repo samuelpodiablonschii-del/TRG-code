@@ -2959,7 +2959,28 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
         }
         TrgDecimal right, left, calculated;
         if (!pop(right) || !pop(left)) return false;
-        if (instruction.op == TrgExpressionOp::Power) {
+        if (instruction.op == TrgExpressionOp::Power && right.scale == 0) {
+            // Integer powers stay fixed-point too; exponentiation by squaring
+            // keeps this fast even for moderately large exponents.
+            if (right.coefficient == std::numeric_limits<std::int64_t>::min()) return false;
+            const bool reciprocal = right.coefficient < 0;
+            std::uint64_t remaining = static_cast<std::uint64_t>(
+                reciprocal ? -right.coefficient : right.coefficient);
+            TrgDecimal accumulator{1, 0};
+            TrgDecimal factor = left;
+            while (remaining) {
+                if (remaining & 1ULL) {
+                    if (!trgDecimalBinary(TrgExpressionOp::Multiply, accumulator, factor, accumulator)) return false;
+                }
+                remaining >>= 1;
+                if (remaining &&
+                    !trgDecimalBinary(TrgExpressionOp::Multiply, factor, factor, factor)) return false;
+            }
+            if (reciprocal) {
+                const TrgDecimal one{1, 0};
+                if (!trgDecimalBinary(TrgExpressionOp::Divide, one, accumulator, calculated)) return false;
+            } else calculated = accumulator;
+        } else if (instruction.op == TrgExpressionOp::Power) {
             const double powered = std::pow(trgDecimalToDouble(left), trgDecimalToDouble(right));
             if (!std::isfinite(powered) || !trgParseDecimal(numberString(powered), calculated)) return false;
         } else if (!trgDecimalBinary(instruction.op, left, right, calculated)) {
