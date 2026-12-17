@@ -65,7 +65,7 @@ class Expr {
     double add(){double v=mul();for(;;){if(take('+'))v+=mul();else if(take('-'))v-=mul();else return v;}}
 public:
     Expr(const std::string& x,const std::map<std::string,Value>& v):s(x),vars(v){}
-    double run(){double v=add();ws();if(p!=s.size())throw std::runtime_error("unsupported token in expression");if(!std::isfinite(v))throw std::runtime_error("non-finite numeric result");return v;}
+    double run(){double v=add();ws();if(p<s.size()&&(s[p]=='p'||s[p]=='P'||s[p]=='r'||s[p]=='R')){const char mode=static_cast<char>(std::tolower(static_cast<unsigned char>(s[p++])));ws();size_t used=0;double step=0;try{step=std::stod(s.substr(p),&used);}catch(...){throw std::runtime_error("precision suffix requires a positive decimal step, e.g. p0.01");}if(!used||step<=0||!std::isfinite(step))throw std::runtime_error("precision suffix requires a positive decimal step, e.g. p0.01");p+=used;v=(mode=='p'?std::trunc(v/step):std::round(v/step))*step;ws();}if(p!=s.size())throw std::runtime_error("unsupported token in expression");if(!std::isfinite(v))throw std::runtime_error("non-finite numeric result");return v;}
 };
 
 void put16(std::vector<uint8_t>& b,size_t p,uint16_t v){b[p]=uint8_t(v);b[p+1]=uint8_t(v>>8);}
