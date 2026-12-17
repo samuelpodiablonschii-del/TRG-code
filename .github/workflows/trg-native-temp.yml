@@ -1,0 +1,17 @@
+name: Temporary TRG native compiler validation
+on:
+  push:
+    paths:
+      - "trg-native/**"
+      - ".github/workflows/trg-native-temp.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic trg-native/trg_native.cpp -o trg-native-bin
+      - run: ./trg-native-bin trg-native/tests/basic.trg trg-native-basic.elf
+      - run: |
+          chmod +x trg-native-basic.elf
+          ./trg-native-basic.elf > actual.txt
+          diff -u trg-native/tests/basic.expected actual.txt
