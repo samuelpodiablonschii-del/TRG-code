@@ -1492,6 +1492,8 @@ public final class MainActivity extends Activity {
             // text NAME VALUE [properties], or text name NAME VALUE [properties].
             if (tokens.size() >= 2 && tokens.get(1).equalsIgnoreCase("name")) {
                 firstProperty = 4;
+            } else if (tokens.size() >= 2 && isAutocompleteTextProperty(tokens.get(1))) {
+                firstProperty = 1;
             } else if (tokens.size() >= 3 && !isAutocompleteTextProperty(tokens.get(2))) {
                 firstProperty = 3;
             } else {
