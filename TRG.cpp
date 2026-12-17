@@ -2621,7 +2621,7 @@ static const std::vector<std::string>& cachedExpressionTokens(const std::string&
 
 enum class TrgExpressionOp : std::uint8_t {
     PushNumber, LoadVariable, Add, Subtract, Multiply, Divide, Modulo,
-    Power, Negate, SquareRoot
+    Power, Negate, SquareRoot, Precision
 };
 
 struct TrgExpressionInstruction {
@@ -2895,9 +2895,22 @@ public:
 
     TrgExpressionProgram compile() {
         TrgExpressionProgram program;
-        if (!tokens.empty() && parseSum() && position == tokens.size()) {
-            program.code = std::move(code);
-            program.valid = true;
+        if (!tokens.empty() && parseSum()) {
+            // Optional trailing precision step: "expression p0.01".
+            // It rounds the completed expression to the nearest multiple of
+            // the supplied decimal step; exact halfway cases use ties-to-even.
+            if (position < tokens.size() && tokens[position].size() > 1 &&
+                (tokens[position][0] == 'p' || tokens[position][0] == 'P')) {
+                const std::string precision = tokens[position].substr(1);
+                TrgDecimal step;
+                if (!trgParseDecimal(precision, step) || step.coefficient <= 0) return program;
+                emit(TrgExpressionOp::Precision, 0.0, precision);
+                ++position;
+            }
+            if (position == tokens.size()) {
+                program.code = std::move(code);
+                program.valid = true;
+            }
         }
         return program;
     }
@@ -2946,6 +2959,30 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
             TrgDecimal value;
             if (!pop(value) || value.coefficient == std::numeric_limits<std::int64_t>::min()) return false;
             value.coefficient = -value.coefficient;
+            stack.push_back(value);
+            continue;
+        }
+        if (instruction.op == TrgExpressionOp::Precision) {
+            TrgDecimal value, step;
+            if (!pop(value) || !trgParseDecimal(instruction.variable, step) || step.coefficient <= 0 ||
+                !trgAlignDecimals(value, step)) return false;
+            std::int64_t quotient = value.coefficient / step.coefficient;
+            const std::int64_t remainder = value.coefficient % step.coefficient;
+            // Compare 2*abs(remainder) without overflowing.
+            const std::uint64_t absRemainder = remainder < 0
+                ? static_cast<std::uint64_t>(-(remainder + 1)) + 1ULL
+                : static_cast<std::uint64_t>(remainder);
+            const std::uint64_t absStep = static_cast<std::uint64_t>(step.coefficient);
+            const bool aboveHalf = absRemainder > absStep / 2ULL ||
+                ((absStep & 1ULL) && absRemainder == absStep / 2ULL + 1ULL);
+            const bool exactHalf = (absStep % 2ULL == 0ULL && absRemainder == absStep / 2ULL);
+            if (aboveHalf || (exactHalf && (quotient & 1LL))) {
+                if ((value.coefficient < 0 && quotient == std::numeric_limits<std::int64_t>::min()) ||
+                    (value.coefficient >= 0 && quotient == std::numeric_limits<std::int64_t>::max())) return false;
+                quotient += value.coefficient < 0 ? -1 : 1;
+            }
+            if (!trgCheckedMul(quotient, step.coefficient, value.coefficient)) return false;
+            value.scale = step.scale;
             stack.push_back(value);
             continue;
         }
