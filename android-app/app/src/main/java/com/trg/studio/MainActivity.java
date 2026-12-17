@@ -1333,13 +1333,13 @@ public final class MainActivity extends Activity {
             if (escaping) {
                 token.append(ch);
                 escaping = false;
-            } else if (ch == '\\\\' && quote != 0) {
+            } else if (ch == '\\' && quote != 0) {
                 token.append(ch);
                 escaping = true;
             } else if (quote != 0) {
                 token.append(ch);
                 if (ch == quote) quote = 0;
-            } else if (ch == '"' || ch == '\\'') {
+            } else if (ch == '"' || ch == '\'') {
                 token.append(ch);
                 quote = ch;
             } else if (Character.isWhitespace(ch)) {
@@ -1357,7 +1357,7 @@ public final class MainActivity extends Activity {
 
     private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
         ArrayList<String> candidates = new ArrayList<>();
-        int lineStart = source.lastIndexOf('\\n', Math.max(0, cursor - 1)) + 1;
+        int lineStart = source.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
         String line = source.substring(lineStart, cursor);
         if (line.trim().isEmpty()) return candidates;
 
@@ -1366,8 +1366,7 @@ public final class MainActivity extends Activity {
         if (tokens.isEmpty()) return candidates;
         String command = tokens.get(0).toLowerCase(Locale.ROOT);
         String current = trailingSpace ? "" : tokens.get(tokens.size() - 1);
-        boolean currentIsQuoted = current.startsWith("\\\"") || current.startsWith("'");
-        int completedCount = tokens.size() - 1 - (trailingSpace ? 0 : 1);
+        boolean currentIsQuoted = current.startsWith("\"") || current.startsWith("'");
 
         if (tokens.size() == 1 && !trailingSpace) {
             String prefix = current.toLowerCase(Locale.ROOT);
@@ -1421,11 +1420,9 @@ public final class MainActivity extends Activity {
         } else if (command.equals("gif")) {
             allowed = new String[]{"x", "y", "h", "w", "z"};
         }
-
         if (allowed == null) return candidates;
 
-        // Walk actual key/value pairs rather than guessing from the number of tokens.
-        // This prevents a property value from being mistaken for another property.
+        // Walk actual key/value pairs. A property value is never treated as a key.
         int completedEnd = trailingSpace ? tokens.size() : tokens.size() - 1;
         HashSet<String> used = new HashSet<>();
         String activeProperty = "";
@@ -1435,7 +1432,9 @@ public final class MainActivity extends Activity {
         while (index < completedEnd) {
             String key = tokens.get(index).toLowerCase(Locale.ROOT);
             boolean recognized = false;
-            for (String item : allowed) if (item.equalsIgnoreCase(key)) { recognized = true; break; }
+            for (String item : allowed) {
+                if (item.equalsIgnoreCase(key)) { recognized = true; break; }
+            }
             if (!recognized) return candidates;
             activeProperty = key;
             if (index + 1 >= completedEnd) {
@@ -1449,14 +1448,10 @@ public final class MainActivity extends Activity {
                     expectingGlowIntensity = true;
                     break;
                 }
-                // The interpreter consumes an optional intensity after glow COLOR.
-                String possibleIntensity = tokens.get(index);
                 try {
-                    Double.parseDouble(possibleIntensity);
+                    Double.parseDouble(tokens.get(index));
                     index++;
                 } catch (NumberFormatException ignored) {
-                    // Without a numeric intensity, the next token would be consumed
-                    // as the intensity by the interpreter, so do not suggest keys yet.
                     expectingGlowIntensity = true;
                     break;
                 }
@@ -1480,8 +1475,9 @@ public final class MainActivity extends Activity {
                         "pentagon", "hexagon", "star"};
             if (values != null) {
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-                for (String value : values)
+                for (String value : values) {
                     if (value.startsWith(prefix) && !value.equals(prefix)) candidates.add(value);
+                }
             }
             return candidates;
         }
@@ -1508,6 +1504,7 @@ public final class MainActivity extends Activity {
                     && !property.equalsIgnoreCase(prefix)) candidates.add(property);
         }
         java.util.Collections.sort(candidates);
+        return candidates;
     }
 
     private void updateAutocompleteSuggestions() {
