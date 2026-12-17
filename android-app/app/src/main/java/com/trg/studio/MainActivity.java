@@ -3828,6 +3828,7 @@ public final class MainActivity extends Activity {
         protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
             super.onSizeChanged(width, height, oldWidth, oldHeight);
             positionActiveUiInput();
+            if (width > 0 && height > 0) nativeSetScreenSize(width, height);
         }
 
         private void requestGif(String sourceUrl) {
@@ -4437,12 +4438,6 @@ public final class MainActivity extends Activity {
             double rx = model.optDouble("rx"), ry = model.optDouble("ry"), rz = model.optDouble("rz");
             if (Math.abs(rx) < 0.001 && Math.abs(ry) < 0.001 && Math.abs(rz) < 0.001) return "";
             return "\n3d rotate " + name + " " + number(rx) + " " + number(ry) + " " + number(rz);
-        }
-
-        @Override
-        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-            super.onSizeChanged(width, height, oldWidth, oldHeight);
-            if (width > 0 && height > 0) nativeSetScreenSize(width, height);
         }
 
         @Override
