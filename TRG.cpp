@@ -4048,19 +4048,9 @@ void stripProjectDirectives(const std::vector<std::string>& program,
             }
             continue;
         }
-        std::string target;
-        if (lower(tokens[0]) == "connect") {
-            if (tokens.size() >= 2) target = tokens[1];
-        } else if (lower(tokens[1]) == "(connect)") {
-            if (tokens.size() >= 3) target = tokens[2];
-        } else {
-            target = parenContent(line);
-        }
-        if (target.empty() && tokens.size() >= 3) target = tokens[2];
-        if (target.size() >= 2 && target.front() == '(' && target.back() == ')')
-            target = target.substr(1, target.size() - 2);
-        if (!target.empty()) connects.push_back(target);
-        else if (report) reportError(i + 1, "add connect needs a file name");
+        // Keep connect in the program so the connected file executes exactly
+        // where the directive appears, sharing the live variables and types.
+        kept.push_back(program[i]);
     }
 }
 
@@ -4180,7 +4170,7 @@ void collectTrgFiles(const std::filesystem::path& root, std::vector<std::filesys
 
 // Quickly identify files that participate in project-wide merging. This scans
 // lines only; full tokenization, block indexing, and source loading are reserved
-// for files that actually contain add global or connect.
+// for files that actually contain add global.
 bool fileContainsProjectDirectives(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
@@ -4196,7 +4186,7 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
         if (command == "connect") {
             const std::vector<std::string> tokens = tokenize(line);
             std::string kind;
-            if (addDirectiveKind(tokens, kind)) return true;
+            if (addDirectiveKind(tokens, kind) && kind == "global") return true;
             continue;
         }
 
@@ -4207,7 +4197,7 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
 
         const std::vector<std::string> tokens = tokenize(line);
         std::string kind;
-        if (addDirectiveKind(tokens, kind)) return true;
+        if (addDirectiveKind(tokens, kind) && kind == "global") return true;
     }
     return false;
 }
@@ -6209,7 +6199,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (connectDepth >= 16) { reportError(i + 1, "connect depth exceeded", target); continue; }
                 std::ifstream connectedFile(connectedPath, std::ios::binary);
                 if (!connectedFile) { reportError(i + 1, "could not open connected file", target); continue; }
-                const std::vector<std::string> connectedProgram = mergePrograms(readProgram(connectedFile), connectedPath, false, true, currentSourcePath);
+                const std::vector<std::string> connectedProgram = readProgram(connectedFile);
+                executedFileKeys.insert(lower(canonicalProjectPath(connectedPath).u8string()));
                 LibraryState connectedLibraries;
                 scanLibraries(connectedProgram, connectedLibraries);
                 filesEnabled = filesEnabled || connectedLibraries.files;
