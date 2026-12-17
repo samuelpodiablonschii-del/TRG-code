@@ -5748,9 +5748,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             while (argumentStart < line.size() &&
                    std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
             const std::string sayArguments = trim(line.substr(argumentStart));
-            if (sayArguments.find('/') != std::string::npos &&
-                sayArguments.find(',') == std::string::npos &&
-                sayArguments.find('.') == std::string::npos) {
+            if (sayArguments.find(',') == std::string::npos &&
+                sayArguments.find('"') == std::string::npos &&
+                sayArguments.find('\'') == std::string::npos) {
                 double result = 0;
                 if (evaluateExpression(sayArguments, variables, result)) {
                     appendOutput(numberString(result) + "\r\n");
