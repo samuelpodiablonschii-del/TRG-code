@@ -2351,9 +2351,23 @@ public final class MainActivity extends Activity {
         button.setOnClickListener(view -> {
             if (view.isEnabled()) action.run();
         });
+        FrameLayout outlinedButton = new FrameLayout(this);
+        outlinedButton.setClipChildren(false);
+        outlinedButton.setClipToPadding(false);
+        outlinedButton.addView(button, new FrameLayout.LayoutParams(-1, -1));
+        View topEdge = new View(this);
+        android.graphics.drawable.GradientDrawable topEdgeShape =
+                new android.graphics.drawable.GradientDrawable();
+        topEdgeShape.setColor(Color.argb(150, 239, 226, 255));
+        topEdgeShape.setCornerRadius(dp(2));
+        topEdge.setBackground(topEdgeShape);
+        FrameLayout.LayoutParams edgeParams =
+                new FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        edgeParams.setMargins(dp(13), dp(2), dp(13), 0);
+        outlinedButton.addView(topEdge, edgeParams);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), weight);
         params.setMargins(dp(4), 0, dp(4), 0);
-        parent.addView(button, params);
+        parent.addView(outlinedButton, params);
     }
 
     private void addEditorToolbarAction(LinearLayout parent, String label, int background,
@@ -2375,9 +2389,23 @@ public final class MainActivity extends Activity {
         button.setBackground(toolbarShape);
         button.setElevation(dp(1));
         button.setOnClickListener(view -> action.run());
+        FrameLayout outlinedButton = new FrameLayout(this);
+        outlinedButton.setClipChildren(false);
+        outlinedButton.setClipToPadding(false);
+        outlinedButton.addView(button, new FrameLayout.LayoutParams(-1, -1));
+        View topEdge = new View(this);
+        android.graphics.drawable.GradientDrawable topEdgeShape =
+                new android.graphics.drawable.GradientDrawable();
+        topEdgeShape.setColor(Color.argb(135, 239, 226, 255));
+        topEdgeShape.setCornerRadius(dp(2));
+        topEdge.setBackground(topEdgeShape);
+        FrameLayout.LayoutParams edgeParams =
+                new FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        edgeParams.setMargins(dp(11), dp(2), dp(11), 0);
+        outlinedButton.addView(topEdge, edgeParams);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(88), dp(36));
         params.setMargins(dp(3), 0, dp(3), 0);
-        parent.addView(button, params);
+        parent.addView(outlinedButton, params);
     }
 
     private void createNewDocument() {
