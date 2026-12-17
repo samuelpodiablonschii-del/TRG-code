@@ -2485,7 +2485,7 @@ public final class MainActivity extends Activity {
     private void addEditorPrimaryAction(LinearLayout parent, String label, int background,
                                         Runnable action, float weight) {
         TextView button = new TextView(this);
-        button.setText(label);
+        button.setText("[" + label + "]");
         button.setTextColor(Color.WHITE);
         button.setTextSize(21);
         button.setTypeface(fixedUiFontBold);
@@ -2536,7 +2536,7 @@ public final class MainActivity extends Activity {
     private void addEditorToolbarAction(LinearLayout parent, String label, int background,
                                         Runnable action, float weight) {
         TextView button = new TextView(this);
-        button.setText(label);
+        button.setText("[" + label + "]");
         button.setTextColor(Color.rgb(246, 240, 255));
         button.setTextSize(11);
         button.setTypeface(fixedUiFontBold);
