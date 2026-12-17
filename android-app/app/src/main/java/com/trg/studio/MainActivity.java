@@ -1440,8 +1440,9 @@ public final class MainActivity extends Activity {
 
     private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
         ArrayList<String> candidates = new ArrayList<>();
-        int lineStart = source.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
-        String line = source.substring(lineStart, cursor);
+        int safeCursor = Math.max(0, Math.min(cursor, source.length()));
+        int lineStart = source.lastIndexOf('\n', Math.max(0, safeCursor - 1)) + 1;
+        String line = source.substring(lineStart, safeCursor);
         if (line.trim().isEmpty()) return candidates;
 
         boolean trailingSpace = Character.isWhitespace(line.charAt(line.length() - 1));
@@ -1469,49 +1470,52 @@ public final class MainActivity extends Activity {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
             } else if (trailingSpace) {
-                for (String item : libraries) candidates.add(item);
+                candidates.addAll(Arrays.asList(libraries));
             }
             return candidates;
         }
 
         String[] allowed = null;
+        int firstProperty = 1;
         if (command.equals("button")) {
-            allowed = new String[]{"style", "parent", "name", "label", "noclip", "no_clip",
-                    "color", "background", "text_color", "font_color", "font-color",
+            allowed = new String[]{"style", "name", "label", "noclip", "color", "text_color",
                     "gradient", "shadow", "gradient_angle", "shadow_blur", "shadow_x",
-                    "shadow_y", "font", "bold", "text-bold", "text_bold", "text_size",
-                    "font_size", "font-size", "opacity", "edges", "rounding", "shape",
-                    "radius", "x", "y", "w", "h", "width", "height"};
+                    "shadow_y", "font", "bold", "text_size", "opacity", "edges", "radius",
+                    "x", "y", "w", "h", "z"};
         } else if (command.equals("block") || command.equals("background")) {
-            allowed = new String[]{"name", "label", "noclip", "no_clip", "parent", "color",
-                    "opacity", "edges", "shape", "glow", "grid", "grid_color", "gradient",
-                    "gradient_angle", "shadow", "shadow_blur", "shadow_x", "shadow_y",
-                    "radius", "z", "x", "y", "h", "w", "height", "width"};
+            allowed = new String[]{"name", "label", "noclip", "color", "opacity", "edges",
+                    "shape", "glow", "grid", "grid_color", "gradient", "gradient_angle",
+                    "shadow", "shadow_blur", "shadow_x", "shadow_y", "radius", "z", "x", "y", "h", "w"};
         } else if (command.equals("text")) {
-            allowed = new String[]{"name", "parent", "x", "y", "size", "z", "color",
-                    "font", "align", "text-align", "text_align", "bold", "text-bold",
-                    "text_bold", "font-color", "font_color", "font-size", "font_size", "opacity"};
+            allowed = new String[]{"name", "x", "y", "size", "z", "color", "font", "align",
+                    "bold", "opacity"};
+            // text NAME VALUE [properties], or text name NAME VALUE [properties].
+            if (tokens.size() >= 2 && tokens.get(1).equalsIgnoreCase("name")) {
+                firstProperty = 4;
+            } else if (tokens.size() >= 3 && !isAutocompleteTextProperty(tokens.get(2))) {
+                firstProperty = 3;
+            } else {
+                firstProperty = 2;
+            }
         } else if (command.equals("input")) {
-            allowed = new String[]{"name", "parent", "label", "placeholder", "value", "text",
-                    "background", "w", "width", "h", "height", "noclip", "no_clip",
-                    "x", "y", "size", "z", "color", "font", "align", "text-align",
-                    "text_align", "bold", "text-bold", "text_bold", "font-color",
-                    "font_color", "font-size", "font_size", "opacity"};
+            allowed = new String[]{"name", "label", "placeholder", "value", "text", "background",
+                    "w", "h", "noclip", "x", "y", "size", "z", "color", "font", "align",
+                    "bold", "opacity"};
         } else if (command.equals("image") || command.equals("sprite")) {
-            allowed = new String[]{"parent", "x", "y", "w", "width", "h", "height",
-                    "opacity", "noclip", "no_clip", "z"};
+            allowed = new String[]{"x", "y", "w", "h", "opacity", "noclip", "z"};
+            // image [NAME] FILE [properties]
+            firstProperty = tokens.size() >= 3 && !isAutocompleteImageProperty(tokens.get(2)) ? 3 : 2;
         } else if (command.equals("gif")) {
             allowed = new String[]{"x", "y", "h", "w", "z"};
         }
         if (allowed == null) return candidates;
 
-        // Walk actual key/value pairs. A property value is never treated as a key.
         int completedEnd = trailingSpace ? tokens.size() : tokens.size() - 1;
         HashSet<String> used = new HashSet<>();
         String activeProperty = "";
         boolean expectingValue = false;
         boolean expectingGlowIntensity = false;
-        int index = 1;
+        int index = firstProperty;
         while (index < completedEnd) {
             String key = tokens.get(index).toLowerCase(Locale.ROOT);
             boolean recognized = false;
@@ -1544,18 +1548,16 @@ public final class MainActivity extends Activity {
         if (expectingValue || expectingGlowIntensity) {
             if (expectingGlowIntensity || currentIsQuoted) return candidates;
             String[] values = null;
-            String key = activeProperty.replace('_', '-');
+            String key = activeProperty;
             if (key.equals("font")) values = new String[]{"sans", "serif", "mono"};
-            else if (key.equals("bold") || key.equals("text-bold")
-                    || key.equals("noclip") || key.equals("no-clip"))
+            else if (key.equals("bold") || key.equals("noclip"))
                 values = new String[]{"true", "false"};
-            else if (key.equals("align") || key.equals("text-align"))
+            else if (key.equals("align"))
                 values = new String[]{"left", "center", "right"};
-            else if (key.equals("edges") || key.equals("rounding"))
-                values = new String[]{"round", "rounded", "square"};
+            else if (key.equals("edges"))
+                values = new String[]{"rounded", "round", "square"};
             else if (key.equals("shape"))
-                values = new String[]{"square", "rect", "circle", "round", "triangle",
-                        "pentagon", "hexagon", "star"};
+                values = new String[]{"square", "circle", "triangle", "pentagon", "hexagon", "star"};
             if (values != null) {
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
                 for (String value : values) {
@@ -1566,28 +1568,28 @@ public final class MainActivity extends Activity {
         }
 
         String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-        java.util.function.Function<String, String> normalize = key -> {
-            String value = key.toLowerCase(Locale.ROOT).replace('_', '-');
-            if (value.equals("background")) return "color";
-            if (value.equals("font-color")) return "text-color";
-            if (value.equals("font-size")) return "text-size";
-            if (value.equals("text-bold")) return "bold";
-            if (value.equals("text-align")) return "align";
-            if (value.equals("rounding")) return "edges";
-            if (value.equals("no-clip")) return "noclip";
-            if (value.equals("width")) return "w";
-            if (value.equals("height")) return "h";
-            return value;
-        };
         HashSet<String> usedNormalized = new HashSet<>();
-        for (String key : used) usedNormalized.add(normalize.apply(key));
+        for (String key : used) usedNormalized.add(key.toLowerCase(Locale.ROOT));
         for (String property : allowed) {
-            if (!usedNormalized.contains(normalize.apply(property))
+            if (!usedNormalized.contains(property.toLowerCase(Locale.ROOT))
                     && property.toLowerCase(Locale.ROOT).startsWith(prefix)
                     && !property.equalsIgnoreCase(prefix)) candidates.add(property);
         }
         java.util.Collections.sort(candidates);
         return candidates;
+    }
+
+    private boolean isAutocompleteTextProperty(String token) {
+        String key = token.toLowerCase(Locale.ROOT);
+        return key.equals("name") || key.equals("x") || key.equals("y") || key.equals("size")
+                || key.equals("z") || key.equals("color") || key.equals("font")
+                || key.equals("align") || key.equals("bold") || key.equals("opacity");
+    }
+
+    private boolean isAutocompleteImageProperty(String token) {
+        String key = token.toLowerCase(Locale.ROOT);
+        return key.equals("x") || key.equals("y") || key.equals("w") || key.equals("h")
+                || key.equals("opacity") || key.equals("noclip") || key.equals("z");
     }
 
     private void updateAutocompleteSuggestions() {
@@ -1627,8 +1629,11 @@ public final class MainActivity extends Activity {
             int current = Math.max(0, editor.getSelectionStart());
             Editable editable = editor.getText();
             int tokenStart = current;
-            while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1))
-                    || editable.charAt(tokenStart - 1) == '_' || editable.charAt(tokenStart - 1) == '-')) tokenStart--;
+            // Completion tokens may contain punctuation, e.g. the library form "(u".
+            // Replace the whole current whitespace-delimited token, not just letters.
+            while (tokenStart > 0 && !Character.isWhitespace(editable.charAt(tokenStart - 1))
+                    && editable.charAt(tokenStart - 1) != '\\n'
+                    && editable.charAt(tokenStart - 1) != '\\r') tokenStart--;
             String selected = matches.get(position);
             editable.replace(tokenStart, current, selected);
             int nextCursor = tokenStart + selected.length();
