@@ -347,20 +347,37 @@ public final class MainActivity extends Activity {
     private final class TrgIndentFilter implements InputFilter {
         @Override
         public CharSequence filter(CharSequence source, int start, int end, Spanned dest, int dstart, int dend) {
-            if (!"\n".contentEquals(source.subSequence(start, end))) return null;
-            String before = dest.subSequence(0, dstart).toString();
+            if (source == null || start < 0 || end <= start || end > source.length()) return null;
+            boolean containsNewline = false;
+            for (int i = start; i < end; i++) {
+                char c = source.charAt(i);
+                if (c == '\n' || c == '\r') { containsNewline = true; break; }
+            }
+            if (!containsNewline) return null;
+
+            // Handle offset zero, CRLF input, and multi-line paste safely.
+            String before = dest.subSequence(0, Math.max(0, Math.min(dstart, dest.length()))).toString();
             int lineStart = before.lastIndexOf('\n') + 1;
             String currentLine = before.substring(lineStart);
             int spaces = 0;
             while (spaces < currentLine.length() && currentLine.charAt(spaces) == ' ') spaces++;
-            String trimmed = currentLine.trim();
             int indent = spaces;
-            if (trimmed.endsWith("(")) indent += 4;
-            if (dend < dest.length()) {
-                char next = dest.charAt(dend);
-                if (next == ')' && indent >= 4) indent -= 4;
+            if (currentLine.trim().endsWith("(")) indent += 4;
+            if (dend < dest.length() && dest.charAt(dend) == ')' && indent >= 4) indent -= 4;
+
+            StringBuilder adjusted = new StringBuilder(end - start + indent + 4);
+            for (int i = start; i < end; i++) {
+                char c = source.charAt(i);
+                if (c == '\r') {
+                    if (i + 1 < end && source.charAt(i + 1) == '\n') i++;
+                    adjusted.append('\n').append(repeatSpaces(indent));
+                } else if (c == '\n') {
+                    adjusted.append('\n').append(repeatSpaces(indent));
+                } else {
+                    adjusted.append(c);
+                }
             }
-            return "\n" + repeatSpaces(indent);
+            return adjusted;
         }
     }
 
@@ -1157,12 +1174,34 @@ public final class MainActivity extends Activity {
                 openDocuments.put(currentDocumentName, sourceText);
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
-                    updateLineNumbers(editor.getText());
+                    try {
+                        if (editor != null && !isFinishing()) updateLineNumbers(editor.getText());
+                    } catch (RuntimeException exception) {
+                        android.util.Log.e("TRGEditor", "Line-number refresh failed", exception);
+                    }
                 });
-                if (value instanceof Editable) applyEditorHighlighting((Editable) value);
+                if (value instanceof Editable) {
+                    try {
+                        applyEditorHighlighting((Editable) value);
+                    } catch (RuntimeException exception) {
+                        android.util.Log.e("TRGEditor", "Syntax highlighting failed", exception);
+                    }
+                }
                 if (!formattingEditor) {
-                    editor.post(() -> updateAutocompleteSuggestions());
-                    editor.post(() -> updateLiveDiagnostics());
+                    editor.post(() -> {
+                        if (editor == null || isFinishing()) return;
+                        try { updateAutocompleteSuggestions(); }
+                        catch (RuntimeException exception) {
+                            android.util.Log.e("TRGEditor", "Autocomplete refresh failed", exception);
+                        }
+                    });
+                    editor.post(() -> {
+                        if (editor == null || isFinishing()) return;
+                        try { updateLiveDiagnostics(); }
+                        catch (RuntimeException exception) {
+                            android.util.Log.e("TRGEditor", "Live diagnostics failed", exception);
+                        }
+                    });
                 }
             }
 
