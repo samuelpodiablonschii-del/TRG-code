@@ -351,7 +351,8 @@ public final class MainActivity extends Activity {
             boolean containsNewline = false;
             for (int i = start; i < end; i++) {
                 char c = source.charAt(i);
-                if (c == '\n' || c == '\r') { containsNewline = true; break; }
+                if (c == '\\n' || c == '\\r') containsNewline = true;
+                else return null; // Leave pasted text and paired-parenthesis expansion unchanged.
             }
             if (!containsNewline) return null;
 
