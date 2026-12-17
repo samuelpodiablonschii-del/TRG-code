@@ -2666,14 +2666,26 @@ static bool trgCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
 
 static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
     if (raw.empty()) return false;
+    std::string mantissa = raw;
+    int exponent = 0;
+    const std::size_t exponentAt = mantissa.find_first_of("eE");
+    if (exponentAt != std::string::npos) {
+        try {
+            std::size_t consumed = 0;
+            exponent = std::stoi(mantissa.substr(exponentAt + 1), &consumed);
+            if (consumed != mantissa.size() - exponentAt - 1 || exponent < -36 || exponent > 36) return false;
+        } catch (const std::exception&) { return false; }
+        mantissa.resize(exponentAt);
+        if (mantissa.empty()) return false;
+    }
     std::size_t i = 0;
     bool negative = false;
-    if (raw[i] == '+' || raw[i] == '-') { negative = raw[i] == '-'; if (++i == raw.size()) return false; }
+    if (mantissa[i] == '+' || mantissa[i] == '-') { negative = mantissa[i] == '-'; if (++i == mantissa.size()) return false; }
     std::uint64_t magnitude = 0;
     unsigned scale = 0;
     bool point = false, digit = false;
-    for (; i < raw.size(); ++i) {
-        const char c = raw[i];
+    for (; i < mantissa.size(); ++i) {
+        const char c = mantissa[i];
         if (c == '.' && !point) { point = true; continue; }
         if (c < '0' || c > '9') return false;
         digit = true;
@@ -2693,6 +2705,23 @@ static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
     }
     if (!digit) return false;
     while (scale && magnitude % 10ULL == 0) { magnitude /= 10ULL; --scale; }
+    if (exponent > 0) {
+        if (static_cast<unsigned>(exponent) >= scale) {
+            unsigned zeros = static_cast<unsigned>(exponent) - scale;
+            scale = 0;
+            while (zeros--) {
+                const std::uint64_t limit = negative
+                    ? static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL
+                    : static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+                if (magnitude > limit / 10ULL) return false;
+                magnitude *= 10ULL;
+            }
+        } else scale -= static_cast<unsigned>(exponent);
+    } else if (exponent < 0) {
+        scale += static_cast<unsigned>(-exponent);
+        while (scale > 18 && magnitude % 10ULL == 0) { magnitude /= 10ULL; --scale; }
+        if (scale > 18) return false;
+    }
     if (negative) {
         const std::uint64_t minMagnitude = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL;
         out.coefficient = magnitude == minMagnitude ? std::numeric_limits<std::int64_t>::min()
