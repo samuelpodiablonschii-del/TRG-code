@@ -4764,6 +4764,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         std::vector<std::string> rewrittenTokens;
         const std::vector<std::string>* activeTokenSource = tokenSource;
         std::string cmd = lower(activeTokenSource->front());
+        if (cmd == "end" || cmd == "endif" || cmd == "endloop" || cmd == "endwhile") {
+            reportError(i + 1, "TRG blocks close with ) on its own line; end commands are not used");
+            continue;
+        }
         if (cmd == "print" || cmd == "show") cmd = "say";
         if (cmd == "ttrim") cmd = "trim";
         if (cmd == "use") {
