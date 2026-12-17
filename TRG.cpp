@@ -15230,6 +15230,8 @@ void executeProgram(const std::vector<std::string>& program) {
     groupStack.clear();
     groupSnapshots.clear();
     executedFileKeys.clear();
+    if (!currentSourcePath.empty())
+        executedFileKeys.insert(lower(canonicalProjectPath(currentSourcePath).u8string()));
     activeRunFiles.clear();
 
     
