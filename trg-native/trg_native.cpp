@@ -125,7 +125,7 @@ public:
         for(const auto& msg:data) {
             code.insert(code.end(),{0xb8,1,0,0,0,0xbf,1,0,0,0,0x48,0x8d,0x35});
             size_t dispAt=code.size(); imm32(code,0);
-            code.push_back(0xba);imm32(code,(uint32_t)msg.size());code.insert(code.end(),{0x0f,0x05});
+            code.push_back(0xba);imm32(code,(uint32_t)(msg.size()+1));code.insert(code.end(),{0x0f,0x05});
             (void)dispAt;(void)dataOffset;
         }
         code.insert(code.end(),{0xb8,60,0,0,0,0x31,0xff,0x0f,0x05});
