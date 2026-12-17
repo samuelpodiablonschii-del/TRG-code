@@ -280,8 +280,14 @@ public final class MainActivity extends Activity {
             int sourceLine = 1;
             for (int visualLine = 0; visualLine < codeLayout.getLineCount(); visualLine++) {
                 int start = codeLayout.getLineStart(visualLine);
-                if (visualLine > 0 && start > 0 && start <= code.length()
-                        && code.charAt(start - 1) == '\n') sourceLine++;
+                // A visual row is a new source line only when it begins at the
+                // start of the document or immediately after a real newline.
+                // Rows created by soft-wrapping deliberately keep the gutter blank.
+                boolean startsSourceLine = visualLine == 0
+                        || (start > 0 && start <= code.length()
+                        && code.charAt(start - 1) == '\n');
+                if (visualLine > 0 && startsSourceLine) sourceLine++;
+                if (!startsSourceLine) continue;
                 String label = (editorBreakpoints.contains(sourceLine) ? "●" : "")
                         + sourceLine;
                 float baseline = codeLayout.getLineBaseline(visualLine)
