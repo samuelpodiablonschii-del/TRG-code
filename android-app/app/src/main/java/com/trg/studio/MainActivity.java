@@ -1615,10 +1615,10 @@ public final class MainActivity extends Activity {
                         ? convertView : super.getView(position, convertView, parent));
                 item.setText(matches.get(position));
                 item.setTextColor(editorThemeIndex == 1 ? Color.rgb(35, 28, 48) : Color.WHITE);
-                item.setTextSize(14);
+                item.setTextSize(12);
                 item.setTypeface(fixedUiFontBold);
-                item.setPadding(dp(14), dp(8), dp(10), dp(8));
-                item.setMinHeight(dp(42));
+                item.setPadding(dp(9), dp(4), dp(8), dp(4));
+                item.setMinHeight(dp(30));
                 item.setGravity(Gravity.CENTER_VERTICAL);
                 return item;
             }
@@ -1704,10 +1704,17 @@ public final class MainActivity extends Activity {
                 + Math.round(caretX) - editor.getScrollX();
         int caretScreenY = editorLocation[1] + caretBottom - editor.getScrollY();
 
-        int margin = dp(8);
-        int rowHeight = dp(42);
-        int desiredHeight = Math.min(dp(280), dp(matches.size() * 42));
-        int belowY = caretScreenY + dp(4);
+        // Keep autocomplete compact and entirely inside the code editor.
+        // This prevents it from covering MENU/RUN, the toolbar, or the keyboard.
+        int editorTop = editorLocation[1];
+        int editorBottom = editorTop + editor.getHeight();
+        visibleFrame.top = Math.max(visibleFrame.top, editorTop);
+        visibleFrame.bottom = Math.min(visibleFrame.bottom, editorBottom);
+        int margin = dp(5);
+        int rowHeight = dp(30);
+        int visibleRows = Math.min(3, matches.size());
+        int desiredHeight = Math.min(dp(96), dp(visibleRows * 30));
+        int belowY = caretScreenY + dp(3);
         int spaceBelow = Math.max(0, visibleFrame.bottom - margin - belowY);
         int spaceAbove = Math.max(0, caretScreenY - dp(4) - visibleFrame.top - margin);
         boolean placeBelow = spaceBelow >= rowHeight
@@ -1721,7 +1728,7 @@ public final class MainActivity extends Activity {
             return;
         }
         int popupHeight = Math.min(desiredHeight, availableSpace);
-        int popupWidth = Math.max(dp(1), Math.min(dp(240), visibleFrame.width() - dp(16)));
+        int popupWidth = Math.max(dp(1), Math.min(dp(190), visibleFrame.width() - dp(10)));
         int popupScreenX = Math.max(visibleFrame.left + margin,
                 Math.min(caretScreenX, visibleFrame.right - popupWidth - margin));
         int popupScreenY = placeBelow ? belowY : caretScreenY - dp(4) - popupHeight;
