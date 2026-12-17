@@ -5137,7 +5137,7 @@ public final class MainActivity extends Activity {
             JSONArray buttons = state.optJSONArray("buttons");
             if (buttons == null || getWidth() == 0 || getHeight() == 0) return -1;
             JSONArray order = state.optJSONArray("button_order");
-            if (order != null) {
+            if (order != null && order.length() > 0) {
                 for (int j = order.length() - 1; j >= 0; j--) {
                     String name = order.optString(j, "");
                     for (int i = 0; i < buttons.length(); i++) {
@@ -5152,8 +5152,10 @@ public final class MainActivity extends Activity {
                             return button.optInt("index", i);
                     }
                 }
-                return -1;
             }
+            // Some UI states omit button_order or contain stale names. Never
+            // make the buttons untappable just because the optional order list
+            // is missing or incomplete.
             for (int i = buttons.length() - 1; i >= 0; i--) {
                 JSONObject button = buttons.optJSONObject(i);
                 if (button == null || !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
