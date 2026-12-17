@@ -1,0 +1,31 @@
+name: TRG Native ELF Compiler
+
+on:
+  push:
+    paths:
+      - "trg-native/**"
+      - ".github/workflows/trg-native.yml"
+  pull_request:
+    paths:
+      - "trg-native/**"
+      - ".github/workflows/trg-native.yml"
+
+jobs:
+  linux-x86_64-elf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build TRG native compiler
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic trg-native/trg_native.cpp -o trg-native-bin
+      - name: Compile TRG directly to ELF
+        run: ./trg-native-bin trg-native/tests/basic.trg trg-native-basic.elf
+      - name: Verify executable format
+        run: |
+          file trg-native-basic.elf
+          readelf -h trg-native-basic.elf
+          test -x trg-native-basic.elf || chmod +x trg-native-basic.elf
+      - name: Execute generated machine code
+        run: |
+          chmod +x trg-native-basic.elf
+          ./trg-native-basic.elf > actual.txt
+          diff -u trg-native/tests/basic.expected actual.txt
