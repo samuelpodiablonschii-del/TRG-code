@@ -2641,9 +2641,12 @@ struct TrgDecimal {
 static std::int64_t trgPow10(unsigned scale) {
     static constexpr std::int64_t powers[] = {
         1LL, 10LL, 100LL, 1000LL, 10000LL, 100000LL,
-        1000000LL, 10000000LL, 100000000LL, 1000000000LL
+        1000000LL, 10000000LL, 100000000LL, 1000000000LL,
+        10000000000LL, 100000000000LL, 1000000000000LL,
+        10000000000000LL, 100000000000000LL, 1000000000000000LL,
+        10000000000000000LL, 100000000000000000LL, 1000000000000000000LL
     };
-    return scale <= 9 ? powers[scale] : 0;
+    return scale <= 18 ? powers[scale] : 0;
 }
 
 static bool trgCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
@@ -2674,11 +2677,13 @@ static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
         if (c == '.' && !point) { point = true; continue; }
         if (c < '0' || c > '9') return false;
         digit = true;
-        if (point) ++scale;
-        if (scale > 9) {
-            // Extra trailing zeroes do not change the represented value.
-            if (c != '0') return false;
-            continue;
+        if (point) {
+            if (scale == 9) {
+                // Ignore additional fractional zeroes without increasing scale.
+                if (c != '0') return false;
+                continue;
+            }
+            ++scale;
         }
         const std::uint64_t limit = negative
             ? static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL
@@ -2758,7 +2763,7 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
         for (;;) {
             std::int64_t scaledNumerator = numerator;
             const unsigned power = right.scale + p;
-            bool ok = power <= 9 && trgCheckedMul(scaledNumerator, trgPow10(power), scaledNumerator);
+            bool ok = power <= 18 && trgCheckedMul(scaledNumerator, trgPow10(power), scaledNumerator);
             if (ok && left.scale) {
                 std::int64_t scaledDenominator = 0;
                 ok = trgCheckedMul(denominator, trgPow10(left.scale), scaledDenominator);
