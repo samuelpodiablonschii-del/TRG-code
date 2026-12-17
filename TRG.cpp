@@ -1906,7 +1906,7 @@ void showDesktopDictionary(HWND owner) {
         L"  image NAME FILE x X y Y w W h H | sprite NAME FILE x X y Y w W h H\r\n"
         L"  run (FILE.trg)              Run another file in the current scope\r\n"
         L"  add global ( ... )          Share declarations across project files\r\n"
-        L"  add connect (FILE.trg)      Connect variables across project files\r\n"
+        L"  connect (FILE.trg)      Connect variables across project files\r\n"
         L"  add (ai): ai create, network, teach, train, predict, classify\r\n"
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (accessibility): enable accessibility helpers\r\n"
@@ -4158,7 +4158,7 @@ void collectTrgFiles(const std::filesystem::path& root, std::vector<std::filesys
 
 // Quickly identify files that participate in project-wide merging. This scans
 // lines only; full tokenization, block indexing, and source loading are reserved
-// for files that actually contain add global or add connect.
+// for files that actually contain add global or connect.
 bool fileContainsProjectDirectives(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
@@ -4166,6 +4166,18 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
     std::string rawLine;
     while (std::getline(input, rawLine)) {
         const std::string line = trim(stripComment(rawLine));
+        if (line.empty()) continue;
+
+        // Bare connect is a project directive too; recognize it before
+        // applying the add-only fast filter used for library declarations.
+        const std::string command = lower(line.substr(0, line.find_first_of(" \t")));
+        if (command == "connect") {
+            const std::vector<std::string> tokens = tokenize(line);
+            std::string kind;
+            if (addDirectiveKind(tokens, kind)) return true;
+            continue;
+        }
+
         if (line.size() < 3 || lower(line.substr(0, 3)) != "add") continue;
         if (line.size() > 3 &&
             !std::isspace(static_cast<unsigned char>(line[3])) &&
@@ -6166,7 +6178,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (target.empty() && tokens.size() >= 3) target = tokens[2];
                 if (target.size() >= 2 && target.front() == '(' && target.back() == ')')
                     target = target.substr(1, target.size() - 2);
-                if (target.empty()) { reportError(i + 1, "use add connect (file.trg)"); continue; }
+                if (target.empty()) { reportError(i + 1, "use connect (file.trg)"); continue; }
                 bool pathValid = false;
                 const std::filesystem::path connectedPath = projectExistingFile(target, pathValid);
                 if (!pathValid) { reportError(i + 1, "connected file must stay inside the TRG project folder", target); continue; }
