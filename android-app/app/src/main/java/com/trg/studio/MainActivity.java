@@ -1170,10 +1170,6 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        editor.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                          oldLeft, oldTop, oldRight, oldBottom) -> {
-            updateLineNumbers(editor.getText());
-        });
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
