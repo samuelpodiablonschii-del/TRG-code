@@ -214,7 +214,6 @@ public final class MainActivity extends Activity {
     private JSONObject lastRunState = new JSONObject();
     private boolean toolbarInitialized;
     private boolean showingOutput;
-    private boolean softKeyboardVisible;
     private View editorRoot;
     private ScrollView editorScrollView;
     private String lastRunError = "";
@@ -850,20 +849,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void updateKeyboardVisibility(boolean visible) {
-        if (softKeyboardVisible != visible) {
-            softKeyboardVisible = visible;
-            if (visible) {
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-            } else {
-                // Preserve the user's current code position when the keyboard closes.
-                enableImmersiveMode();
-                if (lineNumbers != null) lineNumbers.invalidate();
-            }
-        }
-        if (lineNumbers != null && editor != null) updateLineNumbers(editor.getText());
-    }
-
     private void enableImmersiveMode() {
         // Keep the editor window in its normal immersive layout while the IME overlays it.
         getWindow().getDecorView().setSystemUiVisibility(
@@ -1031,14 +1016,6 @@ public final class MainActivity extends Activity {
         editor.setBackgroundColor(Color.rgb(16, 12, 27));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
-        editor.setOnFocusChangeListener((view, hasFocus) -> {
-            if (hasFocus) {
-                // Do not resize or pan the editor when Android presents the IME.
-                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-            } else if (!softKeyboardVisible) {
-                enableImmersiveMode();
-            }
-        });
         // A single ScrollView owns vertical movement for both the code and gutter.
         // Android's native OverScroller provides momentum and gradual deceleration
         // after a fast swipe, without a second/nested scrolling system.
@@ -1189,8 +1166,6 @@ public final class MainActivity extends Activity {
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
                     updateLineNumbers(editor.getText());
-                    // Keep the insertion point visible after edits only.
-                    if (softKeyboardVisible && editor.hasFocus()) keepEditorCaretVisible();
                 });
                 if (value instanceof Editable) applyEditorHighlighting((Editable) value);
                 if (!formattingEditor) {
@@ -1203,24 +1178,6 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        // Detect keyboard visibility only; the IME overlays the unchanged editor viewport.
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            boolean imeVisible = android.os.Build.VERSION.SDK_INT >= 30
-                    && insets.isVisible(android.view.WindowInsets.Type.ime());
-            updateKeyboardVisibility(imeVisible);
-            return insets;
-        });
-        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            if (android.os.Build.VERSION.SDK_INT < 30) {
-                android.graphics.Rect visibleFrame = new android.graphics.Rect();
-                root.getWindowVisibleDisplayFrame(visibleFrame);
-                int coveredHeight = root.getRootView().getHeight() - visibleFrame.bottom;
-                boolean imeVisible = coveredHeight > dp(180);
-                updateKeyboardVisibility(imeVisible);
-            }
-            // Never auto-scroll from layout callbacks; manual editor scrolling
-            // must remain under the user's control while the keyboard is open.
-        });
         editor.addOnLayoutChangeListener((view, left, top, right, bottom,
                                           oldLeft, oldTop, oldRight, oldBottom) -> {
             updateLineNumbers(editor.getText());
