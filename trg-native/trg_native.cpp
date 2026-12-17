@@ -1,3 +1,4 @@
+#include <cctype>
 // TRG Native Compiler: emits a standalone x86-64 Linux ELF executable directly.
 // This backend deliberately accepts only compile-time constant programs. It does
 // not invoke a C/C++ compiler, assembler, linker, VM, or interpreter for output.
