@@ -2776,7 +2776,8 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
         }
         return false;
     }
-
+    return false;
+}
 
 static double trgDecimalToDouble(const TrgDecimal& value) {
     return static_cast<double>(value.coefficient) / static_cast<double>(trgPow10(value.scale));
