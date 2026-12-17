@@ -55,13 +55,16 @@ class Expr {
         }
         if(p<s.size()&&(std::isalpha((unsigned char)s[p])||s[p]=='_')){
             size_t q=p++;while(p<s.size()&&(std::isalnum((unsigned char)s[p])||s[p]=='_'))++p;
-            auto it=vars.find(s.substr(q,p-q)); if(it==vars.end())throw std::runtime_error("unknown variable '"+s.substr(q,p-q)+"'");
+            const std::string name=s.substr(q,p-q);
+            if(name=="sqrt"&&take('(')){double v=add();if(!take(')'))throw std::runtime_error("missing ')' after sqrt");if(v<0)throw std::runtime_error("square root of a negative number");return std::sqrt(v);}
+            auto it=vars.find(name); if(it==vars.end())throw std::runtime_error("unknown variable '"+name+"'");
             if(!std::holds_alternative<double>(it->second))throw std::runtime_error("text variable used as a number");
             return std::get<double>(it->second);
         }
         throw std::runtime_error("expected a number, variable, or '('");
     }
-    double mul(){double v=primary();for(;;){if(take('*'))v*=primary();else if(take('/')){double r=primary();if(r==0)throw std::runtime_error("division by zero");v/=r;}else if(take('%')){double r=primary();if(r==0)throw std::runtime_error("remainder by zero");v=std::fmod(v,r);}else return v;}}
+    double power(){double v=primary();if(take('^'))v=std::pow(v,power());return v;}
+    double mul(){double v=power();for(;;){if(take('*'))v*=power();else if(take('/')){double r=power();if(r==0)throw std::runtime_error("division by zero");v/=r;}else if(take('%')){double r=power();if(r==0)throw std::runtime_error("remainder by zero");v=std::fmod(v,r);}else return v;}}
     double add(){double v=mul();for(;;){if(take('+'))v+=mul();else if(take('-'))v-=mul();else return v;}}
 public:
     Expr(const std::string& x,const std::map<std::string,Value>& v):s(x),vars(v){}
