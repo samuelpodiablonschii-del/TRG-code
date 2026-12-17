@@ -2973,9 +2973,9 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
                 ? static_cast<std::uint64_t>(-(remainder + 1)) + 1ULL
                 : static_cast<std::uint64_t>(remainder);
             const std::uint64_t absStep = static_cast<std::uint64_t>(step.coefficient);
-            const bool aboveHalf = absRemainder > absStep / 2ULL ||
-                ((absStep & 1ULL) && absRemainder == absStep / 2ULL + 1ULL);
-            const bool exactHalf = (absStep % 2ULL == 0ULL && absRemainder == absStep / 2ULL);
+            const std::uint64_t doubledRemainder = absRemainder * 2ULL;
+            const bool aboveHalf = doubledRemainder > absStep;
+            const bool exactHalf = doubledRemainder == absStep;
             if (aboveHalf || (exactHalf && (quotient & 1LL))) {
                 if ((value.coefficient < 0 && quotient == std::numeric_limits<std::int64_t>::min()) ||
                     (value.coefficient >= 0 && quotient == std::numeric_limits<std::int64_t>::max())) return false;
