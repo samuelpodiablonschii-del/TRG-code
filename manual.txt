@@ -16211,3 +16211,21 @@ int main(int argc, char** argv) {
 // This first baseline learns next-token transitions from local text. It is intentionally
 // bounded and is not equivalent to training a transformer-scale large language model.
 //
+
+BLOCK SYNTAX
+
+TRG code blocks use parentheses, not end commands or curly braces.
+Put the opening parenthesis on its own line after the block header, and close the block with a closing parenthesis on its own line.
+
+Example:
+if score > 10
+(
+    say "High score"
+)
+
+loop count < 5
+(
+    say count
+)
+
+This applies to control-flow blocks and function or grouped code blocks. Do not write end, endif, endloop, or endwhile.
