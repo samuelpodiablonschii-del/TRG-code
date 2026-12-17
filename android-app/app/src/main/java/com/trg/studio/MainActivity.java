@@ -931,14 +931,40 @@ public final class MainActivity extends Activity {
 
         editorScreen = new LinearLayout(this);
         editorScreen.setOrientation(LinearLayout.VERTICAL);
-        editorScreen.setBackgroundColor(Color.rgb(15, 11, 26));
+        editorScreen.setBackgroundColor(Color.rgb(11, 9, 20));
+
+        // Compact studio identity bar keeps the workspace visually distinct.
+        LinearLayout studioHeader = new LinearLayout(this);
+        studioHeader.setOrientation(LinearLayout.HORIZONTAL);
+        studioHeader.setGravity(Gravity.CENTER_VERTICAL);
+        studioHeader.setPadding(dp(15), 0, dp(15), 0);
+        studioHeader.setBackgroundColor(Color.rgb(19, 15, 31));
+        TextView studioBrand = new TextView(this);
+        studioBrand.setText("TRG  /  STUDIO");
+        studioBrand.setTextColor(Color.rgb(232, 220, 255));
+        studioBrand.setTextSize(14);
+        studioBrand.setTypeface(fixedUiFontBold);
+        studioHeader.addView(studioBrand, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView editorMode = new TextView(this);
+        editorMode.setText("CODE EDITOR");
+        editorMode.setTextColor(Color.rgb(177, 148, 239));
+        editorMode.setTextSize(9);
+        editorMode.setTypeface(fixedUiFontBold);
+        editorMode.setPadding(dp(9), dp(5), dp(9), dp(5));
+        android.graphics.drawable.GradientDrawable modePill =
+                new android.graphics.drawable.GradientDrawable();
+        modePill.setColor(Color.rgb(42, 30, 65));
+        modePill.setCornerRadius(dp(20));
+        editorMode.setBackground(modePill);
+        studioHeader.addView(editorMode);
+        editorScreen.addView(studioHeader, new LinearLayout.LayoutParams(-1, dp(42)));
 
         // Large primary MENU / RUN controls in the code editor.
         LinearLayout editorPrimaryBar = new LinearLayout(this);
         editorPrimaryBar.setOrientation(LinearLayout.HORIZONTAL);
         editorPrimaryBar.setGravity(Gravity.CENTER);
-        editorPrimaryBar.setPadding(dp(8), dp(4), dp(8), dp(4));
-        editorPrimaryBar.setBackgroundColor(Color.rgb(15, 11, 26));
+        editorPrimaryBar.setPadding(dp(10), dp(7), dp(10), dp(7));
+        editorPrimaryBar.setBackgroundColor(Color.rgb(19, 15, 31));
         addEditorPrimaryAction(editorPrimaryBar, "MENU", Color.rgb(48, 34, 68),
                 () -> showStudioMenu(editorPrimaryBar), 1f);
         addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
@@ -961,12 +987,12 @@ public final class MainActivity extends Activity {
         HorizontalScrollView toolbarScroller = new HorizontalScrollView(this);
         toolbarScroller.setHorizontalScrollBarEnabled(false);
         toolbarScroller.setFillViewport(false);
-        toolbarScroller.setBackgroundColor(Color.rgb(32, 23, 48));
+        toolbarScroller.setBackgroundColor(Color.rgb(25, 20, 39));
         LinearLayout editorToolbar = new LinearLayout(this);
         editorToolbar.setOrientation(LinearLayout.HORIZONTAL);
         editorToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        editorToolbar.setPadding(dp(5), dp(3), dp(5), dp(3));
-        editorToolbar.setBackgroundColor(Color.rgb(32, 23, 48));
+        editorToolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        editorToolbar.setBackgroundColor(Color.rgb(25, 20, 39));
         addEditorToolbarAction(editorToolbar, "＋ NEW", Color.rgb(45, 33, 66), this::createNewDocument, 1f);
         addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
         addEditorToolbarAction(editorToolbar, "SAVE", Color.rgb(45, 33, 66),
@@ -982,7 +1008,8 @@ public final class MainActivity extends Activity {
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
         tabScroller.setHorizontalScrollBarEnabled(false);
-        tabScroller.setBackgroundColor(Color.rgb(27, 20, 41));
+        tabScroller.setBackgroundColor(Color.rgb(18, 15, 29));
+        tabScroller.setPadding(dp(5), dp(4), dp(5), dp(4));
         fileTabs = new LinearLayout(this);
         fileTabs.setOrientation(LinearLayout.HORIZONTAL);
         tabScroller.addView(fileTabs);
@@ -990,8 +1017,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout codePane = new LinearLayout(this);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
-        codePane.setBackgroundColor(Color.rgb(16, 12, 27));
+        codePane.setBackgroundColor(Color.rgb(14, 12, 23));
+        codePane.setPadding(0, dp(5), 0, dp(5));
         lineNumbers = new LineNumberGutter();
+        lineNumbers.setBackgroundColor(Color.rgb(19, 16, 30));
         lineNumbers.setTextColor(Color.rgb(133, 115, 163));
         lineNumbers.setTextSize(editorFontSize);
         lineNumbers.setTypeface(fixedUiFont);
@@ -1022,8 +1051,8 @@ public final class MainActivity extends Activity {
         // Keep the EditText padding small. The separate footer view below is
         // measured as part of the ScrollView document, so its height cannot be
         // lost when Android measures the text editor or resizes for the keyboard.
-        editor.setPadding(dp(12), dp(12), dp(12), dp(10));
-        editor.setBackgroundColor(Color.rgb(16, 12, 27));
+        editor.setPadding(dp(14), dp(14), dp(12), dp(12));
+        editor.setBackgroundColor(Color.rgb(14, 12, 23));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
         // A single ScrollView owns vertical movement for both the code and gutter.
@@ -1050,10 +1079,10 @@ public final class MainActivity extends Activity {
         // of the extra space in its scroll range.
         LinearLayout editorDocument = new LinearLayout(this);
         editorDocument.setOrientation(LinearLayout.VERTICAL);
-        editorDocument.setBackgroundColor(Color.rgb(16, 12, 27));
+        editorDocument.setBackgroundColor(Color.rgb(14, 12, 23));
         editorDocument.addView(codePane, new LinearLayout.LayoutParams(-1, -2));
         View editorBottomSpace = new View(this);
-        editorBottomSpace.setBackgroundColor(Color.rgb(16, 12, 27));
+        editorBottomSpace.setBackgroundColor(Color.rgb(14, 12, 23));
         LinearLayout.LayoutParams bottomSpaceParams =
                 new LinearLayout.LayoutParams(-1, dp(200));
         editorDocument.addView(editorBottomSpace, bottomSpaceParams);
@@ -2309,7 +2338,13 @@ public final class MainActivity extends Activity {
         button.setTextSize(21);
         button.setTypeface(fixedUiFontBold);
         button.setGravity(Gravity.CENTER);
-        button.setBackgroundColor(background);
+        android.graphics.drawable.GradientDrawable primaryShape =
+                new android.graphics.drawable.GradientDrawable();
+        primaryShape.setColor(background);
+        primaryShape.setCornerRadius(dp(13));
+        primaryShape.setStroke(dp(1), Color.argb(45, 255, 255, 255));
+        button.setBackground(primaryShape);
+        button.setElevation(dp(2));
         button.setMinHeight(dp(44));
         button.setClickable(true);
         button.setFocusable(true);
@@ -2332,7 +2367,13 @@ public final class MainActivity extends Activity {
         button.setPadding(dp(5), 0, dp(5), 0);
         button.setSingleLine(true);
         button.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        button.setBackgroundColor(background);
+        android.graphics.drawable.GradientDrawable toolbarShape =
+                new android.graphics.drawable.GradientDrawable();
+        toolbarShape.setColor(background);
+        toolbarShape.setCornerRadius(dp(10));
+        toolbarShape.setStroke(dp(1), Color.argb(35, 220, 205, 255));
+        button.setBackground(toolbarShape);
+        button.setElevation(dp(1));
         button.setOnClickListener(view -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(88), dp(36));
         params.setMargins(dp(3), 0, dp(3), 0);
@@ -2354,10 +2395,25 @@ public final class MainActivity extends Activity {
                     if (name.isEmpty()) name = "program.trg";
                     try { name = normalizeSourceName(name); }
                     catch (IOException exception) { showError("Invalid project source path", exception); return; }
-                    openDocuments.put(currentDocumentName, editor.getText().toString());
-                    currentDocumentName = name;
-                    sourceText = "";
-                    openDocuments.put(name, sourceText);
+                    if (openDocuments.containsKey(name)) {
+                        Toast.makeText(this, "A file with that name is already open.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    try {
+                        File target = safeProjectFile(name);
+                        if (target.exists()) {
+                            Toast.makeText(this, "A file with that name already exists.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        openDocuments.put(currentDocumentName, editor.getText().toString());
+                        currentDocumentName = name;
+                        sourceText = "";
+                        openDocuments.put(name, sourceText);
+                        saveProjectSource(name, sourceText);
+                    } catch (IOException exception) {
+                        showError("Could not create source file", exception);
+                        return;
+                    }
                     editor.setText(sourceText);
                     editor.setSelection(0);
                     refreshFileTabs();
@@ -2375,7 +2431,13 @@ public final class MainActivity extends Activity {
             tabGroup.setOrientation(LinearLayout.HORIZONTAL);
             tabGroup.setGravity(Gravity.CENTER_VERTICAL);
             boolean selected = name.equals(currentDocumentName);
-            tabGroup.setBackgroundColor(selected ? Color.rgb(83, 54, 130) : Color.TRANSPARENT);
+            android.graphics.drawable.GradientDrawable tabShape =
+                    new android.graphics.drawable.GradientDrawable();
+            tabShape.setColor(selected ? Color.rgb(66, 45, 103) : Color.rgb(29, 24, 42));
+            tabShape.setCornerRadius(dp(9));
+            if (selected) tabShape.setStroke(dp(1), Color.rgb(137, 103, 205));
+            tabGroup.setBackground(tabShape);
+            tabGroup.setPadding(dp(2), 0, dp(2), 0);
             TextView tab = new TextView(this);
             tab.setTypeface(fixedUiFontBold);
             tab.setText(name);
@@ -2384,6 +2446,10 @@ public final class MainActivity extends Activity {
             tab.setPadding(dp(10), 0, dp(5), 0);
             tab.setTextColor(selected ? Color.rgb(246, 240, 255) : Color.rgb(173, 158, 196));
             tab.setOnClickListener(view -> switchDocument(name));
+            tab.setOnLongClickListener(view -> {
+                showDocumentActions(name, view);
+                return true;
+            });
             tabGroup.addView(tab, new LinearLayout.LayoutParams(-2, -1));
             TextView close = new TextView(this);
             close.setText("×");
@@ -2392,8 +2458,114 @@ public final class MainActivity extends Activity {
             close.setTextColor(Color.rgb(205, 190, 225));
             close.setPadding(dp(7), 0, dp(9), 0);
             close.setOnClickListener(view -> closeDocument(name));
+            close.setOnLongClickListener(view -> {
+                showDocumentActions(name, view);
+                return true;
+            });
             tabGroup.addView(close, new LinearLayout.LayoutParams(-2, -1));
             fileTabs.addView(tabGroup, new LinearLayout.LayoutParams(-2, -1));
+        }
+    }
+
+    private void showDocumentActions(String name, View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add("Rename file").setOnMenuItemClickListener(item -> {
+            renameDocument(name);
+            return true;
+        });
+        menu.getMenu().add("Delete file").setOnMenuItemClickListener(item -> {
+            confirmDeleteDocument(name);
+            return true;
+        });
+        menu.getMenu().add("Close tab").setOnMenuItemClickListener(item -> {
+            closeDocument(name);
+            return true;
+        });
+        menu.show();
+    }
+
+    private void renameDocument(String oldName) {
+        if (!openDocuments.containsKey(oldName)) return;
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        nameInput.setText(oldName);
+        nameInput.setSelection(nameInput.getText().length());
+        nameInput.setHint("src/file.trg");
+        new AlertDialog.Builder(this)
+                .setTitle("Rename project file")
+                .setMessage("Use a project-relative path. The .trg extension is added automatically.")
+                .setView(nameInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("RENAME", (dialog, which) -> {
+                    try {
+                        String newName = normalizeSourceName(nameInput.getText().toString());
+                        if (newName.equals(oldName)) return;
+                        if (openDocuments.containsKey(newName) || safeProjectFile(newName).exists()) {
+                            throw new IOException("A file with that name already exists.");
+                        }
+                        String contents = oldName.equals(currentDocumentName)
+                                ? editor.getText().toString() : openDocuments.get(oldName);
+                        saveProjectSource(newName, contents);
+                        File oldFile = safeProjectFile(oldName);
+                        if (oldFile.exists() && !oldFile.delete()) {
+                            safeProjectFile(newName).delete();
+                            throw new IOException("Could not remove the old file after renaming.");
+                        }
+                        LinkedHashMap<String, String> renamed = new LinkedHashMap<>();
+                        for (java.util.Map.Entry<String, String> entry : openDocuments.entrySet()) {
+                            renamed.put(entry.getKey().equals(oldName) ? newName : entry.getKey(),
+                                    entry.getKey().equals(oldName) ? contents : entry.getValue());
+                        }
+                        openDocuments.clear();
+                        openDocuments.putAll(renamed);
+                        if (oldName.equals(currentDocumentName)) currentDocumentName = newName;
+                        sourceText = contents;
+                        scheduleWorkspaceSave();
+                        refreshFileTabs();
+                        status.setText("Renamed file  |  " + newName);
+                    } catch (Exception exception) {
+                        showError("Rename failed", exception);
+                    }
+                })
+                .show();
+    }
+
+    private void confirmDeleteDocument(String name) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + new File(name).getName() + "?")
+                .setMessage("This permanently deletes the project source file. Closing a tab does not delete it.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("DELETE", (dialog, which) -> deleteDocument(name))
+                .show();
+    }
+
+    private void deleteDocument(String name) {
+        try {
+            File target = safeProjectFile(name);
+            if (target.exists() && !target.delete())
+                throw new IOException("Android could not delete this project file.");
+            boolean wasOpen = openDocuments.containsKey(name);
+            if (wasOpen) openDocuments.remove(name);
+            if (name.equals(currentDocumentName)) {
+                if (openDocuments.isEmpty()) {
+                    currentDocumentName = "src/program.trg";
+                    sourceText = "";
+                    openDocuments.put(currentDocumentName, sourceText);
+                    saveProjectSource(currentDocumentName, sourceText);
+                } else {
+                    currentDocumentName = openDocuments.keySet().iterator().next();
+                    sourceText = openDocuments.get(currentDocumentName);
+                }
+                editor.setText(sourceText);
+                editor.setSelection(0);
+            }
+            scheduleWorkspaceSave();
+            refreshFileTabs();
+            status.setText("Deleted project file  |  " + name);
+            Toast.makeText(this, "Deleted " + new File(name).getName(), Toast.LENGTH_SHORT).show();
+        } catch (Exception exception) {
+            showError("Delete failed", exception);
         }
     }
 
@@ -2405,6 +2577,7 @@ public final class MainActivity extends Activity {
         editor.setText(sourceText);
         editor.setSelection(0);
         refreshFileTabs();
+        status.setText("Opened  |  " + name);
     }
 
     private void closeDocument(String name) {
