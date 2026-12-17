@@ -1599,14 +1599,54 @@ public final class MainActivity extends Activity {
             editor.post(this::updateAutocompleteSuggestions);
         });
         if (completionPopup != null) completionPopup.dismiss();
-        int maxHeight = Math.min(dp(280), Math.max(dp(84), getResources().getDisplayMetrics().heightPixels / 3));
+        android.view.View decor = getWindow().getDecorView();
+        android.graphics.Rect visibleFrame = new android.graphics.Rect();
+        decor.getWindowVisibleDisplayFrame(visibleFrame);
+        int availableHeight = Math.max(dp(84), visibleFrame.height());
+        int maxHeight = Math.min(dp(280), Math.max(dp(84), availableHeight / 3));
         int popupHeight = Math.min(maxHeight, dp(matches.size() * 42));
-        completionPopup = new android.widget.PopupWindow(list, dp(240), popupHeight, true);
+        int popupWidth = Math.min(dp(240), Math.max(dp(160), visibleFrame.width() - dp(16)));
+        completionPopup = new android.widget.PopupWindow(list, popupWidth, popupHeight, true);
         completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
                 editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
         completionPopup.setOutsideTouchable(true);
         completionPopup.setFocusable(false);
-        completionPopup.showAsDropDown(editor, 0, 0);
+        completionPopup.setClippingEnabled(true);
+
+        // Anchor suggestions to the caret, not the bottom of the full-height
+        // editor. The editor can extend behind the soft keyboard, so
+        // showAsDropDown(editor) incorrectly places suggestions on the keyboard.
+        android.text.Layout textLayout = editor.getLayout();
+        int[] editorLocation = new int[2];
+        int[] decorLocation = new int[2];
+        editor.getLocationOnScreen(editorLocation);
+        decor.getLocationOnScreen(decorLocation);
+        int line = textLayout == null ? 0
+                : textLayout.getLineForOffset(Math.min(cursor, editor.length()));
+        float caretX = textLayout == null ? editor.getCompoundPaddingLeft()
+                : textLayout.getPrimaryHorizontal(Math.min(cursor, editor.length()));
+        int caretBottom = textLayout == null ? editor.getCompoundPaddingTop() + editor.getLineHeight()
+                : textLayout.getLineBottom(line) + editor.getCompoundPaddingTop();
+        int caretScreenX = editorLocation[0] + editor.getCompoundPaddingLeft()
+                + Math.round(caretX) - editor.getScrollX();
+        int caretScreenY = editorLocation[1] + caretBottom - editor.getScrollY();
+
+        int margin = dp(8);
+        int popupScreenX = Math.max(visibleFrame.left + margin,
+                Math.min(caretScreenX, visibleFrame.right - popupWidth - margin));
+        int belowY = caretScreenY + dp(4);
+        int aboveY = caretScreenY - popupHeight - dp(4);
+        int popupScreenY;
+        if (belowY + popupHeight <= visibleFrame.bottom - margin) {
+            popupScreenY = belowY;
+        } else if (aboveY >= visibleFrame.top + margin) {
+            popupScreenY = aboveY;
+        } else {
+            popupScreenY = Math.max(visibleFrame.top + margin,
+                    Math.min(belowY, visibleFrame.bottom - popupHeight - margin));
+        }
+        completionPopup.showAtLocation(decor, Gravity.TOP | Gravity.LEFT,
+                popupScreenX - decorLocation[0], popupScreenY - decorLocation[1]);
     }
 
     public void onTrgStudioAction(String action) {
