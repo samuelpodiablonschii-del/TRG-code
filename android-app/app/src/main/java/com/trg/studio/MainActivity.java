@@ -1046,7 +1046,7 @@ public final class MainActivity extends Activity {
         editorScrollView.post(() -> {
             int initialViewportHeight = editorScrollView.getHeight();
             if (initialViewportHeight > 0) {
-                bottomSpaceParams.height = Math.max(dp(1), initialViewportHeight / 2);
+                bottomSpaceParams.height = Math.max(dp(1), (initialViewportHeight * 2) / 3);
                 editorBottomSpace.setLayoutParams(bottomSpaceParams);
             }
         });
