@@ -1422,11 +1422,12 @@ public final class MainActivity extends Activity {
             while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1))
                     || editable.charAt(tokenStart - 1) == '_' || editable.charAt(tokenStart - 1) == '-')) tokenStart--;
             String selected = matches.get(position);
-            boolean commandCompletion = tokenStart == editable.toString().lastIndexOf('\n', Math.max(0, current - 1)) + 1;
+            int lineStart = editable.toString().lastIndexOf('\n', Math.max(0, current - 1)) + 1;
+            boolean commandCompletion = editable.subSequence(lineStart, tokenStart).toString().trim().isEmpty();
             editable.replace(tokenStart, current, selected);
             int nextCursor = tokenStart + selected.length();
-            if (commandCompletion && (nextCursor >= editable.length()
-                    || !Character.isWhitespace(editable.charAt(nextCursor)))) {
+            if (nextCursor >= editable.length()
+                    || !Character.isWhitespace(editable.charAt(nextCursor))) {
                 editable.insert(nextCursor, " ");
                 nextCursor++;
             }
