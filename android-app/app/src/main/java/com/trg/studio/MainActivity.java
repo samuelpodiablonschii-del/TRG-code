@@ -3673,7 +3673,7 @@ public final class MainActivity extends Activity {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private final class PreviewView extends View {
+    private final class PreviewView extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF buttonRect = new RectF();
         private final List<JSONObject> orderedBlocks = new ArrayList<>();
@@ -3693,6 +3693,8 @@ public final class MainActivity extends Activity {
         private final HashMap<String, Integer> colorCache = new HashMap<>();
         private final float[] animatedPositionScratch = new float[2];
         private JSONObject state = new JSONObject();
+        private EditText activeUiInput;
+        private String activeUiInputName = "";
         private long updatedAt;
         private float touchStartX;
         private float touchStartY;
@@ -3733,8 +3735,94 @@ public final class MainActivity extends Activity {
             setBackgroundColor(Color.rgb(13, 11, 18));
             setFocusable(true);
             setFocusableInTouchMode(true);
+            setWillNotDraw(false);
         }
 
+        private void positionActiveUiInput() {
+            if (activeUiInput == null || activeUiInputName.isEmpty()
+                    || getWidth() <= 0 || getHeight() <= 0) return;
+            JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
+            if (item == null) return;
+            int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
+            int top = Math.round((float) ((100.0 - item.optDouble("y")
+                    - item.optDouble("h", 8)) * getHeight() / 100.0));
+            int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
+                    * getWidth() / 100.0)));
+            int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
+                    * getHeight() / 100.0)));
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height,
+                    Gravity.TOP | Gravity.LEFT);
+            params.leftMargin = left;
+            params.topMargin = top;
+            activeUiInput.setLayoutParams(params);
+        }
+
+        private void finishInlineUiInput(boolean submit) {
+            if (activeUiInput == null) return;
+            final EditText field = activeUiInput;
+            final String name = activeUiInputName;
+            final String value = field.getText().toString();
+            activeUiInput = null;
+            activeUiInputName = "";
+            removeView(field);
+            InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            if (submit && !name.isEmpty()) {
+                executor.execute(() -> {
+                    String result = nativeSetInputValue(name, value);
+                    runOnUiThread(() -> applyState(result));
+                });
+            }
+        }
+
+        private void showInlineUiInput(String name) {
+            if (activeUiInput != null) {
+                if (name.equals(activeUiInputName)) {
+                    activeUiInput.requestFocus();
+                    InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (keyboard != null) keyboard.showSoftInput(activeUiInput, InputMethodManager.SHOW_IMPLICIT);
+                    return;
+                }
+                finishInlineUiInput(true);
+            }
+            JSONObject item = findJsonObject(state.optJSONArray("texts"), name);
+            if (item == null) return;
+            EditText field = new EditText(MainActivity.this);
+            activeUiInput = field;
+            activeUiInputName = name;
+            field.setSingleLine(true);
+            field.setText(item.optString("value", ""));
+            field.setSelection(field.length());
+            field.setHint(item.optString("placeholder", ""));
+            field.setTextColor(parseColor(item.optString("color", "#20202A")));
+            field.setHintTextColor(Color.GRAY);
+            field.setTextSize(Math.max(10f, Math.min(20f,
+                    (float) (Math.min(getWidth(), getHeight()) * item.optDouble("size", 4) / 100.0))));
+            field.setPadding(dp(8), 0, dp(8), 0);
+            field.setInputType(InputType.TYPE_CLASS_TEXT);
+            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            field.setBackgroundColor(parseColor(item.optString("background", "#FFFFFFFF")));
+            field.setOnEditorActionListener((view, actionId, event) -> {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                        || (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER
+                        && event.getAction() == android.view.KeyEvent.ACTION_UP)) {
+                    finishInlineUiInput(true);
+                    return true;
+                }
+                return false;
+            });
+            addView(field);
+            positionActiveUiInput();
+            field.requestFocus();
+            InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            positionActiveUiInput();
+        }
 
         private void requestGif(String sourceUrl) {
             if (gifLoading.contains(sourceUrl) || gifFailed.contains(sourceUrl)) return;
@@ -5281,21 +5369,7 @@ public final class MainActivity extends Activity {
         }
 
         private void showInputDialog(String name) {
-            JSONObject match = findJsonObject(state.optJSONArray("texts"), name);
-            if (match == null) return;
-            EditText field = new EditText(MainActivity.this);
-            field.setSingleLine(true);
-            field.setText(match.optString("value", ""));
-            field.setHint(match.optString("placeholder", ""));
-            new AlertDialog.Builder(MainActivity.this)
-                    .setTitle(match.optString("label", "").isEmpty() ? name : match.optString("label"))
-                    .setView(field)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Done", (dialog, which) -> executor.execute(() -> {
-                        String result = nativeSetInputValue(name, field.getText().toString());
-                        runOnUiThread(() -> applyState(result));
-                    }))
-                    .show();
+            showInlineUiInput(name);
         }
 
         private int hitButton(float x, float y) {
