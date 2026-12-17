@@ -1290,6 +1290,13 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 debuggerUiHandler.removeCallbacks(debuggerPoll);
                 applyState(result);
+                // Programs that import the UI library should open their rendered
+                // canvas after execution, rather than leaving the user on the
+                // console-only output screen. Keep ordinary console programs
+                // on the existing output screen.
+                if (sourceDeclaresUi(source) && hasRenderableOutput(lastRunState)) {
+                    showProgramPreviewDialog();
+                }
             });
         });
     }
