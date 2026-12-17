@@ -1319,29 +1319,82 @@ public final class MainActivity extends Activity {
         else status.setText("⚠ " + warnings.size() + " warning(s)  |  " + warnings.get(0));
     }
 
+    private boolean isAutocompleteEnabled() {
+        return getPreferences(MODE_PRIVATE).getBoolean("editor_autocomplete_enabled", true);
+    }
+
+    private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
+        ArrayList<String> candidates = new ArrayList<>();
+        int lineStart = source.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
+        String lineBeforeCursor = source.substring(lineStart, cursor);
+        String trimmed = lineBeforeCursor.trim();
+        String firstToken = "";
+        if (!trimmed.isEmpty()) {
+            int split = trimmed.indexOf(' ');
+            firstToken = (split < 0 ? trimmed : trimmed.substring(0, split)).toLowerCase(Locale.ROOT);
+        }
+        String[] properties;
+        switch (firstToken) {
+            case "button": case "block": case "text": case "input": case "image":
+            case "gif": case "rectangle": case "rounded_rectangle": case "circle":
+            case "line": case "curve": case "joystick": case "sprite": case "particle":
+            case "particles": case "background": case "row": case "web_button":
+                properties = new String[]{"label", "name", "x", "y", "z", "w", "h",
+                        "width", "height", "size", "font-size", "color", "background",
+                        "radius", "opacity", "visible", "enabled", "text", "value"};
+                break;
+            case "3d":
+                properties = new String[]{"spawn", "plane", "move", "rotate", "scale",
+                        "color", "texture", "duplicate", "delete", "rename", "save", "load",
+                        "name", "x", "y", "z", "size", "w", "h", "d"};
+                break;
+            case "animate":
+                properties = new String[]{"move", "rotate", "scale", "color", "time", "x", "y", "z"};
+                break;
+            case "add":
+                properties = new String[]{"(ui)", "(all)", "(files)", "(audio)", "(3d)", "(web)"};
+                break;
+            default:
+                properties = new String[0];
+                break;
+        }
+        int tokenStart = cursor;
+        while (tokenStart > lineStart && (Character.isLetterOrDigit(source.charAt(tokenStart - 1))
+                || source.charAt(tokenStart - 1) == '_' || source.charAt(tokenStart - 1) == '-')) tokenStart--;
+        String prefix = source.substring(tokenStart, cursor).toLowerCase(Locale.ROOT);
+        boolean argumentPosition = !lineBeforeCursor.isEmpty()
+                && Character.isWhitespace(lineBeforeCursor.charAt(lineBeforeCursor.length() - 1));
+        if (argumentPosition && properties.length > 0) {
+            for (String property : properties) candidates.add(property);
+        } else if (prefix.length() >= 1 && (tokenStart == lineStart || lineBeforeCursor.substring(0,
+                Math.max(0, tokenStart - lineStart)).trim().isEmpty())) {
+            for (String command : BASE_COMMANDS) {
+                if (command.toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && !command.equalsIgnoreCase(prefix)) candidates.add(command);
+            }
+        } else if (properties.length > 0 && !prefix.isEmpty()) {
+            for (String property : properties) {
+                if (property.toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && !property.equalsIgnoreCase(prefix)) candidates.add(property);
+            }
+        }
+        java.util.Collections.sort(candidates);
+        return candidates;
+    }
+
     private void updateAutocompleteSuggestions() {
-        if (editor == null || isFinishing()) return;
-        int cursor = Math.max(0, editor.getSelectionStart());
-        if (cursor > editor.length()) return;
-        String source = editor.getText().toString();
-        int start = cursor;
-        while (start > 0 && (Character.isLetterOrDigit(source.charAt(start - 1)) || source.charAt(start - 1) == '_')) start--;
-        String prefix = source.substring(start, cursor).toLowerCase(Locale.ROOT);
-        if (prefix.length() < 2) {
+        if (editor == null || isFinishing() || !isAutocompleteEnabled()) {
             if (completionPopup != null) completionPopup.dismiss();
             return;
         }
-        ArrayList<String> matches = new ArrayList<>();
-        for (String command : BASE_COMMANDS) {
-            String candidate = command.toLowerCase(Locale.ROOT);
-            if (candidate.startsWith(prefix) && !candidate.equals(prefix)) matches.add(command);
-        }
-        java.util.Collections.sort(matches);
+        int cursor = Math.max(0, editor.getSelectionStart());
+        if (cursor < 0 || cursor > editor.length()) return;
+        String source = editor.getText().toString();
+        ArrayList<String> matches = getAutocompleteCandidates(source, cursor);
         if (matches.isEmpty()) {
             if (completionPopup != null) completionPopup.dismiss();
             return;
         }
-        if (matches.size() > 7) matches.subList(7, matches.size()).clear();
         android.widget.ListView list = new android.widget.ListView(this);
         list.setDivider(new android.graphics.drawable.ColorDrawable(
                 editorThemeIndex == 1 ? Color.rgb(210, 202, 222) : Color.rgb(65, 51, 84)));
@@ -1366,15 +1419,29 @@ public final class MainActivity extends Activity {
             int current = Math.max(0, editor.getSelectionStart());
             Editable editable = editor.getText();
             int tokenStart = current;
-            while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1)) || editable.charAt(tokenStart - 1) == '_')) tokenStart--;
-            editable.replace(tokenStart, current, matches.get(position));
-            editor.setSelection(tokenStart + matches.get(position).length());
+            while (tokenStart > 0 && (Character.isLetterOrDigit(editable.charAt(tokenStart - 1))
+                    || editable.charAt(tokenStart - 1) == '_' || editable.charAt(tokenStart - 1) == '-')) tokenStart--;
+            String selected = matches.get(position);
+            boolean commandCompletion = tokenStart == editable.toString().lastIndexOf('\n', Math.max(0, current - 1)) + 1;
+            editable.replace(tokenStart, current, selected);
+            int nextCursor = tokenStart + selected.length();
+            if (commandCompletion && (nextCursor >= editable.length()
+                    || !Character.isWhitespace(editable.charAt(nextCursor)))) {
+                editable.insert(nextCursor, " ");
+                nextCursor++;
+            }
+            editor.setSelection(nextCursor);
             if (completionPopup != null) completionPopup.dismiss();
+            editor.post(this::updateAutocompleteSuggestions);
         });
         if (completionPopup != null) completionPopup.dismiss();
-        completionPopup = new android.widget.PopupWindow(list, dp(220), dp(Math.min(7, matches.size()) * 42), true);
-        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
+        int maxHeight = Math.min(dp(280), Math.max(dp(84), getResources().getDisplayMetrics().heightPixels / 3));
+        int popupHeight = Math.min(maxHeight, dp(matches.size() * 42));
+        completionPopup = new android.widget.PopupWindow(list, dp(240), popupHeight, true);
+        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                editorThemeIndex == 1 ? Color.WHITE : Color.rgb(39,30,55)));
         completionPopup.setOutsideTouchable(true);
+        completionPopup.setFocusable(false);
         completionPopup.showAsDropDown(editor, 0, 0);
     }
 
@@ -1698,11 +1765,21 @@ public final class MainActivity extends Activity {
     }
 
     private void showEditorSettings() {
-        String[] options = {"Change editor font size", "Color wheel and format converter"};
+        String[] options = {"Change editor font size", "Color wheel and format converter",
+                "Autocomplete: " + (isAutocompleteEnabled() ? "On" : "Off")};
         new AlertDialog.Builder(this).setTitle("Editor settings")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) showFontSizePicker();
-                    else showColorWheel();
+                    else if (which == 1) showColorWheel();
+                    else {
+                        boolean enabled = !isAutocompleteEnabled();
+                        getPreferences(MODE_PRIVATE).edit()
+                                .putBoolean("editor_autocomplete_enabled", enabled).apply();
+                        if (!enabled && completionPopup != null) completionPopup.dismiss();
+                        Toast.makeText(this, "Autocomplete " + (enabled ? "enabled" : "disabled"),
+                                Toast.LENGTH_SHORT).show();
+                        showEditorSettings();
+                    }
                 }).show();
     }
 
