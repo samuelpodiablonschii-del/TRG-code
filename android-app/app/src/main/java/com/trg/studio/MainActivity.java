@@ -1323,60 +1323,152 @@ public final class MainActivity extends Activity {
         return getPreferences(MODE_PRIVATE).getBoolean("editor_autocomplete_enabled", true);
     }
 
+    private ArrayList<String> tokenizeAutocompleteLine(String line) {
+        ArrayList<String> tokens = new ArrayList<>();
+        StringBuilder token = new StringBuilder();
+        char quote = 0;
+        boolean escaping = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (escaping) {
+                token.append(ch);
+                escaping = false;
+            } else if (ch == '\\\\' && quote != 0) {
+                token.append(ch);
+                escaping = true;
+            } else if (quote != 0) {
+                token.append(ch);
+                if (ch == quote) quote = 0;
+            } else if (ch == '"' || ch == '\\'') {
+                token.append(ch);
+                quote = ch;
+            } else if (Character.isWhitespace(ch)) {
+                if (token.length() > 0) {
+                    tokens.add(token.toString());
+                    token.setLength(0);
+                }
+            } else {
+                token.append(ch);
+            }
+        }
+        if (token.length() > 0) tokens.add(token.toString());
+        return tokens;
+    }
+
     private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
         ArrayList<String> candidates = new ArrayList<>();
-        int lineStart = source.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
-        String lineBeforeCursor = source.substring(lineStart, cursor);
-        String trimmed = lineBeforeCursor.trim();
-        String firstToken = "";
-        if (!trimmed.isEmpty()) {
-            int split = trimmed.indexOf(' ');
-            firstToken = (split < 0 ? trimmed : trimmed.substring(0, split)).toLowerCase(Locale.ROOT);
-        }
-        String[] properties;
-        switch (firstToken) {
-            case "button": case "block": case "text": case "input": case "image":
-            case "gif": case "rectangle": case "rounded_rectangle": case "circle":
-            case "line": case "curve": case "joystick": case "sprite": case "particle":
-            case "particles": case "background": case "row": case "web_button":
-                properties = new String[]{"label", "name", "x", "y", "z", "w", "h",
-                        "width", "height", "size", "font-size", "color", "background",
-                        "radius", "opacity", "visible", "enabled", "text", "value"};
-                break;
-            case "3d":
-                properties = new String[]{"spawn", "plane", "move", "rotate", "scale",
-                        "color", "texture", "duplicate", "delete", "rename", "save", "load",
-                        "name", "x", "y", "z", "size", "w", "h", "d"};
-                break;
-            case "animate":
-                properties = new String[]{"move", "rotate", "scale", "color", "time", "x", "y", "z"};
-                break;
-            case "add":
-                properties = new String[]{"(ui)", "(all)", "(files)", "(audio)", "(3d)", "(web)"};
-                break;
-            default:
-                properties = new String[0];
-                break;
-        }
-        int tokenStart = cursor;
-        while (tokenStart > lineStart && (Character.isLetterOrDigit(source.charAt(tokenStart - 1))
-                || source.charAt(tokenStart - 1) == '_' || source.charAt(tokenStart - 1) == '-')) tokenStart--;
-        String prefix = source.substring(tokenStart, cursor).toLowerCase(Locale.ROOT);
-        boolean argumentPosition = !lineBeforeCursor.isEmpty()
-                && Character.isWhitespace(lineBeforeCursor.charAt(lineBeforeCursor.length() - 1));
-        if (argumentPosition && properties.length > 0) {
-            for (String property : properties) candidates.add(property);
-        } else if (prefix.length() >= 1 && (tokenStart == lineStart || lineBeforeCursor.substring(0,
-                Math.max(0, tokenStart - lineStart)).trim().isEmpty())) {
-            for (String command : BASE_COMMANDS) {
-                if (command.toLowerCase(Locale.ROOT).startsWith(prefix)
-                        && !command.equalsIgnoreCase(prefix)) candidates.add(command);
+        int lineStart = source.lastIndexOf('\\n', Math.max(0, cursor - 1)) + 1;
+        String line = source.substring(lineStart, cursor);
+        if (line.trim().isEmpty()) return candidates;
+
+        boolean trailingSpace = Character.isWhitespace(line.charAt(line.length() - 1));
+        ArrayList<String> tokens = tokenizeAutocompleteLine(line);
+        if (tokens.isEmpty()) return candidates;
+        String command = tokens.get(0).toLowerCase(Locale.ROOT);
+        String current = trailingSpace ? "" : tokens.get(tokens.size() - 1);
+        boolean currentIsQuoted = current.startsWith("\\\"") || current.startsWith("'");
+        int completedCount = tokens.size() - 1 - (trailingSpace ? 0 : 1);
+
+        if (tokens.size() == 1 && !trailingSpace) {
+            String prefix = current.toLowerCase(Locale.ROOT);
+            for (String item : BASE_COMMANDS) {
+                if (item.toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && !item.equalsIgnoreCase(prefix)) candidates.add(item);
             }
-        } else if (properties.length > 0 && !prefix.isEmpty()) {
-            for (String property : properties) {
-                if (property.toLowerCase(Locale.ROOT).startsWith(prefix)
-                        && !property.equalsIgnoreCase(prefix)) candidates.add(property);
+            java.util.Collections.sort(candidates);
+            return candidates;
+        }
+
+        if (command.equals("add")) {
+            String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)",
+                    "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
+                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)"};
+            if (!trailingSpace && current.startsWith("(")) {
+                for (String item : libraries)
+                    if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
+            } else if (trailingSpace) {
+                for (String item : libraries) candidates.add(item);
             }
+            return candidates;
+        }
+
+        String[] allowed = null;
+        if (command.equals("button")) {
+            allowed = new String[]{"parent", "name", "label", "noclip", "no_clip",
+                    "color", "background", "text_color", "font_color", "font-color",
+                    "gradient", "shadow", "gradient_angle", "shadow_blur", "shadow_x",
+                    "shadow_y", "font", "bold", "text-bold", "text_bold", "text_size",
+                    "font_size", "font-size", "opacity", "edges", "rounding", "shape",
+                    "radius", "x", "y", "w", "h", "width", "height"};
+        } else if (command.equals("block") || command.equals("background")) {
+            allowed = new String[]{"name", "label", "noclip", "no_clip", "parent", "color",
+                    "opacity", "edges", "shape", "glow", "grid", "grid_color", "gradient",
+                    "gradient_angle", "shadow", "shadow_blur", "shadow_x", "shadow_y",
+                    "radius", "z", "x", "y", "h", "w", "height", "width"};
+        } else if (command.equals("text")) {
+            allowed = new String[]{"name", "parent", "x", "y", "size", "z", "color",
+                    "font", "align", "text-align", "text_align", "bold", "text-bold",
+                    "text_bold", "font-color", "font_color", "font-size", "font_size", "opacity"};
+        } else if (command.equals("input")) {
+            allowed = new String[]{"name", "parent", "label", "placeholder", "value", "text",
+                    "background", "w", "width", "h", "height", "noclip", "no_clip",
+                    "x", "y", "size", "z", "color", "font", "align", "text-align",
+                    "text_align", "bold", "text-bold", "text_bold", "font-color",
+                    "font_color", "font-size", "font_size", "opacity"};
+        } else if (command.equals("image") || command.equals("sprite")) {
+            allowed = new String[]{"parent", "x", "y", "w", "width", "h", "height",
+                    "opacity", "noclip", "no_clip", "z"};
+        } else if (command.equals("gif")) {
+            allowed = new String[]{"x", "y", "h", "w", "z"};
+        }
+
+        if (allowed == null) return candidates;
+
+        // A property always consumes its value before another property can be suggested.
+        // Count completed tokens after the command: even = next property, odd = value.
+        boolean expectingValue = (completedCount % 2) == 1;
+        String activeProperty = "";
+        if (expectingValue && completedCount > 0) {
+            activeProperty = tokens.get(tokens.size() - (trailingSpace ? 1 : 2))
+                    .toLowerCase(Locale.ROOT);
+        }
+
+        if (expectingValue) {
+            if (currentIsQuoted) return candidates;
+            String[] values = null;
+            String key = activeProperty.replace('_', '-');
+            if (key.equals("font")) values = new String[]{"sans", "serif", "mono"};
+            else if (key.equals("bold") || key.equals("text-bold") || key.equals("text-bold")
+                    || key.equals("noclip") || key.equals("no-clip"))
+                values = new String[]{"true", "false"};
+            else if (key.equals("align") || key.equals("text-align"))
+                values = new String[]{"left", "center", "right"};
+            else if (key.equals("edges") || key.equals("rounding"))
+                values = new String[]{"round", "rounded", "square"};
+            else if (key.equals("shape"))
+                values = new String[]{"square", "rect", "circle", "round", "triangle",
+                        "pentagon", "hexagon", "star"};
+            if (values != null) {
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                for (String value : values)
+                    if (value.startsWith(prefix) && !value.equals(prefix)) candidates.add(value);
+            }
+            return candidates;
+        }
+
+        String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+        HashSet<String> used = new HashSet<>();
+        int pairLimit = Math.min(completedCount, tokens.size() - 1);
+        for (int i = 0; i + 1 < pairLimit; i += 2) {
+            String usedProperty = tokens.get(i + 1).toLowerCase(Locale.ROOT);
+            used.add(usedProperty);
+            // block glow optionally consumes an additional intensity value.
+            if (command.equals("block") && usedProperty.equals("glow") && i + 2 < pairLimit) i += 2;
+        }
+        for (String property : allowed) {
+            if (!used.contains(property.toLowerCase(Locale.ROOT))
+                    && property.toLowerCase(Locale.ROOT).startsWith(prefix)
+                    && !property.equalsIgnoreCase(prefix)) candidates.add(property);
         }
         java.util.Collections.sort(candidates);
         return candidates;
