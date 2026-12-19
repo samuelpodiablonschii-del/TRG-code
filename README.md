@@ -273,8 +273,15 @@ The new `TRGDB2` format persists field types and remains able to read older `TRG
 The built-in libraries also include:
 
 ```trg
-use crypto
+add (crypto)
 crypto sha256 "abc" digest
+crypto hmac_sha256 secret "message" signature
+
+word password = "correct horse battery staple"
+crypto password_hash password stored_hash
+crypto password_verify password stored_hash password_matches
+
+crypto random_bytes 32 random_hex
 
 use logging
 log info "Application started"
@@ -288,7 +295,11 @@ profile stop render_pass elapsed_ms
 say "Elapsed milliseconds:" elapsed_ms
 ```
 
-- `crypto sha256 TEXT RESULT` calculates a SHA-256 digest. This initial crypto API provides hashing only; it does not claim to provide encryption or key management.
+- `crypto sha256 TEXT RESULT` calculates a SHA-256 digest; `crypto hmac_sha256 KEY TEXT RESULT` calculates an HMAC-SHA-256 message authentication code.
+- `crypto password_hash PASSWORD RESULT` creates a salted PBKDF2-HMAC-SHA-256 password hash (600,000 iterations by default). The encoded result stores its algorithm, iteration count, salt, and derived hash.
+- `crypto password_verify PASSWORD HASH RESULT` verifies a password and stores a `toggle` result. The comparison is constant-time for the derived hash.
+- `crypto random_bytes COUNT RESULT` generates 1–64 random bytes and returns their hexadecimal encoding.
+- Password hashes are for password storage; SHA-256 and HMAC are not substitutes for password hashing. Keep the encoded password hash private. This library does not provide encryption or key management.
 - `log info|warn|error|debug MESSAGE` appends a structured-level line to `trg.log` in the project directory.
 - `profile start NAME` and `profile stop NAME RESULT` measure elapsed time in milliseconds using a monotonic clock.
 
