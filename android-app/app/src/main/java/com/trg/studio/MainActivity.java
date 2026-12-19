@@ -2600,9 +2600,6 @@ public final class MainActivity extends Activity {
 
     private void showSettingsScreen(String page, String description) {
         if (editorRoot == null) return;
-        if (settingsScreen != null) editorRoot.post(() -> {
-            if (settingsScreen != null) editorRoot = editorRoot;
-        });
         if (editorScreen != null) editorScreen.setVisibility(View.GONE);
         if (outputScreen != null) outputScreen.setVisibility(View.GONE);
         if (settingsScreen != null) {
