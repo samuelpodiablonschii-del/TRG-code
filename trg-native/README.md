@@ -39,7 +39,7 @@ The generated file is a real ELF64 executable for Linux x86-64. It is not a .trg
 
 ## Supported subset (initial backend)
 
-- `num` and numeric `var` declarations with compile-time constant initializers.
+- `num` declarations with compile-time constant initializers.
 - `word` declarations with quoted text initializers.
 - Numeric assignments and constant-folded expressions using parentheses, unary minus, `+`, `-`, `*`, `/`, and `%`.
 - `say` of quoted text, text variables, numeric variables, and numeric expressions.
