@@ -1313,7 +1313,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"var",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -1959,7 +1959,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
         L"  choose otherwise switch case default enum\r\n"
-        L"  var let num word code toggle color list default register registry dictionary\r\n"
+        L"  num word code toggle color list default register registry dictionary\r\n"
         L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
@@ -9935,49 +9935,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        // Beginner-friendly inferred variable declaration: var name = value.
-        if (cmd == "let" || cmd == "var") {
-            if (tokens.size() < 4 || !validName(tokens[1])) {
-                reportError(i + 1, "use var NAME = VALUE", "var");
-                continue;
-            }
-            const std::size_t namePos = positionAfterArgument(line, tokens[1]);
-            if (namePos == std::string::npos) {
-                reportError(i + 1, "var needs a variable name", tokens[1]);
-                continue;
-            }
-            std::string rawValue = trim(line.substr(namePos));
-            if (!rawValue.empty() && rawValue.front() == '=') rawValue = trim(rawValue.substr(1));
-            if (rawValue.empty()) {
-                reportError(i + 1, "var needs a value", tokens[1]);
-                continue;
-            }
-            const std::string name = tokens[1];
-            const std::vector<std::string> valueTokens = tokenize(rawValue);
-            if (valueTokens.empty()) { reportError(i + 1, "var needs a value", name); continue; }
-            const std::string first = lower(valueTokens[0]);
-            double number = 0;
-            if (first == "true" || first == "false") {
-                variables[name] = first == "true";
-                types[name] = "toggle";
-            } else if (evaluateExpression(rawValue, variables, number)) {
-                variables[name] = number;
-                types[name] = "num";
-            } else {
-                std::string value;
-                if (rawValue.front() == '"' || rawValue.front() == 39) {
-                    value = valueTokens.size() == 1 ? valueTokens[0] : rawValue;
-                    if (value == rawValue && value.size() >= 2) value = value.substr(1, value.size() - 2);
-                } else if (valueTokens.size() == 1 && variables.count(valueTokens[0])) {
-                    value = valueFor(valueTokens[0], variables);
-                } else {
-                    value = rawValue;
-                }
-                variables[name] = value;
-                types[name] = "word";
-            }
-            continue;
-        }
         if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "code") {
             if (tokens.size() < 2 || !validName(tokens[1])) {
                 reportError(i + 1, "invalid declaration", tokens.size() > 1 ? tokens[1] : "");
@@ -10508,24 +10465,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "type_of" || cmd == "exists" || cmd == "debug") {
-            if (cmd == "debug") {
-                if (tokens.size() != 2) {
-                    reportError(i + 1, "use debug VARIABLE");
-                    continue;
-                }
-                const auto found = variables.find(tokens[1]);
-                if (found == variables.end()) {
-                    appendOutput("DEBUG " + tokens[1] + " = <undefined>\r\n");
-                } else {
-                    const std::string type = types.count(tokens[1])
-                        ? types[tokens[1]] : runtimeTypeName(found->second);
-                    appendOutput("DEBUG " + tokens[1] + " [" + type + "] = " +
-                                 static_cast<std::string>(found->second) + "\r\n");
-                }
-                continue;
-            }
-            if (tokens.size() != 3 || !validName(tokens[2])) {
+        if (cmd == "type_of" || cmd == "exists") {\n            if (tokens.size() != 3 || !validName(tokens[2])) {
                 reportError(i + 1, cmd == "type_of"
                     ? "use type_of VARIABLE RESULT" : "use exists VARIABLE RESULT");
                 continue;
@@ -15817,10 +15757,10 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETSEL, 0, length);
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
-        L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
+        L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
-        L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
+        L"type_of",L"exists",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
         L"stack",L"queue",L"stack_push",L"stack_pop",L"stack_peek",
         L"queue_enqueue",L"queue_dequeue",L"queue_peek",
