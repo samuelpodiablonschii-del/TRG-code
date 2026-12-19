@@ -12882,9 +12882,22 @@ bool setUiEntityPosition(const std::string& name, double x, double y) {
 
 void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 #ifdef __ANDROID__
-    if (controlsEnabled) {
+    {
         std::lock_guard<std::mutex> lock(androidInputMutex);
-        for (const auto& control : androidMobileInputs) variables[control.first] = control.second;
+        // Physics drag-launch must work even when the optional controls library
+        // is not enabled. Keep the primary pointer state available to physics.
+        for (const char* name : {"pointer_x", "pointer_y", "pointer_down"}) {
+            auto input = androidMobileInputs.find(name);
+            if (input != androidMobileInputs.end()) variables[name] = input->second;
+        }
+        // The rest of the keyboard, touch-gesture and controller variables
+        // remain opt-in through add (controls).
+        if (controlsEnabled) {
+            for (const auto& control : androidMobileInputs) {
+                if (control.first != "pointer_x" && control.first != "pointer_y" &&
+                    control.first != "pointer_down") variables[control.first] = control.second;
+            }
+        }
     }
 #endif
     const double dt = std::clamp(seconds, 0.0, 0.1);
