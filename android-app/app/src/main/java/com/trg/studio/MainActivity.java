@@ -261,6 +261,8 @@ public final class MainActivity extends Activity {
     private final android.graphics.Typeface fixedUiFont = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL);
     private final android.graphics.Typeface fixedUiFontBold = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD);
     private LinearLayout editorScreen;
+    private LinearLayout settingsScreen;
+    private HorizontalScrollView studioChromeScroller;
     private LinearLayout outputScreen;
     private String sourceText = "";
     private String exampleSource;
@@ -1148,10 +1150,17 @@ public final class MainActivity extends Activity {
 
         // Studio chrome is rendered from StudioChrome.trg; Java only hosts the
         // editable source field, native IME, and platform integrations.
+        studioChromeScroller = new HorizontalScrollView(this);
+        studioChromeScroller.setHorizontalScrollBarEnabled(false);
+        studioChromeScroller.setFillViewport(false);
+        studioChromeScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        studioChromeScroller.setBackgroundColor(Color.rgb(16, 12, 25));
         studioChromeView = new PreviewView(true);
-        studioChromeView.setContentDescription("TRG Studio toolbar");
-        editorScreen.addView(studioChromeView,
-                new LinearLayout.LayoutParams(-1, dp(122)));
+        studioChromeView.setContentDescription("TRG Studio toolbar. Swipe horizontally for more actions.");
+        studioChromeScroller.addView(studioChromeView,
+                new HorizontalScrollView.LayoutParams(dp(1500), dp(88)));
+        editorScreen.addView(studioChromeScroller,
+                new LinearLayout.LayoutParams(-1, dp(88)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2578,124 +2587,248 @@ public final class MainActivity extends Activity {
     }
 
     private void showEditorSettings() {
-        String[] options = {"Change editor font size", "Color wheel and format converter",
-                "Autocomplete: " + (isAutocompleteEnabled() ? "On" : "Off")};
-        new AlertDialog.Builder(this).setTitle("Editor settings")
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) showFontSizePicker();
-                    else if (which == 1) showColorWheel();
-                    else {
-                        boolean enabled = !isAutocompleteEnabled();
-                        getPreferences(MODE_PRIVATE).edit()
-                                .putBoolean("editor_autocomplete_enabled", enabled).apply();
-                        if (!enabled && completionPopup != null) completionPopup.dismiss();
-                        Toast.makeText(this, "Autocomplete " + (enabled ? "enabled" : "disabled"),
-                                Toast.LENGTH_SHORT).show();
-                    }
-                }).show();
-    }
-
-    private void showErrorExplanation() {
-        if (lastRunError.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("TRG debug helper")
-                    .setMessage("Run a program with an error first. TRG reports unknown commands without rewriting your source.")
-                    .setPositiveButton("Close", null).show();
-            return;
-        }
-        String explanation = "Check the command name and its arguments in the TRG command dictionary.";
-        String error = lastRunError.toLowerCase(Locale.ROOT);
-        if (error.contains("unknown command")) explanation = "TRG did not recognize that command. Check its spelling in the command dictionary; TRG will not rewrite it.";
-        else if (error.contains("invalid number") || error.contains("must be a number")) explanation = "A numeric value needs a valid number or expression. TRG supports +, -, *, /, %, ^, parentheses, and sqrt(...).";
-        else if (error.contains("missing block") || error.contains("needs a code block")) explanation = "This command starts a block. Add a matching pair of ( ) around the lines that belong inside it.";
-        else if (error.contains("opacity")) explanation = "Button opacity must be between 0 (transparent) and 1 (fully opaque).";
-        else if (error.contains("file") || error.contains("project folder")) explanation = "TRG file and media commands use files inside the project folder. On Android, import the asset first; file commands also need add (files).";
-        else if (error.contains("list index")) explanation = "List indexes start at 0. For a list with three items, the valid indexes are 0, 1, and 2.";
-        new AlertDialog.Builder(this).setTitle("TRG debug helper")
-                .setMessage(lastRunError + "\n\n" + explanation)
-                .setPositiveButton("Open command dictionary", (dialog, which) -> showCommandDictionary())
-                .setNegativeButton("Close", null).show();
+        showSettingsScreen("EDITOR SETTINGS", "Adjust the editor without opening popup dialogs.");
     }
 
     private void showFontSizePicker() {
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(12), dp(20), dp(4));
-        TextView value = new TextView(this);
-        value.setText("Editor font: " + Math.round(editorFontSize) + " sp");
-        SeekBar size = new SeekBar(this);
-        size.setMax(16);
-        size.setProgress(Math.max(0, Math.min(16, Math.round(editorFontSize) - 8)));
-        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                value.setText("Editor font: " + (progress + 8) + " sp");
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        content.addView(value);
-        content.addView(size);
-        new AlertDialog.Builder(this).setTitle("Editor font size").setView(content)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Apply", (dialog, which) -> {
-                    editorFontSize = size.getProgress() + 8;
-                    getPreferences(MODE_PRIVATE).edit().putFloat("editor_font_size", editorFontSize).apply();
-                    editor.setTextSize(editorFontSize);
-                    lineNumbers.setTextSize(editorFontSize);
-                }).show();
+        showSettingsScreen("EDITOR FONT SIZE", "Change the source editor and line-number size.");
     }
 
     private void showColorWheel() {
+        showSettingsScreen("COLOR WHEEL", "Choose a color and copy it in your preferred format.");
+    }
+
+    private void showSettingsScreen(String page, String description) {
+        if (editorRoot == null) return;
+        if (settingsScreen != null) editorRoot.post(() -> {
+            if (settingsScreen != null) editorRoot = editorRoot;
+        });
+        if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+        if (outputScreen != null) outputScreen.setVisibility(View.GONE);
+        if (settingsScreen != null) {
+            ((android.view.ViewGroup) editorRoot).removeView(settingsScreen);
+            settingsScreen = null;
+        }
+        settingsScreen = new LinearLayout(this);
+        settingsScreen.setOrientation(LinearLayout.VERTICAL);
+        settingsScreen.setBackgroundColor(Color.rgb(15, 11, 26));
+        settingsScreen.setPadding(dp(16), dp(12), dp(16), dp(12));
+        ((android.view.ViewGroup) editorRoot).addView(settingsScreen,
+                new LinearLayout.LayoutParams(-1, -1));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        TextView back = settingsButton("‹  EDITOR", true);
+        back.setOnClickListener(v -> closeSettingsScreen());
+        header.addView(back, new LinearLayout.LayoutParams(dp(112), dp(48)));
+        TextView title = new TextView(this);
+        title.setText(page);
+        title.setTextColor(Color.rgb(244, 236, 255));
+        title.setTextSize(17);
+        title.setTypeface(fixedUiFontBold);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        settingsScreen.addView(header);
+
+        TextView intro = new TextView(this);
+        intro.setText(description);
+        intro.setTextColor(Color.rgb(169, 154, 189));
+        intro.setTextSize(12);
+        intro.setPadding(dp(4), dp(4), dp(4), dp(12));
+        settingsScreen.addView(intro);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(12), dp(20), dp(8));
-        TextView swatch = new TextView(this);
-        swatch.setText("Selected color   #FF0000");
-        swatch.setTextColor(Color.WHITE);
-        swatch.setGravity(Gravity.CENTER);
-        swatch.setPadding(0, dp(12), 0, dp(12));
-        SeekBar hue = new SeekBar(this); hue.setMax(360);
-        SeekBar saturation = new SeekBar(this); saturation.setMax(100); saturation.setProgress(100);
-        SeekBar brightness = new SeekBar(this); brightness.setMax(100); brightness.setProgress(100);
-        TextView hueLabel = new TextView(this); hueLabel.setText("Hue");
-        TextView saturationLabel = new TextView(this); saturationLabel.setText("Saturation");
-        TextView brightnessLabel = new TextView(this); brightnessLabel.setText("Brightness");
-        Spinner format = new Spinner(this);
-        String[] formats = {"#RRGGBB", "#GGBBRR", "#BBGGRR", "##BBRRGG", "#GGRRBB", "#RRBBGG"};
-        format.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, formats));
-        Switch prefix = new Switch(this); prefix.setText("Use 0x prefix instead of #");
-        content.addView(swatch);
-        content.addView(hueLabel); content.addView(hue);
-        content.addView(saturationLabel); content.addView(saturation);
-        content.addView(brightnessLabel); content.addView(brightness);
-        content.addView(format); content.addView(prefix);
-        int[] selected = {Color.RED};
-        SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                float[] hsv = {hue.getProgress(), saturation.getProgress() / 100f, brightness.getProgress() / 100f};
-                selected[0] = Color.HSVToColor(hsv);
-                swatch.setBackgroundColor(selected[0]);
-                swatch.setText("Selected color   " + formattedColor(selected[0], formats[format.getSelectedItemPosition()], prefix.isChecked()));
+        content.setPadding(dp(2), dp(4), dp(2), dp(20));
+        scroll.addView(content);
+        settingsScreen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        if (page.equals("EDITOR SETTINGS")) {
+            settingsSection(content, "FONT SIZE");
+            TextView fontValue = settingsText("Editor font: " + Math.round(editorFontSize) + " sp");
+            content.addView(fontValue);
+            SeekBar font = new SeekBar(this);
+            font.setMax(24);
+            font.setProgress(Math.max(0, Math.min(24, Math.round(editorFontSize) - 8)));
+            font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                    fontValue.setText("Editor font: " + (value + 8) + " sp");
+                    if (fromUser) {
+                        editorFontSize = value + 8;
+                        getPreferences(MODE_PRIVATE).edit().putFloat("editor_font_size", editorFontSize).apply();
+                        if (editor != null) editor.setTextSize(editorFontSize);
+                        if (lineNumbers != null) lineNumbers.setTextSize(editorFontSize);
+                    }
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            content.addView(font);
+            settingsSection(content, "AUTOCOMPLETE");
+            Switch autocomplete = new Switch(this);
+            autocomplete.setText("Show command suggestions");
+            autocomplete.setTextColor(Color.rgb(240, 234, 251));
+            autocomplete.setChecked(isAutocompleteEnabled());
+            autocomplete.setPadding(dp(4), dp(8), dp(4), dp(8));
+            autocomplete.setOnCheckedChangeListener((button, checked) -> {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("editor_autocomplete_enabled", checked).apply();
+                if (!checked && completionPopup != null) completionPopup.dismiss();
+                status.setText("Autocomplete " + (checked ? "enabled" : "disabled"));
+            });
+            content.addView(autocomplete);
+            settingsSection(content, "COLOR TOOLS");
+            TextView color = settingsButton("OPEN COLOR WHEEL  →", false);
+            color.setOnClickListener(v -> showColorWheel());
+            content.addView(color, new LinearLayout.LayoutParams(-1, dp(54)));
+            settingsSection(content, "EDITOR INFORMATION");
+            content.addView(settingsText("Current file: " + currentDocumentName));
+            content.addView(settingsText("Open files: " + openDocuments.size()));
+            content.addView(settingsText("Undo history: " + undoHistory.size()));
+            content.addView(settingsText("Redo history: " + redoHistory.size()));
+        } else if (page.equals("EDITOR FONT SIZE")) {
+            settingsSection(content, "FONT SIZE");
+            TextView fontValue = settingsText("Editor font: " + Math.round(editorFontSize) + " sp");
+            content.addView(fontValue);
+            SeekBar font = new SeekBar(this);
+            font.setMax(24);
+            font.setProgress(Math.max(0, Math.min(24, Math.round(editorFontSize) - 8)));
+            font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                    fontValue.setText("Editor font: " + (value + 8) + " sp");
+                    if (fromUser) {
+                        editorFontSize = value + 8;
+                        getPreferences(MODE_PRIVATE).edit().putFloat("editor_font_size", editorFontSize).apply();
+                        if (editor != null) editor.setTextSize(editorFontSize);
+                        if (lineNumbers != null) lineNumbers.setTextSize(editorFontSize);
+                    }
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            content.addView(font);
+        } else if (page.equals("COLOR WHEEL")) {
+            settingsSection(content, "COLOR PICKER");
+            TextView swatch = settingsText("Selected color   #FF0000");
+            swatch.setGravity(Gravity.CENTER);
+            swatch.setPadding(dp(8), dp(18), dp(8), dp(18));
+            content.addView(swatch, new LinearLayout.LayoutParams(-1, dp(76)));
+            SeekBar hue = settingsSlider(content, "HUE", 360, 0);
+            SeekBar saturation = settingsSlider(content, "SATURATION", 100, 100);
+            SeekBar brightness = settingsSlider(content, "BRIGHTNESS", 100, 100);
+            String[] formats = {"#RRGGBB", "#GGBBRR", "#BBGGRR", "##BBRRGG", "#GGRRBB", "#RRBBGG"};
+            final int[] formatIndex = {0};
+            final boolean[] usePrefix = {false};
+            final int[] selected = {Color.RED};
+            LinearLayout formatRows = new LinearLayout(this);
+            formatRows.setOrientation(LinearLayout.VERTICAL);
+            settingsSection(content, "OUTPUT FORMAT");
+            for (int i = 0; i < formats.length; i++) {
+                final int index = i;
+                TextView choice = settingsButton(formats[i], i == 0);
+                choice.setOnClickListener(v -> {
+                    formatIndex[0] = index;
+                    for (int j = 0; j < formatRows.getChildCount(); j++) {
+                        View child = formatRows.getChildAt(j);
+                        if (child instanceof TextView) child.setBackground(settingsTile(j == index));
+                    }
+                    swatch.setText("Selected color   " + formattedColor(selected[0], formats[formatIndex[0]], usePrefix[0]));
+                });
+                formatRows.addView(choice, new LinearLayout.LayoutParams(-1, dp(42)));
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        };
-        hue.setOnSeekBarChangeListener(listener);
-        saturation.setOnSeekBarChangeListener(listener);
-        brightness.setOnSeekBarChangeListener(listener);
-        format.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { listener.onProgressChanged(hue, hue.getProgress(), false); }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-        });
-        prefix.setOnCheckedChangeListener((button, checked) -> listener.onProgressChanged(hue, hue.getProgress(), false));
-        listener.onProgressChanged(hue, 0, false);
-        new AlertDialog.Builder(this).setTitle("Color wheel")
-                .setView(content).setNegativeButton("Close", null)
-                .setPositiveButton("Copy", (dialog, which) -> {
-                    String value = formattedColor(selected[0], formats[format.getSelectedItemPosition()], prefix.isChecked());
-                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("TRG color", value));
-                    status.setText("Copied " + value);
-                }).show();
+            content.addView(formatRows);
+            Switch prefix = new Switch(this);
+            prefix.setText("Use 0x prefix instead of #");
+            prefix.setTextColor(Color.rgb(240, 234, 251));
+            prefix.setOnCheckedChangeListener((button, checked) -> {
+                usePrefix[0] = checked;
+                swatch.setText("Selected color   " + formattedColor(selected[0], formats[formatIndex[0]], usePrefix[0]));
+            });
+            content.addView(prefix);
+            Runnable update = () -> {
+                selected[0] = Color.HSVToColor(new float[]{hue.getProgress(),
+                        saturation.getProgress() / 100f, brightness.getProgress() / 100f});
+                swatch.setBackgroundColor(selected[0]);
+                swatch.setTextColor(brightness.getProgress() < 45 ? Color.WHITE : Color.BLACK);
+                swatch.setText("Selected color   " + formattedColor(selected[0], formats[formatIndex[0]], usePrefix[0]));
+            };
+            SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) { update.run(); }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            };
+            hue.setOnSeekBarChangeListener(listener);
+            saturation.setOnSeekBarChangeListener(listener);
+            brightness.setOnSeekBarChangeListener(listener);
+            update.run();
+            TextView copy = settingsButton("COPY COLOR", true);
+            copy.setOnClickListener(v -> {
+                String value = formattedColor(selected[0], formats[formatIndex[0]], usePrefix[0]);
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("TRG color", value));
+                status.setText("Copied " + value);
+            });
+            content.addView(copy, new LinearLayout.LayoutParams(-1, dp(52)));
+        }
+    }
+
+    private SeekBar settingsSlider(LinearLayout parent, String label, int max, int progress) {
+        parent.addView(settingsText(label));
+        SeekBar slider = new SeekBar(this);
+        slider.setMax(max);
+        slider.setProgress(progress);
+        parent.addView(slider);
+        return slider;
+    }
+
+    private void settingsSection(LinearLayout parent, String label) {
+        TextView heading = settingsText(label);
+        heading.setTextColor(Color.rgb(167, 123, 255));
+        heading.setTypeface(fixedUiFontBold);
+        heading.setPadding(dp(6), dp(18), dp(6), dp(6));
+        parent.addView(heading);
+    }
+
+    private TextView settingsText(String value) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(Color.rgb(224, 215, 239));
+        text.setTextSize(13);
+        text.setPadding(dp(6), dp(8), dp(6), dp(8));
+        return text;
+    }
+
+    private TextView settingsButton(String value, boolean primary) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(Color.rgb(244, 236, 255));
+        text.setTextSize(12);
+        text.setTypeface(fixedUiFontBold);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(dp(10), dp(8), dp(10), dp(8));
+        text.setBackground(settingsTile(primary));
+        return text;
+    }
+
+    private android.graphics.drawable.GradientDrawable settingsTile(boolean primary) {
+        android.graphics.drawable.GradientDrawable tile = new android.graphics.drawable.GradientDrawable();
+        tile.setColor(primary ? Color.rgb(91, 61, 139) : Color.rgb(39, 29, 55));
+        tile.setCornerRadius(dp(10));
+        tile.setStroke(dp(1), Color.rgb(91, 67, 125));
+        return tile;
+    }
+
+    private void closeSettingsScreen() {
+        if (settingsScreen != null && editorRoot instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) editorRoot).removeView(settingsScreen);
+            settingsScreen = null;
+        }
+        if (editorScreen != null) editorScreen.setVisibility(menuReturnShowingOutput ? View.GONE : View.VISIBLE);
+        if (outputScreen != null) outputScreen.setVisibility(menuReturnShowingOutput ? View.VISIBLE : View.GONE);
+        if (editor != null && !menuReturnShowingOutput) editor.requestFocus();
     }
 
     private String formattedColor(int color, String format, boolean use0x) {
@@ -3798,6 +3931,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (settingsScreen != null) {
+            closeSettingsScreen();
+            return;
+        }
         if (studioMenuDialog != null) {
             closeStudioMenu(null);
             return;
