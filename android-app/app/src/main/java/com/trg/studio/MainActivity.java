@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
             "register", "registry", "move", "subtract", "multiply", "divide", "increase", "decrease",
             "list", "push", "get", "remove", "pop", "insert", "index_of", "split", "join", "trim", "substring",
             "upper", "lower", "length", "contains", "replace", "set", "style", "particle", "particles",
-            "curve", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
+            "curve", "aim", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
             "rectangle", "rounded_rectangle", "while", "repeat", "for", "each", "return", "assert", "test",
             "map", "filter", "sort", "unique", "reverse", "count", "database", "table", "open", "save", "load",
             "query", "where", "select", "update", "copy", "move_file", "file_size", "list_files", "mkdir",
@@ -1583,6 +1583,32 @@ public final class MainActivity extends Activity {
             }
             return candidates;
         }
+        if (command.equals("aim")) {
+            String[] grammar = {"from", "x", "y", "to", "pointer"};
+            int position = trailingSpace ? tokens.size() : tokens.size() - 1;
+            if (position < grammar.length) {
+                String expected = grammar[position];
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                if (expected.startsWith(prefix) && !expected.equals(prefix)) candidates.add(expected);
+                return candidates;
+            }
+        }
+        if (command.equals("art")) {
+            if (tokens.size() <= 2 || (tokens.size() == 3 && !trailingSpace)) {
+                String[] shapes = {"line", "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"};
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                for (String shape : shapes)
+                    if (shape.startsWith(prefix) && !shape.equals(prefix)) candidates.add(shape);
+                return candidates;
+            }
+            String[] artProperties = {"x", "y", "w", "h", "color", "rotation", "opacity", "radius", "width"};
+            String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+            for (String property : artProperties)
+                if (property.startsWith(prefix) && !property.equals(prefix)) candidates.add(property);
+            java.util.Collections.sort(candidates);
+            return candidates;
+        }
+
         if (command.equals("physics") && tokens.size() >= 1) {
             String[] subcommands = {"body", "solid", "trigger", "velocity", "gravity", "drag",
                     "bounce", "position", "drag_launch", "reset", "freeze", "unfreeze", "remove", "step"};
