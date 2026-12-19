@@ -379,7 +379,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // 4. RESPECT TRG STYLE AND CONVENTIONS
 // - Prefer typed declarations: num, word, toggle, color, and code.
-// - Use explicit types; do not use inferred var/let declarations.
+// - Use explicit types for every declared variable.
 // - Use say for normal TRG output; do not substitute print as the preferred
 //   teaching style.
 // - Put literal text in speech marks in say commands.
