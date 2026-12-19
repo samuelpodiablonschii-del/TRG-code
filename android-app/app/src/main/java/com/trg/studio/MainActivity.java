@@ -1417,7 +1417,7 @@ public final class MainActivity extends Activity {
                             pendingUndoDocument = currentDocumentName;
                         }
                         if (pendingUndoCommit != null) historyHandler.removeCallbacks(pendingUndoCommit);
-                        pendingUndoCommit = this::commitPendingTextHistory;
+                        pendingUndoCommit = MainActivity.this::commitPendingTextHistory;
                         historyHandler.postDelayed(pendingUndoCommit, 650);
                     } else {
                         pushHistory(new TextHistoryEntry(currentDocumentName, textBeforeChange, value.toString()));
@@ -2698,6 +2698,7 @@ public final class MainActivity extends Activity {
 
     private void archiveProjectItem(File target) {
         try {
+            commitPendingTextHistory();
             File root = projectRootDirectory().getCanonicalFile();
             File canonical = target.getCanonicalFile();
             String rootPath = root.getPath() + File.separator;
@@ -3155,6 +3156,7 @@ public final class MainActivity extends Activity {
 
     private void deleteDocument(String name) {
         try {
+            commitPendingTextHistory();
             File target = safeProjectFile(name);
             if (target.exists()) {
                 File archived = new File(projectTrashDirectory(), System.currentTimeMillis() + "_" + target.getName());
