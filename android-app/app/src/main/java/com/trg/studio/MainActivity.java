@@ -134,13 +134,39 @@ public final class MainActivity extends Activity {
             "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
-            "ads", "purchase"));
+            "ads", "purchase", "joystick", "controls", "squishy", "squish", "squish-speed",
+            "squish-bounce", "physics"));
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
     private static final String[] MOBILE_SWIPES = {
             "mobile_swipe_left", "mobile_swipe_right", "mobile_swipe_up", "mobile_swipe_down"
     };
     static {
+        for (char key = 'a'; key <= 'z'; key++) BASE_COMMANDS.add("key_" + key);
+        for (char key = '0'; key <= '9'; key++) BASE_COMMANDS.add("key_" + key);
+        for (int key = 1; key <= 24; key++) BASE_COMMANDS.add("key_f" + key);
+        for (int key = 0; key <= 9; key++) BASE_COMMANDS.add("key_numpad" + key);
+        BASE_COMMANDS.addAll(Arrays.asList(
+                "key_space", "key_enter", "key_escape", "key_tab", "key_shift", "key_control", "key_alt",
+                "key_left", "key_right", "key_up", "key_down", "key_backspace", "key_delete",
+                "key_insert", "key_home", "key_end", "key_page_up", "key_page_down", "key_caps_lock",
+                "key_num_lock", "key_scroll_lock", "key_print_screen", "key_pause", "key_left_windows",
+                "key_right_windows", "key_apps", "key_numpad_add", "key_numpad_subtract",
+                "key_numpad_multiply", "key_numpad_divide", "key_numpad_decimal", "key_semicolon",
+                "key_equals", "key_comma", "key_minus", "key_period", "key_slash", "key_backtick",
+                "key_left_bracket", "key_backslash", "key_right_bracket", "key_apostrophe",
+                "controller_connected", "controller_a", "controller_b", "controller_x", "controller_y",
+                "controller_lb", "controller_rb", "controller_lt", "controller_rt",
+                "controller_left_stick", "controller_right_stick", "controller_start", "controller_back",
+                "controller_dpad_up", "controller_dpad_down", "controller_dpad_left", "controller_dpad_right",
+                "controller_left_stick_x", "controller_left_stick_y", "controller_right_stick_x",
+                "controller_right_stick_y", "controller_left_stick_magnitude", "controller_right_stick_magnitude",
+                "controller_left_trigger", "controller_right_trigger",
+                "mobile_touch_count", "mobile_tap", "mobile_hold", "mobile_swipe_left",
+                "mobile_swipe_right", "mobile_swipe_up", "mobile_swipe_down",
+                "mobile_button_1", "mobile_button_2", "mobile_button_3", "mobile_button_4",
+                "mobile_button_5", "mobile_button_6", "mobile_button_7", "mobile_button_8",
+                "pointer_x", "pointer_y", "pointer_down"));
         System.loadLibrary("trg");
     }
 
@@ -1520,7 +1546,7 @@ public final class MainActivity extends Activity {
         if (command.equals("add")) {
             String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
-                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)"};
+                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)"};
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
@@ -1528,6 +1554,20 @@ public final class MainActivity extends Activity {
                 candidates.addAll(Arrays.asList(libraries));
             }
             return candidates;
+        }
+
+        if (command.equals("if") || command.equals("while") || command.equals("choose")) {
+            String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+            for (String item : BASE_COMMANDS) {
+                if ((item.startsWith("key_") || item.startsWith("controller_")
+                        || item.startsWith("mobile_") || item.startsWith("pointer_"))
+                        && item.toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && !item.equalsIgnoreCase(prefix)) candidates.add(item);
+            }
+            if (!candidates.isEmpty()) {
+                java.util.Collections.sort(candidates);
+                return candidates;
+            }
         }
 
         String[] allowed = null;
@@ -1564,6 +1604,11 @@ public final class MainActivity extends Activity {
             firstProperty = tokens.size() >= 3 && !isAutocompleteImageProperty(tokens.get(2)) ? 3 : 2;
         } else if (command.equals("gif")) {
             allowed = new String[]{"x", "y", "h", "w", "z"};
+        } else if (command.equals("joystick")) {
+            allowed = new String[]{"x", "y", "size", "radius", "color", "thumb", "z"};
+            firstProperty = tokens.size() >= 2 && !isAutocompleteJoystickProperty(tokens.get(1)) ? 2 : 1;
+        } else if (command.equals("controls")) {
+            allowed = new String[]{"deadzone"};
         }
         if (allowed == null) return candidates;
 
@@ -1615,6 +1660,8 @@ public final class MainActivity extends Activity {
                 values = new String[]{"rounded", "round", "square"};
             else if (key.equals("shape"))
                 values = new String[]{"square", "circle", "triangle", "pentagon", "hexagon", "star"};
+            else if (command.equals("squishy"))
+                values = new String[]{"true", "false"};
             if (values != null) {
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
                 for (String value : values) {
@@ -1647,6 +1694,13 @@ public final class MainActivity extends Activity {
         String key = token.toLowerCase(Locale.ROOT);
         return key.equals("x") || key.equals("y") || key.equals("w") || key.equals("h")
                 || key.equals("opacity") || key.equals("noclip") || key.equals("z");
+    }
+
+    private boolean isAutocompleteJoystickProperty(String token) {
+        String key = token.toLowerCase(Locale.ROOT);
+        return key.equals("x") || key.equals("y") || key.equals("size")
+                || key.equals("radius") || key.equals("color") || key.equals("thumb")
+                || key.equals("z");
     }
 
     private void updateAutocompleteSuggestions() {
