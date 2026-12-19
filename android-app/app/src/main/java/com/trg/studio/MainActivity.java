@@ -159,12 +159,36 @@ public final class MainActivity extends Activity {
     private static native String nativeSetFocusedWidget(String name);
     private static native void nativeSetMobileInput(String name, String state);
     private static native void nativeSetMobileAxis(String name, float value);
+    private static native void nativeResetMobileControls();
     private static native void nativeSetPointer(int pointerId, float x, float y, boolean down);
     private static native void nativeSetScreenSize(int width, int height);
     private static native void nativeStop();
     private static native String nativeSetEditorSelection(String name);
     private static native String nativeTransformEditorObject(String kind, String name, float dx, float dy, float dz);
     private static native String nativeScaleEditorObject(String kind, String name, float factor);
+
+    private android.hardware.input.InputManager trgInputManager;
+    private final android.hardware.input.InputManager.InputDeviceListener trgInputDeviceListener =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int deviceId) { refreshTrgControllerPresence(); }
+        @Override public void onInputDeviceRemoved(int deviceId) { refreshTrgControllerPresence(); }
+        @Override public void onInputDeviceChanged(int deviceId) { refreshTrgControllerPresence(); }
+    };
+
+    private void refreshTrgControllerPresence() {
+        boolean connected = false;
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice device = android.view.InputDevice.getDevice(id);
+            if (device == null) continue;
+            int sources = device.getSources();
+            if ((sources & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
+                    (sources & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) {
+                connected = true;
+                break;
+            }
+        }
+        nativeSetMobileInput("controller_connected", connected ? "press" : "released");
+    }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
@@ -414,6 +438,11 @@ public final class MainActivity extends Activity {
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
+        trgInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+        if (trgInputManager != null) {
+            trgInputManager.registerInputDeviceListener(trgInputDeviceListener, new Handler(Looper.getMainLooper()));
+            refreshTrgControllerPresence();
+        }
         trgMonetization = new TrgMonetization(this);
         try (InputStream input = getAssets().open("Studio.trg")) {
             studioSource = readText(input);
@@ -914,11 +943,13 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (trgInputManager != null) refreshTrgControllerPresence();
         if (trgMonetization != null) trgMonetization.onResume();
     }
 
     @Override
     protected void onPause() {
+        nativeResetMobileControls();
         if (trgMonetization != null) trgMonetization.onPause();
         saveWorkspace();
         getPreferences(MODE_PRIVATE).edit()
@@ -929,6 +960,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (trgInputManager != null) {
+            trgInputManager.unregisterInputDeviceListener(trgInputDeviceListener);
+            trgInputManager = null;
+        }
         saveWorkspace();
         workspaceSaveHandler.removeCallbacks(workspaceSaveRunnable);
         demoHandler.removeCallbacksAndMessages(null);

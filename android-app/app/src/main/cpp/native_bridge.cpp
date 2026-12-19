@@ -599,6 +599,28 @@ Java_com_trg_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, jstri
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_trg_studio_MainActivity_nativeResetMobileControls(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(androidInputMutex);
+    androidActivePointerIds.clear();
+    for (auto& control : androidMobileInputs) {
+        if (control.second == "press") control.second = "released";
+        if (control.first.find("_stick_") != std::string::npos ||
+            control.first.find("_trigger") != std::string::npos ||
+            control.first == "mobile_touch_count") control.second = "0";
+    }
+    androidMobileInputs["pointer_down"] = "released";
+    androidMobileInputs["mobile_touch_count"] = "0";
+    for (UiJoystick& joystick : uiJoysticks) {
+        joystick.pointerId = -1;
+        joystick.valueX = joystick.valueY = 0;
+        joystick.active = false;
+        androidMobileInputs[joystick.name + "_x"] = "0";
+        androidMobileInputs[joystick.name + "_y"] = "0";
+        androidMobileInputs[joystick.name + "_active"] = "released";
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, jstring name, jfloat value) {
     const std::string control = fromJavaString(env, name);
     if (!std::isfinite(static_cast<double>(value))) return;
