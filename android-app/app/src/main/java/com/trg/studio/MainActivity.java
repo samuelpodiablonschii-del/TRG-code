@@ -2499,7 +2499,6 @@ public final class MainActivity extends Activity {
                 + "ask PROMPT_WORDS... DESTINATION_VARIABLE  — final word receives the answer\n"
                 + "Example: ask variable / variable1 test\n\n"
                 + "VARIABLES\n"
-                + "var NAME = VALUE  — infer word, num, or toggle\n"
                 + "word NAME [= VALUE]  — text\nnum NAME [= EXPRESSION]  — number\n"
                 + "toggle NAME [= true|false]  — boolean\ncolor NAME [= COLOR]  — color value\n"
                 + "set NAME VALUE  — update a typed variable in UI callbacks or timers\n"
