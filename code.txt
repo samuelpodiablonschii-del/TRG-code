@@ -40,6 +40,8 @@
 #include <cerrno>
 #include "TRG-UI.h"
 #include "TRG-Art.h"
+#include "crypto/monocypher.h"
+#include "crypto/monocypher.c"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -915,6 +917,7 @@ bool physicsEnabled = false;
 bool aiEnabled = false;
 bool dataEnabled = false;
 bool cryptoEnabled = false;
+bool encryptEnabled = false;
 bool loggingEnabled = false;
 bool profilerEnabled = false;
 std::unordered_map<std::string, std::chrono::steady_clock::time_point> trgProfileStarts;
@@ -4843,16 +4846,25 @@ static bool trgHexToBytes(const std::string& hex, std::string& bytes) {
 }
 
 static bool trgSecureRandomBytes(std::size_t count, std::string& output) {
-    try {
-        std::random_device source;
-        output.resize(count);
-        for (std::size_t i = 0; i < count; ++i)
-            output[i] = static_cast<char>(source() & 0xffu);
-        return true;
-    } catch (...) {
-        output.clear();
-        return false;
-    }
+    output.assign(count, '\0');
+#ifdef _WIN32
+    HMODULE advapi = LoadLibraryW(L"advapi32.dll");
+    if (!advapi) { output.clear(); return false; }
+    using RandomFn = BOOLEAN (APIENTRY*)(PVOID, ULONG);
+    auto randomFn = reinterpret_cast<RandomFn>(GetProcAddress(advapi, "SystemFunction036"));
+    const bool ok = randomFn && count <= std::numeric_limits<ULONG>::max() &&
+                    randomFn(output.data(), static_cast<ULONG>(count)) != FALSE;
+    FreeLibrary(advapi);
+    if (!ok) output.clear();
+    return ok;
+#else
+    std::ifstream source("/dev/urandom", std::ios::binary);
+    if (!source) { output.clear(); return false; }
+    source.read(output.data(), static_cast<std::streamsize>(count));
+    const bool ok = source.gcount() == static_cast<std::streamsize>(count);
+    if (!ok) output.clear();
+    return ok;
+#endif
 }
 
 static std::string trgPbkdf2Sha256(const std::string& password,
@@ -6649,6 +6661,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
                 if (library == "(crypto)") { cryptoEnabled = true; appendOutput("TRG Crypto library enabled.\r\n"); continue; }
+                if (library == "(encrypt)") { encryptEnabled = true; appendOutput("TRG file encryption library enabled.\\r\\n"); continue; }
                 if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("TRG Logging library enabled.\r\n"); continue; }
                 if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("TRG Profiler library enabled.\r\n"); continue; }
                 if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
@@ -7272,6 +7285,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 variables["query_count"] = static_cast<double>(count); types["query_count"] = "num";
                 continue;
             }
+        }
+
+        if (cmd == "encrypt" || cmd == "decrypt") {
+            if (!encryptEnabled) { reportError(i + 1, "file encryption commands need add (encrypt)"); continue; }
+            const std::string action = lower(tokens.size() > 1 ? tokens[1] : "");
+            std::string error;
+            if (cmd == "encrypt" && action == "key" && tokens.size() == 3) {
+                if (trgCreateEncryptionKey(valueFor(tokens[2], variables), error))
+                    appendOutput("TRG encryption key created. Keep it private and make a backup.\\r\\n");
+                else reportError(i + 1, "key creation failed: " + error);
+                continue;
+            }
+            if (action == "file" && tokens.size() == 5) {
+                const bool decrypt = cmd == "decrypt";
+                if (trgEncryptProjectFile(valueFor(tokens[2], variables), valueFor(tokens[3], variables),
+                                          valueFor(tokens[4], variables), decrypt, error))
+                    appendOutput(decrypt ? "TRG file decrypted and authenticated.\\r\\n" : "TRG file encrypted.\\r\\n");
+                else reportError(i + 1, std::string(decrypt ? "decryption failed: " : "encryption failed: ") + error);
+                continue;
+            }
+            reportError(i + 1, "use encrypt key KEY_FILE, encrypt file INPUT OUTPUT KEY_FILE, or decrypt file INPUT OUTPUT KEY_FILE");
+            continue;
         }
 
         if (cmd == "crypto") {
@@ -39942,6 +39977,106 @@ int main(int argc, char** argv) {
     for (std::size_t n = 0; n < expected.size(); ++n)
         difference |= static_cast<unsigned char>(actual[n]) ^ static_cast<unsigned char>(expected[n]);
     return difference == 0;
+}
+
+static bool trgReadSecureFile(const std::string& name, std::string& data, std::string& error) {
+    bool valid = false; const auto path = projectExistingFile(name, valid);
+    if (!valid) { error = "input path must be an existing file inside the project"; return false; }
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec) || ec) { error = "input is not a regular file"; return false; }
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec || size > 512ull * 1024ull * 1024ull) { error = "file is unavailable or exceeds the 512 MiB limit"; return false; }
+    std::ifstream input(path, std::ios::binary);
+    if (!input) { error = "could not open input file"; return false; }
+    data.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    if (input.bad()) { error = "could not read input file"; return false; }
+    return true;
+}
+static bool trgOutputSecurePath(const std::string& name, std::filesystem::path& path, std::string& error) {
+    bool valid = false; path = projectFilePath(name, valid);
+    if (!valid) { error = "output path must stay inside the project folder"; return false; }
+    std::error_code ec; const auto root = std::filesystem::weakly_canonical(projectRoot, ec);
+    if (ec) { error = "could not resolve project folder"; return false; }
+    const auto parent = std::filesystem::weakly_canonical(path.parent_path(), ec);
+    if (ec) { error = "output folder must already exist"; return false; }
+    const auto relative = parent.lexically_relative(root);
+    if (relative.empty() || *relative.begin() == "..") { error = "output folder must stay inside the project"; return false; }
+    if (std::filesystem::exists(path, ec) || ec) { error = "output file already exists; choose a different name"; return false; }
+    return true;
+}
+static bool trgLoadEncryptionKey(const std::string& name, std::array<std::uint8_t, 32>& key, std::string& error) {
+    std::string encoded, raw;
+    if (!trgReadSecureFile(name, encoded, error)) return false;
+    while (!encoded.empty() && (encoded.back() == '\n' || encoded.back() == '\r')) encoded.pop_back();
+    if (encoded.size() != 64 || !trgHexToBytes(encoded, raw) || raw.size() != key.size()) {
+        error = "key file must contain a 256-bit TRG key generated by encrypt key"; return false;
+    }
+    std::copy(raw.begin(), raw.end(), key.begin()); crypto_wipe(raw.data(), raw.size()); return true;
+}
+static bool trgCreateEncryptionKey(const std::string& name, std::string& error) {
+    std::filesystem::path path;
+    if (!trgOutputSecurePath(name, path, error)) return false;
+    std::string raw;
+    if (!trgSecureRandomBytes(32, raw)) { error = "secure random number generation is unavailable"; return false; }
+    std::ofstream output(path, std::ios::binary | std::ios::out);
+    if (!output) { crypto_wipe(raw.data(), raw.size()); error = "could not create key file"; return false; }
+    output << trgBytesToHex(raw) << '\n'; output.close(); crypto_wipe(raw.data(), raw.size());
+    if (!output) { std::filesystem::remove(path); error = "could not write key file"; return false; }
+#ifndef _WIN32
+    std::error_code permissionError;
+    std::filesystem::permissions(path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                                 std::filesystem::perm_options::replace, permissionError);
+    if (permissionError) { std::filesystem::remove(path); error = "could not restrict key-file permissions"; return false; }
+#endif
+    return true;
+}
+static bool trgEncryptProjectFile(const std::string& inputName, const std::string& outputName,
+                                  const std::string& keyName, bool decrypt, std::string& error) {
+    std::string input; if (!trgReadSecureFile(inputName, input, error)) return false;
+    std::array<std::uint8_t, 32> key{}; if (!trgLoadEncryptionKey(keyName, key, error)) return false;
+    std::filesystem::path outputPath;
+    if (!trgOutputSecurePath(outputName, outputPath, error)) { crypto_wipe(key.data(), key.size()); return false; }
+    const std::string magic = "TRGE1"; std::string output;
+    if (!decrypt) {
+        std::string nonce;
+        if (!trgSecureRandomBytes(24, nonce)) { crypto_wipe(key.data(), key.size()); error = "secure random number generation is unavailable"; return false; }
+        std::array<std::uint8_t, 16> tag{}; std::vector<std::uint8_t> cipher(input.size()); std::uint8_t empty = 0;
+        crypto_aead_lock(cipher.empty() ? &empty : cipher.data(), tag.data(), key.data(),
+                         reinterpret_cast<const std::uint8_t*>(nonce.data()),
+                         reinterpret_cast<const std::uint8_t*>(magic.data()), magic.size(),
+                         reinterpret_cast<const std::uint8_t*>(input.data()), input.size());
+        output = magic + nonce + std::string(reinterpret_cast<const char*>(tag.data()), tag.size());
+        if (!cipher.empty()) output.append(reinterpret_cast<const char*>(cipher.data()), cipher.size());
+        crypto_wipe(nonce.data(), nonce.size()); if (!cipher.empty()) crypto_wipe(cipher.data(), cipher.size());
+    } else {
+        constexpr std::size_t headerSize = 45;
+        if (input.size() < headerSize || input.compare(0, magic.size(), magic) != 0) {
+            crypto_wipe(key.data(), key.size()); error = "file is not a supported TRG encrypted file"; return false;
+        }
+        const auto* nonce = reinterpret_cast<const std::uint8_t*>(input.data() + 5);
+        const auto* tag = reinterpret_cast<const std::uint8_t*>(input.data() + 29);
+        const auto* cipher = reinterpret_cast<const std::uint8_t*>(input.data() + headerSize);
+        const std::size_t cipherSize = input.size() - headerSize; std::vector<std::uint8_t> plain(cipherSize); std::uint8_t empty = 0;
+        const int valid = crypto_aead_unlock(plain.empty() ? &empty : plain.data(), tag, key.data(), nonce,
+                    reinterpret_cast<const std::uint8_t*>(magic.data()), magic.size(),
+                    cipherSize ? cipher : &empty, cipherSize);
+        if (valid != 0) {
+            crypto_wipe(key.data(), key.size()); if (!plain.empty()) crypto_wipe(plain.data(), plain.size());
+            error = "authentication failed: wrong key or encrypted file was modified"; return false;
+        }
+        if (!plain.empty()) output.assign(reinterpret_cast<const char*>(plain.data()), plain.size());
+        if (!plain.empty()) crypto_wipe(plain.data(), plain.size());
+    }
+    crypto_wipe(key.data(), key.size());
+    const auto tempPath = outputPath.string() + ".trg-tmp";
+    if (std::filesystem::exists(tempPath)) { crypto_wipe(output.data(), output.size()); error = "temporary output already exists"; return false; }
+    std::ofstream out(tempPath, std::ios::binary | std::ios::out);
+    if (!out) { crypto_wipe(output.data(), output.size()); error = "could not create output file"; return false; }
+    out.write(output.data(), static_cast<std::streamsize>(output.size())); out.close(); crypto_wipe(output.data(), output.size());
+    if (!out) { std::filesystem::remove(tempPath); error = "could not write output file"; return false; }
+    std::error_code ec; std::filesystem::rename(tempPath, outputPath, ec);
+    if (ec) { std::filesystem::remove(tempPath); error = "could not finalize output file"; return false; }
+    return true;
 }
 
 struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
