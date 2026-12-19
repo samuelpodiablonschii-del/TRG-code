@@ -1154,7 +1154,7 @@ public final class MainActivity extends Activity {
         studioChromeScroller.addView(studioChromeActions,
                 new HorizontalScrollView.LayoutParams(-1, -1));
         editorScreen.addView(studioChromeScroller,
-                new LinearLayout.LayoutParams(-1, dp(132)));
+                new LinearLayout.LayoutParams(-1, dp(111)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2178,45 +2178,69 @@ public final class MainActivity extends Activity {
     private LinearLayout buildStudioChromeActions() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(6), dp(4), dp(6), dp(4));
+        panel.setPadding(dp(5), dp(4), dp(5), dp(4));
         panel.setBackgroundColor(Color.rgb(16, 12, 25));
 
+        // Primary actions share the full width in two large, square-cornered
+        // rectangular buttons.
         LinearLayout primaryRow = new LinearLayout(this);
         primaryRow.setOrientation(LinearLayout.HORIZONTAL);
-        primaryRow.setGravity(Gravity.CENTER);
-        addStudioChromeButton(primaryRow, "MENU", "menu", Color.rgb(48, 36, 63));
-        addStudioChromeButton(primaryRow, "RUN", "run", Color.rgb(107, 70, 168));
-        panel.addView(primaryRow, new LinearLayout.LayoutParams(-1, dp(60)));
+        addStudioChromeButton(primaryRow, "MENU", "menu",
+                Color.rgb(48, 36, 63), 0, dp(54), 1f);
+        addStudioChromeButton(primaryRow, "RUN", "run",
+                Color.rgb(107, 70, 168), 0, dp(54), 1f);
+        panel.addView(primaryRow, new LinearLayout.LayoutParams(-1, dp(54)));
 
+        // Four compact tool buttons fit in the viewport; the remaining tools
+        // are reached by horizontally scrolling this lower row.
         HorizontalScrollView toolsScroller = new HorizontalScrollView(this);
         toolsScroller.setHorizontalScrollBarEnabled(false);
         toolsScroller.setFillViewport(false);
         toolsScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        toolsScroller.setClipToPadding(false);
+
         LinearLayout toolsRow = new LinearLayout(this);
         toolsRow.setOrientation(LinearLayout.HORIZONTAL);
         toolsRow.setGravity(Gravity.CENTER_VERTICAL);
-        addStudioChromeButton(toolsRow, "NEW", "new", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "UNDO", "undo", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "REDO", "redo", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "OPEN", "open", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "SAVE", "save", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "PROJECT", "project", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "DELETE", "delete", Color.rgb(113, 54, 79));
-        addStudioChromeButton(toolsRow, "ORGANIZE", "organize", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "THEME", "theme", Color.rgb(48, 36, 63));
-        addStudioChromeButton(toolsRow, "DEBUG", "debug", Color.rgb(48, 36, 63));
+        int screenWidthDp = (int) (getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density);
+        int toolWidth = Math.max(dp(64), dp((screenWidthDp - 18) / 4));
+        addStudioChromeButton(toolsRow, "NEW", "new", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "UNDO", "undo", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "REDO", "redo", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "OPEN", "open", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "SAVE", "save", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "PROJECT", "project", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "DELETE", "delete", Color.rgb(113, 54, 79),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "ORGANIZE", "organize", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "THEME", "theme", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
+        addStudioChromeButton(toolsRow, "DEBUG", "debug", Color.rgb(48, 36, 63),
+                toolWidth, dp(48), 0f);
         toolsScroller.addView(toolsRow,
                 new HorizontalScrollView.LayoutParams(-2, -1));
-        panel.addView(toolsScroller, new LinearLayout.LayoutParams(-1, dp(60)));
+        LinearLayout.LayoutParams toolsParams =
+                new LinearLayout.LayoutParams(-1, dp(50));
+        toolsParams.topMargin = dp(3);
+        panel.addView(toolsScroller, toolsParams);
         return panel;
     }
 
     private void addStudioChromeButton(LinearLayout row, String label, String action,
-                                       int backgroundColor) {
+                                       int backgroundColor, int fixedWidth,
+                                       int height, float weight) {
         TextView button = new TextView(this);
         button.setText(label);
         button.setTextColor(Color.rgb(244, 236, 255));
-        button.setTextSize(10);
+        button.setTextSize(label.equals("MENU") || label.equals("RUN") ? 14 : 10);
         button.setTypeface(fixedUiFontBold);
         button.setGravity(Gravity.CENTER);
         button.setSingleLine(true);
@@ -2224,7 +2248,7 @@ public final class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable shape =
                 new android.graphics.drawable.GradientDrawable();
         shape.setColor(backgroundColor);
-        shape.setCornerRadius(dp(7));
+        shape.setCornerRadius(0f);
         shape.setStroke(dp(1), Color.rgb(91, 72, 116));
         button.setBackground(shape);
         button.setElevation(dp(2));
@@ -2232,9 +2256,10 @@ public final class MainActivity extends Activity {
         button.setFocusable(true);
         button.setContentDescription(label);
         button.setOnClickListener(view -> dispatchStudioAction(action));
-        LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(dp(54), dp(54));
-        params.setMargins(dp(4), dp(2), dp(4), dp(2));
+        LinearLayout.LayoutParams params = weight > 0f
+                ? new LinearLayout.LayoutParams(0, height, weight)
+                : new LinearLayout.LayoutParams(fixedWidth, height);
+        params.setMargins(dp(2), dp(1), dp(2), dp(1));
         row.addView(button, params);
     }
 
