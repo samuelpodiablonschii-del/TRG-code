@@ -1147,14 +1147,14 @@ public final class MainActivity extends Activity {
         // editable source field, native IME, and platform integrations.
         studioChromeScroller = new HorizontalScrollView(this);
         studioChromeScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeScroller.setFillViewport(true);
+        studioChromeScroller.setFillViewport(false);
         studioChromeScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         studioChromeScroller.setBackgroundColor(Color.rgb(16, 12, 25));
         LinearLayout studioChromeActions = buildStudioChromeActions();
         studioChromeScroller.addView(studioChromeActions,
-                new HorizontalScrollView.LayoutParams(-1, -1));
+                new HorizontalScrollView.LayoutParams(-2, -1));
         editorScreen.addView(studioChromeScroller,
-                new LinearLayout.LayoutParams(-1, dp(115)));
+                new LinearLayout.LayoutParams(-1, dp(82)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2178,59 +2178,55 @@ public final class MainActivity extends Activity {
     private LinearLayout buildStudioChromeActions() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(5), dp(4), dp(5), dp(4));
+        panel.setPadding(dp(5), dp(3), dp(5), dp(3));
         panel.setBackgroundColor(Color.rgb(16, 12, 25));
 
-        // Primary actions share the full width in two large, square-cornered
-        // rectangular buttons.
+        int screenWidthDp = (int) (getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density);
+        int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+        int primaryWidth = Math.round(screenWidthPx * 0.45f);
+        int toolWidth = Math.max(dp(64), dp((screenWidthDp - 26) / 4));
+
+        // Both rows live inside the same horizontal scroller, so swiping either
+        // row moves MENU/RUN and the smaller tool buttons together.
         LinearLayout primaryRow = new LinearLayout(this);
         primaryRow.setOrientation(LinearLayout.HORIZONTAL);
         addStudioChromeButton(primaryRow, "MENU", "menu",
-                Color.rgb(48, 36, 63), 0, dp(54), 1f);
+                Color.rgb(48, 36, 63), primaryWidth, dp(38), 0f);
         addStudioChromeButton(primaryRow, "RUN", "run",
-                Color.rgb(107, 70, 168), 0, dp(54), 1f);
-        panel.addView(primaryRow, new LinearLayout.LayoutParams(-1, dp(54)));
-
-        // Four compact tool buttons fit in the viewport; the remaining tools
-        // are reached by horizontally scrolling this lower row.
-        HorizontalScrollView toolsScroller = new HorizontalScrollView(this);
-        toolsScroller.setHorizontalScrollBarEnabled(false);
-        toolsScroller.setFillViewport(false);
-        toolsScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        toolsScroller.setClipToPadding(false);
+                Color.rgb(107, 70, 168), primaryWidth, dp(38), 0f);
+        panel.addView(primaryRow, new LinearLayout.LayoutParams(-2, dp(38)));
 
         LinearLayout toolsRow = new LinearLayout(this);
         toolsRow.setOrientation(LinearLayout.HORIZONTAL);
         toolsRow.setGravity(Gravity.CENTER_VERTICAL);
-        int screenWidthDp = (int) (getResources().getDisplayMetrics().widthPixels
-                / getResources().getDisplayMetrics().density);
-        int toolWidth = Math.max(dp(64), dp((screenWidthDp - 26) / 4));
         addStudioChromeButton(toolsRow, "NEW", "new", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "UNDO", "undo", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "REDO", "redo", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "OPEN", "open", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "SAVE", "save", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "PROJECT", "project", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "DELETE", "delete", Color.rgb(113, 54, 79),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "ORGANIZE", "organize", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "THEME", "theme", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
+                toolWidth, dp(34), 0f);
         addStudioChromeButton(toolsRow, "DEBUG", "debug", Color.rgb(48, 36, 63),
-                toolWidth, dp(48), 0f);
-        toolsScroller.addView(toolsRow,
-                new HorizontalScrollView.LayoutParams(-2, -1));
+                toolWidth, dp(34), 0f);
         LinearLayout.LayoutParams toolsParams =
-                new LinearLayout.LayoutParams(-1, dp(50));
-        toolsParams.topMargin = dp(3);
-        panel.addView(toolsScroller, toolsParams);
+                new LinearLayout.LayoutParams(-2, dp(36));
+        toolsParams.topMargin = dp(2);
+        panel.addView(toolsRow, toolsParams);
+
+        int panelWidth = toolWidth * 10 + dp(50);
+        panel.setLayoutParams(new LinearLayout.LayoutParams(panelWidth, -1));
         return panel;
     }
 
