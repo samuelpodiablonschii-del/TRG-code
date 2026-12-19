@@ -304,6 +304,123 @@ public final class MainActivity extends Activity {
     private final HashMap<Integer, Runnable> scheduledEveryTasks = new HashMap<>();
     private String everyScheduleSignature = "";
 
+    private final ArrayList<EditorHistoryEntry> undoHistory = new ArrayList<>();
+    private final ArrayList<EditorHistoryEntry> redoHistory = new ArrayList<>();
+    private final Handler historyHandler = new Handler(Looper.getMainLooper());
+    private String pendingUndoText = null;
+    private String pendingUndoDocument = "";
+    private Runnable pendingUndoCommit;
+    private String textBeforeChange = "";
+    private boolean applyingHistory;
+    private static final int MAX_HISTORY_ENTRIES = 300;
+
+    private interface EditorHistoryEntry { void undo(); void redo(); }
+
+    private final class TextHistoryEntry implements EditorHistoryEntry {
+        final String document, before, after;
+        TextHistoryEntry(String document, String before, String after) {
+            this.document = document; this.before = before; this.after = after;
+        }
+        private void apply(String value) {
+            applyingHistory = true;
+            currentDocumentName = document;
+            sourceText = value;
+            openDocuments.put(document, value);
+            if (editor != null) {
+                editor.setText(value);
+                editor.setSelection(Math.min(editor.length(), editor.getSelectionStart() < 0 ? 0 : editor.getSelectionStart()));
+            }
+            applyingHistory = false;
+            scheduleWorkspaceSave();
+            refreshFileTabs();
+            updateHistoryButtons();
+        }
+        @Override public void undo() { apply(before); }
+        @Override public void redo() { apply(after); }
+    }
+
+    private final class FileHistoryEntry implements EditorHistoryEntry {
+        final File original, archived;
+        FileHistoryEntry(File original, File archived) { this.original = original; this.archived = archived; }
+        @Override public void undo() {
+            File parent = original.getParentFile();
+            if (parent != null) parent.mkdirs();
+            if (!archived.renameTo(original)) {
+                Toast.makeText(MainActivity.this, "Could not restore " + original.getName(), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            refreshProjectAfterFileHistory();
+        }
+        @Override public void redo() {
+            if (!original.renameTo(archived)) {
+                Toast.makeText(MainActivity.this, "Could not redo deletion of " + original.getName(), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            refreshProjectAfterFileHistory();
+        }
+    }
+
+    private void pushHistory(EditorHistoryEntry entry) {
+        undoHistory.add(entry);
+        while (undoHistory.size() > MAX_HISTORY_ENTRIES) undoHistory.remove(0);
+        redoHistory.clear();
+        updateHistoryButtons();
+    }
+
+    private void commitPendingTextHistory() {
+        if (pendingUndoCommit != null) historyHandler.removeCallbacks(pendingUndoCommit);
+        pendingUndoCommit = null;
+        if (pendingUndoText == null) return;
+        String after = editor == null ? sourceText : editor.getText().toString();
+        if (!pendingUndoText.equals(after))
+            pushHistory(new TextHistoryEntry(pendingUndoDocument, pendingUndoText, after));
+        pendingUndoText = null;
+        pendingUndoDocument = "";
+    }
+
+    private void undoEditorAction() {
+        commitPendingTextHistory();
+        if (undoHistory.isEmpty()) return;
+        EditorHistoryEntry entry = undoHistory.remove(undoHistory.size() - 1);
+        int before = redoHistory.size();
+        entry.undo();
+        if (redoHistory.size() == before) redoHistory.add(entry);
+        updateHistoryButtons();
+    }
+
+    private void redoEditorAction() {
+        commitPendingTextHistory();
+        if (redoHistory.isEmpty()) return;
+        EditorHistoryEntry entry = redoHistory.remove(redoHistory.size() - 1);
+        entry.redo();
+        undoHistory.add(entry);
+        updateHistoryButtons();
+    }
+
+    private void updateHistoryButtons() {
+        // Buttons remain visible; unavailable actions are communicated by their labels.
+        if (undoToolbarLabel != null) undoToolbarLabel.setText(undoHistory.isEmpty() && pendingUndoText == null ? "[UNDO]" : "[UNDO ↶]");
+        if (redoToolbarLabel != null) redoToolbarLabel.setText(redoHistory.isEmpty() ? "[REDO]" : "[REDO ↷]");
+    }
+
+    private TextView undoToolbarLabel, redoToolbarLabel;
+
+    private void refreshProjectAfterFileHistory() {
+        scheduleWorkspaceSave();
+        refreshFileTabs();
+        if (editor != null && openDocuments.containsKey(currentDocumentName)) {
+            sourceText = openDocuments.get(currentDocumentName);
+        }
+        updateHistoryButtons();
+        status.setText("Project file history updated.");
+    }
+
+    private File projectTrashDirectory() {
+        File trash = new File(projectRootDirectory(), ".trg-trash");
+        if (!trash.exists()) trash.mkdirs();
+        return trash;
+    }
+
     private final class LineNumberGutter extends TextView {
         private final Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -1079,6 +1196,8 @@ public final class MainActivity extends Activity {
         editorToolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
         editorToolbar.setBackgroundColor(Color.rgb(25, 20, 39));
         addEditorToolbarAction(editorToolbar, "＋ NEW", Color.rgb(45, 33, 66), this::createNewDocument, 1f);
+        addEditorToolbarAction(editorToolbar, "UNDO", Color.rgb(61, 43, 88), this::undoEditorAction, 1f);
+        addEditorToolbarAction(editorToolbar, "REDO", Color.rgb(61, 43, 88), this::redoEditorAction, 1f);
         addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
         addEditorToolbarAction(editorToolbar, "SAVE", Color.rgb(45, 33, 66),
                 () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
@@ -1270,10 +1389,36 @@ public final class MainActivity extends Activity {
         editor.setText(sourceText);
         editor.addTextChangedListener(new TextWatcher() {
             @Override
-            public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {
+                textBeforeChange = value.toString();
+            }
 
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
+                if (!applyingHistory && !formattingEditor && !textBeforeChange.equals(value.toString())) {
+                    boolean wordEdit = false;
+                    if (before == 0 && count > 0) {
+                        String inserted = value.subSequence(start, start + count).toString();
+                        wordEdit = !inserted.trim().isEmpty() && inserted.indexOf(' ') < 0
+                                && inserted.indexOf('\\n') < 0 && inserted.indexOf('\\t') < 0;
+                    } else if (count == 0 && before > 0) {
+                        String removed = textBeforeChange.substring(start, Math.min(textBeforeChange.length(), start + before));
+                        wordEdit = !removed.trim().isEmpty() && removed.indexOf(' ') < 0
+                                && removed.indexOf('\\n') < 0 && removed.indexOf('\\t') < 0;
+                    }
+                    if (pendingUndoText != null && !wordEdit) commitPendingTextHistory();
+                    if (wordEdit) {
+                        if (pendingUndoText == null) {
+                            pendingUndoText = textBeforeChange;
+                            pendingUndoDocument = currentDocumentName;
+                        }
+                        if (pendingUndoCommit != null) historyHandler.removeCallbacks(pendingUndoCommit);
+                        pendingUndoCommit = this::commitPendingTextHistory;
+                        historyHandler.postDelayed(pendingUndoCommit, 650);
+                    } else {
+                        pushHistory(new TextHistoryEntry(currentDocumentName, textBeforeChange, value.toString()));
+                    }
+                }
                 if (!formattingEditor && count == 1 && before == 0 &&
                         start < value.length() && value.charAt(start) == '(') {
                     Editable editable = editor.getText();
@@ -2504,8 +2649,92 @@ public final class MainActivity extends Activity {
                 .setMessage(listing.toString())
                 .setPositiveButton("CREATE FOLDER", (dialog, which) -> promptCreateProjectFolder())
                 .setNeutralButton("OPEN SOURCE", (dialog, which) -> showProjectSourcePicker())
-                .setNegativeButton("IMPORT FILE", (dialog, which) -> openDocument())
+                .setNegativeButton("DELETE ITEM", (dialog, which) -> showProjectDeletePicker())
                 .show();
+    }
+
+    private void showProjectDeletePicker() {
+        ArrayList<File> items = new ArrayList<>();
+        collectProjectItems(projectRootDirectory(), items, true);
+        if (items.isEmpty()) {
+            Toast.makeText(this, "No project files or folders to delete.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            File item = items.get(i);
+            String relative = projectRootDirectory().toURI().relativize(item.toURI()).getPath();
+            labels[i] = (item.isDirectory() ? "[FOLDER] " : "[FILE] ") + relative;
+        }
+        new AlertDialog.Builder(this).setTitle("Choose item to delete")
+                .setItems(labels, (dialog, which) -> confirmDeleteProjectItem(items.get(which)))
+                .setNegativeButton("CANCEL", null).show();
+    }
+
+    private void collectProjectItems(File directory, ArrayList<File> items, boolean root) {
+        File[] entries = directory.listFiles();
+        if (entries == null) return;
+        java.util.Arrays.sort(entries, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        for (File entry : entries) {
+            if (entry.getName().equals(".trg-trash")) continue;
+            items.add(entry);
+            if (entry.isDirectory()) collectProjectItems(entry, items, false);
+        }
+    }
+
+    private void confirmDeleteProjectItem(File target) {
+        String kind = target.isDirectory() ? "folder" : "file";
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + kind + "?")
+                .setMessage("Move '" + target.getName() + "' to the TRG trash? You can restore it with Undo.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("DELETE", (dialog, which) -> archiveProjectItem(target))
+                .show();
+    }
+
+    private void archiveProjectItem(File target) {
+        try {
+            File root = projectRootDirectory().getCanonicalFile();
+            File canonical = target.getCanonicalFile();
+            if (!canonical.toPath().startsWith(root.toPath()) || canonical.equals(root))
+                throw new IOException("That project location cannot be deleted.");
+            File trash = projectTrashDirectory();
+            File archived = new File(trash, System.currentTimeMillis() + "_" + target.getName());
+            if (!target.renameTo(archived)) throw new IOException("Could not move the item to trash.");
+            pushHistory(new FileHistoryEntry(target, archived));
+            if (target.isDirectory()) {
+                ArrayList<String> removed = new ArrayList<>();
+                for (String name : new ArrayList<>(openDocuments.keySet())) {
+                    File openFile = safeProjectFile(name);
+                    if (openFile.getAbsolutePath().startsWith(target.getAbsolutePath() + File.separator)) {
+                        openDocuments.remove(name);
+                        removed.add(name);
+                    }
+                }
+                if (removed.contains(currentDocumentName)) {
+                    currentDocumentName = openDocuments.isEmpty() ? "src/program.trg" : openDocuments.keySet().iterator().next();
+                    sourceText = openDocuments.getOrDefault(currentDocumentName, "");
+                    if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
+                    if (editor != null) editor.setText(sourceText);
+                }
+            } else {
+                String relative = root.toURI().relativize(target.toURI()).getPath();
+                if (openDocuments.containsKey(relative)) {
+                    openDocuments.remove(relative);
+                    if (relative.equals(currentDocumentName)) {
+                        currentDocumentName = openDocuments.isEmpty() ? "src/program.trg" : openDocuments.keySet().iterator().next();
+                        sourceText = openDocuments.getOrDefault(currentDocumentName, "");
+                        if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
+                        if (editor != null) editor.setText(sourceText);
+                    }
+                }
+            }
+            scheduleWorkspaceSave();
+            refreshFileTabs();
+            status.setText("Moved " + kind + " to trash. Undo can restore it.");
+        } catch (Exception exception) {
+            showError("Delete failed", exception);
+        }
     }
 
     private void appendProjectTree(File directory, String prefix, StringBuilder output, int depth) {
@@ -2920,8 +3149,11 @@ public final class MainActivity extends Activity {
     private void deleteDocument(String name) {
         try {
             File target = safeProjectFile(name);
-            if (target.exists() && !target.delete())
-                throw new IOException("Android could not delete this project file.");
+            if (target.exists()) {
+                File archived = new File(projectTrashDirectory(), System.currentTimeMillis() + "_" + target.getName());
+                if (!target.renameTo(archived)) throw new IOException("Could not move the file to trash.");
+                pushHistory(new FileHistoryEntry(target, archived));
+            }
             boolean wasOpen = openDocuments.containsKey(name);
             if (wasOpen) openDocuments.remove(name);
             if (name.equals(currentDocumentName)) {
