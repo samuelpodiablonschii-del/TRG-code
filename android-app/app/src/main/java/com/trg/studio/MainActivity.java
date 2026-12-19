@@ -256,8 +256,6 @@ public final class MainActivity extends Activity {
     private TextView output;
     private TextView status;
     private PreviewView preview;
-    private PreviewView studioChromeView;
-    private String studioChromeSource;
     private final android.graphics.Typeface fixedUiFont = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL);
     private final android.graphics.Typeface fixedUiFontBold = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD);
     private LinearLayout editorScreen;
@@ -600,9 +598,6 @@ public final class MainActivity extends Activity {
         trgMonetization = new TrgMonetization(this);
         try (InputStream input = getAssets().open("Studio.trg")) {
             studioSource = readText(input);
-            try (InputStream chrome = getAssets().open("StudioChrome.trg")) {
-                studioChromeSource = readText(chrome);
-            }
             try (InputStream example = getAssets().open("Example.trg")) {
                 exampleSource = readText(example);
             }
