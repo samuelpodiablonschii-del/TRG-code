@@ -1189,6 +1189,29 @@ Both libraries are available through `add (all)`. The C++ interpreter remains th
 
 On Windows, run `tests/powershell_system.trg` with `TRG-interpreter.exe` to smoke-test the PowerShell and cross-platform system libraries. The fixture exercises PowerShell version/OS/process/service queries, project-contained path checks and listing, plus system metadata.
 
+### Squishy physics
+
+Enable collision-driven squash and stretch on a named UI block after registering it as a physics body. The collider keeps its original size; only the rendered shape deforms, then springs back smoothly.
+
+```trg
+add (ui)
+add (physics)
+
+block jelly x 20 y 20 w 20 h 20 color #A855F7
+physics body jelly
+squishy jelly true
+squish jelly 0.5
+squish-speed jelly 8
+squish-bounce jelly 0.4
+```
+
+- `squishy NAME true|false` enables or disables the effect.
+- `squish NAME 0..1` controls collision deformation strength.
+- `squish-speed NAME VALUE` controls spring recovery speed (0..40, excluding zero).
+- `squish-bounce NAME 0..1` controls perpendicular stretch.
+
+Physics now caches collider bounds per step and uses an X-axis broadphase before exact overlap checks. Animation durations accept seconds (`2s`), milliseconds (`250ms`), minutes (`1m`), and bare seconds; duration is independent of the requested render FPS.
+
 ### UI curves
 
 Draw a quadratic curve with a compact endpoint-and-bend command:

@@ -4517,10 +4517,14 @@ public final class MainActivity extends Activity {
                     paint.setStyle(Paint.Style.FILL);
                     double blockWidth = block.optDouble("w");
                     double blockHeight = block.optDouble("h");
-                    float blockTop = screenTopPercent(by, blockHeight) * height / 100f;
+                    double visualWidth = blockWidth * block.optDouble("scale_x", 1.0);
+                    double visualHeight = blockHeight * block.optDouble("scale_y", 1.0);
+                    bx -= (visualWidth - blockWidth) * 0.5;
+                    by -= (visualHeight - blockHeight) * 0.5;
+                    float blockTop = screenTopPercent(by, visualHeight) * height / 100f;
                     buttonRect.set((float) (bx * width / 100), blockTop,
-                            (float) ((bx + blockWidth) * width / 100),
-                            blockTop + (float) (blockHeight * height / 100));
+                            (float) ((bx + visualWidth) * width / 100),
+                            blockTop + (float) (visualHeight * height / 100));
                     int blockSave = canvas.save();
                     float blockAngle = (float) block.optDouble("angle", 0);
                     if (Math.abs(blockAngle) > 0.001f)

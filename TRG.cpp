@@ -460,6 +460,14 @@ struct PhysicsBody {
     bool noClip = false;
     bool isFlipped = false;
     bool isCircle = false;
+    bool squishy = false;
+    double squishStrength = 0.5;
+    double squishSpeed = 8.0;
+    double squishBounce = 0.4;
+    double squishScaleX = 1.0;
+    double squishScaleY = 1.0;
+    double squishVelocityX = 0.0;
+    double squishVelocityY = 0.0;
 };
 
 struct AiSample { std::vector<double> inputs; double expected = 0; };
@@ -611,6 +619,8 @@ struct UiBlock {
     bool noClip = false;
     bool isFlipped = false;
     bool visible = true;
+    double visualScaleX = 1.0;
+    double visualScaleY = 1.0;
 };
 
 struct UiJoystick {
@@ -8646,6 +8656,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
 
+        if (cmd == "squishy" || cmd == "squish" || cmd == "squish-speed" || cmd == "squish-bounce") {
+            if (!physicsEnabled) { reportError(i + 1, "squishy physics needs add (physics)"); continue; }
+            if (tokens.size() != 3 || !physicsBodies.count(tokens[1])) {
+                reportError(i + 1, "use squishy NAME true|false, squish NAME 0..1, squish-speed NAME VALUE, or squish-bounce NAME 0..1");
+                continue;
+            }
+            PhysicsBody& body = physicsBodies[tokens[1]];
+            const std::string value = lower(valueFor(tokens[2], variables));
+            if (cmd == "squishy") {
+                if (value != "true" && value != "false") { reportError(i + 1, "squishy expects true or false"); continue; }
+                body.squishy = value == "true";
+                if (!body.squishy) {
+                    body.squishScaleX = body.squishScaleY = 1.0;
+                    body.squishVelocityX = body.squishVelocityY = 0.0;
+                    for (UiBlock& block : uiBlocks) if (block.name == body.name)
+                        block.visualScaleX = block.visualScaleY = 1.0;
+                }
+            } else {
+                double number = 0;
+                if (!evaluateExpression(tokens[2], variables, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "squishy physics setting must be a finite number"); continue;
+                }
+                if (cmd == "squish" && number >= 0 && number <= 1) body.squishStrength = number;
+                else if (cmd == "squish-speed" && number > 0 && number <= 40) body.squishSpeed = number;
+                else if (cmd == "squish-bounce" && number >= 0 && number <= 1) body.squishBounce = number;
+                else { reportError(i + 1, "squish strength/bounce must be 0..1 and squish-speed must be greater than 0 and at most 40"); continue; }
+            }
+            continue;
+        }
+
         if (cmd == "physics") {
             if (!physicsEnabled) { reportError(i + 1, "physics commands need add (physics)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|reset|freeze|unfreeze|remove|step"); continue; }
@@ -12510,13 +12550,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "use fps RATE time SECONDS after the X/Y offsets");
                     continue;
                 }
-                std::string durationText = valueFor(tokens[9], variables);
-                if (!durationText.empty() && (durationText.back() == 's' || durationText.back() == 'S'))
+                std::string durationText = lower(valueFor(tokens[9], variables));
+                double durationScale = 1.0;
+                if (durationText.size() >= 2 && durationText.compare(durationText.size() - 2, 2, "ms") == 0) {
+                    durationText.resize(durationText.size() - 2);
+                    durationScale = 0.001;
+                } else if (!durationText.empty() && durationText.back() == 's') {
                     durationText.pop_back();
-                if (!parseNumber(durationText, duration)) {
-                    reportError(i + 1, "animation time must be numeric");
+                } else if (!durationText.empty() && durationText.back() == 'm') {
+                    durationText.pop_back();
+                    durationScale = 60.0;
+                }
+                if (!parseNumber(durationText, duration) || !std::isfinite(duration)) {
+                    reportError(i + 1, "animation time must be a number in seconds, milliseconds (ms), or minutes (m)");
                     continue;
                 }
+                duration *= durationScale;
             }
             if (duration <= 0 || fps <= 0) {
                 reportError(i + 1, "animation time and fps must be positive");
@@ -12791,16 +12840,69 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 #endif
     const double dt = std::clamp(seconds, 0.0, 0.1);
     if (dt <= 0) return;
+
+    struct CachedCollider {
+        const std::string* name = nullptr;
+        PhysicsBody* body = nullptr;
+        double x = 0, y = 0, width = 0, height = 0;
+    };
+    static thread_local std::vector<std::string> dynamicNames;
+    static thread_local std::vector<CachedCollider> colliders;
+    dynamicNames.clear();
+    colliders.clear();
+    if (dynamicNames.capacity() < physicsBodies.size()) dynamicNames.reserve(physicsBodies.size());
+    if (colliders.capacity() < physicsBodies.size()) colliders.reserve(physicsBodies.size());
+
+    double maxColliderWidth = 0.0;
+    for (auto& entry : physicsBodies) {
+        PhysicsBody& candidate = entry.second;
+        if (candidate.dynamic) dynamicNames.push_back(entry.first);
+        if (!candidate.solid || candidate.trigger) continue;
+        double x = 0, y = 0, width = 0, height = 0;
+        if (!uiEntityBounds(entry.first, x, y, width, height)) continue;
+        colliders.push_back({&entry.first, &candidate, x, y, width, height});
+        maxColliderWidth = std::max(maxColliderWidth, width);
+    }
+    const auto sortColliders = [&]() {
+        std::sort(colliders.begin(), colliders.end(),
+            [](const CachedCollider& a, const CachedCollider& b) { return a.x < b.x; });
+    };
+    sortColliders();
+    const auto updateCollider = [&](const std::string& name, double x, double y, bool resort) {
+        for (CachedCollider& collider : colliders) {
+            if (collider.name && *collider.name == name) {
+                collider.x = x;
+                collider.y = y;
+                break;
+            }
+        }
+        if (resort) sortColliders();
+    };
+
     std::unordered_set<std::string> contactPairs;
-    std::vector<std::string> names;
-    names.reserve(physicsBodies.size());
-    for (const auto& entry : physicsBodies) if (entry.second.dynamic) names.push_back(entry.first);
-    for (const std::string& name : names) {
+    contactPairs.reserve(dynamicNames.size());
+    for (const std::string& name : dynamicNames) {
         auto found = physicsBodies.find(name);
         if (found == physicsBodies.end()) continue;
         PhysicsBody& body = found->second;
         double x = 0, y = 0, width = 0, height = 0;
         if (!uiEntityBounds(name, x, y, width, height)) continue;
+
+        if (body.squishy) {
+            const double omega = std::clamp(body.squishSpeed, 0.1, 40.0);
+            const double damping = 2.0 * omega;
+            body.squishVelocityX += ((1.0 - body.squishScaleX) * omega * omega - damping * body.squishVelocityX) * dt;
+            body.squishVelocityY += ((1.0 - body.squishScaleY) * omega * omega - damping * body.squishVelocityY) * dt;
+            body.squishScaleX = std::clamp(body.squishScaleX + body.squishVelocityX * dt, 0.55, 1.45);
+            body.squishScaleY = std::clamp(body.squishScaleY + body.squishVelocityY * dt, 0.55, 1.45);
+            auto visual = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == name; });
+            if (visual != uiBlocks.end()) {
+                visual->visualScaleX = body.squishScaleX;
+                visual->visualScaleY = body.squishScaleY;
+            }
+        }
+
         if (body.dragLaunch && (!body.launched || body.midAirLaunch)) {
             double pointerX = 0, pointerY = 0;
             const std::string pointerDown = valueFor("pointer_down", variables);
@@ -12830,8 +12932,6 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
         if (body.frozen || (body.dragLaunch && !body.launched)) continue;
 
-        // Y is positive upward: gravity toward the top adds Y, toward the
-        // bottom subtracts Y. Horizontal directions retain their signs.
         if (body.gravityDirection == "top") body.vy += body.gravity * dt;
         else if (body.gravityDirection == "bottom") body.vy -= body.gravity * dt;
         else if (body.gravityDirection == "left") body.vx -= body.gravity * dt;
@@ -12843,36 +12943,71 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
 
         const auto overlapsSolid = [&](double testX, double testY, std::string& hitName) {
-            for (const auto& otherEntry : physicsBodies) {
-                const PhysicsBody& other = otherEntry.second;
-                if (other.name == name || !other.solid || other.trigger) continue;
-                double ox = 0, oy = 0, ow = 0, oh = 0;
-                if (!uiEntityBounds(other.name, ox, oy, ow, oh)) continue;
-                if (testX < ox + ow && testX + width > ox &&
-                    testY < oy + oh && testY + height > oy) {
-                    hitName = other.name;
+            const double leftLimit = testX - maxColliderWidth;
+            auto candidate = std::lower_bound(colliders.begin(), colliders.end(), leftLimit,
+                [](const CachedCollider& item, double value) { return item.x < value; });
+            for (; candidate != colliders.end() && candidate->x < testX + width; ++candidate) {
+                if (!candidate->name || *candidate->name == name) continue;
+                if (testX < candidate->x + candidate->width &&
+                    testY < candidate->y + candidate->height &&
+                    testY + height > candidate->y) {
+                    hitName = *candidate->name;
                     return true;
                 }
             }
             return false;
         };
+        const auto applySquishImpact = [&](bool horizontal, double impactSpeed) {
+            if (!body.squishy) return;
+            const double compression = std::clamp(impactSpeed * 0.012 * body.squishStrength, 0.025, 0.38);
+            const double expansion = compression * body.squishBounce;
+            if (horizontal) {
+                body.squishScaleX = std::max(0.55, body.squishScaleX - compression);
+                body.squishScaleY = std::min(1.45, body.squishScaleY + expansion);
+                body.squishVelocityX = std::min(body.squishVelocityX, -compression * body.squishSpeed);
+                body.squishVelocityY = std::max(body.squishVelocityY, expansion * body.squishSpeed);
+            } else {
+                body.squishScaleY = std::max(0.55, body.squishScaleY - compression);
+                body.squishScaleX = std::min(1.45, body.squishScaleX + expansion);
+                body.squishVelocityY = std::min(body.squishVelocityY, -compression * body.squishSpeed);
+                body.squishVelocityX = std::max(body.squishVelocityX, expansion * body.squishSpeed);
+            }
+            auto visual = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == name; });
+            if (visual != uiBlocks.end()) {
+                visual->visualScaleX = body.squishScaleX;
+                visual->visualScaleY = body.squishScaleY;
+            }
+        };
 
         const double nextX = x + body.vx * body.speedMultiplier * dt;
         std::string hitX;
-        if (setUiEntityPosition(name, nextX, y) && overlapsSolid(nextX, y, hitX)) {
-            contactPairs.insert(name + "\n" + hitX);
-            setUiEntityPosition(name, x, y);
-            body.vx = -body.vx * body.restitution;
+        if (setUiEntityPosition(name, nextX, y)) {
+            if (overlapsSolid(nextX, y, hitX)) {
+                contactPairs.insert(name + "\n" + hitX);
+                setUiEntityPosition(name, x, y);
+                updateCollider(name, x, y, true);
+                applySquishImpact(true, std::abs(body.vx * body.speedMultiplier));
+                body.vx = -body.vx * body.restitution;
+            } else {
+                updateCollider(name, nextX, y, true);
+            }
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
         if (!uiEntityBounds(name, currentX, currentY, currentW, currentH)) continue;
         const double nextY = currentY + body.vy * body.speedMultiplier * dt;
         std::string hitY;
-        if (setUiEntityPosition(name, currentX, nextY) && overlapsSolid(currentX, nextY, hitY)) {
-            contactPairs.insert(name + "\n" + hitY);
-            setUiEntityPosition(name, currentX, currentY);
-            body.vy = -body.vy * body.restitution;
+        if (setUiEntityPosition(name, currentX, nextY)) {
+            if (overlapsSolid(currentX, nextY, hitY)) {
+                contactPairs.insert(name + "\n" + hitY);
+                setUiEntityPosition(name, currentX, currentY);
+                updateCollider(name, currentX, currentY, false);
+                applySquishImpact(false, std::abs(body.vy * body.speedMultiplier));
+                body.vy = -body.vy * body.restitution;
+            } else {
+                updateCollider(name, currentX, nextY, false);
+            }
         }
     }
     refreshCollisionWatches(variables, currentTypes);
@@ -14584,12 +14719,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (!parseColor(block->color, red, green, blue)) continue;
             const auto position = animatedPosition(*block, elapsed);
             
-            double bx = position.first - viewportX;
-            double by = position.second - viewportY;
+            double visualWidth = block->width * block->visualScaleX;
+            double visualHeight = block->height * block->visualScaleY;
+            double bx = position.first - viewportX - (visualWidth - block->width) * 0.5;
+            double by = position.second - viewportY - (visualHeight - block->height) * 0.5;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (100.0 - by - block->height) * canvasHeight / 100.0),
-                static_cast<LONG>((bx + block->width) * canvasWidth / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - by - visualHeight) * canvasHeight / 100.0),
+                static_cast<LONG>((bx + visualWidth) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
             };
             if (block->glowIntensity > 0 && !block->glowColor.empty()) {

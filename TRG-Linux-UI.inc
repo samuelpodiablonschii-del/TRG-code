@@ -221,7 +221,11 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
             const double p=a.duration>0?std::clamp((elapsed-a.startTime)/a.duration,0.0,1.0):1.0;
             x=a.startX+a.dx*p; y=a.startY+a.dy*p;
         }
-        SDL_Rect r=area(x,y,block->width,block->height,width,height);
+        const double visualWidth=block->width*block->visualScaleX;
+        const double visualHeight=block->height*block->visualScaleY;
+        x-=(visualWidth-block->width)*0.5;
+        y-=(visualHeight-block->height)*0.5;
+        SDL_Rect r=area(x,y,visualWidth,visualHeight,width,height);
         Color c=colorFromString(block->color,static_cast<Uint8>(std::clamp(block->opacity,0.0,1.0)*255));
         setColor(renderer,c);
         if(lower(block->shape)=="curve") {
