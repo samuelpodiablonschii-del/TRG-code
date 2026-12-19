@@ -4,7 +4,7 @@
 
 ## Current language subset
 
-- `num` and numeric `var` declarations
+- `num` declarations
 - Numeric assignments and arithmetic expressions
 - Comparisons, parentheses, unary minus, and `and`, `or`, `not`
 - `say` with a string literal or numeric expression
