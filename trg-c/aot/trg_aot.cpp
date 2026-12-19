@@ -3,7 +3,7 @@
  * Translates supported TRG statements directly into C++17 source.
  * It does not emit bytecode and does not link the TRG VM.
  *
- * Supported: num/var numeric declarations, numeric assignment, say of
+ * Supported: num declarations, numeric assignment, say of
  * numeric expressions or string literals, if/else-if/else, while/loop,
  * arithmetic, comparisons, and/or/not, parentheses and unary minus.
  * Unsupported statements fail with a source line instead of interpreter fallback.
@@ -99,7 +99,7 @@ struct Aot {
     bool statement() {
         Line ln=lines[at++]; std::string s=trim(ln.text);
         if(s==")") return fail(ln.number,"unexpected ')'");
-        if(starts(s,"num ")||starts(s,"var ")) {
+        if(starts(s,"num ")) {
             size_t p=s.find(' '),eq=s.find('=');
             std::string name=trim(s.substr(p+1,eq==std::string::npos?std::string::npos:eq-p-1));
             if(!ident(name)) return fail(ln.number,"invalid variable name");
