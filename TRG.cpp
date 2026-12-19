@@ -12171,7 +12171,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (item.shape == "rect") item.shape = "square";
             const std::unordered_set<std::string> shapes = {
-                "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"
+                "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket", "line"
             };
             bool valid = shapes.count(item.shape) != 0;
             for (std::size_t part = propertyStart; valid && part + 1 < tokens.size(); part += 2) {
@@ -12258,7 +12258,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             nativeArt.name = item.name;
             nativeArt.kind = item.shape == "rocket" ? trg::art::Kind::Rocket :
                 item.shape == "circle" ? trg::art::Kind::Circle :
-                item.shape == "star" ? trg::art::Kind::Star : trg::art::Kind::Rectangle;
+                item.shape == "star" ? trg::art::Kind::Star :
+                item.shape == "line" ? trg::art::Kind::Line : trg::art::Kind::Rectangle;
+            nativeArt.strokeWidth = item.lineWidth;
             nativeArt.color = item.color;
             nativeArt.x = item.x;
             nativeArt.y = item.y;
@@ -12297,17 +12299,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             auto target = std::find_if(uiBlocks.begin(), uiBlocks.end(),
                 [&](const UiBlock& item) { return item.name == tokens[1]; });
-            if (target == uiBlocks.end()) {
-                reportError(i + 1, "aim target must be an existing named UI block", tokens[1]);
+            trg::art::Art* artTarget = trgArtScene.find(tokens[1]);
+            if (target == uiBlocks.end() || !artTarget) {
+                reportError(i + 1, "aim target must be a named art object created with art", tokens[1]);
                 continue;
             }
             const double dx = pointerX - anchorX;
             const double dy = pointerY - anchorY;
             const double distance = std::hypot(dx, dy);
-            target->width = std::max(0.01, distance);
-            target->x = (anchorX + pointerX) * 0.5 - target->width * 0.5;
-            target->y = (anchorY + pointerY) * 0.5 - target->height * 0.5;
-            target->angle = std::atan2(-dy, dx) * (180.0 / std::acos(-1.0));
+            const double angle = std::atan2(-dy, dx) * (180.0 / std::acos(-1.0));
+            artTarget->x = (anchorX + pointerX) * 0.5;
+            artTarget->y = (anchorY + pointerY) * 0.5;
+            artTarget->rotation = angle;
+            if (artTarget->kind == trg::art::Kind::Line) {
+                artTarget->fromX = anchorX;
+                artTarget->fromY = anchorY;
+                artTarget->toX = pointerX;
+                artTarget->toY = pointerY;
+                artTarget->width = distance;
+                artTarget->height = 0;
+            } else {
+                const double baseWidth = std::max(0.01, target->width);
+                artTarget->scaleX = distance / baseWidth;
+                artTarget->scaleY = 1.0;
+            }
+            target->x = artTarget->x - target->width * 0.5;
+            target->y = artTarget->y - target->height * 0.5;
+            target->angle = angle;
             continue;
         }
 
