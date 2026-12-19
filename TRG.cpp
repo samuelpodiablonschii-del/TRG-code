@@ -4908,11 +4908,7 @@ static std::string trgMakePasswordHash(const std::string& password) {
 }
 
 static bool trgVerifyPasswordHash(const std::string& password, const std::string& encoded) {
-    const std::size_t first = encoded.find(' { int exitCode=-1; std::string output; std::string error; };
-#ifdef _WIN32
-std::wstring trgWide(const std::string& value) {
-    if(value.empty())return {};
-    int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
+    const std::size_t first = encoded.find('$');
     if(n<=0)return std::wstring(value.begin(),value.end());
     std::wstring out(static_cast<std::size_t>(n),L'\0');
     MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
@@ -16628,11 +16624,7 @@ int main(int argc, char** argv) {
 #endif
 #endif
 );
-    const std::size_t second = first == std::string::npos ? first : encoded.find(' { int exitCode=-1; std::string output; std::string error; };
-#ifdef _WIN32
-std::wstring trgWide(const std::string& value) {
-    if(value.empty())return {};
-    int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
+    const std::size_t second = first == std::string::npos ? first : encoded.find('$', first + 1);
     if(n<=0)return std::wstring(value.begin(),value.end());
     std::wstring out(static_cast<std::size_t>(n),L'\0');
     MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
@@ -28293,11 +28285,7 @@ int main(int argc, char** argv) {
 #endif
 #endif
 , first + 1);
-    const std::size_t third = second == std::string::npos ? second : encoded.find(' { int exitCode=-1; std::string output; std::string error; };
-#ifdef _WIN32
-std::wstring trgWide(const std::string& value) {
-    if(value.empty())return {};
-    int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
+    const std::size_t third = second == std::string::npos ? second : encoded.find('$', second + 1);
     if(n<=0)return std::wstring(value.begin(),value.end());
     std::wstring out(static_cast<std::size_t>(n),L'\0');
     MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
