@@ -381,7 +381,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // 4. RESPECT TRG STYLE AND CONVENTIONS
 // - Prefer typed declarations: num, word, toggle, color, and code.
-// - Do not use var or let as the default style when a typed declaration fits.
+// - Use explicit types; do not use inferred var/let declarations.
 // - Use say for normal TRG output; do not substitute print as the preferred
 //   teaching style.
 // - Put literal text in speech marks in say commands.
@@ -461,7 +461,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // // This is a comment; it does not run.
 //
 // 2. VARIABLES — PREFER TYPED DECLARATIONS
-// Use a type that describes the data. These are preferred over var/let.
+// Use a type that describes the data.
 // num: numeric values and calculations. Default: 0.
 // The runtime stores a num as float only when conversion to float and back to
 // double is exact; values needing more precision remain double. TRG still exposes
@@ -609,7 +609,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // )
 //
 // `set VARIABLE VALUE` only assigns an existing variable. Declare it first with
-// `num`, `word`, or `var`; this prevents spelling mistakes from silently creating
+// `num` or `word`; this prevents spelling mistakes from silently creating
 // variables. For legacy scripts, set TRG_ALLOW_IMPLICIT_SET=1 to restore old behavior.
 // Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
 // pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
@@ -879,11 +879,11 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // 17. ERROR HANDLING AND TESTING
 // try ( ... ) catch error ( ... ) handles supported runtime errors.
 // assert and assert_equal check program expectations.
-// test and debug provide testing/diagnostic facilities.
+// test provides script-level testing facilities.
 // Runtime errors report the source line and, where available, a function call chain.
 //
 // 18. IMPORTANT SYNTAX RULES
-// - Use num/word/toggle/color/code declarations rather than var/let by default.
+// - Use explicit num/word/toggle/color/code declarations.
 // - say always uses speech marks around literal text.
 // - word values do not need speech marks for ordinary values such as Samuel.
 // - use quotes when a text literal needs leading/trailing spaces or embedded spaces.
@@ -3143,7 +3143,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Most library declarations apply to the whole file and belong at the top.\r\n\r\n"
         L"COMMAND INDEX\r\n"
         L"  choose otherwise switch case default enum\r\n"
-        L"  var let num word code toggle color list default register registry dictionary\r\n"
+        L"  num word code toggle color list default register registry dictionary\r\n"
         L"  if else loop while for each every wait break continue stop define call return\r\n"
         L"  say print show ask add run create set increase decrease move\r\n"
         L"  http_get http_post http_get_async http_post_async http_result http_forget\r\n"
@@ -10014,49 +10014,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
-        // Beginner-friendly inferred variable declaration: var name = value.
-        if (cmd == "let" || cmd == "var") {
-            if (tokens.size() < 4 || !validName(tokens[1])) {
-                reportError(i + 1, "use var NAME = VALUE", "var");
-                continue;
-            }
-            const std::size_t namePos = positionAfterArgument(line, tokens[1]);
-            if (namePos == std::string::npos) {
-                reportError(i + 1, "var needs a variable name", tokens[1]);
-                continue;
-            }
-            std::string rawValue = trim(line.substr(namePos));
-            if (!rawValue.empty() && rawValue.front() == '=') rawValue = trim(rawValue.substr(1));
-            if (rawValue.empty()) {
-                reportError(i + 1, "var needs a value", tokens[1]);
-                continue;
-            }
-            const std::string name = tokens[1];
-            const std::vector<std::string> valueTokens = tokenize(rawValue);
-            if (valueTokens.empty()) { reportError(i + 1, "var needs a value", name); continue; }
-            const std::string first = lower(valueTokens[0]);
-            double number = 0;
-            if (first == "true" || first == "false") {
-                variables[name] = first == "true";
-                types[name] = "toggle";
-            } else if (evaluateExpression(rawValue, variables, number)) {
-                variables[name] = number;
-                types[name] = "num";
-            } else {
-                std::string value;
-                if (rawValue.front() == '"' || rawValue.front() == 39) {
-                    value = valueTokens.size() == 1 ? valueTokens[0] : rawValue;
-                    if (value == rawValue && value.size() >= 2) value = value.substr(1, value.size() - 2);
-                } else if (valueTokens.size() == 1 && variables.count(valueTokens[0])) {
-                    value = valueFor(valueTokens[0], variables);
-                } else {
-                    value = rawValue;
-                }
-                variables[name] = value;
-                types[name] = "word";
-            }
-            continue;
-        }
         if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "code") {
             if (tokens.size() < 2 || !validName(tokens[1])) {
                 reportError(i + 1, "invalid declaration", tokens.size() > 1 ? tokens[1] : "");
@@ -10510,24 +10467,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "type_of" || cmd == "exists" || cmd == "debug") {
-            if (cmd == "debug") {
-                if (tokens.size() != 2) {
-                    reportError(i + 1, "use debug VARIABLE");
-                    continue;
-                }
-                const auto found = variables.find(tokens[1]);
-                if (found == variables.end()) {
-                    appendOutput("DEBUG " + tokens[1] + " = <undefined>\r\n");
-                } else {
-                    const std::string type = types.count(tokens[1])
-                        ? types[tokens[1]] : runtimeTypeName(found->second);
-                    appendOutput("DEBUG " + tokens[1] + " [" + type + "] = " +
-                                 static_cast<std::string>(found->second) + "\r\n");
-                }
-                continue;
-            }
-            if (tokens.size() != 3 || !validName(tokens[2])) {
+        if (cmd == "type_of" || cmd == "exists") {\n            if (tokens.size() != 3 || !validName(tokens[2])) {
                 reportError(i + 1, cmd == "type_of"
                     ? "use type_of VARIABLE RESULT" : "use exists VARIABLE RESULT");
                 continue;
@@ -15512,10 +15452,10 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETSEL, 0, length);
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
-        L"var",L"let",L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
+        L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"every",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
-        L"type_of",L"exists",L"debug",L"assert",L"assert_equal",L"test",L"import",L"export",
+        L"type_of",L"exists",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
         L"stack",L"queue",L"stack_push",L"stack_pop",L"stack_peek",
         L"queue_enqueue",L"queue_dequeue",L"queue_peek",
