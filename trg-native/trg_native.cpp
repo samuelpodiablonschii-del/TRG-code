@@ -77,7 +77,7 @@ class Compiler {
     std::vector<std::string> output;
     void statement(const Line& ln) {
         std::string s=trim(ln.text); if(s.empty()||starts(s,"//"))return;
-        if(starts(s,"num ")||starts(s,"var ")||starts(s,"word ")) {
+        if(starts(s,"num ")||starts(s,"word ")) {
             size_t sp=s.find(' '),eq=s.find('=');
             std::string name=trim(s.substr(sp+1,eq==std::string::npos?std::string::npos:eq-sp-1));
             if(name.empty()||!(std::isalpha((unsigned char)name[0])||name[0]=='_'))throw std::runtime_error("line "+std::to_string(ln.number)+": invalid variable name");
