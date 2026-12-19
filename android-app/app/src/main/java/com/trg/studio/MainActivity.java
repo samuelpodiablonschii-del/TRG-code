@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
-            "say", "ask", "word", "num", "toggle", "color", "code", "var", "record", "if", "else", "loop", "while", "group",
+            "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "var", "record", "if", "else", "loop", "while", "group",
             "try", "catch", "throw", "switch", "case", "default", "choose", "otherwise", "enum", "lambda", "and", "or", "not",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
@@ -1702,7 +1702,7 @@ public final class MainActivity extends Activity {
         }
 
         if (command.equals("add")) {
-            String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)",
+            String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
                     "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)"};
             if (!trailingSpace && current.startsWith("(")) {
@@ -1746,6 +1746,16 @@ public final class MainActivity extends Activity {
             }
         }
 
+        if (command.equals("encrypt") || command.equals("decrypt")) {
+            String[] subcommands = command.equals("encrypt")
+                    ? new String[]{"key", "file"} : new String[]{"file"};
+            if (tokens.size() == 1 || (tokens.size() == 2 && !trailingSpace)) {
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                for (String value : subcommands)
+                    if (value.startsWith(prefix) && !value.equals(prefix)) candidates.add(value);
+                return candidates;
+            }
+        }
         if (command.equals("aim")) {
             String[] grammar = {"from", "x", "y", "to", "pointer"};
             int position = trailingSpace ? tokens.size() : tokens.size() - 1;
