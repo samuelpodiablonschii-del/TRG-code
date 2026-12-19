@@ -256,6 +256,8 @@ public final class MainActivity extends Activity {
     private TextView output;
     private TextView status;
     private PreviewView preview;
+    private PreviewView studioChromeView;
+    private String studioChromeSource;
     private final android.graphics.Typeface fixedUiFont = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL);
     private final android.graphics.Typeface fixedUiFontBold = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD);
     private LinearLayout editorScreen;
@@ -594,6 +596,9 @@ public final class MainActivity extends Activity {
         trgMonetization = new TrgMonetization(this);
         try (InputStream input = getAssets().open("Studio.trg")) {
             studioSource = readText(input);
+            try (InputStream chrome = getAssets().open("StudioChrome.trg")) {
+                studioChromeSource = readText(chrome);
+            }
             try (InputStream example = getAssets().open("Example.trg")) {
                 exampleSource = readText(example);
             }
@@ -1139,43 +1144,12 @@ public final class MainActivity extends Activity {
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.rgb(11, 9, 20));
 
-        // Compact studio identity bar keeps the workspace visually distinct.
-        LinearLayout studioHeader = new LinearLayout(this);
-        studioHeader.setOrientation(LinearLayout.HORIZONTAL);
-        studioHeader.setGravity(Gravity.CENTER_VERTICAL);
-        studioHeader.setPadding(dp(15), 0, dp(15), 0);
-        studioHeader.setBackgroundColor(Color.rgb(19, 15, 31));
-        TextView studioBrand = new TextView(this);
-        studioBrand.setText("TRG  /  STUDIO");
-        studioBrand.setTextColor(Color.rgb(232, 220, 255));
-        studioBrand.setTextSize(14);
-        studioBrand.setTypeface(fixedUiFontBold);
-        studioHeader.addView(studioBrand, new LinearLayout.LayoutParams(0, -1, 1));
-        TextView editorMode = new TextView(this);
-        editorMode.setText("CODE EDITOR");
-        editorMode.setTextColor(Color.rgb(177, 148, 239));
-        editorMode.setTextSize(9);
-        editorMode.setTypeface(fixedUiFontBold);
-        editorMode.setPadding(dp(9), dp(5), dp(9), dp(5));
-        android.graphics.drawable.GradientDrawable modePill =
-                new android.graphics.drawable.GradientDrawable();
-        modePill.setColor(Color.rgb(42, 30, 65));
-        modePill.setCornerRadius(dp(20));
-        editorMode.setBackground(modePill);
-        studioHeader.addView(editorMode);
-        editorScreen.addView(studioHeader, new LinearLayout.LayoutParams(-1, dp(42)));
-
-        // Large primary MENU / RUN controls in the code editor.
-        LinearLayout editorPrimaryBar = new LinearLayout(this);
-        editorPrimaryBar.setOrientation(LinearLayout.HORIZONTAL);
-        editorPrimaryBar.setGravity(Gravity.CENTER);
-        editorPrimaryBar.setPadding(dp(10), dp(7), dp(10), dp(7));
-        editorPrimaryBar.setBackgroundColor(Color.rgb(19, 15, 31));
-        addEditorPrimaryAction(editorPrimaryBar, "MENU", Color.rgb(48, 34, 68),
-                () -> showStudioMenu(editorPrimaryBar), 1f);
-        addEditorPrimaryAction(editorPrimaryBar, "RUN", Color.rgb(104, 70, 170),
-                this::runSource, 1f);
-        editorScreen.addView(editorPrimaryBar, new LinearLayout.LayoutParams(-1, dp(54)));
+        // Studio chrome is rendered from StudioChrome.trg; Java only hosts the
+        // editable source field, native IME, and platform integrations.
+        studioChromeView = new PreviewView(true);
+        studioChromeView.setContentDescription("TRG Studio toolbar");
+        editorScreen.addView(studioChromeView,
+                new LinearLayout.LayoutParams(-1, dp(122)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -1187,34 +1161,6 @@ public final class MainActivity extends Activity {
             demoBadge.setBackgroundColor(Color.rgb(73, 43, 105));
             editorScreen.addView(demoBadge, new LinearLayout.LayoutParams(-1, dp(24)));
         }
-
-        // Keep every action readable on narrow phones. The toolbar scrolls
-        // horizontally instead of compressing labels into multiple lines.
-        HorizontalScrollView toolbarScroller = new HorizontalScrollView(this);
-        toolbarScroller.setHorizontalScrollBarEnabled(false);
-        toolbarScroller.setFillViewport(false);
-        toolbarScroller.setBackgroundColor(Color.rgb(25, 20, 39));
-        LinearLayout editorToolbar = new LinearLayout(this);
-        editorToolbar.setOrientation(LinearLayout.HORIZONTAL);
-        editorToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        editorToolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
-        editorToolbar.setBackgroundColor(Color.rgb(25, 20, 39));
-        addEditorToolbarAction(editorToolbar, "＋ NEW", Color.rgb(45, 33, 66), this::createNewDocument, 1f);
-        addEditorToolbarAction(editorToolbar, "UNDO", Color.rgb(61, 43, 88), this::undoEditorAction, 1f);
-        addEditorToolbarAction(editorToolbar, "REDO", Color.rgb(61, 43, 88), this::redoEditorAction, 1f);
-        addEditorToolbarAction(editorToolbar, "OPEN", Color.rgb(45, 33, 66), this::openDocument, 1f);
-        addEditorToolbarAction(editorToolbar, "SAVE", Color.rgb(45, 33, 66),
-                () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
-        addEditorToolbarAction(editorToolbar, "PROJECT", Color.rgb(61, 43, 88),
-                this::showProjectFolders, 1f);
-        addEditorToolbarAction(editorToolbar, "DELETE", Color.rgb(111, 49, 65),
-                this::showProjectDeletePicker, 1f);
-        addEditorToolbarAction(editorToolbar, "ORGANIZE", Color.rgb(45, 33, 66),
-                this::autoOrganizeSource, 1f);
-        addEditorToolbarAction(editorToolbar, "THEME", Color.rgb(61, 43, 88), this::cycleEditorTheme, 1f);
-        addEditorToolbarAction(editorToolbar, "DEBUG", Color.rgb(78, 48, 116), this::toggleEditorBreakpoint, 1f);
-        toolbarScroller.addView(editorToolbar);
-        editorScreen.addView(toolbarScroller, new LinearLayout.LayoutParams(-1, dp(42)));
 
         HorizontalScrollView tabScroller = new HorizontalScrollView(this);
         tabScroller.setHorizontalScrollBarEnabled(false);
@@ -1475,6 +1421,7 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
+        renderStudioChrome();
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
@@ -2146,6 +2093,36 @@ public final class MainActivity extends Activity {
             case "debug":
                 showErrorExplanation();
                 break;
+            case "new":
+                createNewDocument();
+                break;
+            case "undo":
+                undoEditorAction();
+                break;
+            case "redo":
+                redoEditorAction();
+                break;
+            case "open":
+                openDocument();
+                break;
+            case "save":
+                createDocument(currentDocumentName, REQUEST_EXPORT);
+                break;
+            case "project":
+                showProjectFolders();
+                break;
+            case "delete":
+                showProjectDeletePicker();
+                break;
+            case "organize":
+                autoOrganizeSource();
+                break;
+            case "theme":
+                cycleEditorTheme();
+                break;
+            case "breakpoint":
+                toggleEditorBreakpoint();
+                break;
             case "closemenu":
                 break;
             default:
@@ -2189,6 +2166,62 @@ public final class MainActivity extends Activity {
                 status.setText(execute ? "TRGVM bytecode run  |  " + currentDocumentName
                         : "TRGVM bytecode compiled  |  " + currentDocumentName);
             });
+        });
+    }
+
+    private void renderStudioChrome() {
+        if (studioChromeView == null || studioChromeSource == null) return;
+        executor.execute(() -> {
+            final String state;
+            try {
+                state = nativeRun(studioChromeSource);
+            } catch (RuntimeException exception) {
+                runOnUiThread(() -> status.setText("Studio toolbar could not render: " + exception.getMessage()));
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || studioChromeView == null) return;
+                try {
+                    JSONObject chromeState = new JSONObject(state);
+                    studioChromeView.setState(chromeState);
+                    installStudioChromeHitTargets(studioChromeView, chromeState);
+                } catch (JSONException | RuntimeException exception) {
+                    status.setText("Studio toolbar state is invalid.");
+                    android.util.Log.e("TRGStudio", "Could not install TRG toolbar", exception);
+                }
+            });
+        });
+    }
+
+    private void installStudioChromeHitTargets(PreviewView surface, JSONObject chromeState) {
+        surface.removeViews(0, surface.getChildCount());
+        surface.post(() -> {
+            if (surface != studioChromeView || surface.getWidth() <= 0 || surface.getHeight() <= 0) return;
+            JSONArray buttons = chromeState.optJSONArray("buttons");
+            if (buttons == null) return;
+            for (int i = 0; i < buttons.length(); i++) {
+                JSONObject button = buttons.optJSONObject(i);
+                if (button == null || !button.optBoolean("visible", true)) continue;
+                String action = button.optString("name", "").trim();
+                if (action.isEmpty()) continue;
+                int left = Math.round((float)(button.optDouble("x") * surface.getWidth() / 100.0));
+                int top = Math.round((float)((100.0 - button.optDouble("y")
+                        - button.optDouble("h")) * surface.getHeight() / 100.0));
+                int width = Math.round((float)(button.optDouble("w") * surface.getWidth() / 100.0));
+                int height = Math.round((float)(button.optDouble("h") * surface.getHeight() / 100.0));
+                if (width <= 0 || height <= 0) continue;
+                View target = new View(this);
+                target.setBackgroundColor(Color.TRANSPARENT);
+                target.setClickable(true);
+                target.setFocusable(true);
+                target.setContentDescription(button.optString("label", action));
+                target.setOnClickListener(view -> dispatchStudioAction(action));
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height,
+                        Gravity.TOP | Gravity.LEFT);
+                params.leftMargin = left;
+                params.topMargin = top;
+                surface.addView(target, params);
+            }
         });
     }
 
