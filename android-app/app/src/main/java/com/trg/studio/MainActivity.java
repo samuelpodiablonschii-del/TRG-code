@@ -158,6 +158,7 @@ public final class MainActivity extends Activity {
     private static native String nativeSetInputValue(String name, String value);
     private static native String nativeSetFocusedWidget(String name);
     private static native void nativeSetMobileInput(String name, String state);
+    private static native void nativeSetMobileAxis(String name, float value);
     private static native void nativeSetPointer(int pointerId, float x, float y, boolean down);
     private static native void nativeSetScreenSize(int width, int height);
     private static native void nativeStop();
@@ -3328,6 +3329,123 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private static String trgControlForAndroidKey(int keyCode) {
+        if (keyCode >= android.view.KeyEvent.KEYCODE_A && keyCode <= android.view.KeyEvent.KEYCODE_Z)
+            return "key_" + (char) ('a' + keyCode - android.view.KeyEvent.KEYCODE_A);
+        if (keyCode >= android.view.KeyEvent.KEYCODE_0 && keyCode <= android.view.KeyEvent.KEYCODE_9)
+            return "key_" + (char) ('0' + keyCode - android.view.KeyEvent.KEYCODE_0);
+        if (keyCode >= android.view.KeyEvent.KEYCODE_F1 && keyCode <= android.view.KeyEvent.KEYCODE_F12)
+            return "key_f" + (keyCode - android.view.KeyEvent.KEYCODE_F1 + 1);
+        switch (keyCode) {
+            case android.view.KeyEvent.KEYCODE_SPACE: return "key_space";
+            case android.view.KeyEvent.KEYCODE_ENTER: return "key_enter";
+            case android.view.KeyEvent.KEYCODE_ESCAPE: return "key_escape";
+            case android.view.KeyEvent.KEYCODE_TAB: return "key_tab";
+            case android.view.KeyEvent.KEYCODE_SHIFT_LEFT:
+            case android.view.KeyEvent.KEYCODE_SHIFT_RIGHT: return "key_shift";
+            case android.view.KeyEvent.KEYCODE_CTRL_LEFT:
+            case android.view.KeyEvent.KEYCODE_CTRL_RIGHT: return "key_control";
+            case android.view.KeyEvent.KEYCODE_ALT_LEFT:
+            case android.view.KeyEvent.KEYCODE_ALT_RIGHT: return "key_alt";
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: return "key_left";
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: return "key_right";
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: return "key_up";
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: return "key_down";
+            case android.view.KeyEvent.KEYCODE_DEL: return "key_backspace";
+            case android.view.KeyEvent.KEYCODE_FORWARD_DEL: return "key_delete";
+            case android.view.KeyEvent.KEYCODE_MOVE_HOME: return "key_home";
+            case android.view.KeyEvent.KEYCODE_MOVE_END: return "key_end";
+            case android.view.KeyEvent.KEYCODE_PAGE_UP: return "key_page_up";
+            case android.view.KeyEvent.KEYCODE_PAGE_DOWN: return "key_page_down";
+            case android.view.KeyEvent.KEYCODE_BUTTON_A: return "controller_a";
+            case android.view.KeyEvent.KEYCODE_BUTTON_B: return "controller_b";
+            case android.view.KeyEvent.KEYCODE_BUTTON_X: return "controller_x";
+            case android.view.KeyEvent.KEYCODE_BUTTON_Y: return "controller_y";
+            case android.view.KeyEvent.KEYCODE_BUTTON_L1: return "controller_lb";
+            case android.view.KeyEvent.KEYCODE_BUTTON_R1: return "controller_rb";
+            case android.view.KeyEvent.KEYCODE_BUTTON_L2: return "controller_lt";
+            case android.view.KeyEvent.KEYCODE_BUTTON_R2: return "controller_rt";
+            case android.view.KeyEvent.KEYCODE_BUTTON_THUMBL: return "controller_left_stick";
+            case android.view.KeyEvent.KEYCODE_BUTTON_THUMBR: return "controller_right_stick";
+            case android.view.KeyEvent.KEYCODE_BUTTON_START: return "controller_start";
+            case android.view.KeyEvent.KEYCODE_BUTTON_SELECT: return "controller_back";
+            case android.view.KeyEvent.KEYCODE_BUTTON_1: return "mobile_button_1";
+            case android.view.KeyEvent.KEYCODE_BUTTON_2: return "mobile_button_2";
+            case android.view.KeyEvent.KEYCODE_BUTTON_3: return "mobile_button_3";
+            case android.view.KeyEvent.KEYCODE_BUTTON_4: return "mobile_button_4";
+            case android.view.KeyEvent.KEYCODE_BUTTON_5: return "mobile_button_5";
+            case android.view.KeyEvent.KEYCODE_BUTTON_6: return "mobile_button_6";
+            case android.view.KeyEvent.KEYCODE_BUTTON_7: return "mobile_button_7";
+            case android.view.KeyEvent.KEYCODE_BUTTON_8: return "mobile_button_8";
+            default: return "";
+        }
+    }
+
+    private static float[] trgApplyStickDeadzone(float x, float y) {
+        float magnitude = (float) Math.hypot(x, y);
+        final float deadzone = 0.18f;
+        if (magnitude <= deadzone) return new float[]{0f, 0f};
+        float scaled = Math.min(1f, (magnitude - deadzone) / (1f - deadzone));
+        float factor = scaled / magnitude;
+        return new float[]{Math.max(-1f, Math.min(1f, x * factor)),
+                Math.max(-1f, Math.min(1f, y * factor))};
+    }
+
+    private static String trgControllerDpadForAndroidKey(int keyCode) {
+        switch (keyCode) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: return "controller_dpad_up";
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: return "controller_dpad_down";
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: return "controller_dpad_left";
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: return "controller_dpad_right";
+            default: return "";
+        }
+    }
+
+    private static float trgTriggerAxis(MotionEvent event, int primary, int fallback) {
+        float value = event.getAxisValue(primary);
+        if (Math.abs(value) < 0.0001f) value = event.getAxisValue(fallback);
+        return value < 0f ? (value + 1f) * 0.5f : Math.min(1f, value);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        String control = trgControlForAndroidKey(event.getKeyCode());
+        if (!control.isEmpty() && (event.getAction() == android.view.KeyEvent.ACTION_DOWN ||
+                event.getAction() == android.view.KeyEvent.ACTION_UP)) {
+            String state = event.getAction() == android.view.KeyEvent.ACTION_DOWN ? "press" : "released";
+            nativeSetMobileInput(control, state);
+            String dpad = trgControllerDpadForAndroidKey(event.getKeyCode());
+            if (!dpad.isEmpty()) nativeSetMobileInput(dpad, state);
+            if (control.startsWith("controller_") || !dpad.isEmpty())
+                nativeSetMobileInput("controller_connected", "press");
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) ==
+                android.view.InputDevice.SOURCE_JOYSTICK && event.getAction() == MotionEvent.ACTION_MOVE) {
+            float[] left = trgApplyStickDeadzone(event.getAxisValue(MotionEvent.AXIS_X),
+                    -event.getAxisValue(MotionEvent.AXIS_Y));
+            float rightX = event.getAxisValue(MotionEvent.AXIS_RX);
+            float rightY = event.getAxisValue(MotionEvent.AXIS_RY);
+            if (Math.abs(rightX) < 0.0001f) rightX = event.getAxisValue(MotionEvent.AXIS_Z);
+            if (Math.abs(rightY) < 0.0001f) rightY = event.getAxisValue(MotionEvent.AXIS_RZ);
+            float[] right = trgApplyStickDeadzone(rightX, -rightY);
+            nativeSetMobileAxis("controller_left_stick_x", left[0]);
+            nativeSetMobileAxis("controller_left_stick_y", left[1]);
+            nativeSetMobileAxis("controller_right_stick_x", right[0]);
+            nativeSetMobileAxis("controller_right_stick_y", right[1]);
+            nativeSetMobileAxis("controller_left_stick_magnitude", (float) Math.hypot(left[0], left[1]));
+            nativeSetMobileAxis("controller_right_stick_magnitude", (float) Math.hypot(right[0], right[1]));
+            nativeSetMobileAxis("controller_left_trigger", trgTriggerAxis(event, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE));
+            nativeSetMobileAxis("controller_right_trigger", trgTriggerAxis(event, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS));
+            nativeSetMobileInput("controller_connected", "press");
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
 
     private static String decodeAndroidArgument(String value) {
         return Uri.decode(value == null ? "" : value);

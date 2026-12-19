@@ -967,7 +967,23 @@ Button activation is routed through the shared UI event dispatcher before the bu
 
 The shared C++ contract also validates change, submit, selection, focus, open/close, drag, and keyboard events. Change validation rejects invalid checkbox/switch values and stores accepted aliases canonically as true/false, rejects non-finite or out-of-range number/slider values, and reversed or out-of-range range-slider pairs; option-backed dropdown, combobox, segmented-control, radio-group, and tab selections must match a declared option. These checks are in the shared contract and regression suite; native text fields, sliders, menus, and other non-button controls are still awaiting renderer integration. See [TRG-PLATFORM-ROADMAP.md](TRG-PLATFORM-ROADMAP.md) for remaining platform work.
 
-`add (controls)` declares `key_*` variables for letters, digits, function keys, modifiers, navigation, and numpad keys. On Windows, conditions refresh those values as `press` or `released`. It also declares Xbox/XInput button states such as `controller_a`, `controller_lt`, and `controller_dpad_up`, plus normalized stick axes such as `controller_left_stick_x`. Controller state is read from the first connected XInput controller. Mobile variables (`mobile_tap`, `mobile_hold`, swipes, and buttons) are declared as `unavailable` on Windows.
+`add (controls)` declares keyboard, pointer, touch, and controller inputs. Keyboard variables use `press`/`released` states; Windows reads the desktop keyboard, Linux reads SDL keyboard state, and Android accepts hardware-keyboard events. Android also maps gamepad buttons and analogue axes. Windows reads the first XInput controller. Controller buttons include `controller_a/b/x/y`, bumpers, triggers, stick clicks, start/back, and the D-pad. Stick axes are normalised to -1..1 with a configurable radial deadzone; trigger axes and stick magnitudes are 0..1. `controller_connected` reports controller availability on Windows and Android. Android exposes `mobile_touch_count`, `mobile_tap`, `mobile_hold`, swipe directions, and gamepad `mobile_button_1..8` states. Android-only gesture variables remain `unavailable` on desktop.
+
+Use `controls deadzone VALUE` to adjust the stick deadzone (0..0.8; default 0.18):
+
+```trg
+add (controls)
+controls deadzone 0.12
+
+if controller_connected = press (
+    if controller_a = press (
+        say "A pressed"
+    )
+)
+if controller_left_stick_magnitude > 0.2 (
+    say controller_left_stick_x / controller_left_stick_y
+)
+```
 
 ```text
 add (controls)

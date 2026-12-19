@@ -599,6 +599,17 @@ Java_com_trg_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, jstri
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_trg_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, jstring name, jfloat value) {
+    const std::string control = fromJavaString(env, name);
+    if (!std::isfinite(static_cast<double>(value))) return;
+    std::lock_guard<std::mutex> lock(androidInputMutex);
+    auto existing = androidMobileInputs.find(control);
+    if (existing == androidMobileInputs.end()) return;
+    const bool trigger = control.find("_trigger") != std::string::npos;
+    existing->second = std::to_string(std::clamp(static_cast<double>(value), trigger ? 0.0 : -1.0, 1.0));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerId,
     jfloat x, jfloat y, jboolean down) {
     const double px = std::clamp(static_cast<double>(x), 0.0, 100.0);
@@ -610,6 +621,7 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     if (pressed) androidActivePointerIds.insert(pointerId);
     else androidActivePointerIds.erase(pointerId);
     androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
+    androidMobileInputs["mobile_touch_count"] = std::to_string(androidActivePointerIds.size());
 
     for (UiJoystick& joystick : uiJoysticks) {
         if (!pressed) {

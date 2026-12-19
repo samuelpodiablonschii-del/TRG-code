@@ -907,6 +907,7 @@ void refreshDisplayVariables(Vars& variables, Types& types) {
 }
 std::unordered_map<std::string, int> keyboardControls;
 std::unordered_map<std::string, unsigned> controllerControls;
+double controlsDeadzone = 0.18;
 bool controlsEnabled = false;
 bool webEnabled = false;
 bool collisionEnabled = false;
@@ -3377,74 +3378,105 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
     return false;
 }
 
+static void normalizeControllerStick(double x, double y, double deadzone, double& outX, double& outY, double& magnitude) {
+    x = std::clamp(x, -1.0, 1.0); y = std::clamp(y, -1.0, 1.0);
+    const double raw = std::min(1.0, std::hypot(x, y));
+    if (raw <= deadzone || raw <= 0.0) { outX = outY = magnitude = 0.0; return; }
+    const double scaled = (raw - deadzone) / (1.0 - deadzone);
+    outX = std::clamp(x * scaled / raw, -1.0, 1.0);
+    outY = std::clamp(y * scaled / raw, -1.0, 1.0);
+    magnitude = scaled;
+}
+
 bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* types = nullptr) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (controlsEnabled) {
-        for (const auto& control : keyboardControls) {
+        for (const auto& control : keyboardControls)
             variables[control.first] = (GetAsyncKeyState(control.second) & 0x8000) ? "press" : "released";
-        }
-
-        struct ControllerState {
-            unsigned long packetNumber;
-            unsigned short buttons;
-            unsigned char leftTrigger;
-            unsigned char rightTrigger;
-            short thumbLX;
-            short thumbLY;
-            short thumbRX;
-            short thumbRY;
-        };
+        struct ControllerState { unsigned long packetNumber; unsigned short buttons; unsigned char leftTrigger, rightTrigger; short thumbLX, thumbLY, thumbRX, thumbRY; };
         using GetControllerState = unsigned long (WINAPI*)(unsigned long, ControllerState*);
-        static HMODULE controllerModule = nullptr;
-        static GetControllerState getControllerState = nullptr;
-        static std::once_flag controllerLookupOnce;
-        std::call_once(controllerLookupOnce, [&]() {
-            const wchar_t* modules[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
-            for (const wchar_t* module : modules) {
-                controllerModule = LoadLibraryW(module);
-                if (controllerModule) {
-                    const FARPROC procedure = GetProcAddress(controllerModule, "XInputGetState");
-                    static_assert(sizeof(procedure) == sizeof(getControllerState), "Windows function pointers must have equal size");
-                    std::memcpy(&getControllerState, &procedure, sizeof(procedure));
-                    if (getControllerState) break;
-                    FreeLibrary(controllerModule);
-                    controllerModule = nullptr;
-                }
+        static HMODULE module = nullptr; static GetControllerState getState = nullptr; static std::once_flag once;
+        std::call_once(once, [&]() {
+            const wchar_t* names[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
+            for (const wchar_t* name : names) {
+                module = LoadLibraryW(name); if (!module) continue;
+                FARPROC proc = GetProcAddress(module, "XInputGetState");
+                static_assert(sizeof(proc) == sizeof(getState), "function pointer size mismatch");
+                std::memcpy(&getState, &proc, sizeof(proc));
+                if (getState) break; FreeLibrary(module); module = nullptr;
             }
         });
-        ControllerState state = {};
-        const bool connected = getControllerState && getControllerState(0, &state) == 0;
+        ControllerState state{}; const bool connected = getState && getState(0, &state) == 0;
+        variables["controller_connected"] = connected ? "press" : "released";
         for (const auto& control : controllerControls) {
             bool pressed = false;
-            if (connected) {
-                if (control.second == 0x10000) pressed = state.leftTrigger >= 30;
-                else if (control.second == 0x20000) pressed = state.rightTrigger >= 30;
-                else pressed = (state.buttons & control.second) != 0;
-            }
+            if (connected) pressed = control.second == 0x10000 ? state.leftTrigger >= 30 :
+                control.second == 0x20000 ? state.rightTrigger >= 30 : (state.buttons & control.second) != 0;
             variables[control.first] = pressed ? "press" : "released";
         }
+        double lx=0,ly=0,rx=0,ry=0,lm=0,rm=0;
         if (connected) {
-            variables["controller_left_stick_x"] = std::clamp(state.thumbLX / 32767.0, -1.0, 1.0);
-            variables["controller_left_stick_y"] = std::clamp(state.thumbLY / 32767.0, -1.0, 1.0);
-            variables["controller_right_stick_x"] = std::clamp(state.thumbRX / 32767.0, -1.0, 1.0);
-            variables["controller_right_stick_y"] = std::clamp(state.thumbRY / 32767.0, -1.0, 1.0);
+            normalizeControllerStick(state.thumbLX/32768.0,state.thumbLY/32768.0,controlsDeadzone,lx,ly,lm);
+            normalizeControllerStick(state.thumbRX/32768.0,state.thumbRY/32768.0,controlsDeadzone,rx,ry,rm);
         }
+        variables["controller_left_stick_x"]=lx; variables["controller_left_stick_y"]=ly;
+        variables["controller_right_stick_x"]=rx; variables["controller_right_stick_y"]=ry;
+        variables["controller_left_stick_magnitude"]=lm; variables["controller_right_stick_magnitude"]=rm;
+        variables["controller_left_trigger"]=connected ? state.leftTrigger/255.0 : 0.0;
+        variables["controller_right_trigger"]=connected ? state.rightTrigger/255.0 : 0.0;
+    }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+    if (controlsEnabled) {
+        SDL_PumpEvents(); const Uint8* keyboard = SDL_GetKeyboardState(nullptr);
+        auto scancode = [](const std::string& control) -> SDL_Scancode {
+            const std::string key = control.substr(4);
+            if (key.size()==1 && ((key[0]>='a'&&key[0]<='z')||(key[0]>='0'&&key[0]<='9'))) {
+                const std::string name(1, static_cast<char>(std::toupper(static_cast<unsigned char>(key[0]))));
+                return SDL_GetScancodeFromName(name.c_str());
+            }
+            if (key.size()>1 && key[0]=='f') {
+                try { int n=std::stoi(key.substr(1)); if(n>=1&&n<=24) { auto name="F"+std::to_string(n); return SDL_GetScancodeFromName(name.c_str()); } } catch (...) {}
+            }
+            static const std::unordered_map<std::string,std::string> names = {
+                {"space","Space"},{"enter","Return"},{"escape","Escape"},{"tab","Tab"},
+                {"shift","Left Shift"},{"control","Left Ctrl"},{"alt","Left Alt"},
+                {"left","Left"},{"right","Right"},{"up","Up"},{"down","Down"},
+                {"backspace","Backspace"},{"delete","Delete"},{"insert","Insert"},
+                {"home","Home"},{"end","End"},{"page_up","Page Up"},{"page_down","Page Down"},
+                {"caps_lock","Caps Lock"},{"num_lock","Num Lock"},{"scroll_lock","Scroll Lock"},
+                {"print_screen","Print Screen"},{"pause","Pause"},{"left_windows","Left GUI"},
+                {"right_windows","Right GUI"},{"apps","Application"},{"numpad_add","Keypad +"},
+                {"numpad_subtract","Keypad -"},{"numpad_multiply","Keypad *"},{"numpad_divide","Keypad /"},
+                {"numpad_decimal","Keypad ."},{"semicolon",";"},{"equals","="},{"comma",","},
+                {"minus","-"},{"period","."},{"slash","/"},{"backtick","`"},
+                {"left_bracket","["},{"backslash","\\"},{"right_bracket","]"},{"apostrophe","'"}
+            };
+            auto it=names.find(key); if(it!=names.end()) return SDL_GetScancodeFromName(it->second.c_str());
+            if(key.rfind("numpad",0)==0 && key.size()==7) { auto name="Keypad "+key.substr(6); return SDL_GetScancodeFromName(name.c_str()); }
+            return SDL_SCANCODE_UNKNOWN;
+        };
+        for (const auto& control : keyboardControls) { auto code=scancode(control.first); variables[control.first]=(keyboard&&code!=SDL_SCANCODE_UNKNOWN&&keyboard[code])?"press":"released"; }
+        variables["controller_connected"]="released";
+        for(const auto& control:controllerControls) variables[control.first]="released";
+        for(const char* axis:{"controller_left_stick_x","controller_left_stick_y","controller_right_stick_x","controller_right_stick_y","controller_left_stick_magnitude","controller_right_stick_magnitude","controller_left_trigger","controller_right_trigger"}) variables[axis]=0.0;
     }
 #elif defined(__ANDROID__)
     if (controlsEnabled) {
         std::lock_guard<std::mutex> lock(androidInputMutex);
         for (const auto& control : androidMobileInputs) {
-            variables[control.first] = control.second;
+            if (control.first.find("_stick_")!=std::string::npos || control.first.find("_trigger")!=std::string::npos || control.first=="mobile_touch_count")
+                variables[control.first]=std::strtod(control.second.c_str(),nullptr);
+            else variables[control.first]=control.second;
         }
     }
 #endif
     return evaluateConditionNode(cachedConditionProgram(trim(cond)), variables, types);
 }
-
 bool askForInput(const std::string& prompt, std::string& answer);
 
 void initializeControls(Vars& variables, Types& types) {
     controlsEnabled = true;
+    controlsDeadzone = 0.18;
     keyboardControls.clear();
     controllerControls.clear();
     const std::pair<const char*, int> keys[] = {
@@ -3536,26 +3568,30 @@ void initializeControls(Vars& variables, Types& types) {
 #endif
         types[control] = "word";
     }
+    variables["controller_connected"] = "released";
+    types["controller_connected"] = "word";
+    const char* controllerAxes[] = {
+        "controller_left_stick_x", "controller_left_stick_y",
+        "controller_right_stick_x", "controller_right_stick_y",
+        "controller_left_stick_magnitude", "controller_right_stick_magnitude",
+        "controller_left_trigger", "controller_right_trigger"
+    };
+    for (const char* axis : controllerAxes) { variables[axis] = 0.0; types[axis] = "num"; }
+    variables["mobile_touch_count"] = 0.0; types["mobile_touch_count"] = "num";
 #ifdef __ANDROID__
-    for (const auto& key : keyboardControls) variables[key.first] = "unavailable";
-    for (const auto& button : controllerControls) variables[button.first] = "unavailable";
     {
         std::lock_guard<std::mutex> lock(androidInputMutex);
         androidMobileInputs.clear();
-        for (const char* control : mobileControls) androidMobileInputs[control] = "released";
-        androidMobileInputs["pointer_x"] = "0";
-        androidMobileInputs["pointer_y"] = "0";
-        androidMobileInputs["pointer_down"] = "released";
+        for (const auto& key : keyboardControls) { variables[key.first]="released"; androidMobileInputs[key.first]="released"; }
+        for (const auto& button : controllerControls) { variables[button.first]="released"; androidMobileInputs[button.first]="released"; }
+        for (const char* control : mobileControls) androidMobileInputs[control]="released";
+        androidMobileInputs["controller_connected"]="released";
+        for (const char* axis : controllerAxes) androidMobileInputs[axis]="0";
+        androidMobileInputs["mobile_touch_count"]="0";
+        androidMobileInputs["pointer_x"]="0"; androidMobileInputs["pointer_y"]="0";
+        androidMobileInputs["pointer_down"]="released";
     }
 #endif
-    const char* controllerAxes[] = {
-        "controller_left_stick_x", "controller_left_stick_y",
-        "controller_right_stick_x", "controller_right_stick_y"
-    };
-    for (const char* axis : controllerAxes) {
-        variables[axis] = 0.0;
-        types[axis] = "num";
-    }
 }
 
 
@@ -8655,6 +8691,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+
+        if (cmd == "controls") {
+            if (!controlsEnabled) { reportError(i + 1, "use add (controls) before controls settings"); continue; }
+            double deadzone = 0;
+            if (tokens.size()!=3 || lower(tokens[1])!="deadzone" ||
+                !evaluateExpression(tokens[2], variables, deadzone) || !std::isfinite(deadzone) ||
+                deadzone<0 || deadzone>0.8) {
+                reportError(i + 1, "use controls deadzone VALUE (0..0.8)");
+                continue;
+            }
+            controlsDeadzone=deadzone;
+            continue;
+        }
 
         if (cmd == "squishy" || cmd == "squish" || cmd == "squish-speed" || cmd == "squish-bounce") {
             if (!physicsEnabled) { reportError(i + 1, "squishy physics needs add (physics)"); continue; }
