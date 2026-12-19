@@ -23,7 +23,7 @@ If -o is omitted, the compiler replaces the source extension with .trgb. A compi
 ## Language coverage in bytecode v12
 
 Implemented:
-- `word`, `num`, `var`, `toggle`, `color`, and `list` declarations, including TRG defaults and `#RRGGBB` / `#RRGGBBAA` color literals.
+- `word`, `num`, `toggle`, `color`, and `list` declarations, including TRG defaults and `#RRGGBB` / `#RRGGBBAA` color literals.
 - List construction, indexing, insertion, append, pop, length, iteration (`for each`), sort, reverse, and unique operations; lists can be passed to functions.
 - Dictionary create/set/get/remove/has/count and set create/add/has/count operations.
 - Stack push/pop/peek and queue enqueue/dequeue/peek operations.
