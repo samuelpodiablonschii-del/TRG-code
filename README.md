@@ -93,15 +93,17 @@ cd android-app
 gradlew.bat assembleDebug
 ```
 
-The APK is written to `android-app\app\build\outputs\apk\debug\app-debug.apk`. TRG Studio's black-and-purple top-left menu button is drawn from `android-app\app\src\main\assets\Studio.trg` and executed by the C++ interpreter. The editor fills the main screen with line numbers. Choose **Run** from the menu to switch to a full-screen output view; reopen the same menu and choose **Back to code** to return. The menu also contains import, export, example, package, and UI preview actions; the output screen is only shown after choosing Run. Android hosts the TRG renderer, source-editing text widget, input dialog, and system document pickers.
+The APK is written to `android-app\\app\\build\\outputs\\apk\\debug\\app-debug.apk`. TRG Studio's editor toolbar and file tabs are drawn by the C++ TRG UI renderer from `android-app\\app\\src\\main\\assets\\StudioChrome.trg` and use the reusable `add (style)` library. The toolbar provides menu/run, new, undo/redo, open/save, project, delete, format, theme, and breakpoint actions; file tabs are generated from the open-document list and support switching, closing, and long-press file actions. The workspace menu remains a TRG UI program in `StudioMenu.trg` / `StudioMenuMobile.trg`. The editor fills the main screen with line numbers. Choose **Run** from the menu to switch to a full-screen output view; reopen the same menu and choose **Back to code** to return. Android Java is limited to the native editable text/IME host and operating-system integrations such as document pickers, lifecycle, and input bridging; it no longer constructs the Studio toolbar or file-tab visuals.
 
 **Package .trgpack** saves the current source and a short readme in an importable archive. It is not a standalone native executable, an APK compiler, or machine-code compilation; open the package in TRG Studio to edit or run it. Android keyboard/controller controls and Windows-only features are not available in this mobile runtime.
 
 ### Android editor workspace
 
 The mobile toolbar and workspace menu are TRG UI programs in `android-app/app/src/main/assets`:
-- `Studio.trg` and `StudioMobile.trg` define the toolbar layouts.
+- `StudioChrome.trg` defines the editor toolbar and shared visual styles used by the Android editor.
+- `Studio.trg` and `StudioMobile.trg` are the compact landing/legacy toolbar layouts.
 - `StudioMenu.trg` and `StudioMenuMobile.trg` define the workspace menus.
+- Open-file tabs are generated as TRG UI at runtime and use the same style library.
 
 The Android editor now focuses on source editing, running programs, importing/exporting files, packaging projects, full-screen previews, the command dictionary, settings, error explanations, and bytecode tools. The dedicated 2D and 3D visual editor screens and their Android launch buttons have been removed. This does not remove the TRG `ui` or `3d` libraries: programs can still create and render 2D UI objects and 3D scene objects in their own previews.
 
