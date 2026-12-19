@@ -15,7 +15,7 @@ static bool parse_source(const char *source, trg_stmt **program,
 }
 int main(void) {
     const char *source =
-      "var score = 10\n"
+      "num score = 10\n"
       "word player = \"Sam\"\n"
       "list values = 1, 2, 3\n"
       "code script = say \"lebleb\"\n"
