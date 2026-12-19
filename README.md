@@ -1247,18 +1247,21 @@ Physics now caches collider bounds per step and uses an X-axis broadphase before
 
 ### Pointer aiming, line drawing, and stretch transforms
 
-Create a named block (a thin block makes a line), then aim it from a fixed anchor to the live pointer. The block rotates to face the pointer and stretches to reach it; its height controls line thickness. Put the command in an `every` loop so it tracks mouse or touch movement continuously.
+Create a named native art object, then aim it from a fixed anchor to the live pointer. A line object draws directly between the two points. Other art objects rotate toward the pointer and stretch along their local X axis. Put the command in an `every` loop so it tracks mouse or touch movement continuously.
 
 ```trg
 add (ui)
+add (art)
 
-block beam x 10 y 49 w 1 h 2 color #A65BFF
+art beam line color #A65BFF
+art arm square x 20 y 20 w 8 h 3 color #55CCFF
 every 16ms (
     aim beam from x 10 y 50 to pointer
+    aim arm from x 20 y 20 to pointer
 )
 ```
 
-The anchor is the line's start point and the current pointer is its endpoint. The same command works on any named UI block, allowing bars, beams, and other elongated parts to rotate and scale toward the pointer. Pointer input is available on desktop and Android touch.
+The anchor is the line's start point and the current pointer is its endpoint. Line objects follow both endpoints; other art objects rotate and scale toward the pointer. Pointer input is available on desktop and Android touch.
 
 ### UI curves
 
