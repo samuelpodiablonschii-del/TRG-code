@@ -49,8 +49,8 @@ button style studio-action name open label "OPEN" x 83 y 56 w 14.8 h 17
 button style studio-action name save label "SAVE" x 2 y 31 w 14.8 h 17
 button style studio-action name project label "PROJECT" x 18.2 y 31 w 14.8 h 17
 button style studio_danger-action name delete label "DELETE" x 34.4 y 31 w 14.8 h 17
-button style studio-action name organize label "FORMAT" x 50.6 y 31 w 14.8 h 17
+button style studio-action name organize label "ORGANIZE" x 50.6 y 31 w 14.8 h 17
 button style studio-action name theme label "THEME" x 66.8 y 31 w 14.8 h 17
-button style studio-action name breakpoint label "BREAK" x 83 y 31 w 14.8 h 17
+button style studio-action name debug label "DEBUG" x 83 y 31 w 14.8 h 17
 
 block name studio-bottom-line x 0 y 0 w 100 h 1.2 color #302342
