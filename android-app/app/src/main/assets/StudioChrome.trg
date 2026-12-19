@@ -12,33 +12,30 @@ color studio_danger = #71364F
 background name studio-background color studio_bg
 
 style studio-action (
-    color studio_panel
-    text_color #F0E9FF
-    text_size 0.21
-    edges round
+    background studio_panel
+    text #F0E9FF
+    font-size 0.42
     radius 2
 )
 style studio_primary-action (
-    color studio_primary
-    text_color #FFFFFF
-    text_size 0.23
-    bold true
-    edges round
+    background studio_primary
+    text #FFFFFF
+    font-size 0.46
+    text-bold true
     radius 2
 )
 style studio_danger-action (
-    color studio_danger
-    text_color #FFEAF1
-    text_size 0.19
-    edges round
+    background studio_danger
+    text #FFEAF1
+    font-size 0.40
     radius 2
 )
 
 block name studio-top-accent x 0 y 98.5 w 100 h 1.5 color studio_accent
-text "TRG  /  STUDIO" x 3 y 90 size 4.0 color #F4ECFF bold true
-text "CODE WORKSPACE" x 97 y 90 size 2.0 color studio_muted align right
-text "MENU + RUN" x 3 y 80 size 1.7 color studio_muted
-text "EDIT TOOLS" x 97 y 80 size 1.7 color studio_muted align right
+text "TRG  /  STUDIO" x 3 y 90 size 7.0 color #F4ECFF bold true
+text "CODE WORKSPACE" x 97 y 90 size 3.5 color studio_muted align right
+text "MENU + RUN" x 3 y 80 size 3.2 color studio_muted
+text "EDIT TOOLS" x 97 y 80 size 3.2 color studio_muted align right
 
 // Primary actions
 button style studio-action name menu label "MENU" x 2 y 56 w 14.8 h 17
