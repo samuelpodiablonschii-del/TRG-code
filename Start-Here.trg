@@ -1,8 +1,8 @@
 // Your first TRG program.
 // Lines starting with // are notes for you.
 
-var name = "friend"
-var score = 0
+word name = "friend"
+num score = 0
 
 say "Hello!" name
 ask "What is your name?" name
