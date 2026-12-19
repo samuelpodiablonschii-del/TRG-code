@@ -10463,7 +10463,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "type_of" || cmd == "exists") {\n            if (tokens.size() != 3 || !validName(tokens[2])) {
+        if (cmd == "type_of" || cmd == "exists") {
+            if (tokens.size() != 3 || !validName(tokens[2])) {
                 reportError(i + 1, cmd == "type_of"
                     ? "use type_of VARIABLE RESULT" : "use exists VARIABLE RESULT");
                 continue;
