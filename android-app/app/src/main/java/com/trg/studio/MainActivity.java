@@ -124,7 +124,7 @@ public final class MainActivity extends Activity {
             "upper", "lower", "length", "contains", "replace", "set", "style", "particle", "particles",
             "curve", "aim", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
             "rectangle", "rounded_rectangle", "while", "repeat", "for", "each", "return", "assert", "test",
-            "map", "filter", "sort", "unique", "reverse", "count", "database", "table", "open", "save", "load",
+            "map", "filter", "sort", "unique", "reverse", "count", "database", "table", "crypto", "open", "save", "load",
             "query", "where", "select", "update", "copy", "move_file", "file_size", "list_files", "mkdir",
             "rmdir", "is_directory", "exists", "format", "sqrt", "abs", "min", "max", "clamp", "distance",
             "sin", "cos", "tan", "floor", "ceil", "round", "random_int", "random_float",
@@ -1704,7 +1704,7 @@ public final class MainActivity extends Activity {
         if (command.equals("add")) {
             String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
-                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)"};
+                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)"};
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
@@ -1734,6 +1734,18 @@ public final class MainActivity extends Activity {
             }
             return candidates;
         }
+        if (command.equals("crypto")) {
+            String[] operations = {"sha256", "hmac_sha256", "password_hash",
+                    "password_verify", "random_bytes"};
+            String prefix = tokens.size() <= 2 && !trailingSpace
+                    ? current.toLowerCase(Locale.ROOT) : "";
+            if (tokens.size() <= 1 || (tokens.size() == 2 && !trailingSpace)) {
+                for (String operation : operations)
+                    if (operation.startsWith(prefix) && !operation.equals(prefix)) candidates.add(operation);
+                return candidates;
+            }
+        }
+
         if (command.equals("aim")) {
             String[] grammar = {"from", "x", "y", "to", "pointer"};
             int position = trailingSpace ? tokens.size() : tokens.size() - 1;
