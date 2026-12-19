@@ -351,7 +351,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
                trg_token_text_equals(c->source,param,"word")||
                trg_token_text_equals(c->source,param,"toggle")||
                trg_token_text_equals(c->source,param,"bool")||
-               trg_token_text_equals(c->source,param,"var")||trg_token_text_equals(c->source,param,"list")){
+               trg_token_text_equals(c->source,param,"list")){
                 if(trg_token_text_equals(c->source,param,"num"))parameter_type=DECL_NUMBER;
                 else if(trg_token_text_equals(c->source,param,"word"))parameter_type=DECL_WORD;
                 else if(trg_token_text_equals(c->source,param,"toggle")||trg_token_text_equals(c->source,param,"bool"))parameter_type=DECL_BOOL;else if(trg_token_text_equals(c->source,param,"list"))parameter_type=DECL_LIST;else if(trg_token_text_equals(c->source,param,"color"))parameter_type=DECL_COLOR;else if(trg_token_text_equals(c->source,param,"dictionary"))parameter_type=DECL_DICT;else if(trg_token_text_equals(c->source,param,"set"))parameter_type=DECL_SET;
@@ -727,7 +727,6 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     if(isword(c,"reverse")){
         c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"reverse requires a list name");c->at++;int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"reverse list must be declared first");return emit(c,BC_LOAD,id,0,NULL)&&emit(c,BC_LIST_REVERSE,0,0,NULL)&&emit(c,BC_STORE,id,0,NULL);
     }
-    if(isword(c,"debug")){c->at++;const trg_token *name=cur(c);if(!name||name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"debug requires a variable name");int id=find_var(c,c->source+name->offset,name->length);if(id<0)return fail(c,"debug variable must be declared first");c->at++;return emit(c,BC_DEBUG,id,0,NULL);}
     if(isword(c,"say")){
         c->at++;
         bool first=true;
