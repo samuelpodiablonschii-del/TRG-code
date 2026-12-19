@@ -153,7 +153,7 @@ Omitted block and button coordinates retain their default automatic positions an
 
 ## Learn TRG the easy way
 
-You can start coding without learning variable types first. TRG infers the value type when you use `var`. The older `let` spelling remains accepted for existing programs, but new TRG examples use `var`.
+TRG uses explicit variable types so each declaration has a clear value type.
 
 Your first program:
 
@@ -169,7 +169,7 @@ say "New score:" score
 ```
 
 That's the basics:
-- `var` creates a variable. Numbers, text, and true/false values are detected automatically. The older `let` spelling remains supported.
+- `num`, `word`, `toggle`, `color`, and `list` declare typed values.
 - `say` writes text and values to the output panel.
 - `ask` asks the user a question and stores their answer.
 - `if` checks something; `else` runs when it is not true.
@@ -179,7 +179,7 @@ That's the basics:
 A small interactive program:
 
 ```text
-var name = "there"
+word name = "there"
 ask "What is your name?" name
 
 if name = "Sam" (
