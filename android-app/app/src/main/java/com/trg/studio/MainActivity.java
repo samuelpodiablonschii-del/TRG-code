@@ -368,10 +368,14 @@ public final class MainActivity extends Activity {
     }
 
     private void commitPendingTextHistory() {
+        String after = editor == null ? sourceText : editor.getText().toString();
+        commitPendingTextHistory(after);
+    }
+
+    private void commitPendingTextHistory(String after) {
         if (pendingUndoCommit != null) historyHandler.removeCallbacks(pendingUndoCommit);
         pendingUndoCommit = null;
         if (pendingUndoText == null) return;
-        String after = editor == null ? sourceText : editor.getText().toString();
         if (!pendingUndoText.equals(after))
             pushHistory(new TextHistoryEntry(pendingUndoDocument, pendingUndoText, after));
         pendingUndoText = null;
@@ -1406,7 +1410,7 @@ public final class MainActivity extends Activity {
                         wordEdit = !removed.trim().isEmpty() && removed.indexOf(' ') < 0
                                 && removed.indexOf('\\n') < 0 && removed.indexOf('\\t') < 0;
                     }
-                    if (pendingUndoText != null && !wordEdit) commitPendingTextHistory();
+                    if (pendingUndoText != null && !wordEdit) commitPendingTextHistory(textBeforeChange);
                     if (wordEdit) {
                         if (pendingUndoText == null) {
                             pendingUndoText = textBeforeChange;
@@ -2698,11 +2702,12 @@ public final class MainActivity extends Activity {
             File canonical = target.getCanonicalFile();
             if (!canonical.toPath().startsWith(root.toPath()) || canonical.equals(root))
                 throw new IOException("That project location cannot be deleted.");
+            boolean deletingDirectory = target.isDirectory();
             File trash = projectTrashDirectory();
             File archived = new File(trash, System.currentTimeMillis() + "_" + target.getName());
             if (!target.renameTo(archived)) throw new IOException("Could not move the item to trash.");
             pushHistory(new FileHistoryEntry(target, archived));
-            if (target.isDirectory()) {
+            if (deletingDirectory) {
                 ArrayList<String> removed = new ArrayList<>();
                 for (String name : new ArrayList<>(openDocuments.keySet())) {
                     File openFile = safeProjectFile(name);
