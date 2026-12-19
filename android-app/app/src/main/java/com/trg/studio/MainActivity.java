@@ -2293,6 +2293,11 @@ public final class MainActivity extends Activity {
                         });
                         dialog.setContentView(surface);
                         dialog.show();
+                        if (dialog.getWindow() != null) {
+                            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(15, 11, 26)));
+                            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+                            dialog.getWindow().setGravity(Gravity.CENTER);
+                        }
                         makeImmersive(dialog);
                         installStudioMenuHitTargets(surface, menuState, dialog);
                     } catch (JSONException | RuntimeException exception) {
@@ -2313,40 +2318,76 @@ public final class MainActivity extends Activity {
 
     private void showNativeStudioMenuFallback() {
         final String[] labels = {
-                "Run program", "Back to code", "Load example", "Import file",
-                "Export source", "Create TRGPack", "Full-screen preview",
-                "Command dictionary", "Editor settings", "Explain last error",
-                "Compile bytecode", "Run bytecode"
+                "RUN PROGRAM", "BACK TO CODE", "LOAD EXAMPLE", "IMPORT FILE",
+                "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
+                "COMMAND DICTIONARY", "EDITOR SETTINGS", "DEBUG CODE",
+                "COMPILE BYTECODE", "RUN BYTECODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
                 "preview", "dictionary", "settings", "debug", "vm_compile", "vm_run"
         };
-        final AlertDialog[] holder = new AlertDialog[1];
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("TRG STUDIO")
-                .setItems(labels, (selected, which) -> {
-                    String action = actions[which];
-                    if (studioMenuDialog == holder[0]) {
-                        studioMenuDialog = null;
-                        studioMenuPreview = null;
-                        studioMenuOpening = false;
-                    }
-                    if (holder[0] != null && holder[0].isShowing()) holder[0].dismiss();
-                    dispatchStudioAction(action);
-                })
-                .setNegativeButton("CLOSE", (selected, which) -> {
-                    if (studioMenuDialog == holder[0]) {
-                        studioMenuDialog = null;
-                        studioMenuPreview = null;
-                        studioMenuOpening = false;
-                    }
-                })
-                .create();
-        holder[0] = dialog;
+        Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
         studioMenuPreview = null;
-        studioMenuOpening = false;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(28), dp(20), dp(18));
+        root.setBackgroundColor(Color.rgb(16, 12, 25));
+        TextView heading = new TextView(this);
+        heading.setText("TRG STUDIO");
+        heading.setTextColor(Color.rgb(244, 236, 255));
+        heading.setTextSize(25);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER);
+        root.addView(heading, new LinearLayout.LayoutParams(-1, dp(52)));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("DEVELOPMENT WORKSPACE");
+        subtitle.setTextColor(Color.rgb(167, 123, 255));
+        subtitle.setTextSize(11);
+        subtitle.setGravity(Gravity.CENTER);
+        root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(30)));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < labels.length; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + 2, labels.length); j++) {
+                final String action = actions[j];
+                TextView item = new TextView(this);
+                item.setText(labels[j]);
+                item.setTextColor(Color.rgb(244, 236, 255));
+                item.setTextSize(12);
+                item.setGravity(Gravity.CENTER);
+                item.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+                item.setPadding(dp(8), dp(8), dp(8), dp(8));
+                android.graphics.drawable.GradientDrawable tile = new android.graphics.drawable.GradientDrawable();
+                tile.setColor(j == 0 || j == 11 ? Color.rgb(87, 55, 137) : Color.rgb(39, 29, 55));
+                tile.setCornerRadius(dp(12));
+                tile.setStroke(dp(1), Color.rgb(91, 67, 125));
+                item.setBackground(tile);
+                LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(0, dp(66), 1f);
+                itemParams.setMargins(dp(4), dp(4), dp(4), dp(4));
+                row.addView(item, itemParams);
+                item.setOnClickListener(v -> {
+                    if (studioMenuDialog == dialog) closeStudioMenu(() -> dispatchStudioAction(action));
+                });
+            }
+            grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        scroll.addView(grid);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TextView close = new TextView(this);
+        close.setText("CLOSE MENU");
+        close.setTextColor(Color.rgb(244, 236, 255));
+        close.setTextSize(13);
+        close.setGravity(Gravity.CENTER);
+        close.setPadding(0, dp(12), 0, dp(12));
+        close.setOnClickListener(v -> closeStudioMenu(null));
+        root.addView(close, new LinearLayout.LayoutParams(-1, dp(52)));
+        dialog.setContentView(root);
+        dialog.setCancelable(true);
         dialog.setOnDismissListener(ignored -> {
             if (studioMenuDialog == dialog) {
                 studioMenuDialog = null;
@@ -2355,6 +2396,13 @@ public final class MainActivity extends Activity {
             }
         });
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(16, 12, 25)));
+            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+            dialog.getWindow().setGravity(Gravity.CENTER);
+        }
+        makeImmersive(dialog);
+        studioMenuOpening = false;
     }
 
     private void installStudioMenuHitTargets(FrameLayout surface, JSONObject menuState, Dialog dialog) {
