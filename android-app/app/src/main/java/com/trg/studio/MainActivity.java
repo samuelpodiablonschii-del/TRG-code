@@ -276,7 +276,9 @@ public final class MainActivity extends Activity {
     private boolean formattingEditor;
     private final LinkedHashMap<String, String> openDocuments = new LinkedHashMap<>();
     private String currentDocumentName = "src/program.trg";
-    private LinearLayout fileTabs;
+    private PreviewView studioTabsView;
+    private HorizontalScrollView studioTabsScroller;
+    private int studioTabsRevision;
     private MediaPlayer activeAudio;
     private MediaPlayer demoAudioPlayer;
     private Dialog programPreviewDialog;
@@ -1162,14 +1164,15 @@ public final class MainActivity extends Activity {
             editorScreen.addView(demoBadge, new LinearLayout.LayoutParams(-1, dp(24)));
         }
 
-        HorizontalScrollView tabScroller = new HorizontalScrollView(this);
-        tabScroller.setHorizontalScrollBarEnabled(false);
-        tabScroller.setBackgroundColor(Color.rgb(18, 15, 29));
-        tabScroller.setPadding(dp(5), dp(4), dp(5), dp(4));
-        fileTabs = new LinearLayout(this);
-        fileTabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabScroller.addView(fileTabs);
-        editorScreen.addView(tabScroller, new LinearLayout.LayoutParams(-1, dp(38)));
+        studioTabsScroller = new HorizontalScrollView(this);
+        studioTabsScroller.setHorizontalScrollBarEnabled(false);
+        studioTabsScroller.setFillViewport(false);
+        studioTabsScroller.setBackgroundColor(Color.rgb(18, 15, 29));
+        studioTabsScroller.setPadding(dp(5), dp(2), dp(5), dp(2));
+        studioTabsView = new PreviewView(true);
+        studioTabsScroller.addView(studioTabsView,
+                new HorizontalScrollView.LayoutParams(dp(132), -1));
+        editorScreen.addView(studioTabsScroller, new LinearLayout.LayoutParams(-1, dp(38)));
 
         LinearLayout codePane = new LinearLayout(this);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
@@ -3095,47 +3098,107 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshFileTabs() {
-        if (fileTabs == null) return;
-        fileTabs.removeAllViews();
-        for (String name : new java.util.ArrayList<>(openDocuments.keySet())) {
-            LinearLayout tabGroup = new LinearLayout(this);
-            tabGroup.setOrientation(LinearLayout.HORIZONTAL);
-            tabGroup.setGravity(Gravity.CENTER_VERTICAL);
-            boolean selected = name.equals(currentDocumentName);
-            android.graphics.drawable.GradientDrawable tabShape =
-                    new android.graphics.drawable.GradientDrawable();
-            tabShape.setColor(selected ? Color.rgb(66, 45, 103) : Color.rgb(29, 24, 42));
-            tabShape.setCornerRadius(dp(9));
-            if (selected) tabShape.setStroke(dp(1), Color.rgb(137, 103, 205));
-            tabGroup.setBackground(tabShape);
-            tabGroup.setPadding(dp(2), 0, dp(2), 0);
-            TextView tab = new TextView(this);
-            tab.setTypeface(fixedUiFontBold);
-            tab.setText(name);
-            tab.setTextSize(12);
-            tab.setGravity(Gravity.CENTER_VERTICAL);
-            tab.setPadding(dp(10), 0, dp(5), 0);
-            tab.setTextColor(selected ? Color.rgb(246, 240, 255) : Color.rgb(173, 158, 196));
-            tab.setOnClickListener(view -> switchDocument(name));
-            tab.setOnLongClickListener(view -> {
-                showDocumentActions(name, view);
-                return true;
-            });
-            tabGroup.addView(tab, new LinearLayout.LayoutParams(-2, -1));
-            TextView close = new TextView(this);
-            close.setText("×");
-            close.setTextSize(17);
-            close.setGravity(Gravity.CENTER);
-            close.setTextColor(Color.rgb(205, 190, 225));
-            close.setPadding(dp(7), 0, dp(9), 0);
-            close.setOnClickListener(view -> closeDocument(name));
-            close.setOnLongClickListener(view -> {
-                showDocumentActions(name, view);
-                return true;
-            });
-            tabGroup.addView(close, new LinearLayout.LayoutParams(-2, -1));
-            fileTabs.addView(tabGroup, new LinearLayout.LayoutParams(-2, -1));
+        if (studioTabsView == null || studioTabsScroller == null) return;
+        final ArrayList<String> names = new ArrayList<>(openDocuments.keySet());
+        final int revision = ++studioTabsRevision;
+        final int tabWidthDp = 132;
+        final int contentWidthDp = Math.max(tabWidthDp, tabWidthDp * names.size());
+        studioTabsView.setLayoutParams(new HorizontalScrollView.LayoutParams(
+                dp(contentWidthDp), -1));
+
+        StringBuilder script = new StringBuilder(512 + names.size() * 260);
+        script.append("add (ui)\nadd (style)\n")
+                .append("background color #120F1D\n")
+                .append("style tab-active ( color #49316F text_color #FFFFFF text_size 0.25 bold true edges round )\n")
+                .append("style tab-idle ( color #211A30 text_color #C9B9E0 text_size 0.25 edges round )\n")
+                .append("style tab-close ( color #34243F text_color #E9DDF7 text_size 0.30 edges round )\n");
+        int count = Math.max(1, names.size());
+        for (int i = 0; i < names.size(); i++) {
+            double cell = 100.0 / count;
+            double x = i * cell;
+            double tabX = x + cell * 0.015;
+            double tabW = cell * 0.765;
+            double closeX = x + cell * 0.795;
+            double closeW = cell * 0.19;
+            String label = new File(names.get(i)).getName();
+            if (label.length() > 15) label = label.substring(0, 12) + "...";
+            String style = names.get(i).equals(currentDocumentName) ? "tab-active" : "tab-idle";
+            script.append("button style ").append(style).append(" name tab_").append(i)
+                    .append(" label ").append(trgQuote(label))
+                    .append(" x ").append(tabX).append(" y 10 w ").append(tabW)
+                    .append(" h 80\n");
+            script.append("button style tab-close name close_").append(i)
+                    .append(" label \"×\" x ").append(closeX).append(" y 10 w ")
+                    .append(closeW).append(" h 80\n");
         }
+
+        executor.execute(() -> {
+            final String raw;
+            try {
+                raw = nativeRun(script.toString());
+            } catch (RuntimeException exception) {
+                android.util.Log.e("TRGStudio", "TRG file tabs failed to render", exception);
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || revision != studioTabsRevision
+                        || studioTabsView == null) return;
+                try {
+                    JSONObject state = new JSONObject(raw);
+                    studioTabsView.setState(state);
+                    studioTabsView.removeViews(0, studioTabsView.getChildCount());
+                    JSONArray buttons = state.optJSONArray("buttons");
+                    if (buttons == null) return;
+                    for (int i = 0; i < buttons.length(); i++) {
+                        JSONObject button = buttons.optJSONObject(i);
+                        if (button == null || !button.optBoolean("visible", true)) continue;
+                        String id = button.optString("name", "");
+                        boolean close = id.startsWith("close_");
+                        String indexText = id.startsWith("tab_") ? id.substring(4)
+                                : close ? id.substring(6) : "";
+                        if (indexText.isEmpty()) continue;
+                        final int index;
+                        try { index = Integer.parseInt(indexText); }
+                        catch (NumberFormatException ignored) { continue; }
+                        if (index < 0 || index >= names.size()) continue;
+                        final String document = names.get(index);
+                        int left = Math.round((float)(button.optDouble("x")
+                                * studioTabsView.getWidth() / 100.0));
+                        int top = Math.round((float)((100.0 - button.optDouble("y")
+                                - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
+                        int width = Math.round((float)(button.optDouble("w")
+                                * studioTabsView.getWidth() / 100.0));
+                        int height = Math.round((float)(button.optDouble("h")
+                                * studioTabsView.getHeight() / 100.0));
+                        if (width <= 0 || height <= 0) continue;
+                        View hit = new View(this);
+                        hit.setBackgroundColor(Color.TRANSPARENT);
+                        hit.setClickable(true);
+                        hit.setFocusable(true);
+                        hit.setContentDescription((close ? "Close " : "Open ") + document);
+                        if (close) hit.setOnClickListener(view -> closeDocument(document));
+                        else hit.setOnClickListener(view -> switchDocument(document));
+                        hit.setOnLongClickListener(view -> {
+                            showDocumentActions(document, view);
+                            return true;
+                        });
+                        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                                width, height, Gravity.TOP | Gravity.LEFT);
+                        params.leftMargin = left;
+                        params.topMargin = top;
+                        studioTabsView.addView(hit, params);
+                    }
+                } catch (JSONException | RuntimeException exception) {
+                    android.util.Log.e("TRGStudio", "Could not install TRG file tabs", exception);
+                }
+            });
+        });
+    }
+
+    private String trgQuote(String value) {
+        return "\"" + value.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", " ").replace("\r", " ") + "\"";
     }
 
     private void showDocumentActions(String name, View anchor) {
