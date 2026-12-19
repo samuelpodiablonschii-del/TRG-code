@@ -1154,7 +1154,7 @@ public final class MainActivity extends Activity {
         studioChromeScroller.addView(studioChromeActions,
                 new HorizontalScrollView.LayoutParams(-1, -1));
         editorScreen.addView(studioChromeScroller,
-                new LinearLayout.LayoutParams(-1, dp(111)));
+                new LinearLayout.LayoutParams(-1, dp(115)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2204,7 +2204,7 @@ public final class MainActivity extends Activity {
         toolsRow.setGravity(Gravity.CENTER_VERTICAL);
         int screenWidthDp = (int) (getResources().getDisplayMetrics().widthPixels
                 / getResources().getDisplayMetrics().density);
-        int toolWidth = Math.max(dp(64), dp((screenWidthDp - 18) / 4));
+        int toolWidth = Math.max(dp(64), dp((screenWidthDp - 26) / 4));
         addStudioChromeButton(toolsRow, "NEW", "new", Color.rgb(48, 36, 63),
                 toolWidth, dp(48), 0f);
         addStudioChromeButton(toolsRow, "UNDO", "undo", Color.rgb(48, 36, 63),
