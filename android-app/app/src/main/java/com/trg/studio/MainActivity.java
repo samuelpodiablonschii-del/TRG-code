@@ -3147,52 +3147,58 @@ public final class MainActivity extends Activity {
                     JSONObject state = new JSONObject(raw);
                     studioTabsView.setState(state);
                     studioTabsView.removeViews(0, studioTabsView.getChildCount());
-                    JSONArray buttons = state.optJSONArray("buttons");
-                    if (buttons == null) return;
-                    for (int i = 0; i < buttons.length(); i++) {
-                        JSONObject button = buttons.optJSONObject(i);
-                        if (button == null || !button.optBoolean("visible", true)) continue;
-                        String id = button.optString("name", "");
-                        boolean close = id.startsWith("close_");
-                        String indexText = id.startsWith("tab_") ? id.substring(4)
-                                : close ? id.substring(6) : "";
-                        if (indexText.isEmpty()) continue;
-                        final int index;
-                        try { index = Integer.parseInt(indexText); }
-                        catch (NumberFormatException ignored) { continue; }
-                        if (index < 0 || index >= names.size()) continue;
-                        final String document = names.get(index);
-                        int left = Math.round((float)(button.optDouble("x")
-                                * studioTabsView.getWidth() / 100.0));
-                        int top = Math.round((float)((100.0 - button.optDouble("y")
-                                - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
-                        int width = Math.round((float)(button.optDouble("w")
-                                * studioTabsView.getWidth() / 100.0));
-                        int height = Math.round((float)(button.optDouble("h")
-                                * studioTabsView.getHeight() / 100.0));
-                        if (width <= 0 || height <= 0) continue;
-                        View hit = new View(this);
-                        hit.setBackgroundColor(Color.TRANSPARENT);
-                        hit.setClickable(true);
-                        hit.setFocusable(true);
-                        hit.setContentDescription((close ? "Close " : "Open ") + document);
-                        if (close) hit.setOnClickListener(view -> closeDocument(document));
-                        else hit.setOnClickListener(view -> switchDocument(document));
-                        hit.setOnLongClickListener(view -> {
-                            showDocumentActions(document, view);
-                            return true;
-                        });
-                        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                                width, height, Gravity.TOP | Gravity.LEFT);
-                        params.leftMargin = left;
-                        params.topMargin = top;
-                        studioTabsView.addView(hit, params);
-                    }
+                    studioTabsView.post(() -> installStudioTabHitTargets(state, names, revision));
                 } catch (JSONException | RuntimeException exception) {
                     android.util.Log.e("TRGStudio", "Could not install TRG file tabs", exception);
                 }
             });
         });
+    }
+
+    private void installStudioTabHitTargets(JSONObject state, ArrayList<String> names, int revision) {
+        if (studioTabsView == null || revision != studioTabsRevision
+                || studioTabsView.getWidth() <= 0 || studioTabsView.getHeight() <= 0) return;
+        JSONArray buttons = state.optJSONArray("buttons");
+        if (buttons == null) return;
+        for (int i = 0; i < buttons.length(); i++) {
+            JSONObject button = buttons.optJSONObject(i);
+            if (button == null || !button.optBoolean("visible", true)) continue;
+            String id = button.optString("name", "");
+            boolean close = id.startsWith("close_");
+            String indexText = id.startsWith("tab_") ? id.substring(4)
+                    : close ? id.substring(6) : "";
+            if (indexText.isEmpty()) continue;
+            final int index;
+            try { index = Integer.parseInt(indexText); }
+            catch (NumberFormatException ignored) { continue; }
+            if (index < 0 || index >= names.size()) continue;
+            final String document = names.get(index);
+            int left = Math.round((float)(button.optDouble("x")
+                    * studioTabsView.getWidth() / 100.0));
+            int top = Math.round((float)((100.0 - button.optDouble("y")
+                    - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
+            int width = Math.round((float)(button.optDouble("w")
+                    * studioTabsView.getWidth() / 100.0));
+            int height = Math.round((float)(button.optDouble("h")
+                    * studioTabsView.getHeight() / 100.0));
+            if (width <= 0 || height <= 0) continue;
+            View hit = new View(this);
+            hit.setBackgroundColor(Color.TRANSPARENT);
+            hit.setClickable(true);
+            hit.setFocusable(true);
+            hit.setContentDescription((close ? "Close " : "Open ") + document);
+            if (close) hit.setOnClickListener(view -> closeDocument(document));
+            else hit.setOnClickListener(view -> switchDocument(document));
+            hit.setOnLongClickListener(view -> {
+                showDocumentActions(document, view);
+                return true;
+            });
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    width, height, Gravity.TOP | Gravity.LEFT);
+            params.leftMargin = left;
+            params.topMargin = top;
+            studioTabsView.addView(hit, params);
+        }
     }
 
     private String trgQuote(String value) {
