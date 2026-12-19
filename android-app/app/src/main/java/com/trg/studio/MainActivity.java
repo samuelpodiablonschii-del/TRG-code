@@ -2798,7 +2798,7 @@ public final class MainActivity extends Activity {
             }
             scheduleWorkspaceSave();
             refreshFileTabs();
-            status.setText("Moved " + kind + " to trash. Undo can restore it.");
+            status.setText("Moved " + (deletingDirectory ? "folder" : "file") + " to trash. Undo can restore it.");
         } catch (Exception exception) {
             showError("Delete failed", exception);
         }
