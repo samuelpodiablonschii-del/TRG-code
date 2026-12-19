@@ -2,9 +2,9 @@
 add (ui)
 add (style)
 
-color menu-bg = #100C19
-color menu-panel = #171222
-color menu-accent = #9B6BFF
+color menu_bg = #100C19
+color menu_panel = #171222
+color menu_accent = #9B6BFF
 style menu-primary (
     color #6B46A8
     text_color #FFFFFF
@@ -25,11 +25,11 @@ style menu-danger (
     edges round
 )
 
-block z 0 x 0 y 0 w 100 h 100 color menu-bg name MENU_BACKGROUND
-block z 1 x 0 y 98.8 w 100 h 1.2 color menu-accent name MENU_ACCENT
-block z 1 x 3 y 13 w 94 h 70 color menu-panel edges round name MENU_PANEL
+block z 0 x 0 y 0 w 100 h 100 color menu_bg name MENU_BACKGROUND
+block z 1 x 0 y 98.8 w 100 h 1.2 color menu_accent name MENU_ACCENT
+block z 1 x 3 y 13 w 94 h 70 color menu_panel edges round name MENU_PANEL
 text "TRG STUDIO" x 6 y 92 size 4.7 color #F4ECFF bold true
-text "YOUR DEVELOPMENT WORKSPACE" x 6 y 87 size 1.9 color menu-accent bold true
+text "YOUR DEVELOPMENT WORKSPACE" x 6 y 87 size 1.9 color menu_accent bold true
 text "Choose an action" x 94 y 87 size 1.8 color #A99ABD align right
 
 button style menu-primary name run label "RUN PROGRAM" x 5 y 70.5 w 43 h 8.5 (
