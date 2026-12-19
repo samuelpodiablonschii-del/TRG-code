@@ -201,7 +201,7 @@ static SDL_Color syntaxColor(const std::string& token,bool comment=false) {
     const std::string t=lower(token);
     static const std::unordered_set<std::string> keywords={
         "add","say","ask","if","else","while","loop","repeat","for","each","in","function","return","stop",
-        "break","continue","try","catch","throw","num","word","var","toggle","list","map",
+        "break","continue","try","catch","throw","num","word","toggle","list","map",
         "button","block","text","circle","sprite","style","ui","animate","every","studio"
     };
     if(keywords.count(t)) return {190,150,255,255};
@@ -334,7 +334,7 @@ static void ensureCursorVisible(EditorState& e,int h,TTF_Font* f) {
     if(line>=e.firstLine+visible)e.firstLine=line-visible+1;
 }
 static void updateCompletions(EditorState& e) {
-    static const std::vector<std::string> words={"add","all","animate","ask","assert","block","break","button","call","catch","circle","clear","color","continue","convert","copy","create","database","delete","else","each","every","exists","file","filter","for","format","function","get","group","if","import","input","insert","json","length","linux","list","load","loop","map","math","move","num","open","particle","physics","pixel","pop","push","query","random","read_file","rectangle","remove","repeat","return","say","save","set","set_color","set_text","sort","sprite","stop","style","table","text","time","toggle","try","ui","var","wait","while","word","write_file","3d","box","sphere","plane","camera","spawn","duplicate","rotate","scale","rename","visible","x","y","z","w","h","d","size","color","label","name","font","bold","opacity","animate","noclip","curve","from","to","bend"};
+    static const std::vector<std::string> words={"add","all","animate","ask","assert","block","break","button","call","catch","circle","clear","color","continue","convert","copy","create","database","delete","else","each","every","exists","file","filter","for","format","function","get","group","if","import","input","insert","json","length","linux","list","load","loop","map","math","move","num","open","particle","physics","pixel","pop","push","query","random","read_file","rectangle","remove","repeat","return","say","save","set","set_color","set_text","sort","sprite","stop","style","table","text","time","toggle","try","ui","wait","while","word","write_file","3d","box","sphere","plane","camera","spawn","duplicate","rotate","scale","rename","visible","x","y","z","w","h","d","size","color","label","name","font","bold","opacity","animate","noclip","curve","from","to","bend"};
     const std::size_t start=lineStart(e.source,e.cursor);
     std::size_t token=e.cursor;
     while(token>start && (std::isalnum(static_cast<unsigned char>(e.source[token-1]))||e.source[token-1]=='_'))--token;
