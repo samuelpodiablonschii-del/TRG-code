@@ -1245,6 +1245,21 @@ squish-bounce jelly 0.4
 
 Physics now caches collider bounds per step and uses an X-axis broadphase before exact overlap checks. Animation durations accept seconds (`2s`), milliseconds (`250ms`), minutes (`1m`), and bare seconds; duration is independent of the requested render FPS.
 
+### Pointer aiming, line drawing, and stretch transforms
+
+Create a named block (a thin block makes a line), then aim it from a fixed anchor to the live pointer. The block rotates to face the pointer and stretches to reach it; its height controls line thickness. Put the command in an `every` loop so it tracks mouse or touch movement continuously.
+
+```trg
+add (ui)
+
+block beam x 10 y 49 w 1 h 2 color #A65BFF
+every 16ms (
+    aim beam from x 10 y 50 to pointer
+)
+```
+
+The anchor is the line's start point and the current pointer is its endpoint. The same command works on any named UI block, allowing bars, beams, and other elongated parts to rotate and scale toward the pointer. Pointer input is available on desktop and Android touch.
+
 ### UI curves
 
 Draw a quadratic curve with a compact endpoint-and-bend command:

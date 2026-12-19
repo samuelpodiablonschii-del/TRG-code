@@ -12278,6 +12278,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "aim") {
+            if (!uiMode) { reportError(i + 1, "aim needs add (ui)"); continue; }
+            if (tokens.size() != 9 || lower(tokens[2]) != "from" ||
+                lower(tokens[3]) != "x" || lower(tokens[5]) != "y" ||
+                lower(tokens[7]) != "to" || lower(tokens[8]) != "pointer") {
+                reportError(i + 1, "use aim NAME from x X y Y to pointer");
+                continue;
+            }
+            double anchorX = 0, anchorY = 0, pointerX = 0, pointerY = 0;
+            if (!parseUiMeasurement(valueFor(tokens[4], variables), 0, anchorX) ||
+                !parseUiMeasurement(valueFor(tokens[6], variables), 1, anchorY) ||
+                !evaluateExpression("pointer_x", variables, pointerX) ||
+                !evaluateExpression("pointer_y", variables, pointerY) ||
+                !std::isfinite(pointerX) || !std::isfinite(pointerY)) {
+                reportError(i + 1, "aim requires valid anchor coordinates and pointer input");
+                continue;
+            }
+            auto target = std::find_if(uiBlocks.begin(), uiBlocks.end(),
+                [&](const UiBlock& item) { return item.name == tokens[1]; });
+            if (target == uiBlocks.end()) {
+                reportError(i + 1, "aim target must be an existing named UI block", tokens[1]);
+                continue;
+            }
+            const double dx = pointerX - anchorX;
+            const double dy = pointerY - anchorY;
+            const double distance = std::hypot(dx, dy);
+            target->width = std::max(0.01, distance);
+            target->x = (anchorX + pointerX) * 0.5 - target->width * 0.5;
+            target->y = (anchorY + pointerY) * 0.5 - target->height * 0.5;
+            target->angle = std::atan2(-dy, dx) * (180.0 / std::acos(-1.0));
+            continue;
+        }
+
         if (cmd == "curve") {
             if (!uiMode) { reportError(i + 1, "curve needs add (ui)"); continue; }
             if (tokens.size() < 13 || lower(tokens[1]) != "from" || lower(tokens[2]) != "x" ||
