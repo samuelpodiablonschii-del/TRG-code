@@ -21,8 +21,8 @@ This is the portable C11 implementation being developed alongside the existing C
 
 ### Bytecode core
 - C11 compiler and stack-based bytecode interpreter.
-- var, num, word, bool/boolean, toggle, color, list and dataframe declarations; assignment; numeric/string/boolean/color/list/dictionary/set/dataframe values and expressions.
-- Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, and var remains dynamically typed. Numeric values are reclassified after each calculation and assignment: whole values are classified as int or long long based on range, values representable with six significant decimal digits use float, and values needing more precision use double. Near-integer floating-point residue is normalized before classification. `type_of` reports the selected numeric kind for num variables. Word initializers accept unquoted multi-word text.
+- num, word, bool/boolean, toggle, color, list and dataframe declarations; assignment; numeric/string/boolean/color/list/dictionary/set/dataframe values and expressions.
+- Typed defaults: num starts at zero, word at an empty word, bool/toggle at false, while temporary runtime values remain dynamically typed. Numeric values are reclassified after each calculation and assignment: whole values are classified as int or long long based on range, values representable with six significant decimal digits use float, and values needing more precision use double. Near-integer floating-point residue is normalized before classification. `type_of` reports the selected numeric kind for num variables. Word initializers accept unquoted multi-word text.
 - Declared-variable checking, duplicate declaration diagnostics and runtime type enforcement for typed variables.
 - Arithmetic, sqrt, comparisons, textual and symbolic and/or, and short-circuit boolean evaluation.
 - say (including unquoted text), callback-backed ask, bounded `wait 5ms`/`wait 1s`, set, increase, decrease, stop/exit, if/else if/else, loop/while/repeat/for-each, break and continue.
@@ -41,7 +41,7 @@ This is the portable C11 implementation being developed alongside the existing C
 - Persistent database tables: `add (database)`, `database open/save`, `table create/count`, `row add/get/update/delete`, `record add` and comparison-based `query`; `.trgdb` files use a bounded, versioned binary format and project-root path confinement.
 - CSV dataframes: `data load/rows/columns/mean/median/std/sum/min/max/aggregate/filter/sort/unique/group/join/pivot/head/drop/rename/show/save`; grouped aggregate supports sum, mean, min, max and count; data unique returns sorted semicolon-delimited values; unique/group/aggregate and pivot operations are capped at 10,000 source rows to bound grouping work; pivot tables group one row column and one column column over a numeric value column; filters support numeric/text comparisons and contains. quoted CSV fields, numeric statistics, filtering, stable sorting, grouping, unique-column extraction, inner joins and CSV export. Text commands also accept `find`, `find_position` and `replace_text` aliases.
 - Dictionary create/set/get/remove/has/count, dotted keys and nested values; set create/add/has/count commands.
-- `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, `debug VARIABLE`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
+- `try`/`catch` for runtime errors, `throw`, cumulative `error_count`, `type_of`, `exists`, and script-level `test begin/assert/equal/summary`; function returns and control-flow jumps unwind active try scopes.
 - A 10-million-instruction execution budget to stop accidental infinite loops.
 - Non-finite numeric results are rejected.
 - Unsupported statements fail explicitly rather than being silently ignored.
