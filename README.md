@@ -313,7 +313,7 @@ say "Elapsed milliseconds:" elapsed_ms
 - `log info|warn|error|debug MESSAGE` appends a structured-level line to `trg.log` in the project directory.
 - `profile start NAME` and `profile stop NAME RESULT` measure elapsed time in milliseconds using a monotonic clock.
 
-Script assertions, the `test` runner commands, and `debug VARIABLE` already exist in the runtime; they are not duplicated as separate implementations.
+Script assertions and the `test` runner commands are implemented directly in the runtime.
 
 ### Groups and defaults
 
