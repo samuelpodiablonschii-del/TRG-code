@@ -299,7 +299,15 @@ say "Elapsed milliseconds:" elapsed_ms
 - `crypto password_hash PASSWORD RESULT` creates a salted PBKDF2-HMAC-SHA-256 password hash (600,000 iterations by default). The encoded result stores its algorithm, iteration count, salt, and derived hash.
 - `crypto password_verify PASSWORD HASH RESULT` verifies a password and stores a `toggle` result. The comparison is constant-time for the derived hash.
 - `crypto random_bytes COUNT RESULT` generates 1–64 random bytes and returns their hexadecimal encoding.
-- Password hashes are for password storage; SHA-256 and HMAC are not substitutes for password hashing. Keep the encoded password hash private. This library does not provide encryption or key management.
+- Password hashes are for password storage; SHA-256 and HMAC are not substitutes for password hashing. Keep the encoded password hash private.
+- `add (encrypt)` enables file encryption with Monocypher XChaCha20-Poly1305 authenticated encryption:
+  ```trg
+  add (encrypt)
+  encrypt key "private.key"
+  encrypt file "notes.txt" "notes.trge" "private.key"
+  decrypt file "notes.trge" "notes-restored.txt" "private.key"
+  ```
+- The key command creates a random 256-bit key. Encrypted files contain a format marker, nonce, authentication tag, and ciphertext. Decryption rejects a wrong key or modified data. Keep key files separate, back them up securely, and never commit them to a public repository.
 - `log info|warn|error|debug MESSAGE` appends a structured-level line to `trg.log` in the project directory.
 - `profile start NAME` and `profile stop NAME RESULT` measure elapsed time in milliseconds using a monotonic clock.
 
