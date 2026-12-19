@@ -1720,7 +1720,6 @@ void showDesktopDictionary(HWND owner) {
         L"  say VALUE...              , = space; . = newline; / = division; adjacent values join\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
-        L"  var NAME = VALUE          Declare a value\r\n"
         L"  num NAME = EXPRESSION     Number\r\n"
         L"  word NAME = TEXT          Text\r\n"
         L"  code NAME = EXPRESSION    Store a dynamic expression\r\n"
@@ -4636,8 +4635,7 @@ void registerFunctions(const std::vector<std::string>& program, bool clearFirst 
             for (std::size_t bodyLine = 0; bodyLine < function.body.size(); ++bodyLine) {
                 const auto& declaration = function.blockIndex->tokens(bodyLine);
                 if (declaration.size() >= 2 &&
-                    (lower(declaration[0]) == "let" || lower(declaration[0]) == "var" ||
-                     lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
+                    (lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
                      lower(declaration[0]) == "toggle" || lower(declaration[0]) == "color" ||
                      lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
                     function.declaredLocals.insert(declaration[1]);
