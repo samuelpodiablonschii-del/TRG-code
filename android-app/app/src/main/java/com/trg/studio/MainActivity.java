@@ -1406,11 +1406,11 @@ public final class MainActivity extends Activity {
                     if (before == 0 && count > 0) {
                         String inserted = value.subSequence(start, start + count).toString();
                         wordEdit = !inserted.trim().isEmpty() && inserted.indexOf(' ') < 0
-                                && inserted.indexOf('\\n') < 0 && inserted.indexOf('\\t') < 0;
+                                && inserted.indexOf('\n') < 0 && inserted.indexOf('\t') < 0;
                     } else if (count == 0 && before > 0) {
                         String removed = textBeforeChange.substring(start, Math.min(textBeforeChange.length(), start + before));
                         wordEdit = !removed.trim().isEmpty() && removed.indexOf(' ') < 0
-                                && removed.indexOf('\\n') < 0 && removed.indexOf('\\t') < 0;
+                                && removed.indexOf('\n') < 0 && removed.indexOf('\t') < 0;
                     }
                     if (pendingUndoText != null && !wordEdit) commitPendingTextHistory(textBeforeChange);
                     if (wordEdit) {
@@ -1967,8 +1967,8 @@ public final class MainActivity extends Activity {
             // Completion tokens may contain punctuation, e.g. the library form "(u".
             // Replace the whole current whitespace-delimited token, not just letters.
             while (tokenStart > 0 && !Character.isWhitespace(editable.charAt(tokenStart - 1))
-                    && editable.charAt(tokenStart - 1) != '\\n'
-                    && editable.charAt(tokenStart - 1) != '\\r') tokenStart--;
+                    && editable.charAt(tokenStart - 1) != '\n'
+                    && editable.charAt(tokenStart - 1) != '\r') tokenStart--;
             String selected = matches.get(position);
             editable.replace(tokenStart, current, selected);
             int nextCursor = tokenStart + selected.length();
