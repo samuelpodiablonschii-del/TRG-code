@@ -2700,7 +2700,8 @@ public final class MainActivity extends Activity {
         try {
             File root = projectRootDirectory().getCanonicalFile();
             File canonical = target.getCanonicalFile();
-            if (!canonical.toPath().startsWith(root.toPath()) || canonical.equals(root))
+            String rootPath = root.getPath() + File.separator;
+            if (!canonical.getPath().startsWith(rootPath) || canonical.equals(root))
                 throw new IOException("That project location cannot be deleted.");
             boolean deletingDirectory = target.isDirectory();
             File trash = projectTrashDirectory();
@@ -2748,6 +2749,7 @@ public final class MainActivity extends Activity {
         if (entries == null) return;
         java.util.Arrays.sort(entries, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         for (File entry : entries) {
+            if (entry.getName().equals(".trg-trash")) continue;
             output.append(prefix).append(entry.isDirectory() ? "[DIR] " : "      ")
                     .append(entry.getName()).append('\n');
             if (entry.isDirectory()) appendProjectTree(entry, prefix + "  ", output, depth + 1);
@@ -3145,7 +3147,7 @@ public final class MainActivity extends Activity {
     private void confirmDeleteDocument(String name) {
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + new File(name).getName() + "?")
-                .setMessage("This permanently deletes the project source file. Closing a tab does not delete it.")
+                .setMessage("This moves the project source file to TRG trash. Use Undo to restore it. Closing a tab does not delete it.")
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("DELETE", (dialog, which) -> deleteDocument(name))
                 .show();
