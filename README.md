@@ -779,8 +779,25 @@ Commands:
 - `physics position BODY X Y` teleports a registered body to a canvas position.
 - `physics freeze BODY` stops a dynamic body and suspends its movement until unfrozen.
 - `physics unfreeze BODY` resumes a frozen body; set its velocity separately to launch it again.
-- `physics drag_launch BODY MAX_SPEED` waits for a pointer drag that starts inside the body, then launches it in the direction of the drag when released. The speed is scaled from drag distance and capped by `MAX_SPEED`.
-- Add `(controls)` to expose `pointer_x` and `pointer_y` as 0–100 canvas coordinates and `pointer_down` as `press` or `released`. Pointer input is supported by the desktop mouse and Android touch screen.
+- `physics drag_launch BODY MAX_SPEED` waits for a pointer drag that starts inside the body, then launches it in the direction of the drag when released. The speed is proportional to the start-to-release distance (`distance × 4` canvas units/second), capped by `MAX_SPEED`. A longer pull gives a stronger launch; pulling right/up launches right/up. This works with desktop mouse and Android touch, without requiring `add (controls)`.
+- Add `(controls)` only if the program also needs to read `pointer_x`, `pointer_y`, and `pointer_down` directly. These are 0–100 canvas coordinates and `press`/`released` states.
+
+Example:
+
+```trg
+add (ui)
+add (physics)
+
+block ball x 40 y 40 w 8 h 8 color #44AAFF shape circle
+physics body ball
+physics drag_launch ball 65
+
+every 16ms (
+    physics step 0.016
+)
+```
+
+Drag from inside the ball and release: the displacement vector determines launch direction and power. Use `physics reset ball` to arm another one-shot launch.
 - `physics reset BODY` stops the body and resets its one-shot drag-launch state for another attempt.
 - `physics remove OBJECT` unregisters an object.
 
