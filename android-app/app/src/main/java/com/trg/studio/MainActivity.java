@@ -136,17 +136,18 @@ public final class MainActivity extends Activity {
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
             "ads", "purchase", "joystick", "controls", "squishy", "squish", "squish-speed",
             "squish-bounce", "physics"));
+    private static final HashSet<String> CONTROL_IDENTIFIERS = new HashSet<>();
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
     private static final String[] MOBILE_SWIPES = {
             "mobile_swipe_left", "mobile_swipe_right", "mobile_swipe_up", "mobile_swipe_down"
     };
     static {
-        for (char key = 'a'; key <= 'z'; key++) BASE_COMMANDS.add("key_" + key);
-        for (char key = '0'; key <= '9'; key++) BASE_COMMANDS.add("key_" + key);
-        for (int key = 1; key <= 24; key++) BASE_COMMANDS.add("key_f" + key);
-        for (int key = 0; key <= 9; key++) BASE_COMMANDS.add("key_numpad" + key);
-        BASE_COMMANDS.addAll(Arrays.asList(
+        for (char key = 'a'; key <= 'z'; key++) CONTROL_IDENTIFIERS.add("key_" + key);
+        for (char key = '0'; key <= '9'; key++) CONTROL_IDENTIFIERS.add("key_" + key);
+        for (int key = 1; key <= 24; key++) CONTROL_IDENTIFIERS.add("key_f" + key);
+        for (int key = 0; key <= 9; key++) CONTROL_IDENTIFIERS.add("key_numpad" + key);
+        CONTROL_IDENTIFIERS.addAll(Arrays.asList(
                 "key_space", "key_enter", "key_escape", "key_tab", "key_shift", "key_control", "key_alt",
                 "key_left", "key_right", "key_up", "key_down", "key_backspace", "key_delete",
                 "key_insert", "key_home", "key_end", "key_page_up", "key_page_down", "key_caps_lock",
@@ -1539,6 +1540,12 @@ public final class MainActivity extends Activity {
                 if (item.toLowerCase(Locale.ROOT).startsWith(prefix)
                         && !item.equalsIgnoreCase(prefix)) candidates.add(item);
             }
+            if (!prefix.isEmpty()) {
+                for (String item : CONTROL_IDENTIFIERS) {
+                    if (item.toLowerCase(Locale.ROOT).startsWith(prefix)
+                            && !item.equalsIgnoreCase(prefix)) candidates.add(item);
+                }
+            }
             java.util.Collections.sort(candidates);
             return candidates;
         }
@@ -1558,14 +1565,32 @@ public final class MainActivity extends Activity {
 
         if (command.equals("if") || command.equals("while") || command.equals("choose")) {
             String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-            for (String item : BASE_COMMANDS) {
-                if ((item.startsWith("key_") || item.startsWith("controller_")
-                        || item.startsWith("mobile_") || item.startsWith("pointer_"))
-                        && item.toLowerCase(Locale.ROOT).startsWith(prefix)
+            for (String item : CONTROL_IDENTIFIERS) {
+                if (item.toLowerCase(Locale.ROOT).startsWith(prefix)
                         && !item.equalsIgnoreCase(prefix)) candidates.add(item);
             }
             if (!candidates.isEmpty()) {
                 java.util.Collections.sort(candidates);
+                return candidates;
+            }
+        }
+
+        if (command.equals("squishy") && tokens.size() >= 2 &&
+                ((tokens.size() == 2 && trailingSpace) || tokens.size() >= 3)) {
+            String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+            for (String value : new String[]{"true", "false"}) {
+                if (value.startsWith(prefix) && !value.equals(prefix)) candidates.add(value);
+            }
+            return candidates;
+        }
+        if (command.equals("physics") && tokens.size() >= 1) {
+            String[] subcommands = {"body", "solid", "trigger", "velocity", "gravity", "drag",
+                    "bounce", "position", "drag_launch", "reset", "freeze", "unfreeze", "remove", "step"};
+            if (tokens.size() == 1 || (tokens.size() == 2 && !trailingSpace)) {
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                for (String value : subcommands) {
+                    if (value.startsWith(prefix) && !value.equals(prefix)) candidates.add(value);
+                }
                 return candidates;
             }
         }
