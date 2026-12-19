@@ -3114,6 +3114,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showErrorExplanation() {
+        String problem = lastRunError == null ? "" : lastRunError.trim();
+        String explanation;
+        if (problem.isEmpty()) {
+            String currentStatus = status == null ? "" : status.getText().toString();
+            explanation = "No compiler error is recorded. Run the program to compile the current source, then open DEBUG again.\n\n"
+                    + "Current status: " + currentStatus
+                    + "\n\nLive diagnostics check unclosed strings, unmatched parentheses, and unused variables.";
+        } else {
+            explanation = "DEBUG REPORT\n\n" + problem
+                    + "\n\nCheck the reported line first. Verify command spelling, required arguments, variable names, and matching parentheses. "
+                    + "After correcting the source, run it again to refresh this report.";
+        }
+        showCodeScreen();
+        if (output != null) {
+            output.setText(explanation);
+            output.setTextColor(Color.rgb(245, 235, 255));
+        }
+        if (outputScreen != null) outputScreen.setVisibility(View.VISIBLE);
+        if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+        showingOutput = true;
+        if (status != null) status.setText(problem.isEmpty() ? "Debug: no compiler error recorded" : "Debug report ready");
+    }
+
     private void showCodeScreen() {
         // The menu's BACK TO CODE action must also dismiss the fullscreen preview dialog.
         Dialog previewDialog = programPreviewDialog;
