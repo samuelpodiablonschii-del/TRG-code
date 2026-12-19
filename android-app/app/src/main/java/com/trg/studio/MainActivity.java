@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
-            "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "var", "record", "if", "else", "loop", "while", "group",
+            "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "record", "if", "else", "loop", "while", "group",
             "try", "catch", "throw", "switch", "case", "default", "choose", "otherwise", "enum", "lambda", "and", "or", "not",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
@@ -1548,7 +1548,7 @@ public final class MainActivity extends Activity {
         String source = editor.getText().toString();
         ArrayList<String> warnings = new ArrayList<>();
         java.util.regex.Matcher declarations = java.util.regex.Pattern.compile(
-                "(?im)^\\s*(?:var|word|num|toggle|color)\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(source);
+                "(?im)^\\s*(?:word|num|toggle|color)\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(source);
         while (declarations.find()) {
             String name = declarations.group(1);
             java.util.regex.Matcher uses = java.util.regex.Pattern.compile(
