@@ -16229,3 +16229,19 @@ loop count < 5
 )
 
 This applies to control-flow blocks and function or grouped code blocks. Do not write end, endif, endloop, or endwhile.
+
+// ANDROID TRG STUDIO EDITOR
+// The Android Studio toolbar is rendered by StudioChrome.trg using TRG UI.
+// The action strip is horizontally scrollable: swipe left/right to reach all
+// large toolbar buttons (Menu, Run, New, Undo, Redo, Open, Save, Project,
+// Delete, Organize, Theme, and Debug).
+// Editor settings open as a full-screen editor page, not an Android popup.
+// Settings include editor font size, autocomplete toggle, current file/workspace
+// information, and an embedded color wheel with hue/saturation/brightness,
+// selectable hexadecimal channel order, optional 0x prefix, and copy action.
+// The Color Wheel and Font Size pages are full-screen subpages with an Editor
+// back control. Android Back returns to the editor.
+// Organize normalizes TRG block indentation. Debug opens the last compiler/run
+// error explanation; breakpoints remain available by tapping the line-number gutter.
+// The Android app keeps native text editing and IME integration while the
+// visible toolbar/menu and file tabs are drawn by the TRG UI renderer.
