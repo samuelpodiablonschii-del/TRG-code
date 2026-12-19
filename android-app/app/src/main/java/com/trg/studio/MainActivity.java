@@ -1207,6 +1207,8 @@ public final class MainActivity extends Activity {
                 () -> createDocument(currentDocumentName, REQUEST_EXPORT), 1f);
         addEditorToolbarAction(editorToolbar, "PROJECT", Color.rgb(61, 43, 88),
                 this::showProjectFolders, 1f);
+        addEditorToolbarAction(editorToolbar, "DELETE", Color.rgb(111, 49, 65),
+                this::showProjectDeletePicker, 1f);
         addEditorToolbarAction(editorToolbar, "ORGANIZE", Color.rgb(45, 33, 66),
                 this::autoOrganizeSource, 1f);
         addEditorToolbarAction(editorToolbar, "THEME", Color.rgb(61, 43, 88), this::cycleEditorTheme, 1f);
@@ -2653,7 +2655,7 @@ public final class MainActivity extends Activity {
                 .setMessage(listing.toString())
                 .setPositiveButton("CREATE FOLDER", (dialog, which) -> promptCreateProjectFolder())
                 .setNeutralButton("OPEN SOURCE", (dialog, which) -> showProjectSourcePicker())
-                .setNegativeButton("DELETE ITEM", (dialog, which) -> showProjectDeletePicker())
+                .setNegativeButton("IMPORT FILE", (dialog, which) -> openDocument())
                 .show();
     }
 
