@@ -44,9 +44,15 @@ static int expression_type(const char *s,const trg_token *t,size_t end,const saf
 }
 bool trg_safety_check(const char *source,const trg_token *tokens,size_t token_count,const char *source_name,trg_diagnostic *d){
     if(!source||!tokens||!token_count||!d)return false;
-    bool strict=false;
-    for(size_t i=0;i+1<token_count&&tokens[i].kind!=TRG_TOKEN_NEWLINE;i++){
-        if(eq(source,&tokens[i],"safety")&&i+1<token_count&&eq(source,&tokens[i+1],"strict"))strict=true;
+    bool strict=false;size_t first=0;
+    while(first<token_count&&tokens[first].kind==TRG_TOKEN_NEWLINE)first++;
+    if(first+1<token_count&&eq(source,&tokens[first],"safety")&&eq(source,&tokens[first+1],"strict"))strict=true;
+    for(size_t i=first;i+1<token_count;i++){
+        if(tokens[i].kind==TRG_TOKEN_NEWLINE)continue;
+        if(eq(source,&tokens[i],"safety")&&i!=first){
+            trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,tokens[i].line,tokens[i].column,"strict safety: the safety directive must be the first non-empty statement");
+            return false;
+        }
     }
     if(!strict)return true;
     safe_symbol symbols[SAFE_MAX_SYMBOLS];size_t symbol_count=0,depth=0;
