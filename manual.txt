@@ -1292,7 +1292,7 @@ The AI library includes CPU dense neural networks, a native C++ tensor/autograd 
 
 ### HBL neural simulation
 
-HBL networks contain named neurons and weighted directed connections. Stimulation sets activation; step performs synchronous propagation using weighted incoming activation, neuron bias, leaky potential decay, and a sigmoid activation. Hebbian learning adjusts connection weights within the -1 to 1 range.
+HBL networks contain named neurons and weighted directed connections. Stimulation sets activation; step performs synchronous propagation using weighted incoming activation, neuron bias, leaky potential decay, and a bounded tanh activation that keeps resting neurons inactive. Hebbian learning adjusts connection weights within the -1 to 1 range.
 
 ~~~trg
 add (ai)
