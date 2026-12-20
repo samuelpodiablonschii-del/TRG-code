@@ -5135,6 +5135,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
         }
         const std::vector<std::string>& tokens = *activeTokenSource;
+        if (webRowOpen && cmd != "web_card" && cmd != "web_grid" && cmd != "web_grid_end" && cmd != "web_show") {
+            webPageHtml += "</div>";
+            webRowOpen = false;
+        }
 
         // Numeric shorthand: NAME += EXPRESSION and NAME++.
         // Keep this ahead of command dispatch so these forms are not treated
