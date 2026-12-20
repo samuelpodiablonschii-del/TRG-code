@@ -41,6 +41,7 @@
 #include "TRG-AI.h"
 #include "TRG-UI.h"
 #include "TRG-Art.h"
+#include "TRG-Audio.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -982,6 +983,8 @@ bool webEnabled = false;
 bool collisionEnabled = false;
 bool physicsEnabled = false;
 bool aiEnabled = false;
+bool audioEnabled = false;
+trg::audio::Project trgAudioProject;
 bool dataEnabled = false;
 bool cryptoEnabled = false;
 bool loggingEnabled = false;
@@ -4351,6 +4354,7 @@ struct LibraryState {
     bool physics = false;
     bool threeD = false;
     bool android = false;
+    bool audio = false;
 };
 
 std::string parenContent(const std::string& line) {
@@ -4465,6 +4469,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.art = true;
             libraries.threeD = true;
             libraries.android = true;
+            libraries.audio = true;
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
@@ -4484,6 +4489,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "controls") libraries.controls = true;
         else if (name == "network") libraries.network = true;
         else if (name == "ai") libraries.ai = true;
+        else if (name == "audio") libraries.audio = true;
         else if (name == "data" || name == "datascience" || name == "data_science") libraries.data = true;
         else if (name == "git" || name == "github") libraries.git = true;
         else if (name == "batch" || name == "process" || name == "build") libraries.batch = true;
@@ -6600,6 +6606,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 collisionEnabled = collisionEnabled || connectedLibraries.collision;
                 physicsEnabled = physicsEnabled || connectedLibraries.physics;
                 aiEnabled = aiEnabled || connectedLibraries.ai;
+                audioEnabled = audioEnabled || connectedLibraries.audio;
                 dataEnabled = dataEnabled || connectedLibraries.data;
                 gitEnabled = gitEnabled || connectedLibraries.git;
                 batchEnabled = batchEnabled || connectedLibraries.batch;
@@ -10261,6 +10268,97 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 #else
             reportError(i + 1, "the Windows library is only available in the Windows runtime");
 #endif
+            continue;
+        }
+
+
+        if (cmd == "audio") {
+            if (!audioEnabled) { reportError(i + 1, "audio commands need add (audio)"); continue; }
+            if (tokens.size() < 2) {
+                reportError(i + 1, "use audio bpm|wave|volume|tone|note|chord|drum|rest|step|render|play|clear|info");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+            auto numericArg = [&](std::size_t index, double fallback, double& result) {
+                if (tokens.size() <= index) { result = fallback; return true; }
+                return parseNumber(valueFor(tokens[index], variables), result);
+            };
+            if (action == "bpm" || action == "tempo") {
+                double bpm = 0;
+                if (tokens.size() != 3 || !numericArg(2, 0, bpm) || !trgAudioProject.setTempo(bpm))
+                    reportError(i + 1, "use audio bpm 30..300");
+            } else if (action == "wave") {
+                if (tokens.size() != 3 || !trgAudioProject.setWaveform(valueFor(tokens[2], variables)))
+                    reportError(i + 1, "use audio wave sine|square|triangle|saw|noise");
+            } else if (action == "volume") {
+                double volume = 0;
+                if (tokens.size() != 3 || !numericArg(2, 0, volume) || !trgAudioProject.setVolume(volume))
+                    reportError(i + 1, "use audio volume 0..1");
+            } else if (action == "tone") {
+                double frequency = 0, beats = 1, volume = -1;
+                if (tokens.size() < 3 || tokens.size() > 5 ||
+                    !numericArg(2, 0, frequency) || !numericArg(3, 1, beats) ||
+                    !numericArg(4, -1, volume) || !trgAudioProject.addTone(frequency, beats, volume))
+                    reportError(i + 1, "use audio tone FREQUENCY_HZ [BEATS] [VOLUME]");
+            } else if (action == "note") {
+                double beats = 1, volume = -1;
+                if (tokens.size() < 3 || tokens.size() > 5 ||
+                    !numericArg(3, 1, beats) || !numericArg(4, -1, volume) ||
+                    !trgAudioProject.addNote(valueFor(tokens[2], variables), beats, volume))
+                    reportError(i + 1, "use audio note C4 [BEATS] [VOLUME]");
+            } else if (action == "chord") {
+                double beats = 1, volume = -1;
+                if (tokens.size() < 3 || tokens.size() > 5 ||
+                    !numericArg(3, 1, beats) || !numericArg(4, -1, volume) ||
+                    !trgAudioProject.addChord(valueFor(tokens[2], variables), beats, volume))
+                    reportError(i + 1, "use audio chord C4,E4,G4 [BEATS] [VOLUME]");
+            } else if (action == "rest" || action == "step") {
+                double beats = 1;
+                if (tokens.size() > 3 || !numericArg(2, 1, beats) || !trgAudioProject.rest(beats))
+                    reportError(i + 1, "use audio rest|step [BEATS]");
+            } else if (action == "drum" || action == "kick" || action == "snare" || action == "hat") {
+                const std::string drum = action == "drum" ? (tokens.size() > 2 ? lower(valueFor(tokens[2], variables)) : "") : action;
+                const std::size_t volumeAt = action == "drum" ? 3 : 2;
+                double volume = -1;
+                if ((action == "drum" && (tokens.size() < 3 || tokens.size() > 4)) ||
+                    (action != "drum" && tokens.size() > 3) ||
+                    !numericArg(volumeAt, -1, volume) || !trgAudioProject.addDrum(drum, volume))
+                    reportError(i + 1, "use audio drum kick|snare|hat [VOLUME]");
+            } else if (action == "render" || action == "export") {
+                if (tokens.size() != 3) { reportError(i + 1, "use audio render FILE.wav"); continue; }
+                bool pathValid = false;
+                const std::filesystem::path outputPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
+                if (!pathValid) { reportError(i + 1, "audio output must stay inside the TRG project folder", tokens[2]); continue; }
+                std::string audioError;
+                if (!trgAudioProject.renderWav(outputPath.u8string(), audioError)) reportError(i + 1, audioError, tokens[2]);
+                else appendOutput("Audio rendered: " + outputPath.filename().u8string() + "\r\n");
+            } else if (action == "play") {
+                if (tokens.size() != 2) { reportError(i + 1, "use audio play"); continue; }
+                const std::filesystem::path outputPath = projectRoot / "trg-audio-preview.wav";
+                std::string audioError;
+                if (!trgAudioProject.renderWav(outputPath.u8string(), audioError)) { reportError(i + 1, audioError); continue; }
+#ifdef __ANDROID__
+                trgStudioActionAndroid("media:play_audio:" + outputPath.u8string());
+#elif defined(_WIN32)
+                const HINSTANCE launched = ShellExecuteW(mainWindow, L"open", outputPath.wstring().c_str(), nullptr,
+                                                          projectRoot.wstring().c_str(), SW_SHOWNORMAL);
+                if (reinterpret_cast<INT_PTR>(launched) <= 32) reportError(i + 1, "could not open generated audio");
+#elif defined(__EMSCRIPTEN__)
+                reportError(i + 1, "generated audio playback is not available in this Web runtime yet");
+#else
+                const pid_t child = fork();
+                if (child == 0) { execlp("xdg-open", "xdg-open", outputPath.c_str(), static_cast<char*>(nullptr)); _exit(127); }
+                if (child < 0) reportError(i + 1, "could not launch the system audio player");
+#endif
+            } else if (action == "clear") {
+                if (tokens.size() != 2) reportError(i + 1, "use audio clear");
+                else trgAudioProject.clear();
+            } else if (action == "info") {
+                appendOutput("Audio: " + numberString(trgAudioProject.tempo()) + " BPM, " +
+                    numberString(trgAudioProject.volume()) + " master volume, 44100 Hz stereo WAV.\r\n");
+            } else {
+                reportError(i + 1, "unknown audio command", tokens[1]);
+            }
             continue;
         }
 
@@ -16342,6 +16440,8 @@ void executeProgram(const std::vector<std::string>& program) {
     trgDatabaseTables.clear();
     trgDatabasePath.clear();
     webEnabled = false;
+    audioEnabled = false;
+    trgAudioProject.clear();
     gitEnabled = false;
     batchEnabled = false;
     batchWorkingDirectory = projectRoot;
@@ -16419,6 +16519,7 @@ void executeProgram(const std::vector<std::string>& program) {
     physicsEnabled = libraries.physics;
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
+    audioEnabled = libraries.audio;
     dataEnabled = libraries.data;
     gitEnabled = libraries.git;
     batchEnabled = libraries.batch;
