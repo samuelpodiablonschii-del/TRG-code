@@ -137,6 +137,7 @@ public:
             for(auto& p:current->parents) stack.push_back(p.first);
             order.push_back(current);
         }
+        for (auto& item : order) std::fill(item->grad.begin(), item->grad.end(), 0.0);
         std::fill(node_->grad.begin(),node_->grad.end(),1.0);
         for(auto it=order.rbegin();it!=order.rend();++it)
             for(auto& p:(*it)->parents) p.second((*it)->grad);
