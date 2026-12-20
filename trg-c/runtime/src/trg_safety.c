@@ -1,7 +1,7 @@
 #include "trg_safety.h"
 #include <string.h>
 
-enum { SAFE_UNKNOWN=0, SAFE_NUMBER, SAFE_WORD, SAFE_BOOL };
+enum { SAFE_INVALID=-1, SAFE_UNKNOWN=0, SAFE_NUMBER, SAFE_WORD, SAFE_BOOL };
 typedef struct safe_symbol { const char *name; size_t length; int type; size_t depth; } safe_symbol;
 #define SAFE_MAX_SYMBOLS 2048u
 #define SAFE_MAX_DEPTH 128u
@@ -25,23 +25,55 @@ static int declared_type(const char *s,const trg_token *t){
     if(eq(s,t,"toggle")||eq(s,t,"boolean")||eq(s,t,"bool"))return SAFE_BOOL;
     return SAFE_UNKNOWN;
 }
+static int atom_type(const char *s,const trg_token *t,const safe_symbol *symbols,size_t count,size_t depth){
+    if(!t)return SAFE_UNKNOWN;
+    if(t->kind==TRG_TOKEN_NUMBER)return SAFE_NUMBER;
+    if(t->kind==TRG_TOKEN_STRING)return SAFE_WORD;
+    if(eq(s,t,"true")||eq(s,t,"false"))return SAFE_BOOL;
+    if(t->kind==TRG_TOKEN_IDENTIFIER)return lookup(s,symbols,count,t,depth);
+    return SAFE_UNKNOWN;
+}
+static bool is_compare_operator(trg_token_kind kind){
+    return kind==TRG_TOKEN_EQUAL_EQUAL||kind==TRG_TOKEN_BANG_EQUAL||
+           kind==TRG_TOKEN_LESS||kind==TRG_TOKEN_LESS_EQUAL||
+           kind==TRG_TOKEN_GREATER||kind==TRG_TOKEN_GREATER_EQUAL;
+}
+static bool is_arithmetic_operator(trg_token_kind kind){
+    return kind==TRG_TOKEN_PLUS||kind==TRG_TOKEN_MINUS||
+           kind==TRG_TOKEN_STAR||kind==TRG_TOKEN_SLASH||
+           kind==TRG_TOKEN_PERCENT||kind==TRG_TOKEN_CARET;
+}
 static int expression_type(const char *s,const trg_token *t,size_t end,const safe_symbol *symbols,size_t count,size_t depth){
     if(!t||t>=end)return SAFE_UNKNOWN;
     if(t->kind==TRG_TOKEN_BANG||eq(s,t,"not"))return SAFE_BOOL;
     if(t->kind==TRG_TOKEN_MINUS||t->kind==TRG_TOKEN_PLUS)t++;
     if(t>=end)return SAFE_UNKNOWN;
-    int type=SAFE_UNKNOWN;
-    if(t->kind==TRG_TOKEN_NUMBER)type=SAFE_NUMBER;
-    else if(t->kind==TRG_TOKEN_STRING)type=SAFE_WORD;
-    else if(eq(s,t,"true")||eq(s,t,"false"))type=SAFE_BOOL;
-    else if(t->kind==TRG_TOKEN_IDENTIFIER)type=lookup(s,symbols,count,t,depth);
-    if(type==SAFE_UNKNOWN)return type;
+    int type=atom_type(s,t,symbols,count,depth);
+    if(type==SAFE_UNKNOWN)return SAFE_UNKNOWN;
     for(const trg_token *p=t+1;p<end;p++){
-        if(p->kind==TRG_TOKEN_EQUAL_EQUAL||p->kind==TRG_TOKEN_BANG_EQUAL||p->kind==TRG_TOKEN_LESS||p->kind==TRG_TOKEN_LESS_EQUAL||p->kind==TRG_TOKEN_GREATER||p->kind==TRG_TOKEN_GREATER_EQUAL||p->kind==TRG_TOKEN_AND||p->kind==TRG_TOKEN_OR||eq(s,p,"and")||eq(s,p,"or"))return SAFE_BOOL;
-        if(p->kind==TRG_TOKEN_PLUS&&type==SAFE_WORD)continue;
-        if(p->kind==TRG_TOKEN_PLUS||p->kind==TRG_TOKEN_MINUS||p->kind==TRG_TOKEN_STAR||p->kind==TRG_TOKEN_SLASH||p->kind==TRG_TOKEN_PERCENT||p->kind==TRG_TOKEN_CARET){
-            if(type!=SAFE_NUMBER)return SAFE_UNKNOWN;
+        bool comparison=is_compare_operator(p->kind);
+        bool arithmetic=is_arithmetic_operator(p->kind);
+        bool logical=p->kind==TRG_TOKEN_AND||p->kind==TRG_TOKEN_OR||eq(s,p,"and")||eq(s,p,"or");
+        if(!comparison&&!arithmetic&&!logical)continue;
+        const trg_token *right=p+1;
+        if(right<end&&(right->kind==TRG_TOKEN_PLUS||right->kind==TRG_TOKEN_MINUS))right++;
+        if(right>=end)return SAFE_UNKNOWN;
+        int right_type=atom_type(s,right,symbols,count,depth);
+        if(right_type==SAFE_UNKNOWN)return SAFE_UNKNOWN;
+        if(comparison){
+            if(type!=right_type)return SAFE_INVALID;
+            type=SAFE_BOOL;
+        }else if(logical){
+            if(type!=SAFE_BOOL||right_type!=SAFE_BOOL)return SAFE_INVALID;
+            type=SAFE_BOOL;
+        }else if(p->kind==TRG_TOKEN_PLUS&&type==SAFE_WORD&&right_type==SAFE_WORD){
+            type=SAFE_WORD;
+        }else if(type==SAFE_NUMBER&&right_type==SAFE_NUMBER){
+            type=SAFE_NUMBER;
+        }else{
+            return SAFE_INVALID;
         }
+        p=right;
     }
     return type;
 }
@@ -83,11 +115,13 @@ bool trg_safety_check(const char *source,const trg_token *tokens,size_t token_co
             if(!add_symbol(source,symbols,&symbol_count,name,type,depth,source_name,d))return false;
             if(i+2<end&&tokens[i+2].kind==TRG_TOKEN_EQUAL){
                 int actual=expression_type(source,&tokens[i+3],tokens+end,symbols,symbol_count,depth);
+                if(actual==SAFE_INVALID){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,name->line,name->column,"strict safety: expression combines incompatible operand types");return false;}
                 if(actual!=SAFE_UNKNOWN&&actual!=type){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,name->line,name->column,"strict safety: initializer type does not match declared variable type");return false;}
             }
         }else if(tokens[i].kind==TRG_TOKEN_IDENTIFIER&&i+1<end&&tokens[i+1].kind==TRG_TOKEN_EQUAL){
             int expected=lookup(source,symbols,symbol_count,&tokens[i],depth);
             int actual=expression_type(source,&tokens[i+2],tokens+end,symbols,symbol_count,depth);
+            if(actual==SAFE_INVALID){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,tokens[i].line,tokens[i].column,"strict safety: expression combines incompatible operand types");return false;}
             if(expected!=SAFE_UNKNOWN&&actual!=SAFE_UNKNOWN&&expected!=actual){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,tokens[i].line,tokens[i].column,"strict safety: assignment changes a variable's declared type");return false;}
         }
         if(end>i&&tokens[end-1].kind==TRG_TOKEN_LEFT_PAREN){if(depth+1>=SAFE_MAX_DEPTH){trg_diagnostic_set(d,TRG_ERROR_OVERFLOW,source_name,tokens[end-1].line,tokens[end-1].column,"strict safety: scope nesting limit exceeded");return false;}depth++;}
