@@ -10,6 +10,7 @@ BUILD_DIR = ROOT / ".test-build"
 BINARY = BUILD_DIR / ("trg-tests.exe" if os.name == "nt" else "trg-tests")
 TESTS = [
     ("beginner_syntax.trg", "TRG_BEGINNER_TESTS_PASSED"),
+    ("syntax_consistency.trg", "TRG_SYNTAX_CONSISTENCY_PASSED"),
     ("language_design.trg", "TRG_LANGUAGE_DESIGN_PASSED"),
     ("code_type.trg", ["TRG_CODE_TEST_PASSED", "first\nsecond", "4", "2 + 3 = 5", "2 - 3 = -1", "TRG_CODE_EXPRESSION_TEST_PASSED"]),
     ("code_blocks.trg", ["hi", "nah", "TRG_CODE_BLOCKS_PASSED"]),
