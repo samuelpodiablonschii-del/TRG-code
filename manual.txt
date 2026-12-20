@@ -22170,3 +22170,18 @@ int main(int argc, char** argv) {
 // add (encoding)    encoding_base64_encode TEXT RESULT
 // Each import also provides the shared text/number/path/list/encoding utility
 // commands. All ten are enabled by add (all).
+
+
+// TEN ADDITIONAL DOMAIN LIBRARIES
+// add (datetime)    datetime_days_in_month YEAR MONTH RESULT
+// add (geometry)    geometry_distance X1 Y1 X2 Y2 RESULT
+// add (color)       color_hex_to_rgb HEX RESULT
+// add (uuid)        uuid_is_valid TEXT RESULT
+// add (xml)         xml_escape TEXT RESULT
+// add (yaml)        yaml_quote TEXT RESULT
+// add (checksum)    checksum_fnv1a TEXT RESULT
+// add (csv)         csv_field_count CSV_RECORD RESULT
+// add (validation)  validation_is_ipv4 ADDRESS RESULT
+// add (encoding)    encoding_base64_encode TEXT RESULT
+// Each import also provides the shared text/number/path/list/encoding utility
+// commands. All ten are enabled by add (all).
