@@ -1514,7 +1514,7 @@ public final class MainActivity extends Activity {
                 // canvas after execution, rather than leaving the user on the
                 // console-only output screen. Keep ordinary console programs
                 // on the existing output screen.
-                if (hasRenderableOutput(lastRunState)) {
+                if (sourceDeclaresUi(source) && hasRenderableOutput(lastRunState)) {
                     showProgramPreviewDialog();
                 }
             });
