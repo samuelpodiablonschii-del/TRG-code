@@ -42,6 +42,9 @@
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
+#ifdef _WIN32
+#include <mmsystem.h>
+#endif
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -985,6 +988,53 @@ bool physicsEnabled = false;
 bool aiEnabled = false;
 bool audioEnabled = false;
 trg::audio::Project trgAudioProject;
+std::unordered_map<std::string, trg::audio::Project> trgSounds;
+std::string trgActiveSound;
+bool trgSoundRecording = false;
+bool trgSoundModeUsed = false;
+bool trgAudioExplicitPlayback = false;
+#ifdef __ANDROID__
+bool trgStudioAudioAndroid(const std::vector<std::int16_t>& samples);
+#endif
+
+bool playTrgAudioProject(const trg::audio::Project& project, std::string& error) {
+    std::vector<std::int16_t> pcm;
+    if (!project.renderPcm(pcm, error)) return false;
+#ifdef __ANDROID__
+    if (!trgStudioAudioAndroid(pcm)) { error = "Android AudioTrack playback failed"; return false; }
+    return true;
+#elif defined(_WIN32)
+    WAVEFORMATEX format{};
+    format.wFormatTag = WAVE_FORMAT_PCM; format.nChannels = 2;
+    format.nSamplesPerSec = trg::audio::Project::sampleRate; format.wBitsPerSample = 16;
+    format.nBlockAlign = 4; format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+    HWAVEOUT device = nullptr;
+    if (waveOutOpen(&device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) { error = "could not open Windows audio output"; return false; }
+    WAVEHDR header{};
+    header.lpData = reinterpret_cast<LPSTR>(pcm.data());
+    header.dwBufferLength = static_cast<DWORD>(pcm.size() * sizeof(std::int16_t));
+    if (waveOutPrepareHeader(device, &header, sizeof(header)) != MMSYSERR_NOERROR) { waveOutClose(device); error = "could not prepare Windows audio buffer"; return false; }
+    if (waveOutWrite(device, &header, sizeof(header)) != MMSYSERR_NOERROR) {
+        waveOutUnprepareHeader(device, &header, sizeof(header)); waveOutClose(device);
+        error = "could not start Windows audio playback"; return false;
+    }
+    while ((header.dwFlags & WHDR_DONE) == 0) Sleep(5);
+    waveOutUnprepareHeader(device, &header, sizeof(header)); waveOutClose(device);
+    return true;
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+    if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { error = std::string("could not initialize audio: ") + SDL_GetError(); return false; }
+    SDL_AudioSpec wanted{}; wanted.freq = trg::audio::Project::sampleRate; wanted.format = AUDIO_S16SYS; wanted.channels = 2; wanted.samples = 2048;
+    SDL_AudioDeviceID device = SDL_OpenAudioDevice(nullptr, 0, &wanted, nullptr, 0);
+    if (!device) { error = std::string("could not open audio output: ") + SDL_GetError(); return false; }
+    const Uint32 bytes = static_cast<Uint32>(pcm.size() * sizeof(std::int16_t));
+    if (SDL_QueueAudio(device, pcm.data(), bytes) != 0) { error = std::string("could not queue audio: ") + SDL_GetError(); SDL_CloseAudioDevice(device); return false; }
+    SDL_PauseAudioDevice(device, 0);
+    while (SDL_GetQueuedAudioSize(device) > 0) SDL_Delay(8);
+    SDL_CloseAudioDevice(device); return true;
+#else
+    error = "real-time audio playback is not available in this runtime"; return false;
+#endif
+}
 bool dataEnabled = false;
 bool cryptoEnabled = false;
 bool loggingEnabled = false;
@@ -1386,7 +1436,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"sound",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -10279,6 +10329,62 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
 
+
+        if (cmd == "sound") {
+            if (!audioEnabled) { reportError(i + 1, "sound variables need add (audio)"); continue; }
+            if (tokens.size() < 2) {
+                reportError(i + 1, "use sound NAME | sound save [NAME] | sound play NAME | sound use NAME | sound list | sound clear NAME");
+                continue;
+            }
+            const std::string action = lower(tokens[1]);
+            if (action == "save") {
+                if (tokens.size() > 3 || !trgAudioProject.hasAudio()) {
+                    reportError(i + 1, "use sound save [NAME] after adding audio events");
+                } else {
+                    const std::string name = tokens.size() == 3 ? valueFor(tokens[2], variables) : trgActiveSound;
+                    if (name.empty()) reportError(i + 1, "start a sound with sound NAME or provide a name");
+                    else {
+                        trgSounds[name] = trgAudioProject;
+                        trgActiveSound = name;
+                        trgSoundRecording = false;
+                        appendOutput("Saved sound: " + name + "\r\n");
+                    }
+                }
+            } else if (action == "play") {
+                if (tokens.size() != 3) { reportError(i + 1, "use sound play NAME"); continue; }
+                const std::string name = valueFor(tokens[2], variables);
+                const auto found = trgSounds.find(name);
+                if (found == trgSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
+                else {
+                    std::string audioError;
+                    trgAudioExplicitPlayback = true;
+                    if (!playTrgAudioProject(found->second, audioError)) reportError(i + 1, audioError);
+                }
+            } else if (action == "use") {
+                if (tokens.size() != 3) { reportError(i + 1, "use sound use NAME"); continue; }
+                const std::string name = valueFor(tokens[2], variables);
+                const auto found = trgSounds.find(name);
+                if (found == trgSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
+                else { trgAudioProject = found->second; trgActiveSound = name; trgSoundRecording = true; trgSoundModeUsed = true; }
+            } else if (action == "list") {
+                if (tokens.size() != 2) { reportError(i + 1, "use sound list"); continue; }
+                std::string names;
+                for (const auto& entry : trgSounds) { if (!names.empty()) names += ", "; names += entry.first; }
+                appendOutput("Sounds: " + (names.empty() ? std::string("(none)") : names) + "\r\n");
+            } else if (action == "clear" || action == "delete") {
+                if (tokens.size() != 3) { reportError(i + 1, "use sound clear NAME"); continue; }
+                const std::string name = valueFor(tokens[2], variables);
+                if (!trgSounds.erase(name)) reportError(i + 1, "unknown sound variable", tokens[2]);
+                else appendOutput("Deleted sound: " + name + "\r\n");
+            } else {
+                if (tokens.size() != 2) { reportError(i + 1, "use sound NAME to begin a sound variable"); continue; }
+                const std::string name = valueFor(tokens[1], variables);
+                if (name.empty()) { reportError(i + 1, "sound name cannot be empty"); continue; }
+                trgActiveSound = name; trgAudioProject.reset(); trgSoundRecording = true; trgSoundModeUsed = true; trgSounds.erase(name);
+            }
+            continue;
+        }
+
         if (cmd == "audio") {
             if (!audioEnabled) { reportError(i + 1, "audio commands need add (audio)"); continue; }
             if (tokens.size() < 2) {
@@ -10341,22 +10447,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else appendOutput("Audio rendered: " + outputPath.filename().u8string() + "\r\n");
             } else if (action == "play") {
                 if (tokens.size() != 2) { reportError(i + 1, "use audio play"); continue; }
-                const std::filesystem::path outputPath = projectRoot / "trg-audio-preview.wav";
                 std::string audioError;
-                if (!trgAudioProject.renderWav(outputPath.u8string(), audioError)) { reportError(i + 1, audioError); continue; }
-#ifdef __ANDROID__
-                trgStudioActionAndroid("media:play_audio:" + outputPath.u8string());
-#elif defined(_WIN32)
-                const HINSTANCE launched = ShellExecuteW(mainWindow, L"open", outputPath.wstring().c_str(), nullptr,
-                                                          projectRoot.wstring().c_str(), SW_SHOWNORMAL);
-                if (reinterpret_cast<INT_PTR>(launched) <= 32) reportError(i + 1, "could not open generated audio");
-#elif defined(__EMSCRIPTEN__)
-                reportError(i + 1, "generated audio playback is not available in this Web runtime yet");
-#else
-                const pid_t child = fork();
-                if (child == 0) { execlp("xdg-open", "xdg-open", outputPath.c_str(), static_cast<char*>(nullptr)); _exit(127); }
-                if (child < 0) reportError(i + 1, "could not launch the system audio player");
-#endif
+                trgAudioExplicitPlayback = true;
+                if (!playTrgAudioProject(trgAudioProject, audioError)) reportError(i + 1, audioError);
             } else if (action == "clear") {
                 if (tokens.size() != 2) reportError(i + 1, "use audio clear");
                 else trgAudioProject.clear();
@@ -10366,6 +10459,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else {
                 reportError(i + 1, "unknown audio command", tokens[1]);
             }
+            if (trgSoundRecording && !trgActiveSound.empty()) trgSounds[trgActiveSound] = trgAudioProject;
             continue;
         }
 
@@ -16449,6 +16543,11 @@ void executeProgram(const std::vector<std::string>& program) {
     webEnabled = false;
     audioEnabled = false;
     trgAudioProject.reset();
+    trgSounds.clear();
+    trgActiveSound.clear();
+    trgSoundRecording = false;
+    trgSoundModeUsed = false;
+    trgAudioExplicitPlayback = false;
     gitEnabled = false;
     batchEnabled = false;
     batchWorkingDirectory = projectRoot;
@@ -16558,6 +16657,13 @@ void executeProgram(const std::vector<std::string>& program) {
     } catch (const std::exception& error) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
+    }
+    if (!trgSoundModeUsed && !trgAudioExplicitPlayback && trgAudioProject.hasAudio()) {
+        std::string audioError;
+        if (!playTrgAudioProject(trgAudioProject, audioError)) {
+            ++errorCount;
+            appendOutput("AUDIO ERROR " + audioError + "\r\n");
+        }
     }
     if (flow.stopped) everyTasks.clear();
     if (errorCount > 0) appendOutput("Program finished with " + std::to_string(errorCount) + " error(s).\r\n");
