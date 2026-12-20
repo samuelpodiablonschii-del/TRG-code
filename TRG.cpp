@@ -1902,7 +1902,7 @@ void showDesktopDictionary(HWND owner) {
         L"  NAME.field                Read or update a record field\r\n\r\n"
         L"EXPRESSIONS AND MATH\r\n"
         L"  Operators: +  -  *  /  %  ^  ( )  <  >  <=  >=  ==  !=  &&  ||\r\n"
-        L"  random MIN MAX RESULT     Generate a random value\r\n"
+        L"  random MIN MAX into RESULT     Generate a random value (legacy RESULT-last form also works)\r\n"
         L"  sqrt(VALUE)               Square root\r\n"
         L"  add (math)                Enables sin, cos, tan, asin, acos, atan,\r\n"
         L"                            sqrt, abs, floor, ceil, round, min, max,\r\n"
@@ -6339,37 +6339,48 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "http_get") {
             if (!networkEnabled) { reportError(i + 1, "http_get needs add (network)"); continue; }
-            if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use http_get URL RESULT"); continue; }
+            const bool intoForm = tokens.size() == 4 && lower(tokens[2]) == "into";
+            const std::size_t resultIndex = intoForm ? 3 : 2;
+            if ((tokens.size() != 3 && !intoForm) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, "use http_get URL into RESULT (or legacy: http_get URL RESULT)"); continue;
+            }
             std::string url = valueFor(tokens[1], variables);
             std::string error;
             std::string response = httpGet(url, error);
             if (!error.empty()) { reportError(i + 1, error, url); continue; }
-            variables[tokens[2]] = response;
-            types[tokens[2]] = "word";
+            variables[tokens[resultIndex]] = response;
+            types[tokens[resultIndex]] = "word";
             continue;
         }
         if (cmd == "http_post") {
             if (!networkEnabled) { reportError(i + 1, "http_post needs add (network)"); continue; }
-            if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use http_post URL BODY RESULT"); continue; }
+            const bool intoForm = tokens.size() == 5 && lower(tokens[3]) == "into";
+            const std::size_t resultIndex = intoForm ? 4 : 3;
+            if ((tokens.size() != 4 && !intoForm) || !validName(tokens[resultIndex])) {
+                reportError(i + 1,, "use http_post URL BODY into RESULT (or legacy: http_post URL BODY RESULT)"); continue;
+            }
             std::string url = valueFor(tokens[1], variables);
             std::string body = valueFor(tokens[2], variables);
             std::string error;
             std::string response = httpPost(url, body, error);
             if (!error.empty()) { reportError(i + 1, error, url); continue; }
-            variables[tokens[3]] = response;
-            types[tokens[3]] = "word";
+            variables[tokens[resultIndex]] = response;
+            types[tokens[resultIndex]] = "word";
             continue;
         }
 
         if (cmd == "http_get_async" || cmd == "http_post_async") {
             if (!networkEnabled) { reportError(i + 1, "asynchronous HTTP needs add (network)"); continue; }
             const bool isPost = cmd == "http_post_async";
-            const std::size_t expectedTokens = isPost ? 4 : 3;
-            const std::size_t resultIndex = isPost ? 3 : 2;
+            const bool intoForm = isPost
+                ? (tokens.size() == 5 && lower(tokens[3]) == "into")
+                : (tokens.size() == 4 && lower(tokens[2]) == "into");
+            const std::size_t expectedTokens = isPost ? (intoForm ? 5 : 4) : (intoForm ? 4 : 3);
+            const std::size_t resultIndex = isPost ? (intoForm ? 4 : 3) : (intoForm ? 3 : 2);
             if (tokens.size() != expectedTokens || !validName(tokens[resultIndex])) {
                 reportError(i + 1, isPost
-                    ? "use http_post_async URL BODY REQUEST_ID"
-                    : "use http_get_async URL REQUEST_ID");
+                    ? "use http_post_async URL BODY into REQUEST_ID"
+                    : "use http_get_async URL into REQUEST_ID");
                 continue;
             }
             const std::string url = valueFor(tokens[1], variables);
@@ -9227,8 +9238,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             variables[tokens[3]] = result; types[tokens[3]] = "num"; continue;
         }
         if (cmd == "random") {
-            if (tokens.size() != 4 || !validName(tokens[3])) {
-                reportError(i + 1, "use random MIN MAX RESULT");
+            const bool intoForm = tokens.size() == 5 && lower(tokens[3]) == "into";
+            const std::size_t resultIndex = intoForm ? 4 : 3;
+            if ((tokens.size() != 4 && !intoForm) || !validName(resultIndex < tokens.size() ? tokens[resultIndex] : "")) {
+                reportError(i + 1, "use random MIN MAX into RESULT (or legacy: random MIN MAX RESULT)");
                 continue;
             }
             double minimum = 0, maximum = 0;
@@ -9241,12 +9254,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 minimum >= static_cast<double>(std::numeric_limits<int>::min()) &&
                 maximum <= static_cast<double>(std::numeric_limits<int>::max())) {
                 std::uniform_int_distribution<int> distribution(static_cast<int>(minimum), static_cast<int>(maximum));
-                variables[tokens[3]] = static_cast<double>(distribution(trgRandomEngine));
+                variables[tokens[resultIndex]] = static_cast<double>(distribution(trgRandomEngine));
             } else {
                 std::uniform_real_distribution<double> distribution(minimum, maximum);
-                variables[tokens[3]] = distribution(trgRandomEngine);
+                variables[tokens[resultIndex]] = distribution(trgRandomEngine);
             }
-            types[tokens[3]] = "num";
+            types[tokens[resultIndex]] = "num";
             continue;
         }
 
