@@ -27,6 +27,9 @@ static int declared_type(const char *s,const trg_token *t){
 }
 static int expression_type(const char *s,const trg_token *t,size_t end,const safe_symbol *symbols,size_t count,size_t depth){
     if(!t||t>=end)return SAFE_UNKNOWN;
+    if(t->kind==TRG_TOKEN_BANG||eq(s,t,"not"))return SAFE_BOOL;
+    if(t->kind==TRG_TOKEN_MINUS||t->kind==TRG_TOKEN_PLUS)t++;
+    if(t>=end)return SAFE_UNKNOWN;
     int type=SAFE_UNKNOWN;
     if(t->kind==TRG_TOKEN_NUMBER)type=SAFE_NUMBER;
     else if(t->kind==TRG_TOKEN_STRING)type=SAFE_WORD;
