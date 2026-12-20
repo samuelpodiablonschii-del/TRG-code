@@ -4,6 +4,10 @@
 
 Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source. See [`TRG-PLATFORM-ROADMAP.md`](TRG-PLATFORM-ROADMAP.md) for the cross-platform widget catalogue and the next data, AI, and language upgrades. Read [`TRG-SAFETY.md`](TRG-SAFETY.md) for the Rust-inspired memory-safety, ownership, borrow-checking, type-system, and concurrency plan, including a clear list of guarantees that are not implemented yet.
 
+## Joke library
+
+Enable the deliberately pointless command collection with `add (joke)`. Every joke command is standalone and takes no arguments. See [JOKE-LIBRARY.md](JOKE-LIBRARY.md) and [the runnable example](examples/joke-library.trg).
+
 ## Audio synthesis
 
 TRG includes a native C++ audio-generation library, enabled with \`add (audio)\`. Audio sequences play directly through the native audio output when the program finishes; no WAV file is required. The engine synthesizes sine, square, triangle, sawtooth, and noise waveforms; musical notes and chords; and generated kick, snare, and hi-hat sounds.
