@@ -107,6 +107,12 @@ The exact surface syntax must be finalized alongside parser and autocomplete cha
 - Sending non-thread-safe state to another task.
 - Calling an unreviewed native/library command in strict mode.
 
+## Implemented first slice (experimental)
+
+The C VM now recognizes an opt-in `safety strict` directive and runs a pre-bytecode primitive type-analysis pass. It currently checks `num`, `word`, `toggle`/`boolean` declarations, obvious literal/known-variable initializer mismatches, and obvious reassignment mismatches. It tracks simple parenthesized block scopes and preserves compatibility behavior when the directive is absent. A dedicated CMake smoke-test target covers accepted programs, rejected mismatches, scoped shadowing, and compatibility mode.
+
+This is deliberately a small first slice, not a completed strict profile. It does not yet prove all expression types, validate every command output/parameter, reject every undeclared name, or provide ownership, borrowing, lifetime, or thread-safety guarantees. The analyzer must be expanded before strict mode can be recommended for security-critical code.
+
 ## Current implementation facts
 
 The experimental C VM currently has tagged runtime values, typed declarations for a limited set of variable kinds, runtime assignment checks, bounded execution, checked arithmetic outcomes, project-root file confinement, and reference-counted list/dictionary/dataframe storage. These are useful foundations, but they are not a static type system, ownership checker, borrow checker, lifetime checker, or complete thread-safety system. The production C++ interpreter is separate and remains the compatibility implementation.
