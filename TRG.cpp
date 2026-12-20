@@ -5436,6 +5436,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if(cmd=="markdown_heading"||cmd=="markdown_escape"){
                 if(!need("markdown"))continue;if((cmd=="markdown_heading"&&tokens.size()!=4)||(cmd=="markdown_escape"&&tokens.size()<3)){reportError(i+1,"invalid markdown command arguments");continue;}std::string v;std::size_t stop=cmd=="markdown_heading"?tokens.size()-2:tokens.size()-1;for(std::size_t k=1;k<stop;++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}if(cmd=="markdown_heading"){double level=0;if(!parseNumber(valueFor(tokens[2],variables),level)||level<1||level>6||std::floor(level)!=level){reportError(i+1,"heading level must be 1 to 6");continue;}v=std::string(static_cast<std::size_t>(level),'#')+" "+v;}else{std::string escaped;for(char ch:v){if(std::string("\\\\*_{}[]<>#+-.!|").find(ch)!=std::string::npos)escaped+='\\\\';escaped+=ch;}v=escaped;}outWord(tokens.back(),v);continue;
             }
+
+            if(cmd=="clipboard_copy"||cmd=="clipboard_paste"){
+                if(!need("clipboard"))continue;
+#ifdef _WIN32
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    EmptyClipboard();HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,v.size()+1);
+                    if(!h){CloseClipboard();reportError(i+1,"clipboard allocation failed");continue;}
+                    void* p=GlobalLock(h);std::memcpy(p,v.c_str(),v.size()+1);GlobalUnlock(h);
+                    if(!SetClipboardData(CF_TEXT,h)){GlobalFree(h);CloseClipboard();reportError(i+1,"clipboard write failed");continue;}
+                    CloseClipboard();
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
+                    const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
+                }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(SDL_SetClipboardText(v.c_str())!=0)reportError(i+1,std::string("clipboard write failed: ")+SDL_GetError());
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    char* p=SDL_GetClipboardText();outWord(tokens[1],p?p:"");if(p)SDL_free(p);
+                }
+#else
+                reportError(i+1,"clipboard access is unavailable in this runtime");
+#endif
+                continue;
+            }
             if(cmd=="notification_show"||cmd=="notification_show_title"){
                 if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\\r\\n");continue;
             }
