@@ -874,6 +874,12 @@ every 16ms (
 )
 ```
 
+Constraints now include distance joints, one-way ropes, and damped springs:
+- `physics joint NAME BODY_A BODY_B [LENGTH]`
+- `physics rope NAME BODY_A BODY_B [MAX_LENGTH]`
+- `physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING`
+- `physics constraint_remove NAME`
+
 Commands:
 - `physics body OBJECT` registers a moving body.
 - `physics solid OBJECT` registers a stationary collider that reflects moving bodies.

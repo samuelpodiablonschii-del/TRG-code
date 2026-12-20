@@ -209,6 +209,20 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   play_audio
 //   play_video
 //   time
+
+ 
+// PHYSICS CONSTRAINTS
+//   physics joint NAME BODY_A BODY_B [LENGTH]
+//       Keeps two registered bodies at a fixed centre-to-centre distance.
+//       If LENGTH is omitted, the current distance is captured.
+//   physics rope NAME BODY_A BODY_B [MAX_LENGTH]
+//       Like a distance joint, but it only corrects bodies when stretched.
+//   physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING
+//       Adds a damped Hooke spring. STIFFNESS is 0..5000; DAMPING is 0..100.
+//   physics constraint_remove NAME
+// Constraints are solved during physics updates. Removing a body also removes
+// its attached constraints. A constraint requires two registered physics bodies.
+
 // AUDIO AND MUSIC
 //   add (audio)
 //   audio bpm BPM                 Set tempo (30–300 BPM)

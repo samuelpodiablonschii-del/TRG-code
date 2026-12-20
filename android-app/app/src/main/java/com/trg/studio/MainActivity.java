@@ -1789,7 +1789,8 @@ public final class MainActivity extends Activity {
 
         if (command.equals("physics") && tokens.size() >= 1) {
             String[] subcommands = {"body", "solid", "trigger", "velocity", "gravity", "drag",
-                    "bounce", "position", "drag_launch", "reset", "freeze", "unfreeze", "remove", "step"};
+                    "bounce", "position", "drag_launch", "joint", "rope", "spring", "constraint_remove",
+                    "reset", "freeze", "unfreeze", "remove", "step"};
             if (tokens.size() == 1 || (tokens.size() == 2 && !trailingSpace)) {
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
                 for (String value : subcommands) {
