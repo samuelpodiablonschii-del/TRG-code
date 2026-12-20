@@ -19150,3 +19150,28 @@ int main(int argc, char** argv) {
 // TRG-SYNTAX-STANDARD.md defines the canonical grammar and compatibility rules.
 // All new syntax, examples, and Studio completions must follow that standard.
 // Existing aliases remain accepted unless a separately documented migration removes them.
+
+
+// TRG — 90 additional built-in commands
+// Numeric commands use: COMMAND VALUE RESULT
+// Binary numeric commands use: COMMAND VALUE VALUE RESULT
+// Ternary numeric commands use: clamp_number VALUE MIN MAX RESULT
+// round_to uses: round_to VALUE DECIMAL_PLACES RESULT
+// distance_3d uses: distance_3d X1 Y1 Z1 X2 Y2 Z2 RESULT
+//
+// Numeric commands: square, cube, factorial, is_even, is_odd, is_prime, is_whole, sign, reciprocal, radians, degrees, logarithm, log10, exponential, sine, cosine, tangent, asin, acos, atan, sinh, cosh, tanh, cube_root, round_down, round_up, round_nearest, absolute, percentage, percent_of, power, remainder, midpoint, distance_3d, clamp_number, round_to, minimum, maximum, is_positive, is_negative, is_zero, is_finite, to_binary, to_octal, to_hex.
+// Text commands use: COMMAND TEXT RESULT unless noted below.
+// Two-text commands use: COMMAND TEXT SEARCH RESULT.
+// repeat_text TEXT COUNT RESULT; pad_left|pad_right TEXT WIDTH FILL RESULT;
+// char_at|word_at TEXT INDEX RESULT; replace_first TEXT SEARCH REPLACEMENT RESULT.
+// Text commands: capitalize, title_case, reverse_text, trim_text, starts_with, ends_with, count_words, count_lines, first_word, last_word, remove_spaces, count_chars, is_empty, is_number, is_uppercase, is_lowercase, repeat_text, pad_left, pad_right, char_at, word_at, find_text, before_text, after_text, remove_text, replace_first, reverse_words, normalize_spaces, add_prefix, add_suffix, strip_quotes, remove_digits, remove_letters, keep_digits, keep_letters, remove_punctuation, slugify, snake_case, camel_case, kebab_case, initials, count_vowels, count_consonants, is_palindrome, duplicate_text.
+//
+// Examples:
+// num amount = 25
+// percentage amount 20 discount
+// square amount squared
+// is_prime 97 prime_check
+// capitalize "hello trg" greeting
+// reverse_text greeting backwards
+// count_words greeting words
+// replace_first greeting "TRG" "TRG Studio" updated
