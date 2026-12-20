@@ -1268,22 +1268,90 @@ ads hide
 The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
 
 
-## AI library: tensor computing and automatic differentiation
+## AI library: neural networks, HBL, language models, and tensors
 
-Enable the library with `add (ai)`.
+Enable the library with add (ai).
 
-The AI library now includes a native C++ tensor engine with:
-- N-dimensional tensor storage, shape validation, element counts, and broadcasting.
-- Elementwise add, subtract, multiply and divide.
-- Rank-2 matrix multiplication, transpose, and reshape.
-- Sum and mean reductions.
-- ReLU, sigmoid, tanh, exponential and logarithm operations.
-- Reverse-mode automatic differentiation through recorded operation graphs.
-- Gradient inspection, reset, and backward propagation.
+The AI library includes CPU dense neural networks, a native C++ tensor/autograd engine, HBL neural simulations, configurable neuroscience profiles, and a local token-prediction language model.
+
+### HBL neural simulation
+
+HBL networks contain named neurons and weighted directed connections. Stimulation sets activation; step performs synchronous propagation using weighted incoming activation, neuron bias, leaky potential decay, and a sigmoid activation. Hebbian learning adjusts connection weights within the -1 to 1 range.
+
+~~~trg
+add (ai)
+
+ai hbl create brain
+ai hbl neuron brain input 0.5
+ai hbl neuron brain concept 0.4
+ai hbl connect brain input concept 0.7
+ai hbl stimulate brain input 1
+ai hbl step brain 3
+ai hbl threshold brain concept 0.45
+ai hbl bias brain concept 0.1
+ai hbl decay brain 0.15
+ai hbl learn brain 0.05
+ai hbl state brain concept activation
+ai hbl activate brain concept is_active
+ai hbl stats brain brain_stats
+~~~
+
+HBL commands:
+- create MODEL: create or replace a network.
+- neuron MODEL ID [THRESHOLD]: add a uniquely named neuron.
+- connect MODEL FROM TO WEIGHT: create or update a directed connection.
+- disconnect MODEL FROM TO: remove a connection.
+- remove MODEL ID: remove a neuron and its attached connections.
+- set MODEL ID ACTIVATION: set activation from 0 to 1.
+- bias MODEL ID VALUE: set a neuron bias from -10 to 10.
+- threshold MODEL ID VALUE: set its activation threshold from 0 to 1.
+- stimulate MODEL ID STRENGTH: stimulate a neuron.
+- step MODEL [COUNT]: propagate 1–1000 simulation steps.
+- decay MODEL VALUE: set potential decay from 0 to 1.
+- learn MODEL RATE: apply bounded Hebbian learning.
+- activate MODEL ID RESULT: store whether activation meets threshold.
+- state MODEL ID RESULT: store numeric activation.
+- stats MODEL RESULT: store neuron, connection, step, and decay statistics.
+- reset MODEL: clear activation and potential without changing learned weights.
+
+Neuroscience profiles provide normalized simulation parameters for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets include balanced, focus, calm, learning, and alert. These values are model parameters, not measurements of real human brain chemistry.
+
+### Local language-model tools
+
+The local model uses a bounded variable-order n-gram predictor. It supports tokenization, training text ingestion, context windows, longest-context backoff, temperature sampling, top-k filtering, prediction, generation, vocabulary inspection, statistics, and clearing. It is not a transformer LLM and does not provide large-scale language-model training.
+
+~~~trg
+add (ai)
+
+ai llm create tiny_text 3
+ai llm configure tiny_text temperature 0.8
+ai llm configure tiny_text top_k 8
+ai llm teach tiny_text "hello there hello world hello there"
+ai llm train tiny_text
+ai llm predict tiny_text "hello there" next_token
+ai llm generate tiny_text "hello there" 8 generated_text
+ai llm tokenize tiny_text "hello there" token_list
+ai llm vocab tiny_text vocabulary
+ai llm stats tiny_text model_stats
+~~~
+
+LLM commands:
+- create MODEL [ORDER]: create a model with context order 1–5 (default 3).
+- configure MODEL order|temperature|top_k VALUE: set context order (1–5), temperature (0.1–5), or top-k (0–128; 0 means unlimited).
+- teach MODEL TEXT: add up to 1024 whitespace-delimited tokens from a text sample (maximum 64 KiB per sample; 100000 tokens per model).
+- train MODEL: build context-to-next-token counts and vocabulary data.
+- predict MODEL PROMPT RESULT: sample one next token from a prompt.
+- generate MODEL PROMPT TOKEN_COUNT RESULT: generate 1–128 additional tokens.
+- tokenize MODEL TEXT RESULT: return whitespace-delimited tokens separated by semicolons.
+- vocab MODEL RESULT: return the sorted model vocabulary.
+- stats MODEL RESULT: return token, vocabulary, context, and configuration counts.
+- clear MODEL: remove training text and learned token counts.
 
 ### Tensor commands
 
-```trg
+The tensor engine provides N-dimensional storage, shape validation, broadcasting, elementwise arithmetic, rank-2 matrix multiplication, transpose, reshape, reductions, activation functions, and reverse-mode automatic differentiation.
+
+~~~trg
 add (ai)
 ai tensor create input 2;2 1;2;3;4 grad
 ai tensor create weights 2;2 0.1;0.2;0.3;0.4 grad
@@ -1294,11 +1362,11 @@ ai tensor backward loss
 ai tensor grad weights weight_grad
 ai tensor show activated
 ai tensor zero_grad weights
-```
+~~~
 
-Shapes and data are semicolon-separated. The number of values must match the product of the dimensions. The optional `grad` argument enables gradient tracking on a leaf tensor. Use `backward` on a scalar result (for example, after `sum` or `mean`), then inspect leaf gradients with `grad`. Operations preserve the graph when their inputs require gradients.
+Shapes and data are semicolon-separated. The number of values must match the product of the dimensions. The optional grad argument enables gradient tracking on a leaf tensor. Use backward on a scalar result, then inspect leaf gradients with grad. Operations preserve the graph when their inputs require gradients.
 
-Current limitations: this is the first tensor/autograd foundation, not full PyTorch parity. The current TRG command surface exposes core tensor operations; convolution/recurrent layers, optimizer implementations, dataset pipelines, accelerator backends, distributed training and compiler/JIT support are not yet implemented. Matrix multiplication currently supports rank-2 tensors.
+Current limitations: this is not full PyTorch parity. Convolution/recurrent layers, optimizer implementations, dataset pipelines, accelerator backends, distributed training, and compiler/JIT support are not yet implemented. Matrix multiplication currently supports rank-2 tensors.
 
 
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
