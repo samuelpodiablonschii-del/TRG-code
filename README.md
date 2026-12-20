@@ -491,7 +491,7 @@ say selected found_at last_name all_names
 
 ### Additional domain libraries
 
-Twenty focused libraries are available, each with one core command:
+Twenty-five focused libraries are available, each with one core command:
 
 | Library | Command | Purpose |
 |---|---|---|
@@ -500,6 +500,11 @@ Twenty focused libraries are available, each with one core command:
 | `datetime` | `datetime_is_leap_year YEAR RESULT` | Gregorian leap-year check |
 | `validation` | `validation_ipv4 ADDRESS RESULT` | Validate dotted-decimal IPv4 addresses |
 | `encoding` | `encoding_hex_encode TEXT RESULT` | Encode text as hexadecimal |
+| `uuid` | `uuid_is_valid TEXT RESULT` | Validate UUID text |
+| `xml` | `xml_escape TEXT RESULT` | Escape XML-sensitive characters |
+| `yaml` | `yaml_quote TEXT RESULT` | Quote a YAML scalar safely |
+| `checksum` | `checksum_fnv1a TEXT RESULT` | Calculate a 32-bit FNV-1a checksum |
+| `csv` | `csv_field_count CSV_RECORD RESULT` | Count fields in a CSV record |
 | `hashing` | `hashing_fnv1a TEXT RESULT` | Stable 64-bit FNV-1a hash |
 | `randomx` | `randomx_int MIN MAX RESULT` | Generate an inclusive random integer |
 | `collections` | `collections_chunk_count ITEM_COUNT CHUNK_SIZE RESULT` | Calculate fixed-size chunk count |
