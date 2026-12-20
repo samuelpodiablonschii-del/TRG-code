@@ -464,3 +464,48 @@ assert_equal archive_rotated "d,a,b,c"
  assert_equal focused_root_two 2
 
 say "TRG_DEEP_EXTENSION_MATRIX_PASSED"
+
+// Ten additional domain libraries, each enabled by one import.
+add (semver)
+semver_compare "v1.2.0" "1.3.0" semver_result
+assert_equal semver_result -1
+
+add (toml)
+word toml_source = "title = \"TRG\""
+toml_get toml_source title toml_title
+assert_equal toml_title "TRG"
+
+add (ini)
+word ini_source = "[core]\nname=TRG"
+ini_get ini_source core name ini_name
+assert_equal ini_name "TRG"
+
+add (unicode)
+unicode_codepoint "é" unicode_value
+assert_equal unicode_value 233
+
+add (permutation)
+permutation_count 5 3 permutation_result
+assert_equal permutation_result 60
+
+add (markup)
+markup_strip "<p>TRG</p>" markup_result
+assert_equal markup_result "TRG"
+
+add (jsonschema)
+jsonschema_type "{\"value\":1}" object json_object_ok
+assert_equal json_object_ok true
+jsonschema_type "[1,2]" object json_object_bad
+assert_equal json_object_bad false
+
+add (protocol)
+protocol_scheme "HTTPS://example.com/path" protocol_result
+assert_equal protocol_result "https"
+
+add (csvtools)
+csvtools_column_index "id,name,score" "," "score" csv_index
+assert_equal csv_index 3
+
+add (tree)
+tree_depth "(A(B(C))(D))" tree_level
+assert_equal tree_level 3
