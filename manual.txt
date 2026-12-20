@@ -9722,7 +9722,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         ++hbl.sleepCycles;
                     }
                     appendOutput("HBL sleep consolidation completed: " +
-                        std::to_string(static_cast<int>(cyclesValue)) + " cycle(s).\\r\\n");
+                        std::to_string(static_cast<int>(cyclesValue)) + " cycle(s).\r\n");
                     continue;
                 }
                 if (operation == "evaluate") {
