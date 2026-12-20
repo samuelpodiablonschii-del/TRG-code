@@ -1431,9 +1431,9 @@ The first extension release adds 20 imports. Each has two starter commands. File
 `add (all)` enables these imports as well. The commands are intentionally small first-release utilities; platform-native camera, microphone, Bluetooth, GPS, sensor, PDF parsing, archive extraction, and OS notification backends remain future expansions.
 
 
-### Expanded extension-library utilities — 90 more per library
+### Expanded extension-library utilities — 100 more per library
 
-Every one of the 20 extension imports now has **90 additional implemented utility commands**, in addition to its original two domain commands and 13 shared helpers. Prefix each suffix with the library name and an underscore. For example: `video_number_lerp`, `gps_text_slice`, and `archive_hex_encode`. This adds 1,800 command names across the 20 libraries.
+Every one of the 20 extension imports now has **100 additional implemented utility commands**, in addition to its original two domain commands and 13 shared helpers. Prefix each suffix with the library name and an underscore. For example: `video_number_lerp`, `gps_text_slice`, and `archive_hex_encode`. This adds 2,000 command names across the 20 libraries.
 
 | Family | 30/20/15/15/10 commands |
 |---|---|
@@ -1441,7 +1441,11 @@ Every one of the 20 extension imports now has **90 additional implemented utilit
 | Numbers (20) | `number_abs`, `number_round`, `number_floor`, `number_ceil`, `number_sqrt`, `number_log`, `number_log10`, `number_sin`, `number_cos`, `number_tan`, `number_min`, `number_max`, `number_clamp`, `number_lerp`, `number_map`, `number_percent`, `number_sign`, `number_even`, `number_odd`, `number_is_finite` |
 | Paths (15) | `path_normalize`, `path_stem`, `path_parent`, `path_is_absolute`, `path_is_file`, `path_is_directory`, `path_exists`, `path_size`, `path_depth`, `path_with_extension`, `path_join`, `path_relative`, `path_extension_is`, `path_filename_no_ext`, `path_is_within_project` |
 | Lists (15) | `list_count`, `list_first`, `list_last`, `list_contains`, `list_index`, `list_item`, `list_reverse`, `list_sort`, `list_unique`, `list_join`, `list_split`, `list_append`, `list_prepend`, `list_remove`, `list_sum` |
+| Deep list operations (10) | `list_take`, `list_drop`, `list_slice`, `list_insert`, `list_remove_at`, `list_count_unique`, `list_contains_all`, `list_intersection`, `list_difference`, `list_sort_numeric` |
 | Encoding (10) | `hex_encode`, `hex_decode`, `url_encode`, `url_decode`, `html_escape`, `html_unescape`, `json_escape`, `csv_escape`, `slugify`, `uri_valid` |
+
+
+Additional list operations include bounded slicing/take/drop, 1-based insertion and removal, unique counts, containment checks, intersection/difference, and stable numeric sorting. They use the same library prefix (for example `gps_list_slice`) and reject invalid indexes or non-numeric sort input.
 
 Use the library prefix on every command, such as `video_text_slice` or `gps_number_lerp`. Common forms are:
 
