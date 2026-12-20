@@ -17,6 +17,7 @@ runtime_sources=(
   trg-c/runtime/src/trg_platform.c
   trg-c/runtime/src/trg_lexer.c
   trg-c/runtime/src/trg_parser.c
+  trg-c/runtime/src/trg_safety.c
   trg-c/runtime/src/trg_vm.c
   trg-c/runtime/src/trg_regex.c
   trg-c/runtime/src/trg_database.c
@@ -34,6 +35,10 @@ cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
   trg-c/runtime/tests/parser_smoke.c -lm -o build/trg-c-runtime/parser-smoke
 ./build/trg-c-runtime/parser-smoke
+
+cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
+  trg-c/runtime/tests/safety_smoke.c -lm -o build/trg-c-runtime/safety-smoke
+./build/trg-c-runtime/safety-smoke
 
 cc "${flags[@]}" -Itrg-c/runtime/include "${runtime_sources[@]}" \
   trg-c/runtime/tests/vm_smoke.c -lm -o build/trg-c-runtime/vm-smoke
