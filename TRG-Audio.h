@@ -61,6 +61,13 @@ public:
         cursor_ = 0.0;
     }
 
+    void reset() {
+        clear();
+        bpm_ = 120.0;
+        volume_ = 0.75;
+        waveform_ = Waveform::Sine;
+    }
+
     bool addTone(double frequency, double beats = 1.0, double volume = -1.0) {
         if (!std::isfinite(frequency) || frequency < 1.0 || frequency > 20000.0 ||
             !validBeats(beats) || (volume >= 0.0 && (!std::isfinite(volume) || volume > 1.0))) return false;
@@ -142,8 +149,8 @@ public:
         double duration = cursor_;
         for (const Voice& voice : voices_) duration = std::max(duration, voice.start + voice.duration);
         duration += 0.08;
-        if (!std::isfinite(duration) || duration <= 0.0 || duration > 180.0) {
-            error = "audio render length must be between 0 and 180 seconds";
+        if (!std::isfinite(duration) || duration <= 0.0 || duration > 60.0) {
+            error = "audio render length must be between 0 and 60 seconds";
             return false;
         }
 
