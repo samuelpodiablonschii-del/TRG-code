@@ -1,15 +1,15 @@
 // Dictionary regression test.
 dictionary player
-dict_set player name "Sam"
-dict_set player score 42
-dict_get player score score_value
-dict_has player name has_name
-dict_count player entry_count
-dict_set player address.city "Dublin"
-dict_set player address.country "Ireland"
-dict_get player address.city player_city
-dict_has player address.country has_country
-dict_remove player address.country
+set player name "Sam"
+set player score 42
+get player score into score_value
+has player name into has_name
+count player into entry_count
+set player address.city "Dublin"
+set player address.country "Ireland"
+get player address.city into player_city
+has player address.country into has_country
+remove address.country from player
 dict_has player address.country country_removed
 if player_city = "Dublin" (
     if has_country = true (
