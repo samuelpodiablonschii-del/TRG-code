@@ -11930,37 +11930,37 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_grid") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use row [1-4]");continue;}
             double cols=0;if(!parseNumber(valueFor(tokens[1],variables),cols)||cols<1||cols>4||std::floor(cols)!=cols){reportError(i+1,"row columns must be 1 to 4");continue;}
-            if(webRowOpen)webPageHtml+="</div>";webPageHtml+="<div class=\\"trg-row\\" style=\\"--trg-cols:"+std::to_string(static_cast<int>(cols))+"\\">";webRowOpen=true;continue;
+            if(webRowOpen)webPageHtml+="</div>";webPageHtml+="<div class=\"trg-row\" style=\"--trg-cols:"+std::to_string(static_cast<int>(cols))+"\">";webRowOpen=true;continue;
         }
         if (cmd == "web_grid_end") {if(!webEnabled||webPageHtml.empty()||!webRowOpen){reportError(i+1,"endrow needs an open row");continue;}webPageHtml+="</div>";webRowOpen=false;continue;}
         if (cmd == "web_card") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use card TITLE [TEXT]");continue;}
             const std::string title=htmlEscape(valueFor(tokens[1],variables));std::string body;for(std::size_t n=2;n<tokens.size();++n){if(!body.empty())body+=' ';body+=valueFor(tokens[n],variables);}
-            webPageHtml+="<article class=\\"trg-card\\"><h3>"+title+"</h3>";if(!body.empty())webPageHtml+="<p>"+htmlEscape(body)+"</p>";webPageHtml+="</article>";continue;
+            webPageHtml+="<article class=\"trg-card\"><h3>"+title+"</h3>";if(!body.empty())webPageHtml+="<p>"+htmlEscape(body)+"</p>";webPageHtml+="</article>";continue;
         }
         if (cmd == "web_badge" || cmd == "web_note" || cmd == "web_quote" || cmd == "web_bullet" || cmd == "web_footer" || cmd == "web_hero" || cmd == "web_section") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"component needs text");continue;}
             std::string value;for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}const std::string safe=htmlEscape(value);
-            if(cmd=="web_badge")webPageHtml+="<span class=\\"trg-badge\\">"+safe+"</span> ";
-            else if(cmd=="web_note")webPageHtml+="<aside class=\\"trg-note\\">"+safe+"</aside>";
-            else if(cmd=="web_quote")webPageHtml+="<blockquote class=\\"trg-quote\\">"+safe+"</blockquote>";
+            if(cmd=="web_badge")webPageHtml+="<span class=\"trg-badge\">"+safe+"</span> ";
+            else if(cmd=="web_note")webPageHtml+="<aside class=\"trg-note\">"+safe+"</aside>";
+            else if(cmd=="web_quote")webPageHtml+="<blockquote class=\"trg-quote\">"+safe+"</blockquote>";
             else if(cmd=="web_bullet")webPageHtml+="<p>• "+safe+"</p>";
-            else if(cmd=="web_footer")webPageHtml+="<footer class=\\"trg-footer\\">"+safe+"</footer>";
-            else if(cmd=="web_hero")webPageHtml+="<section class=\\"trg-hero-block\\"><h2>"+safe+"</h2></section>";
+            else if(cmd=="web_footer")webPageHtml+="<footer class=\"trg-footer\">"+safe+"</footer>";
+            else if(cmd=="web_hero")webPageHtml+="<section class=\"trg-hero-block\"><h2>"+safe+"</h2></section>";
             else webPageHtml+="<h2>"+safe+"</h2>";continue;
         }
         if (cmd == "web_navbar") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use navbar LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
             if(!(low.rfind("https://",0)==0||low.rfind("http://",0)==0||(!url.empty()&&url.front()=='#')||(!url.empty()&&url.front()=='/'))||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid navbar URL");continue;}
-            webPageHtml+="<nav class=\\"trg-nav\\"><strong>"+label+"</strong><a href=\\""+htmlEscape(url)+"\\">"+label+" ↗</a></nav>";continue;
+            webPageHtml+="<nav class=\"trg-nav\"><strong>"+label+"</strong><a href=\""+htmlEscape(url)+"\">"+label+" ↗</a></nav>";continue;
         }
         if (cmd == "web_link") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use link LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
             const bool safe=low.rfind("https://",0)==0||low.rfind("http://",0)==0||low.rfind("mailto:",0)==0||(!url.empty()&&(url.front()=='#'||url.front()=='/'));
             if(!safe||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid link URL");continue;}
-            webPageHtml+="<a class=\\"trg-link\\" href=\\""+htmlEscape(url)+"\\" rel=\\"noopener noreferrer\\">"+label+" ↗</a> ";continue;
+            webPageHtml+="<a class=\"trg-link\" href=\""+htmlEscape(url)+"\" rel=\"noopener noreferrer\">"+label+" ↗</a> ";continue;
         }
         if (cmd == "web_input") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<3){reportError(i+1,"use input NAME PLACEHOLDER");continue;}
