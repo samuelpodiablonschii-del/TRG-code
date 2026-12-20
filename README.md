@@ -880,6 +880,8 @@ Constraints now include distance joints, one-way ropes, and damped springs:
 - `physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING`
 - `physics constraint_remove NAME`
 
+Physics narrow-phase collision now follows rendered circles, triangles, pentagons, hexagons, stars, and rotated rectangles instead of relying only on rectangular bounds.
+
 Commands:
 - `physics body OBJECT` registers a moving body.
 - `physics solid OBJECT` registers a stationary collider that reflects moving bodies.

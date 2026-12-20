@@ -15441,9 +15441,106 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                 [](const CachedCollider& item, double value) { return item.x < value; });
             for (; candidate != colliders.end() && candidate->x < testX + width; ++candidate) {
                 if (!candidate->name || *candidate->name == name) continue;
-                if (testX < candidate->x + candidate->width &&
+                if (!(testX < candidate->x + candidate->width &&
                     testY < candidate->y + candidate->height &&
-                    testY + height > candidate->y) {
+                    testY + height > candidate->y)) continue;
+
+                // Narrow-phase collision follows the rendered UI shape rather
+                // than treating every circle or regular polygon as a box.
+                const auto visualVertices = [&](const std::string& objectName,
+                                                double px, double py, double pw, double ph,
+                                                const PhysicsBody* physicsBody) {
+                    std::string shape = physicsBody && physicsBody->isCircle ? "circle" : "square";
+                    double rotation = 0.0;
+                    for (const UiBlock& visual : uiBlocks) {
+                        if (visual.name == objectName) {
+                            shape = visual.shape;
+                            rotation = visual.angle;
+                            break;
+                        }
+                    }
+                    std::vector<std::pair<double,double>> points;
+                    const double cx = px + pw * 0.5, cy = py + ph * 0.5;
+                    if (shape == "circle") {
+                        constexpr int segments = 32;
+                        points.reserve(segments);
+                        for (int n = 0; n < segments; ++n) {
+                            const double angle = (6.2831853071795864769 * n) / segments;
+                            points.emplace_back(cx + std::cos(angle) * pw * 0.5,
+                                                cy + std::sin(angle) * ph * 0.5);
+                        }
+                    } else if (shape == "triangle") {
+                        points = {{cx,py},{px+pw,py+ph},{px,py+ph}};
+                    } else if (shape == "pentagon" || shape == "hexagon" || shape == "star") {
+                        const int count = shape == "pentagon" ? 5 : (shape == "hexagon" ? 6 : 10);
+                        points.reserve(static_cast<std::size_t>(count));
+                        for (int n = 0; n < count; ++n) {
+                            const double angle = -1.5707963267948966192 +
+                                (6.2831853071795864769 * n) / count;
+                            const double radius = shape == "star" && (n % 2) ? 0.23 : 0.5;
+                            points.emplace_back(cx + std::cos(angle) * pw * radius,
+                                                cy + std::sin(angle) * ph * radius);
+                        }
+                    } else {
+                        points = {{px,py},{px+pw,py},{px+pw,py+ph},{px,py+ph}};
+                    }
+                    if (rotation != 0.0) {
+                        const double radians = rotation * 0.01745329251994329577;
+                        const double cosine = std::cos(radians), sine = std::sin(radians);
+                        for (auto& point : points) {
+                            const double dx = point.first-cx, dy = point.second-cy;
+                            point.first = cx + dx*cosine - dy*sine;
+                            point.second = cy + dx*sine + dy*cosine;
+                        }
+                    }
+                    return points;
+                };
+                const auto polygonsOverlap = [](const std::vector<std::pair<double,double>>& a,
+                                                const std::vector<std::pair<double,double>>& b) {
+                    const auto cross = [](const auto& p, const auto& q, const auto& r) {
+                        return (q.first-p.first)*(r.second-p.second) -
+                               (q.second-p.second)*(r.first-p.first);
+                    };
+                    const auto segmentsCross = [&](const auto& a1, const auto& a2,
+                                                   const auto& b1, const auto& b2) {
+                        const double c1=cross(a1,a2,b1), c2=cross(a1,a2,b2);
+                        const double c3=cross(b1,b2,a1), c4=cross(b1,b2,a2);
+                        const auto onSegment = [](const auto& p, const auto& q, const auto& r) {
+                            constexpr double epsilon = 1e-9;
+                            return q.first >= std::min(p.first,r.first)-epsilon &&
+                                   q.first <= std::max(p.first,r.first)+epsilon &&
+                                   q.second >= std::min(p.second,r.second)-epsilon &&
+                                   q.second <= std::max(p.second,r.second)+epsilon;
+                        };
+                        if (((c1 < 0 && c2 > 0) || (c1 > 0 && c2 < 0)) &&
+                            ((c3 < 0 && c4 > 0) || (c3 > 0 && c4 < 0))) return true;
+                        constexpr double epsilon = 1e-9;
+                        return (std::abs(c1)<=epsilon && onSegment(a1,b1,a2)) ||
+                               (std::abs(c2)<=epsilon && onSegment(a1,b2,a2)) ||
+                               (std::abs(c3)<=epsilon && onSegment(b1,a1,b2)) ||
+                               (std::abs(c4)<=epsilon && onSegment(b1,a2,b2));
+                    };
+                    const auto contains = [](const auto& polygon, const auto& point) {
+                        bool inside = false;
+                        for (std::size_t i=0,j=polygon.size()-1;i<polygon.size();j=i++) {
+                            const auto& a=polygon[i]; const auto& b=polygon[j];
+                            if (((a.second>point.second)!=(b.second>point.second)) &&
+                                point.first < (b.first-a.first)*(point.second-a.second)/
+                                    ((b.second-a.second)==0 ? 1e-12 : (b.second-a.second))+a.first)
+                                inside = !inside;
+                        }
+                        return inside;
+                    };
+                    for (std::size_t i=0;i<a.size();++i)
+                        for (std::size_t j=0;j<b.size();++j)
+                            if (segmentsCross(a[i],a[(i+1)%a.size()],b[j],b[(j+1)%b.size()]))
+                                return true;
+                    return contains(a,b.front()) || contains(b,a.front());
+                };
+                const auto movingShape = visualVertices(name,testX,testY,width,height,&body);
+                const auto fixedShape = visualVertices(*candidate->name,candidate->x,
+                    candidate->y,candidate->width,candidate->height,candidate->body);
+                if (polygonsOverlap(movingShape,fixedShape)) {
                     hitName = *candidate->name;
                     return true;
                 }
