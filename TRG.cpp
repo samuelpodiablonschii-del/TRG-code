@@ -5411,8 +5411,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::string lib=cmd.rfind("bluetooth_",0)==0?"bluetooth":cmd.rfind("email_",0)==0?"email":"websocket";if(!need(lib))continue;
                 if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}std::string v=valueFor(tokens[1],variables);
                 if(cmd=="bluetooth_address_valid")outBool(tokens[2],std::regex_match(v,std::regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")));
-                else if(cmd=="bluetooth_name_valid")outBool(tokens[2],!v.empty()&&v.size()<=248&&v.find_first_of("\\r\\n")==std::string::npos);
-                else if(cmd=="email_valid"||cmd=="email_domain"){auto at=v.find('@');bool ok=at>0&&at!=std::string::npos&&at+1<v.size()&&v.find('@',at+1)==std::string::npos&&v.find('.',at+1)!=std::string::npos&&v.find_first_of(" \\t\\r\\n")==std::string::npos;if(cmd=="email_valid")outBool(tokens[2],ok);else if(ok)outWord(tokens[2],v.substr(at+1));else reportError(i+1,"invalid email address",tokens[1]);}
+                else if(cmd=="bluetooth_name_valid")outBool(tokens[2],!v.empty()&&v.size()<=248&&v.find_first_of("\r\n")==std::string::npos);
+                else if(cmd=="email_valid"||cmd=="email_domain"){auto at=v.find('@');bool ok=at>0&&at!=std::string::npos&&at+1<v.size()&&v.find('@',at+1)==std::string::npos&&v.find('.',at+1)!=std::string::npos&&v.find_first_of(" \t\r\n")==std::string::npos;if(cmd=="email_valid")outBool(tokens[2],ok);else if(ok)outWord(tokens[2],v.substr(at+1));else reportError(i+1,"invalid email address",tokens[1]);}
                 else if(cmd=="websocket_message_size")outNum(tokens[2],static_cast<double>(v.size()));else outBool(tokens[2],v.rfind("ws://",0)==0||v.rfind("wss://",0)==0);continue;
             }
             if(cmd=="gps_valid_coordinate"){
@@ -5434,7 +5434,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if(!need("spreadsheet"))continue;if(tokens.size()!=3){reportError(i+1,"use "+cmd+" CSV_PATH RESULT");continue;}bool safe=false;auto p=projectFilePath(valueFor(tokens[1],variables),safe);if(!safe){reportError(i+1,"CSV path must stay inside project");continue;}std::ifstream in(p);if(!in){reportError(i+1,"could not open CSV",tokens[1]);continue;}std::string row;double rows=0,cols=0;while(std::getline(in,row)){++rows;double n=1;bool quoted=false;for(std::size_t k=0;k<row.size();++k){if(row[k]=='"')quoted=!quoted;else if(row[k]==','&&!quoted)++n;}cols=std::max(cols,n);}outNum(tokens[2],cmd=="spreadsheet_rows"?rows:cols);continue;
             }
             if(cmd=="markdown_heading"||cmd=="markdown_escape"){
-                if(!need("markdown"))continue;if((cmd=="markdown_heading"&&tokens.size()!=4)||(cmd=="markdown_escape"&&tokens.size()<3)){reportError(i+1,"invalid markdown command arguments");continue;}std::string v;std::size_t stop=cmd=="markdown_heading"?tokens.size()-2:tokens.size()-1;for(std::size_t k=1;k<stop;++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}if(cmd=="markdown_heading"){double level=0;if(!parseNumber(valueFor(tokens[2],variables),level)||level<1||level>6||std::floor(level)!=level){reportError(i+1,"heading level must be 1 to 6");continue;}v=std::string(static_cast<std::size_t>(level),'#')+" "+v;}else{std::string escaped;for(char ch:v){if(std::string("\\\\*_{}[]<>#+-.!|").find(ch)!=std::string::npos)escaped+='\\\\';escaped+=ch;}v=escaped;}outWord(tokens.back(),v);continue;
+                if(!need("markdown"))continue;if((cmd=="markdown_heading"&&tokens.size()!=4)||(cmd=="markdown_escape"&&tokens.size()<3)){reportError(i+1,"invalid markdown command arguments");continue;}std::string v;std::size_t stop=cmd=="markdown_heading"?tokens.size()-2:tokens.size()-1;for(std::size_t k=1;k<stop;++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}if(cmd=="markdown_heading"){double level=0;if(!parseNumber(valueFor(tokens[2],variables),level)||level<1||level>6||std::floor(level)!=level){reportError(i+1,"heading level must be 1 to 6");continue;}v=std::string(static_cast<std::size_t>(level),'#')+" "+v;}else{std::string escaped;for(char ch:v){if(std::string("\\*_{}[]<>#+-.!|").find(ch)!=std::string::npos)escaped+='\\';escaped+=ch;}v=escaped;}outWord(tokens.back(),v);continue;
             }
 
             if(cmd=="clipboard_copy"||cmd=="clipboard_paste"){
@@ -5503,7 +5503,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if(cmd=="notification_show"||cmd=="notification_show_title"){
-                if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\\r\\n");continue;
+                if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\r\n");continue;
             }
         }
 
