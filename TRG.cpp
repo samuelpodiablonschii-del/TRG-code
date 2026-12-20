@@ -3396,6 +3396,9 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
     if (controlsEnabled) {
         for (const auto& control : keyboardControls)
             variables[control.first] = (GetAsyncKeyState(control.second) & 0x8000) ? "press" : "released";
+        variables["mouse_left"] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? "press" : "released";
+        variables["mouse_right"] = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? "press" : "released";
+        variables["mouse_middle"] = (GetAsyncKeyState(VK_MBUTTON) & 0x8000) ? "press" : "released";
         struct ControllerState { unsigned long packetNumber; unsigned short buttons; unsigned char leftTrigger, rightTrigger; short thumbLX, thumbLY, thumbRX, thumbRY; };
         using GetControllerState = unsigned long (WINAPI*)(unsigned long, ControllerState*);
         static HMODULE module = nullptr; static GetControllerState getState = nullptr; static std::once_flag once;
@@ -3459,6 +3462,10 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
             return SDL_SCANCODE_UNKNOWN;
         };
         for (const auto& control : keyboardControls) { auto code=scancode(control.first); variables[control.first]=(keyboard&&code!=SDL_SCANCODE_UNKNOWN&&keyboard[code])?"press":"released"; }
+        const Uint32 mouseButtons = SDL_GetMouseState(nullptr, nullptr);
+        variables["mouse_left"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_LEFT)) ? "press" : "released";
+        variables["mouse_right"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_RIGHT)) ? "press" : "released";
+        variables["mouse_middle"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_MIDDLE)) ? "press" : "released";
         variables["controller_connected"]="released";
         for(const auto& control:controllerControls) variables[control.first]="released";
         for(const char* axis:{"controller_left_stick_x","controller_left_stick_y","controller_right_stick_x","controller_right_stick_y","controller_left_stick_magnitude","controller_right_stick_magnitude","controller_left_trigger","controller_right_trigger"}) variables[axis]=0.0;
@@ -3554,9 +3561,21 @@ void initializeControls(Vars& variables, Types& types) {
     variables["pointer_x"] = 0.0;
     variables["pointer_y"] = 0.0;
     variables["pointer_down"] = "released";
+    variables["mouse_left"] = "released";
+    variables["mouse_right"] = "released";
+    variables["mouse_middle"] = "released";
+    variables["pointer_delta_x"] = 0.0;
+    variables["pointer_delta_y"] = 0.0;
+    variables["pointer_moved"] = "released";
     types["pointer_x"] = "num";
     types["pointer_y"] = "num";
     types["pointer_down"] = "word";
+    types["mouse_left"] = "word";
+    types["mouse_right"] = "word";
+    types["mouse_middle"] = "word";
+    types["pointer_delta_x"] = "num";
+    types["pointer_delta_y"] = "num";
+    types["pointer_moved"] = "word";
     const char* mobileControls[] = {
         "mobile_tap", "mobile_hold", "mobile_swipe_left", "mobile_swipe_right",
         "mobile_swipe_up", "mobile_swipe_down", "mobile_button_1", "mobile_button_2",
@@ -3593,6 +3612,12 @@ void initializeControls(Vars& variables, Types& types) {
         androidMobileInputs["mobile_touch_count"]="0";
         androidMobileInputs["pointer_x"]="0"; androidMobileInputs["pointer_y"]="0";
         androidMobileInputs["pointer_down"]="released";
+        androidMobileInputs["mouse_left"]="released";
+        androidMobileInputs["mouse_right"]="released";
+        androidMobileInputs["mouse_middle"]="released";
+        androidMobileInputs["pointer_delta_x"]="0";
+        androidMobileInputs["pointer_delta_y"]="0";
+        androidMobileInputs["pointer_moved"]="released";
     }
 #endif
 }
@@ -14708,8 +14733,18 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
-        uiVariables["pointer_x"] = mouseX * 100.0 / canvasWidth + viewportX;
-        uiVariables["pointer_y"] = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const double previousPointerX = std::get<double>(uiVariables["pointer_x"].value);
+        const double previousPointerY = std::get<double>(uiVariables["pointer_y"].value);
+        const double nextPointerX = mouseX * 100.0 / canvasWidth + viewportX;
+        const double nextPointerY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        uiVariables["pointer_delta_x"] = nextPointerX - previousPointerX;
+        uiVariables["pointer_delta_y"] = nextPointerY - previousPointerY;
+        uiVariables["pointer_moved"] = message == WM_MOUSEMOVE ? "press" : "released";
+        uiVariables["pointer_x"] = nextPointerX;
+        uiVariables["pointer_y"] = nextPointerY;
+        uiVariables["mouse_left"] = (GetKeyState(VK_LBUTTON) & 0x8000) ? "press" : "released";
+        uiVariables["mouse_right"] = (GetKeyState(VK_RBUTTON) & 0x8000) ? "press" : "released";
+        uiVariables["mouse_middle"] = (GetKeyState(VK_MBUTTON) & 0x8000) ? "press" : "released";
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
         uiTypes["pointer_x"] = "num";
