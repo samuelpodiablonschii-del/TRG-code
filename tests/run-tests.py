@@ -63,6 +63,7 @@ def main():
         ("ui_contract.cpp", ROOT / "tests" / "ui_contract.cpp"),
         ("ui_layout.cpp", ROOT / "TRG-UI-layout-tests.cpp"),
         ("art_library.cpp", ROOT / "tests" / "art_library.cpp"),
+        ("audio_library.cpp", ROOT / "tests" / "audio_library.cpp"),
     ]
     cpp_failures = []
     for name, source in cpp_tests:
