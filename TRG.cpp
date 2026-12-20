@@ -1386,7 +1386,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -1924,6 +1924,7 @@ void showDesktopDictionary(HWND owner) {
         L"  http_result REQUEST_ID RESPONSE STATUS  (pending/complete/error/unknown)\r\n"
         L"  http_forget REQUEST_ID  Release a request result\r\n\r\n"
         L"  add (web): web_page, web_heading, web_text, web_button, web_image, web_show\r\n"
+        L"  add (audio): audio bpm, wave, volume, tone, note, chord, drum, rest, render, play\r\n"
         L"  play_audio FILE | show_image FILE | play_video FILE\r\n"
         L"  add (ai): ai create, network, teach, train, predict, classify, evaluate, save, load\r\n"
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
@@ -1990,6 +1991,7 @@ void showDesktopDictionary(HWND owner) {
         L"  scroll X Y                 Move the UI viewport\r\n"
         L"  set_text NAME VALUE | set_color NAME #RRGGBB\r\n"
         L"  play FILE | play_audio FILE | show_image FILE | play_video FILE\r\n"
+        L"  add (audio): audio tone HZ BEATS | note C4 BEATS | drum kick|snare|hat | render FILE.wav\r\n"
         L"  animate NAME x DX y DY fps FPS time SECONDS\r\n"
         L"  image NAME FILE x X y Y w W h H | sprite NAME FILE x X y Y w W h H\r\n"
         L"  run (FILE.trg)              Run another file in the current scope\r\n"
@@ -16441,7 +16443,7 @@ void executeProgram(const std::vector<std::string>& program) {
     trgDatabasePath.clear();
     webEnabled = false;
     audioEnabled = false;
-    trgAudioProject.clear();
+    trgAudioProject.reset();
     gitEnabled = false;
     batchEnabled = false;
     batchWorkingDirectory = projectRoot;
