@@ -12,6 +12,8 @@ ai hbl threshold brain concept 0.45
 ai hbl bias brain concept 0.1
 ai hbl decay brain 0.15
 ai hbl learn brain 0.05
+ai hbl sleep brain 2
+ai hbl evaluate brain network_health
 ai hbl state brain concept concept_state
 ai hbl activate brain concept concept_active
 ai hbl stats brain brain_stats
@@ -44,6 +46,7 @@ say "HBL_CONCEPT_STATE=" concept_state
 say "HBL_CONCEPT_ACTIVE=" concept_active
 say "HBL_RESET=" concept_reset
 say "HBL_STATS=" brain_stats
+say "HBL_EVALUATION=" network_health
 say "HBL_AFTER_REMOVE=" brain_stats_after_remove
 say "DOPAMINE_PRESET=" dopamine_value
 say "ACETYLCHOLINE_PRESET=" acetylcholine_value

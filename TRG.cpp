@@ -516,6 +516,9 @@ struct HblModel {
     std::string neuroProfile;
     double decay = 0.15;
     std::size_t steps = 0;
+    std::size_t sleepCycles = 0;
+    std::size_t evaluations = 0;
+    double lastEvaluation = 0.0;
 };
 struct NeuroProfile {
     std::unordered_map<std::string, double> values;
@@ -8046,7 +8049,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (action == "hbl") {
                 if (tokens.size() < 4) {
-                    reportError(i + 1, "use ai hbl create|neuron|connect|disconnect|remove|set|bias|threshold|stimulate|step|decay|learn|activate|state|stats|reset ...");
+                    reportError(i + 1, "use ai hbl create|neuron|connect|disconnect|remove|set|bias|threshold|stimulate|step|decay|learn|sleep|evaluate|activate|state|stats|reset ...");
                     continue;
                 }
                 const std::string operation = lower(tokens[2]);
@@ -8254,7 +8257,84 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     variables[tokens[4]] = "neurons=" + std::to_string(hbl.neurons.size()) +
                         ";connections=" + std::to_string(hbl.connections.size()) +
-                        ";steps=" + std::to_string(hbl.steps) + ";decay=" + std::to_string(hbl.decay);
+                        ";steps=" + std::to_string(hbl.steps) + ";sleep_cycles=" + std::to_string(hbl.sleepCycles) +
+                        ";evaluations=" + std::to_string(hbl.evaluations) + ";decay=" + std::to_string(hbl.decay);
+                    types[tokens[4]] = "word";
+                    continue;
+                }
+                if (operation == "sleep") {
+                    if (tokens.size() != 4 && tokens.size() != 5) {
+                        reportError(i + 1, "use ai hbl sleep MODEL [CYCLES]");
+                        continue;
+                    }
+                    double cyclesValue = 1;
+                    if (tokens.size() == 5 && (!parseNumber(tokens[4], cyclesValue) ||
+                        !std::isfinite(cyclesValue) || cyclesValue < 1 || cyclesValue > 1000 ||
+                        std::floor(cyclesValue) != cyclesValue)) {
+                        reportError(i + 1, "HBL sleep cycles must be a whole number from 1 to 1000");
+                        continue;
+                    }
+                    double chemistryFactor = 1.0;
+                    if (!hbl.neuroProfile.empty() && aiNeuroProfiles.count(hbl.neuroProfile)) {
+                        const auto& chemicals = aiNeuroProfiles[hbl.neuroProfile].values;
+                        const double dopamine = chemicals.at("dopamine");
+                        const double acetylcholine = chemicals.at("acetylcholine");
+                        const double glutamate = chemicals.at("glutamate");
+                        chemistryFactor = std::clamp(0.5 + dopamine * 0.35 +
+                            acetylcholine * 0.35 + glutamate * 0.3, 0.25, 1.5);
+                    }
+                    for (int cycle = 0; cycle < static_cast<int>(cyclesValue); ++cycle) {
+                        // Offline consolidation: correlated activity strengthens
+                        // existing synapses gently, then residual activity decays.
+                        for (HblConnection& edge : hbl.connections) {
+                            const double pre = hbl.neurons[edge.from].activation;
+                            const double post = hbl.neurons[edge.to].activation;
+                            edge.weight = std::clamp(edge.weight +
+                                0.0025 * chemistryFactor * pre * post, -1.0, 1.0);
+                        }
+                        for (auto& entry : hbl.neurons) {
+                            HblNeuron& neuron = entry.second;
+                            neuron.potential *= 0.25;
+                            neuron.activation = std::tanh(std::max(0.0, neuron.potential));
+                        }
+                        ++hbl.sleepCycles;
+                    }
+                    appendOutput("HBL sleep consolidation completed: " +
+                        std::to_string(static_cast<int>(cyclesValue)) + " cycle(s).\\r\\n");
+                    continue;
+                }
+                if (operation == "evaluate") {
+                    if (tokens.size() != 5 || !validName(tokens[4])) {
+                        reportError(i + 1, "use ai hbl evaluate MODEL RESULT");
+                        continue;
+                    }
+                    std::size_t active = 0, saturated = 0;
+                    double activationSum = 0.0;
+                    for (const auto& entry : hbl.neurons) {
+                        const HblNeuron& neuron = entry.second;
+                        activationSum += neuron.activation;
+                        if (neuron.activation >= neuron.threshold) ++active;
+                        if (neuron.activation >= 0.99) ++saturated;
+                    }
+                    const double count = static_cast<double>(hbl.neurons.size());
+                    const double activeRatio = count > 0 ? active / count : 0.0;
+                    const double saturatedRatio = count > 0 ? saturated / count : 0.0;
+                    const double averageActivation = count > 0 ? activationSum / count : 0.0;
+                    const double connectivity = count > 1
+                        ? std::min(1.0, static_cast<double>(hbl.connections.size()) / (count * 2.0))
+                        : 0.0;
+                    const double balance = 1.0 - std::abs(activeRatio - 0.5) * 2.0;
+                    const double stability = 1.0 - saturatedRatio;
+                    hbl.lastEvaluation = std::clamp(balance * 0.45 +
+                        stability * 0.35 + connectivity * 0.20, 0.0, 1.0);
+                    ++hbl.evaluations;
+                    std::ostringstream evaluation;
+                    evaluation << "health=" << std::fixed << std::setprecision(3) << hbl.lastEvaluation
+                        << ";active=" << active << ";neurons=" << hbl.neurons.size()
+                        << ";average_activation=" << averageActivation
+                        << ";saturated=" << saturated << ";connections=" << hbl.connections.size()
+                        << ";sleep_cycles=" << hbl.sleepCycles << ";steps=" << hbl.steps;
+                    variables[tokens[4]] = evaluation.str();
                     types[tokens[4]] = "word";
                     continue;
                 }
@@ -8266,7 +8346,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     continue;
                 }
-                reportError(i + 1, "unknown HBL operation; use create, neuron, connect, disconnect, remove, set, bias, threshold, stimulate, step, decay, learn, activate, state, stats, or reset", operation);
+                reportError(i + 1, "unknown HBL operation; use create, neuron, connect, disconnect, remove, set, bias, threshold, stimulate, step, decay, learn, sleep, evaluate, activate, state, stats, or reset", operation);
                 continue;
             }
             if (action == "neuro") {

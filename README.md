@@ -1397,3 +1397,5 @@ font size, fill colour and stroke colour. Easing supports `linear`, `ease-in`,
 `ease-out` and `ease-in-out`; tracks can repeat, alternate, delay or run indefinitely.
 Colour values use CSS `#RRGGBB` or `#RRGGBBAA` notation.
 
+
+HBL networks also support offline consolidation and diagnostics: `ai hbl sleep MODEL [CYCLES]` gently consolidates existing correlated synapses while residual activations decay; `ai hbl evaluate MODEL RESULT` reports a bounded network-health heuristic plus activity, saturation, connectivity, and tick statistics. The health value is a structural diagnostic, not a measure of task accuracy.

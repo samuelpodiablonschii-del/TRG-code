@@ -211,6 +211,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   time
 
  
+// HBL CONSOLIDATION AND EVALUATION
+//   ai hbl sleep MODEL [CYCLES]  Offline synaptic consolidation (1..1000 cycles)
+//   ai hbl evaluate MODEL RESULT  Network-health heuristic and activity diagnostics
+// The health score is a structural diagnostic, not a measure of task accuracy.
+// HBL stats now also report sleep_cycles and evaluation counts.
+
 // TRG ART SCENE ANIMATION (C++ API)
 // Scene::animateProperty(NAME, Animation) adds a property animation track.
 // Properties: x, y, width, height, rotation, scaleX, scaleY, opacity, radius,
