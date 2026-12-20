@@ -140,12 +140,46 @@ public final class MainActivity extends Activity {
             "read_file", "write_file", "append_file", "delete_file", "file_exists",
             "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading", "web_text",
             "audio", "sound", "bpm", "tempo", "wave", "volume", "tone", "note", "chord", "drum", "kick", "snare", "hat", "rest", "step", "render", "export", "play", "save", "list",
-            "web_color", "web_button", "web_image", "web_show", "web_theme", "web_card", "web_badge", "video", "camera", "speech", "midi", "microphone", "bluetooth", "gps", "sensors", "maps", "pdf", "email", "websocket", "server", "image", "spreadsheet", "markdown", "fonts", "clipboard", "notifications", "archive", "video_exists", "video_size", "camera_photo_exists", "camera_photo_size", "speech_word_count", "speech_character_count", "midi_note_number", "midi_note_name", "microphone_file_exists", "microphone_file_size", "bluetooth_address_valid", "bluetooth_name_valid", "gps_valid_coordinate", "gps_distance", "sensor_clamp", "sensor_in_range", "map_distance", "map_url", "pdf_exists", "pdf_size", "email_valid", "email_domain", "websocket_valid_url", "websocket_message_size", "server_safe_path", "server_join_path", "image_exists", "image_size", "spreadsheet_rows", "spreadsheet_columns", "markdown_heading", "markdown_escape", "font_exists", "font_size", "clipboard_copy", "clipboard_paste", "notification_show", "notification_show_title", "archive_exists", "archive_size", "web_link", "web_input", "web_divider", "web_spacer", "web_style", "web_grid", "web_grid_end", "page", "title", "heading", "text", "paragraph", "theme", "row", "columns", "endrow", "card", "badge", "link", "input", "button", "image", "divider", "spacer", "style", "background", "hero", "section", "footer", "note", "quote", "bullet", "progress", "description", "accent", "video", "navbar", "webview",
+            "web_color", "web_button", "web_image", "web_show", "web_theme", "web_card", "web_badge", "video", "camera", "speech", "midi", "microphone", "bluetooth", "gps", "sensors", "maps", "pdf", "email", "websocket", "server", "image", "spreadsheet", "markdown", "fonts", "clipboard", "notifications", "archive", "datetime", "geometry", "color", "validation", "encoding", "hashing", "randomx", "collections", "vector3", "formatting", "datetime_is_leap_year", "datetime_days_in_month", "geometry_distance", "color_hex_valid", "color_hex_to_rgb", "validation_ipv4", "encoding_hex_encode", "hashing_fnv1a", "randomx_int", "collections_chunk_count", "vector3_dot", "formatting_bytes", "video_exists", "video_size", "camera_photo_exists", "camera_photo_size", "speech_word_count", "speech_character_count", "midi_note_number", "midi_note_name", "microphone_file_exists", "microphone_file_size", "bluetooth_address_valid", "bluetooth_name_valid", "gps_valid_coordinate", "gps_distance", "sensor_clamp", "sensor_in_range", "map_distance", "map_url", "pdf_exists", "pdf_size", "email_valid", "email_domain", "websocket_valid_url", "websocket_message_size", "server_safe_path", "server_join_path", "image_exists", "image_size", "spreadsheet_rows", "spreadsheet_columns", "markdown_heading", "markdown_escape", "font_exists", "font_size", "clipboard_copy", "clipboard_paste", "notification_show", "notification_show_title", "archive_exists", "archive_size", "web_link", "web_input", "web_divider", "web_spacer", "web_style", "web_grid", "web_grid_end", "page", "title", "heading", "text", "paragraph", "theme", "row", "columns", "endrow", "card", "badge", "link", "input", "button", "image", "divider", "spacer", "style", "background", "hero", "section", "footer", "note", "quote", "bullet", "progress", "description", "accent", "video", "navbar", "webview",
             "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
             "ads", "purchase", "joystick", "controls", "squishy", "squish", "squish-speed",
             "squish-bounce", "physics", "ai", "tensor", "hbl", "llm", "neuro", "configure", "order", "temperature", "top_k", "predict", "generate", "tokenize", "vocab", "stats", "step", "propagate", "decay", "threshold", "bias", "stimulate", "activate", "state", "disconnect", "sleep", "evaluate", "clear", "teach", "train", "preset", "bind", "learning", "balanced", "focus", "calm", "alert"));
+    static {
+        String[] extensionLibraries = {"datetime","geometry","color","validation","encoding","hashing","randomx","collections","vector3","formatting"};
+        String[] extensionOperations = {
+            "text_length","text_words","text_upper","text_lower","text_trim","text_reverse",
+            "text_contains","text_starts_with","text_ends_with","text_replace","path_safe",
+            "path_name","path_extension","text_empty","text_is_number","text_is_integer",
+            "text_is_alpha","text_is_alphanumeric","text_is_digits","text_is_lowercase",
+            "text_is_uppercase","text_has_whitespace","text_first","text_last","text_before",
+            "text_after","text_slice","text_pad_left","text_pad_right","text_repeat","text_count",
+            "text_remove","text_replace_first","text_trim_left","text_trim_right",
+            "text_collapse_spaces","text_line_count","text_get_line","text_split_count",
+            "text_first_word","text_last_word","text_remove_prefix","text_remove_suffix",
+            "number_abs","number_round","number_floor","number_ceil","number_sqrt","number_log",
+            "number_log10","number_sin","number_cos","number_tan","number_min","number_max",
+            "number_clamp","number_lerp","number_map","number_percent","number_sign","number_even",
+            "number_odd","number_is_finite","path_normalize","path_stem","path_parent",
+            "path_is_absolute","path_is_file","path_is_directory","path_exists","path_size",
+            "path_depth","path_with_extension","path_join","path_relative","path_extension_is",
+            "path_filename_no_ext","path_is_within_project","list_count","list_first","list_last",
+            "list_contains","list_index","list_item","list_reverse","list_sort","list_unique",
+            "list_join","list_split","list_append","list_prepend","list_remove","list_sum",
+            "hex_encode","hex_decode","url_encode","url_decode","html_escape","html_unescape",
+            "json_escape","csv_escape","slugify","uri_valid","list_take","list_drop","list_slice",
+            "list_insert","list_remove_at","list_count_unique","list_contains_all","list_intersection",
+            "list_difference","list_sort_numeric","text_capitalize","text_title_case",
+            "text_reverse_words","text_keep_digits","text_remove_digits","number_clamp01",
+            "number_approach","number_distance","number_in_range","list_frequency","text_normalize",
+            "text_initials","text_truncate","text_is_email","text_extract_numbers","number_smoothstep",
+            "number_wrap","number_gcd","number_factorial","list_rotate"
+        };
+        for (String library : extensionLibraries)
+            for (String operation : extensionOperations)
+                BASE_COMMANDS.add(library + "_" + operation);
+    }
     private static final HashSet<String> CONTROL_IDENTIFIERS = new HashSet<>();
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
@@ -2034,7 +2068,7 @@ public final class MainActivity extends Activity {
             }
             String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
-                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)"};
+                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
