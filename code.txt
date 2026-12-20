@@ -7520,7 +7520,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             else if(op=="text_line_count"){std::size_t count=value.empty()?0:1;for(char c:value)if(c=='\n')++count;writeNum(static_cast<double>(count));}
                             else {std::istringstream in(value);std::string item,last;while(in>>item)last=item;if(op=="text_first_word"){std::istringstream first(value);first>>last;}writeWord(last);}
                         } else if(op=="text_before"||op=="text_after"||op=="text_count"||op=="text_remove"||op=="text_replace_first"||op=="text_split_count"||op=="text_remove_prefix"||op=="text_remove_suffix") {
-                            if(tokens.size()<(op=="text_replace_first"?5:op=="text_before"||op=="text_after"||op=="text_count"||op=="text_remove"||op=="text_split_count"||op=="text_remove_prefix"||op=="text_remove_suffix"?4:3)){reportError(i+1,"invalid text command arguments");continue;}
+                            if(tokens.size()!=(op=="text_replace_first"?5:4)){reportError(i+1,"invalid text command arguments");continue;}
                             const std::string needle=stringArg(2);
                             if(op=="text_before"||op=="text_after"){std::size_t p=value.find(needle);if(p==std::string::npos)writeWord("");else writeWord(op=="text_before"?value.substr(0,p):value.substr(p+needle.size()));}
                             else if(op=="text_count"){if(needle.empty()){reportError(i+1,"search text cannot be empty");continue;}std::size_t n=0,p=0;while((p=value.find(needle,p))!=std::string::npos){++n;p+=needle.size();}writeNum(static_cast<double>(n));}
