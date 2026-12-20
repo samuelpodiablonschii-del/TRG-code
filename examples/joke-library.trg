@@ -1,0 +1,15 @@
+add (joke)
+
+joke help
+joke_summon_tiny_chaos
+joke_declare_potato_supreme
+joke_check_brain_battery
+joke_open_invisible_fridge
+joke_count_unnecessary_dramas
+joke_request_permission_from_toast
+joke_activate_spare_spoon
+joke_measure_moon_cheese
+joke_enable_goose_protocol
+joke_disable_common_sense
+joke_find_missing_sock
+joke_run_pigeon_diagnostics
