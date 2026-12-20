@@ -167,7 +167,7 @@ public final class MainActivity extends Activity {
                 "mobile_swipe_right", "mobile_swipe_up", "mobile_swipe_down",
                 "mobile_button_1", "mobile_button_2", "mobile_button_3", "mobile_button_4",
                 "mobile_button_5", "mobile_button_6", "mobile_button_7", "mobile_button_8",
-                "pointer_x", "pointer_y", "pointer_down"));
+                "pointer_x", "pointer_y", "pointer_down", "pointer_delta_x", "pointer_delta_y", "pointer_moved", "mouse_left", "mouse_right", "mouse_middle"));
         System.loadLibrary("trg");
     }
 
