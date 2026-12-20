@@ -521,7 +521,7 @@ Twenty-five focused libraries are available, each with one core command:
 | `simulation` | `simulation_euler_step POSITION VELOCITY ACCELERATION DT NEW_POSITION NEW_VELOCITY` | Constant-acceleration simulation step |
 | `algebra` | `algebra_quadratic_roots A B C ROOT_1 ROOT_2` | Solve a quadratic with real roots |
 
-Enable one with `add (geometry)` or `use geometry`. Each command validates its inputs and writes its result to the final variable argument.
+Enable one with `add (geometry)` or `use geometry`. All 25 focused libraries are included in `add (all)`. Each command validates its inputs and writes its result to the final variable argument.
 
 
 Libraries are file-wide. Put `add (...)` anywhere in the file and every line in that file can use it. Do not put a block after a library line.
