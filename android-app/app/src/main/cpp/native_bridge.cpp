@@ -489,6 +489,9 @@ Java_com_trg_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mode) {
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
     androidOutput.clear();
+    // Error counts are per execution. A previous run (or Studio toolbar render)
+    // must not make a clean run appear to have failed.
+    errorCount = 0;
     androidStopRequested.store(false);
 
     // Built-in Studio screens are standalone UI documents. Do not merge the
