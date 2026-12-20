@@ -1820,7 +1820,7 @@ void showDesktopDictionary(HWND owner) {
         L"  style NAME ( ... )            Define a reusable visual style\r\n"
         L"  style name NAME ( ... )       Legacy spelling for style definition\r\n"
         L"  style apply OBJECT NAME       Apply a style to a UI object\r\n"
-        L"  Properties: label, x, y, width, height, background, text, radius, opacity\r\n"
+        L"  Properties: label, x, y, w, h, background, text, radius, opacity\r\n"
         L"  CSS aliases: font-color, font-size, text-bold, text-align\r\n"
         L"  button style NAME uses the style label and a name derived from NAME\r\n\r\n"
         L"3D SCENES  (add (3d))\r\n"
@@ -11321,12 +11321,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     style.text = getValue(1); validStyle = parseColor(style.text, red, green, blue); style.hasText = validStyle;
                 } else if (property == "label" && parts.size() == 2) {
                     style.label = getValue(1); validStyle = !style.label.empty(); style.hasLabel = validStyle;
-                } else if ((property == "x" || property == "y" || property == "width" || property == "height") && parts.size() == 2) {
+                } else if ((property == "x" || property == "y" || property == "w" || property == "h") && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), number);
                     if (validStyle && property == "x") { style.x = number; style.hasX = true; }
                     else if (validStyle && property == "y") { style.y = number; style.hasY = true; }
-                    else if (validStyle && property == "width") { validStyle = number > 0; style.width = number; style.hasWidth = validStyle; }
-                    else if (validStyle && property == "height") { validStyle = number > 0; style.height = number; style.hasHeight = validStyle; }
+                    else if (validStyle && property == "w") { validStyle = number > 0; style.width = number; style.hasWidth = validStyle; }
+                    else if (validStyle && property == "h") { validStyle = number > 0; style.height = number; style.hasHeight = validStyle; }
                 } else if (property == "glow" && (parts.size() == 2 || parts.size() == 3)) {
                     style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
                     if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
@@ -11453,7 +11453,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     firstProperty = 3;
                 } else if (first == "label" || first == "placeholder" || first == "value" ||
                            first == "text" || first == "x" || first == "y" || first == "w" ||
-                           first == "h" || first == "width" || first == "height" ||
+                           first == "h" ||
                            first == "size" || first == "color" || first == "background" ||
                            first == "parent" || first == "z" || first == "noclip") {
                     firstProperty = 1;
@@ -11505,8 +11505,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (key == "placeholder" && isInput) text.placeholder = value;
                 else if ((key == "value" || key == "text") && isInput) text.value = value;
                 else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
-                else if ((key == "w" || key == "width") && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
-                else if ((key == "h" || key == "height") && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
+                else if (key == "w" && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
+                else if (key == "h" && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
                 else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
                     validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
@@ -11964,15 +11964,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (k == "radius") {
                     if (!parseNumber(property, number) || number < 0) { reportError(i + 1, "button radius must be zero or more", property); validButton = false; }
                     else button.cornerRadius = number;
-                } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
+                } else if (k == "x" || k == "y" || k == "w" || k == "h") {
                     if (lower(property) != "auto") {
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
-                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                              parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
                             reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
-                        else if (k == "w" || k == "width") button.width = number;
+                        else if (k == "w") button.width = number;
                         else button.height = number;
                     }
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
@@ -12119,13 +12119,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[part]);
                 const std::string value = valueFor(tokens[part + 1], variables);
                 double number = 0;
-                if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
-                    const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
+                if (key == "x" || key == "y" || key == "w" || key == "h") {
+                    const int axis = (key == "x" || key == "w") ? 0 : 1;
                     valid = parseUiMeasurement(value, axis, number);
                     if (valid && key == "x") item.x = number;
                     else if (valid && key == "y") item.y = number;
-                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; if (valid) item.width = number; }
-                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; if (valid) item.height = number; }
+                    else if (valid && key == "w") { valid = number > 0; if (valid) item.width = number; }
+                    else if (valid && key == "h") { valid = number > 0; if (valid) item.height = number; }
                 } else if (key == "color" || key == "background") {
                     unsigned red = 0, green = 0, blue = 0;
                     valid = parseColor(value, red, green, blue);
@@ -12303,11 +12303,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         reportError(i+1,"curve z must be between -50000 and 50000",value); validCurve=false; break;
                     }
                     item.z=static_cast<int>(number);
-                } else if(key=="width") {
+                } else if(key=="w") {
                     if(!parseNumber(value,item.lineWidth)||item.lineWidth<=0||item.lineWidth>20) {
                         reportError(i+1,"curve width must be greater than 0 and at most 20",value); validCurve=false; break;
                     }
-                } else { reportError(i+1,"curve supports color, z, and width properties",key); validCurve=false; break; }
+                } else { reportError(i+1,"curve supports color, z, and w properties",key); validCurve=false; break; }
             }
             if(!validCurve) continue;
             unsigned cr=0,cg=0,cb=0;
@@ -12406,16 +12406,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
-                           key == "h" || key == "w" || key == "height" || key == "width") {
+                           key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
                     if (!(key == "z" ? parseNumber(value, number) :
-                          parseUiMeasurement(value, key == "x" || key == "w" || key == "width" ? 0 : 1, number))) {
+                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number))) {
                         reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
                     }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
-                    else if (key == "h" || key == "height") block.height = number;
+                    else if (key == "h") block.height = number;
                     else block.width = number;
                 } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
             }
@@ -12474,11 +12474,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else if (!parseUiMeasurement(property, key == "x" ? 0 : 1, number)) valid = false;
                     if (key == "x") sprite.x = number;
                     else sprite.y = number;
-                } else if (key == "w" || key == "width") {
+                } else if (key == "w") {
                     if (setting == "auto") sprite.widthAuto = true;
                     else if (!parseUiMeasurement(property, 0, number) || number <= 0) valid = false;
                     else { sprite.width = number; sprite.widthAuto = false; }
-                } else if (key == "h" || key == "height") {
+                } else if (key == "h") {
                     if (setting == "auto") sprite.heightAuto = true;
                     else if (!parseUiMeasurement(property, 1, number) || number <= 0) valid = false;
                     else { sprite.height = number; sprite.heightAuto = false; }
@@ -12755,14 +12755,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     const std::string value = valueFor(rawValue, variables);
                     double number = 0;
                     bool valid = true;
-                    if (property == "x" || property == "y" || property == "width" ||
-                        property == "height" || property == "w" || property == "h") {
-                        const int axis = (property == "x" || property == "width" || property == "w") ? 0 : 1;
+                    if (property == "x" || property == "y" ||
+                        property == "w" || property == "h") {
+                        const int axis = (property == "x" || property == "w") ? 0 : 1;
                         valid = parseUiMeasurement(value, axis, number);
                         if (valid && property == "x") artObject->x = number;
                         else if (valid && property == "y") artObject->y = number;
-                        else if (valid && (property == "width" || property == "w")) { valid = number > 0; if (valid) artObject->width = number; }
-                        else if (valid && (property == "height" || property == "h")) { valid = number > 0; if (valid) artObject->height = number; }
+                        else if (valid && property == "w") { valid = number > 0; if (valid) artObject->width = number; }
+                        else if (valid && property == "h") { valid = number > 0; if (valid) artObject->height = number; }
                     } else if (property == "color" || property == "background") {
                         unsigned red = 0, green = 0, blue = 0;
                         valid = parseColor(value, red, green, blue);
