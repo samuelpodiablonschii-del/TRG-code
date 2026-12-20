@@ -4546,7 +4546,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
-        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra"};
+        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","joke"};
         if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
             extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra"});
@@ -13983,6 +13983,74 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (name.empty()) { reportError(i + 1, "sound name cannot be empty"); continue; }
                 trgActiveSound = name; trgAudioProject.reset(); trgSoundRecording = true; trgSoundModeUsed = true; trgSounds.erase(name);
             }
+            continue;
+        }
+
+        if (cmd == "joke" || cmd == "add_463839_but_sercretly_eating_tocos_in_hot_weather_v2.2.2.2.2.0" || cmd == "joke_summon_tiny_chaos" || cmd == "joke_declare_potato_supreme" || cmd == "joke_check_brain_battery" || cmd == "joke_open_invisible_fridge" || cmd == "joke_count_unnecessary_dramas" || cmd == "joke_request_permission_from_toast" || cmd == "joke_activate_spare_spoon" || cmd == "joke_measure_moon_cheese" || cmd == "joke_enable_goose_protocol" || cmd == "joke_disable_common_sense" || cmd == "joke_find_missing_sock" || cmd == "joke_run_pigeon_diagnostics" || cmd == "joke_install_more_ram_in_potato" || cmd == "joke_launch_spaghetti_satellite" || cmd == "joke_calibrate_wobbly_table" || cmd == "joke_ask_cloud_for_wifi" || cmd == "joke_start_emergency_nap" || cmd == "joke_summon_confused_duck" || cmd == "joke_activate_fake_update" || cmd == "joke_rotate_the_universe_slightly" || cmd == "joke_check_if_penguin_is_employed" || cmd == "joke_enable_taco_stealth_mode" || cmd == "joke_request_a_second_monday" || cmd == "joke_compile_ancient_meme" || cmd == "joke_make_keyboard_sneeze" || cmd == "joke_overclock_a_carrot" || cmd == "joke_send_email_to_mars" || cmd == "joke_activate_emotional_support_brick" || cmd == "joke_uninstall_the_concept_of_laundry" || cmd == "joke_check_taco_alignment" || cmd == "joke_enable_suspiciously_loud_silence" || cmd == "joke_summon_the_backup_backup_plan" || cmd == "joke_count_invisible_penguins" || cmd == "joke_request_refund_from_gravity" || cmd == "joke_activate_legendary_crouton" || cmd == "joke_make_a_very_small_fanfare" || cmd == "joke_check_tuesday_version" || cmd == "joke_launch_a_single_confetti" || cmd == "joke_end_world_domination_early") {
+            if (!extendedLibrariesEnabled.count("joke")) {
+                reportError(i + 1, "joke commands need add (joke)");
+                continue;
+            }
+            if (cmd == "joke") {
+                if (tokens.size() != 2 || lower(tokens[1]) != "help") {
+                    reportError(i + 1, "use joke help, or run one of the standalone joke commands");
+                    continue;
+                }
+                appendOutput("JOKE LIBRARY: 40 standalone commands. Try the absurd taco command.\\r\\n");
+                continue;
+            }
+            static const std::unordered_map<std::string, std::string> jokeMessages = {
+                {"add_463839_but_sercretly_eating_tocos_in_hot_weather_v2.2.2.2.2.0", "A secret taco has been deployed. Weather status: aggressively hot. Taco status: classified."},
+                {"joke_summon_tiny_chaos", "A tiny chaos has arrived. It immediately forgot why."},
+                {"joke_declare_potato_supreme", "The potato has been promoted. Nobody knows who approved this."},
+                {"joke_check_brain_battery", "Brain battery: 2%. Please connect a banana charger."},
+                {"joke_open_invisible_fridge", "The invisible fridge is open. It contains absolutely nothing."},
+                {"joke_count_unnecessary_dramas", "Dramatic importance: 9000. Actual importance: 0."},
+                {"joke_request_permission_from_toast", "The toast declined your request. It has legal representation."},
+                {"joke_activate_spare_spoon", "Spare spoon activated. Soup levels are now questionable."},
+                {"joke_measure_moon_cheese", "Moon cheese measurement failed. The ruler became emotional."},
+                {"joke_enable_goose_protocol", "GOOSE PROTOCOL ENABLED. Honk responsibly."},
+                {"joke_disable_common_sense", "Common sense has left the building."},
+                {"joke_find_missing_sock", "One sock found. Its partner is on a different adventure."},
+                {"joke_run_pigeon_diagnostics", "Pigeon diagnostics complete: 3 coos, 1 suspicious stare."},
+                {"joke_install_more_ram_in_potato", "Potato RAM upgraded. Storage is still a potato."},
+                {"joke_launch_spaghetti_satellite", "Spaghetti satellite launched. Orbit is deliciously unstable."},
+                {"joke_calibrate_wobbly_table", "Table calibration failed. The floor is now under investigation."},
+                {"joke_ask_cloud_for_wifi", "Cloud says the password is 'probably-raining'."},
+                {"joke_start_emergency_nap", "Emergency nap scheduled. Productivity has filed a complaint."},
+                {"joke_summon_confused_duck", "A confused duck appeared and requested directions to Tuesday."},
+                {"joke_activate_fake_update", "Installing update 0%. Estimated time: yes."},
+                {"joke_rotate_the_universe_slightly", "Universe rotated by 0.0001 degrees. Nobody noticed."},
+                {"joke_check_if_penguin_is_employed", "Penguin employment status: between icebergs."},
+                {"joke_enable_taco_stealth_mode", "Taco stealth mode enabled. Crumbs remain detectable."},
+                {"joke_request_a_second_monday", "Request denied. Monday already has enough problems."},
+                {"joke_compile_ancient_meme", "Meme compiled. Archaeologists have been notified."},
+                {"joke_make_keyboard_sneeze", "Keyboard sneezed. Please excuse the missing semicolon."},
+                {"joke_overclock_a_carrot", "Carrot overclocked. It is now 4% more orange."},
+                {"joke_send_email_to_mars", "Email sent to Mars. Reply expected in approximately forever."},
+                {"joke_activate_emotional_support_brick", "Support brick activated. It is doing its best."},
+                {"joke_uninstall_the_concept_of_laundry", "Laundry concept removed. Actual laundry remains."},
+                {"joke_check_taco_alignment", "Taco alignment: slightly diagonal. Deliciousness unaffected."},
+                {"joke_enable_suspiciously_loud_silence", "Silence enabled at maximum volume."},
+                {"joke_summon_the_backup_backup_plan", "Backup backup plan summoned. It is a sticky note."},
+                {"joke_count_invisible_penguins", "Invisible penguin count: probably several."},
+                {"joke_request_refund_from_gravity", "Gravity refused the refund and sent an invoice."},
+                {"joke_activate_legendary_crouton", "Legendary crouton acquired. Salad confidence increased."},
+                {"joke_make_a_very_small_fanfare", "Fanfare: toot. Celebration complete."},
+                {"joke_check_tuesday_version", "Tuesday version: 7.4.0-beta-ish."},
+                {"joke_launch_a_single_confetti", "One confetti launched. Please celebrate accordingly."},
+                {"joke_end_world_domination_early", "World domination paused for a snack break."}
+            };
+            if (tokens.size() != 1) {
+                reportError(i + 1, "joke commands take no arguments");
+                continue;
+            }
+            const auto joke = jokeMessages.find(cmd);
+            if (joke == jokeMessages.end()) {
+                reportError(i + 1, "unknown joke command");
+                continue;
+            }
+            appendOutput(joke->second + "\\r\\n");
             continue;
         }
 
