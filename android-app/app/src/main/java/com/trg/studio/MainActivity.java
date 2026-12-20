@@ -1769,7 +1769,7 @@ public final class MainActivity extends Activity {
                     if (shape.startsWith(prefix) && !shape.equals(prefix)) candidates.add(shape);
                 return candidates;
             }
-            String[] artProperties = {"x", "y", "w", "h", "color", "rotation", "opacity", "radius", "width"};
+            String[] artProperties = {"x", "y", "w", "h", "color", "rotation", "opacity", "radius"};
             String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
             for (String property : artProperties)
                 if (property.startsWith(prefix) && !property.equals(prefix)) candidates.add(property);
