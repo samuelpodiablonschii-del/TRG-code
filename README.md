@@ -1667,3 +1667,8 @@ Each library is enabled by one top-level `add (...)` directive. These commands a
 | add (vector2) | vector2_length X Y RESULT | Calculate a 2D vector's magnitude. |
 
 Each library is enabled with one top-level add (...) directive. These commands are included in Studio autocomplete and the deep extension regression fixture.
+
+
+## PDF2 compatibility library
+
+Enable the separate PDF2 command family with `add (pdf2)`. It mirrors every existing `pdf_*` command and appends `_2` to the command name, preserving the original argument order and result-variable behavior. For example, `pdf_exists` becomes `pdf_exists_2`, `pdf_text_length` becomes `pdf_text_length_2`, and `pdf_number_round` becomes `pdf_number_round_2`. The original `pdf` library remains available unchanged, and `add (all)` enables both. The mirrored commands reuse the existing implementations: file metadata checks are project-path validated, while the shared text, number, path, list, and encoding helpers remain general utilities. This is not a PDF parser or renderer.
