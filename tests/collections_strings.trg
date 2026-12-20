@@ -154,4 +154,8 @@ catch module_error (
     )
 )
 
+random 7 7 into fixed_roll
+assert_equal fixed_roll 7
+say "TRG_INTO_DESTINATION_PASSED"
+
 say "TRG_FEATURE_TESTS_PASSED"
