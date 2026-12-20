@@ -62,4 +62,78 @@ assert_equal heading "## TRG Libraries"
 markdown_escape "a_b" escaped
 assert_equal escaped "a\\_b"
 
+
+add (video)
+video_exists "tests/extended_libraries.trg" video_file
+assert_equal video_file true
+video_size "tests/extended_libraries.trg" video_bytes
+if video_bytes < 1 (
+    say "ERROR video_size failed"
+)
+
+add (camera)
+camera_photo_exists "tests/extended_libraries.trg" photo_file
+assert_equal photo_file true
+camera_photo_size "tests/extended_libraries.trg" photo_bytes
+if photo_bytes < 1 (
+    say "ERROR camera_photo_size failed"
+)
+
+add (microphone)
+microphone_file_exists "tests/extended_libraries.trg" audio_file
+assert_equal audio_file true
+microphone_file_size "tests/extended_libraries.trg" audio_bytes
+if audio_bytes < 1 (
+    say "ERROR microphone_file_size failed"
+)
+
+add (pdf)
+pdf_exists "tests/extended_libraries.trg" pdf_file
+assert_equal pdf_file true
+pdf_size "tests/extended_libraries.trg" pdf_bytes
+if pdf_bytes < 1 (
+    say "ERROR pdf_size failed"
+)
+
+add (image)
+image_exists "tests/extended_libraries.trg" image_file
+assert_equal image_file true
+image_size "tests/extended_libraries.trg" image_bytes
+if image_bytes < 1 (
+    say "ERROR image_size failed"
+)
+
+add (fonts)
+font_exists "tests/extended_libraries.trg" font_file
+assert_equal font_file true
+font_size "tests/extended_libraries.trg" font_bytes
+if font_bytes < 1 (
+    say "ERROR font_size failed"
+)
+
+add (archive)
+archive_exists "tests/extended_libraries.trg" archive_file
+assert_equal archive_file true
+archive_size "tests/extended_libraries.trg" archive_bytes
+if archive_bytes < 1 (
+    say "ERROR archive_size failed"
+)
+
+add (spreadsheet)
+spreadsheet_rows "tests/students.csv" student_rows
+if student_rows < 1 (
+    say "ERROR spreadsheet_rows failed"
+)
+spreadsheet_columns "tests/students.csv" student_columns
+if student_columns < 1 (
+    say "ERROR spreadsheet_columns failed"
+)
+
+add (server)
+server_join_path "assets" "images/icon.png" joined_path
+assert_equal joined_path "assets/images/icon.png"
+
+add (notifications)
+notification_show_title "TRG test" "notification command works"
+
 say "TRG_EXTENDED_LIBRARIES_PASSED"
