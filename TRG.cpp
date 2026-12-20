@@ -9330,7 +9330,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool valid=true;
             for(std::size_t n=1;n+1<tokens.size();++n) {
                 double number=0;
-                if(!evaluateExpression(valueFor(tokens[n],variables),variables,number) || !std::isfinite(number)) { valid=false; break; }
+                if(!evaluateExpression(valueFor(tokens[n],variables),variables,number) || (cmd!="is_finite" && !std::isfinite(number))) { valid=false; break; }
                 v.push_back(number);
             }
             if(!valid) { reportError(i+1,cmd+" needs finite numeric inputs"); continue; }
@@ -9344,7 +9344,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                       cmd=="is_positive" || cmd=="is_negative" || cmd=="is_zero" || cmd=="is_finite") {
                 isBoolean=true;
                 if(cmd=="is_even" || cmd=="is_odd") {
-                    if(std::floor(v[0])!=v[0]) { reportError(i+1,cmd+" needs a whole number"); continue; }
+                    if(std::floor(v[0])!=v[0] || std::abs(v[0])>9007199254740991.0) { reportError(i+1,cmd+" needs a safe whole number"); continue; }
                     booleanResult=(static_cast<long long>(v[0])%2==0); if(cmd=="is_odd") booleanResult=!booleanResult;
                 } else if(cmd=="is_whole") booleanResult=std::floor(v[0])==v[0];
                 else if(cmd=="is_positive") booleanResult=v[0]>0;
