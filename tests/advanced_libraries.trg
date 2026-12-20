@@ -1,4 +1,11 @@
 // Regression tests for TRG's binary, regex, compression, and AI libraries.
+add (controls)
+assert_equal mouse_left "released"
+assert_equal mouse_right "released"
+assert_equal mouse_middle "released"
+assert_equal pointer_moved "released"
+assert_equal pointer_delta_x 0
+assert_equal pointer_delta_y 0
 add (ai)
 add (binary)
 add (regex)
