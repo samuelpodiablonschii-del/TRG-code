@@ -30,15 +30,30 @@
 // Imports: video, camera, speech, midi, microphone, bluetooth, gps, sensors,
 // maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts,
 // clipboard, notifications, archive.
-// Each of the 20 extension libraries now exposes 15 commands: its original
-// two domain commands plus 13 shared, tested helpers:
-// <library>_text_length, _text_words, _text_upper, _text_lower, _text_trim,
-// _text_reverse, _text_contains, _text_starts_with, _text_ends_with,
-// _text_replace, _path_safe, _path_name, and _path_extension.
-// Example: add (video); video_text_length "clip name" result.
-// Text helpers use VALUE RESULT; contains/starts/ends use TEXT SEARCH RESULT;
-// replace uses TEXT OLD NEW RESULT; path helpers use PATH RESULT.
-// All path helpers enforce project-folder containment where reading paths.
+// Each extension library retains its original 2 domain commands and 13 common
+// helpers, and adds 90 implemented utility commands (105 commands per library).
+// Prefix every suffix below with the library name and an underscore, for example:
+// video_number_lerp, gps_text_slice, archive_hex_encode.
+// TEXT (30): text_empty, text_is_number, text_is_integer, text_is_alpha, text_is_alphanumeric, text_is_digits, text_is_lowercase, text_is_uppercase, text_has_whitespace, text_first, text_last, text_before, text_after, text_slice, text_pad_left, text_pad_right, text_repeat, text_count, text_remove, text_replace_first, text_trim_left, text_trim_right, text_collapse_spaces, text_line_count, text_get_line, text_split_count, text_first_word, text_last_word, text_remove_prefix, text_remove_suffix.
+// NUMBERS (20): number_abs, number_round, number_floor, number_ceil, number_sqrt, number_log, number_log10, number_sin, number_cos, number_tan, number_min, number_max, number_clamp, number_lerp, number_map, number_percent, number_sign, number_even, number_odd, number_is_finite.
+// PATHS (15): path_normalize, path_stem, path_parent, path_is_absolute, path_is_file, path_is_directory, path_exists, path_size, path_depth, path_with_extension, path_join, path_relative, path_extension_is, path_filename_no_ext, path_is_within_project.
+// LISTS (15): list_count, list_first, list_last, list_contains, list_index, list_item, list_reverse, list_sort, list_unique, list_join, list_split, list_append, list_prepend, list_remove, list_sum.
+// ENCODING (10): hex_encode, hex_decode, url_encode, url_decode, html_escape, html_unescape, json_escape, csv_escape, slugify, uri_valid.
+// Common signatures:
+//   text VALUE RESULT
+//   text TEXT SEARCH RESULT
+//   text TEXT START LENGTH RESULT
+//   text TEXT COUNT_OR_WIDTH FILL RESULT
+//   number VALUE RESULT; number MIN/MAX VALUE_A VALUE_B RESULT
+//   number CLAMP VALUE MIN MAX RESULT; number LERP START END AMOUNT RESULT
+//   number MAP VALUE IN_MIN IN_MAX OUT_MIN OUT_MAX RESULT
+//   number PERCENT VALUE TOTAL RESULT
+//   path PATH RESULT; path JOIN/RELATIVE BASE TARGET RESULT
+//   path WITH_EXTENSION PATH EXTENSION RESULT; path EXTENSION_IS PATH EXT RESULT
+//   list ITEMS DELIMITER RESULT; list ITEM/CONTAINS/INDEX ITEMS DELIMITER VALUE RESULT
+//   list APPEND/PREPEND/REMOVE ITEMS DELIMITER VALUE RESULT
+//   encoding VALUE RESULT
+// All path inspection commands are restricted to the active project folder.
 
 // TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
 // Every recognized command token found in the current C++ interpreter is indexed below.
