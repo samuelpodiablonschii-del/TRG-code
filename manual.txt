@@ -687,7 +687,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // bottom-left. Plain numeric values retain the original 0–100 percentage scale.
 // x 0 is the left edge; y 0 is the bottom edge; Y increases upwards.
 // For blocks, buttons, images, and sprites, x/y identifies the bottom-left
-// corner. Width extends right; height extends upwards.
+// corner. w extends right; h extends upwards.
 // Coordinates and dimensions are not clamped to 0–100. Objects may extend
 // beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
 // Measurements support:
