@@ -1706,7 +1706,57 @@ public final class MainActivity extends Activity {
             return candidates;
         }
 
+        if (command.equals("take") || command.equals("peek")) {
+            String expected = command.equals("take") ? "from" : "at";
+            if (tokens.size() == 1 || (tokens.size() == 2 && !trailingSpace)) {
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                if (expected.startsWith(prefix) && !expected.equals(prefix)) candidates.add(expected);
+                return candidates;
+            }
+            if (tokens.size() == 2 && trailingSpace) {
+                java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
+                        "^\\s*(?:list|queue|stack)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                        java.util.regex.Pattern.CASE_INSENSITIVE);
+                for (String sourceLine : source.split("\\n")) {
+                    java.util.regex.Matcher matcher = declaration.matcher(sourceLine);
+                    if (matcher.find()) candidates.add(matcher.group(1));
+                }
+                java.util.Collections.sort(candidates);
+                return candidates;
+            }
+            int marker = command.equals("take") ? 1 : 1;
+            if (tokens.size() >= 3 && !trailingSpace && current.equalsIgnoreCase(tokens.get(2))) {
+                if ("into".startsWith(current.toLowerCase(Locale.ROOT)) &&
+                        !"into".equalsIgnoreCase(current)) candidates.add("into");
+                return candidates;
+            }
+            if (tokens.size() == 3 && trailingSpace) {
+                candidates.add("into");
+                return candidates;
+            }
+        }
+
         if (command.equals("add")) {
+            if (tokens.size() >= 2 && !tokens.get(1).startsWith("(")) {
+                if (tokens.size() == 2) {
+                    String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                    if ("to".startsWith(prefix) && !"to".equals(prefix)) candidates.add("to");
+                } else if (tokens.size() == 3) {
+                    String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                    if ("to".startsWith(prefix) && !"to".equals(prefix)) candidates.add("to");
+                    else if (tokens.get(2).equalsIgnoreCase("to")) {
+                        java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
+                                "^\\s*(?:list|queue|stack)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                                java.util.regex.Pattern.CASE_INSENSITIVE);
+                        for (String sourceLine : source.split("\\n")) {
+                            java.util.regex.Matcher matcher = declaration.matcher(sourceLine);
+                            if (matcher.find()) candidates.add(matcher.group(1));
+                        }
+                        java.util.Collections.sort(candidates);
+                    }
+                }
+                return candidates;
+            }
             String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
                     "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)"};
