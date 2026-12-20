@@ -30,19 +30,15 @@
 // Imports: video, camera, speech, midi, microphone, bluetooth, gps, sensors,
 // maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts,
 // clipboard, notifications, archive.
-// Two starter commands per library:
-// video_exists/video_size; camera_photo_exists/camera_photo_size;
-// speech_word_count/speech_character_count; midi_note_number/midi_note_name;
-// microphone_file_exists/microphone_file_size;
-// bluetooth_address_valid/bluetooth_name_valid;
-// gps_valid_coordinate/gps_distance; sensor_clamp/sensor_in_range;
-// map_distance/map_url; pdf_exists/pdf_size; email_valid/email_domain;
-// websocket_valid_url/websocket_message_size; server_safe_path/server_join_path;
-// image_exists/image_size; spreadsheet_rows/spreadsheet_columns;
-// markdown_heading/markdown_escape; font_exists/font_size;
-// clipboard_copy/clipboard_paste; notification_show/notification_show_title;
-// archive_exists/archive_size.
-// See README.md for argument syntax and platform limits.
+// Each of the 20 extension libraries now exposes 15 commands: its original
+// two domain commands plus 13 shared, tested helpers:
+// <library>_text_length, _text_words, _text_upper, _text_lower, _text_trim,
+// _text_reverse, _text_contains, _text_starts_with, _text_ends_with,
+// _text_replace, _path_safe, _path_name, and _path_extension.
+// Example: add (video); video_text_length "clip name" result.
+// Text helpers use VALUE RESULT; contains/starts/ends use TEXT SEARCH RESULT;
+// replace uses TEXT OLD NEW RESULT; path helpers use PATH RESULT.
+// All path helpers enforce project-folder containment where reading paths.
 
 // TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
 // Every recognized command token found in the current C++ interpreter is indexed below.
