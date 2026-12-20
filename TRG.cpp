@@ -12228,7 +12228,53 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "art") {
-            if (!uiMode || !artEnabled || tokens.size() < 3) {
+            if (!artEnabled || tokens.size() < 2) {
+                reportError(i + 1, "use add (art) before art commands");
+                continue;
+            }
+            const std::string artAction = lower(tokens[1]);
+            if (artAction == "import" || artAction == "export") {
+                if (tokens.size() != 3) {
+                    reportError(i + 1, "use art import FILE.svg or art export FILE.svg");
+                    continue;
+                }
+                std::filesystem::path artPath = std::filesystem::u8path(valueFor(tokens[2], variables));
+                if (artPath.is_relative()) artPath = projectRoot / artPath;
+                if (artAction == "import") {
+                    std::ifstream artInput(artPath, std::ios::binary);
+                    if (!artInput) {
+                        reportError(i + 1, "could not open SVG file", artPath.u8string());
+                        continue;
+                    }
+                    std::string svg((std::istreambuf_iterator<char>(artInput)), std::istreambuf_iterator<char>());
+                    trg::art::Scene imported;
+                    std::string importError;
+                    if (!trg::art::fromSvg(svg, imported, &importError)) {
+                        reportError(i + 1, "SVG import failed: " + importError, artPath.u8string());
+                        continue;
+                    }
+                    trgArtScene = std::move(imported);
+                    sayOutput("Imported SVG: " + artPath.u8string() + " (" + std::to_string(trgArtScene.items().size()) + " vector objects)");
+                } else {
+                    std::ofstream artOutput(artPath, std::ios::binary | std::ios::trunc);
+                    if (!artOutput) {
+                        reportError(i + 1, "could not create SVG file", artPath.u8string());
+                        continue;
+                    }
+                    artOutput << trg::art::toSvg(trgArtScene);
+                    if (!artOutput) {
+                        reportError(i + 1, "could not finish writing SVG file", artPath.u8string());
+                        continue;
+                    }
+                    sayOutput("Exported SVG: " + artPath.u8string());
+                }
+                continue;
+            }
+            if (artAction == "clear") {
+                trgArtScene.clear();
+                continue;
+            }
+            if (!uiMode || tokens.size() < 3) {
                 reportError(i + 1, "use art NAME = create SHAPE [x X y Y w W h H color COLOR] inside add (ui)");
                 continue;
             }
