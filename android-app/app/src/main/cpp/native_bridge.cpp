@@ -338,6 +338,44 @@ void trgStudioActionAndroid(const std::string& action) {
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
+bool trgStudioAudioAndroid(const std::vector<std::int16_t>& samples) {
+    if (!trgJavaVm || !trgActivity) return false;
+    JNIEnv* env = nullptr;
+    if (trgJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return false;
+    jclass activityClass = env->GetObjectClass(trgActivity);
+    if (!activityClass) return false;
+    jmethodID method = env->GetMethodID(activityClass, "onTrgAudio", "([SZ)V");
+    if (!method) {
+        env->DeleteLocalRef(activityClass);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return false;
+    }
+    constexpr std::size_t chunkSamples = 4096;
+    for (std::size_t offset = 0; offset < samples.size(); offset += chunkSamples) {
+        const std::size_t count = std::min(chunkSamples, samples.size() - offset);
+        jshortArray chunk = env->NewShortArray(static_cast<jsize>(count));
+        if (!chunk) { env->DeleteLocalRef(activityClass); return false; }
+        env->SetShortArrayRegion(chunk, 0, static_cast<jsize>(count),
+                                 reinterpret_cast<const jshort*>(samples.data() + offset));
+        env->CallVoidMethod(trgActivity, method, chunk, JNI_FALSE);
+        env->DeleteLocalRef(chunk);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            env->DeleteLocalRef(activityClass);
+            return false;
+        }
+    }
+    jshortArray finish = env->NewShortArray(0);
+    if (finish) {
+        env->CallVoidMethod(trgActivity, method, finish, JNI_TRUE);
+        env->DeleteLocalRef(finish);
+    }
+    const bool success = !env->ExceptionCheck();
+    if (!success) env->ExceptionClear();
+    env->DeleteLocalRef(activityClass);
+    return success;
+}
+
 std::string trgAskAndroid(const std::string& prompt, bool& accepted) {
     accepted = false;
     if (!trgJavaVm || !trgActivity) return {};
