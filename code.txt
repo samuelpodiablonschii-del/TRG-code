@@ -1477,7 +1477,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"sound",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"into",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"sound",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"into",L"json",L"label",L"has",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -5275,6 +5275,78 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             activeTokenSource = &rewrittenTokens;
             cmd = "add";
         }
+        // Plain-English collection forms normalize to the established runtime
+        // operations. This keeps one implementation for lists, stacks, queues,
+        // and dictionaries while allowing readable source syntax.
+        if (activeTokenSource->size() == 4 && cmd == "add" &&
+            lower((*activeTokenSource)[2]) == "to") {
+            const std::string collection = (*activeTokenSource)[3];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_enqueue" :
+                    type->second == "stack" ? "stack_push" : "push";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[1]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "take" &&
+                   lower((*activeTokenSource)[1]) == "from" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_dequeue" :
+                    type->second == "stack" ? "stack_pop" : "pop";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "peek" &&
+                   lower((*activeTokenSource)[1]) == "at" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "queue" || type->second == "stack")) {
+                const std::string operation = type->second == "queue" ? "queue_peek" : "stack_peek";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            } else if (type != types.end() && type->second == "list") {
+                rewrittenTokens = {"get", collection, "0", (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = "get";
+            }
+        } else if (activeTokenSource->size() == 4 && cmd == "set" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_set", (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_set";
+        } else if (activeTokenSource->size() == 5 && (cmd == "get" || cmd == "has") &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string operation = cmd == "get" ? "dict_get" : "dict_has";
+            rewrittenTokens = {operation, (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[4]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = operation;
+        } else if (activeTokenSource->size() == 4 && cmd == "remove" &&
+                   lower((*activeTokenSource)[2]) == "from" &&
+                   types.count((*activeTokenSource)[3]) && types[(*activeTokenSource)[3]] == "dictionary") {
+            rewrittenTokens = {"dict_remove", (*activeTokenSource)[3], (*activeTokenSource)[1]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_remove";
+        } else if (activeTokenSource->size() == 4 && cmd == "count" &&
+                   lower((*activeTokenSource)[2]) == "into" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_count", (*activeTokenSource)[1], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_count";
+        }
+
         if (cmd == "page" && webEnabled) {
             rewrittenTokens = *activeTokenSource; rewrittenTokens[0] = "web_page";
             activeTokenSource = &rewrittenTokens; cmd = "web_page";
