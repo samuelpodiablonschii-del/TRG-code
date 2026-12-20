@@ -22993,3 +22993,21 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+
+// PDF2 COMPATIBILITY LIBRARY
+//   add (pdf2)
+// PDF2 mirrors every command provided by add (pdf), with the suffix _2 appended.
+// This includes pdf_exists_2, pdf_size_2, all pdf_text_*_2, pdf_number_*_2,
+// pdf_path_*_2, pdf_list_*_2, and pdf encoding/helper commands.
+// The _2 aliases use the same validated implementations and argument order as
+// their original pdf_* commands. They do not claim to parse or render PDF files;
+// pdf_exists_2 and pdf_size_2 inspect project-accessible file metadata, while
+// the remaining commands are the existing text, numeric, path, list, and
+// encoding utilities. add (all) enables pdf2 as well.
+// Examples:
+//   add (pdf2)
+//   pdf_exists_2 "report.pdf" found
+//   pdf_size_2 "report.pdf" bytes
+//   pdf_text_length_2 "PDF tools" length
+//   pdf_number_round_2 4.7 rounded
