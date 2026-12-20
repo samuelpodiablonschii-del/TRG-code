@@ -34,6 +34,15 @@ int main(void){
     const char bad_boolean[]="safety strict\ntoggle enabled = 1\n";
     assert(!compiles(bad_boolean,&d));
 
+    const char bad_parameter[]=
+        "safety strict\n"
+        "define set_score num value (\n"
+        " value = \"invalid\"\n"
+        " return value\n"
+        ")\n";
+    assert(!compiles(bad_parameter,&d));
+    assert(d.code==TRG_ERROR_TYPE);
+
     const char scoped[]=
         "safety strict\n"
         "num score = 1\n"
