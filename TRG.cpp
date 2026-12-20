@@ -7549,7 +7549,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     if(op.rfind("number_",0)==0) {
-                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"||op=="number_percent"){if((op=="number_clamp"&&tokens.size()!=5)||(op=="number_lerp"&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||(op=="number_percent"&&tokens.size()!=4)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
+                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"||op=="number_percent"||op=="number_approach"||op=="number_distance"||op=="number_in_range"){if(((op=="number_clamp"||op=="number_lerp"||op=="number_approach"||op=="number_in_range")&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||((op=="number_percent"||op=="number_distance")&&tokens.size()!=4)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
                         else if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}
                         if(!numberArg(1,a)){reportError(i+1,"value must be numeric");continue;}
                         if(op=="number_clamp01")writeNum(std::clamp(a,0.0,1.0));
