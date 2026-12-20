@@ -183,6 +183,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   accessibility
 // UI, GRAPHICS, ANIMATION AND PHYSICS
 //   ui
+//   art
 //   text
 //   button
 //   block
@@ -302,6 +303,24 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Full coverage and migration status: see TRG-VM.md.
 //
 // ============================================================================
+// TRG ART VECTOR GRAPHICS
+// Enable with: add (art)
+// Existing UI artwork remains available inside add (ui):
+//   art NAME = create SHAPE [x X y Y w W h H color COLOR]
+// Native vector scene interchange:
+//   art import FILE.svg
+//   art export FILE.svg
+//   art clear
+// SVG import currently reads the common rect, circle, ellipse, line, path,
+// polygon, polyline, text, and image elements plus viewBox, dimensions,
+// basic fill/stroke/opacity, references to filters/masks/clips, and raw defs.
+// SVG export writes the current native scene as SVG. Imported raw defs are
+// preserved as source fragments. Complex SVG/CSS features still require the
+// platform vector renderer and full SVG DOM/CSS implementation; the Art scene
+// model already carries paint, gradients, filters, masks, clipping, markers,
+// transforms, text styles, dashes, blend modes, and animation metadata.
+// The vector scene model is platform-neutral in TRG-Art.h.
+ 
 // TRG LANGUAGE MANUAL
 // This document is a learning guide followed by the current C++ interpreter source.
 // Keep the embedded source synchronized with TRG.cpp when updating the manual.
