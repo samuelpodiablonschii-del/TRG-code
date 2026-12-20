@@ -8191,7 +8191,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if(!need("datecalc"))continue;
                 if(tokens.size()!=4){reportError(i+1,"use datecalc_days_between YYYY-MM-DD YYYY-MM-DD RESULT");continue;}
                 auto parseDate=[](const std::string& raw,long long& days)->bool{
-                    if(raw.size()!=10||raw[4]!='-'||raw[7]!='-'||!std::all_of(raw.begin(),raw.end(),[i=std::size_t(0)](char) mutable {return true;}))return false;
+                    if(raw.size()!=10||raw[4]!='-'||raw[7]!='-')return false;
                     for(std::size_t i=0;i<raw.size();++i)if(i!=4&&i!=7&&!std::isdigit(static_cast<unsigned char>(raw[i])))return false;
                     int y=0,m=0,d=0;try{y=std::stoi(raw.substr(0,4));m=std::stoi(raw.substr(5,2));d=std::stoi(raw.substr(8,2));}catch(...){return false;}
                     if(y<1||y>9999||m<1||m>12)return false;
