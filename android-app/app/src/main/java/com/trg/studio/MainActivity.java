@@ -120,6 +120,10 @@ public final class MainActivity extends Activity {
             "register_add", "row", "text", "button", "block", "background", "art", "joystick", "animate",
             "ui", "3d", "studio", "set_text", "set_color", "dupe", "center",
             "register", "registry", "move", "subtract", "multiply", "divide", "increase", "decrease",
+            "z-index", "layer", "rotation", "line_width", "stroke-width", "visible", "noclip",
+            "gradient", "gradient_angle", "shadow", "shadow_blur", "shadow_x", "shadow_y",
+            "glow", "grid", "grid_color", "radius", "background-color", "text-color",
+            "font-family", "font-size", "font-weight", "border-radius", "font-color", "text-align", "text-bold",
             "list", "push", "get", "remove", "pop", "insert", "index_of", "split", "join", "trim", "substring",
             "upper", "lower", "length", "contains", "replace", "set", "style", "particle", "particles",
             "curve", "aim", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
@@ -2571,7 +2575,8 @@ public final class MainActivity extends Activity {
                 + "button — create a button in automatic flow; omitted names are generated and labels may be empty\n"
                 + "button style NAME — create a button using a reusable style; properties can be overridden\n"
                 + "style apply OBJECT NAME — apply a style to an existing UI object\n"
-                + "Style properties: label, x, y, width, height, background, text/font-color, radius, opacity, font, size/font-size, bold/text-bold, align/text-align\n"
+                + "Style properties: label, x, y, w, h, z, angle, line_width, visible, noclip, background, text, gradient, shadow, glow, grid, radius, opacity, font, size, bold, align\n"
+                + "CSS aliases: background-color, text-color, border-radius, font-family, font-size, font-weight, z-index, rotation, stroke-width\n"
                 + "error_count — current number of interpreter errors, including caught errors\n"
                 + "add (all)  — enable all built-in libraries (including json and 3d)\n"
                 + "add (plugin.trg)  — load another TRG file from the project folder\n"
