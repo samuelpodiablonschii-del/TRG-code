@@ -5,7 +5,10 @@ web_theme light
 web_badge "WEB UPDATE"
 web_heading "Modern pages from TRG"
 web_text "Responsive components and styling without writing HTML or CSS."
+web_grid 2
 web_card "Responsive cards" "Cards use the page layout and adapt to mobile screens."
+web_card "Second card" "Grid columns collapse naturally on smaller screens."
+web_grid_end
 web_link "TRG website" "https://TRG-official.vercel.app"
 web_input "username" "Enter a username"
 web_button "Continue" "TRG Web button clicked"
