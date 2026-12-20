@@ -1429,3 +1429,29 @@ The first extension release adds 20 imports. Each has two starter commands. File
 | `add (archive)` | `archive_exists PATH RESULT`, `archive_size PATH RESULT` |
 
 `add (all)` enables these imports as well. The commands are intentionally small first-release utilities; platform-native camera, microphone, Bluetooth, GPS, sensor, PDF parsing, archive extraction, and OS notification backends remain future expansions.
+
+
+### Expanded extension-library utilities — 90 more per library
+
+Every one of the 20 extension imports now has **90 additional implemented utility commands**, in addition to its original two domain commands and 13 shared helpers. Prefix each suffix with the library name and an underscore. For example: `video_number_lerp`, `gps_text_slice`, and `archive_hex_encode`. This adds 1,800 command names across the 20 libraries.
+
+| Family | 30/20/15/15/10 commands |
+|---|---|
+| Text (30) | `text_empty`, `text_is_number`, `text_is_integer`, `text_is_alpha`, `text_is_alphanumeric`, `text_is_digits`, `text_is_lowercase`, `text_is_uppercase`, `text_has_whitespace`, `text_first`, `text_last`, `text_before`, `text_after`, `text_slice`, `text_pad_left`, `text_pad_right`, `text_repeat`, `text_count`, `text_remove`, `text_replace_first`, `text_trim_left`, `text_trim_right`, `text_collapse_spaces`, `text_line_count`, `text_get_line`, `text_split_count`, `text_first_word`, `text_last_word`, `text_remove_prefix`, `text_remove_suffix` |
+| Numbers (20) | `number_abs`, `number_round`, `number_floor`, `number_ceil`, `number_sqrt`, `number_log`, `number_log10`, `number_sin`, `number_cos`, `number_tan`, `number_min`, `number_max`, `number_clamp`, `number_lerp`, `number_map`, `number_percent`, `number_sign`, `number_even`, `number_odd`, `number_is_finite` |
+| Paths (15) | `path_normalize`, `path_stem`, `path_parent`, `path_is_absolute`, `path_is_file`, `path_is_directory`, `path_exists`, `path_size`, `path_depth`, `path_with_extension`, `path_join`, `path_relative`, `path_extension_is`, `path_filename_no_ext`, `path_is_within_project` |
+| Lists (15) | `list_count`, `list_first`, `list_last`, `list_contains`, `list_index`, `list_item`, `list_reverse`, `list_sort`, `list_unique`, `list_join`, `list_split`, `list_append`, `list_prepend`, `list_remove`, `list_sum` |
+| Encoding (10) | `hex_encode`, `hex_decode`, `url_encode`, `url_decode`, `html_escape`, `html_unescape`, `json_escape`, `csv_escape`, `slugify`, `uri_valid` |
+
+Use the library prefix on every command, such as `video_text_slice` or `gps_number_lerp`. Common forms are:
+
+```trg
+add (video)
+video_text_slice "TRG language" 0 3 first_part
+video_number_lerp 0 100 0.25 quarter
+video_path_exists "assets/icon.png" has_icon
+video_list_count "red,green,blue" "," colour_count
+video_url_encode "TRG language" encoded
+```
+
+Text, number, path, list, and encoding commands return their result in the final named variable. Path inspection and file metadata commands remain confined to the active project folder. The commands are registered in the interpreter and both desktop and Android Studio autocomplete. Platform-specific hardware services are not implied by these generic utilities; the domain limitations in the starter-library section still apply.
