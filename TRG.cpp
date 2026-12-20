@@ -9311,6 +9311,96 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         // 45 practical numeric helpers. All results are stored in the final variable.
+        // 45 practical numeric helpers.
+        static const std::unordered_set<std::string> numericHelperCommands={
+            "square","cube","factorial","is_even","is_odd","is_prime","is_whole","sign","reciprocal",
+            "radians","degrees","logarithm","log10","exponential","sine","cosine","tangent","asin","acos",
+            "atan","sinh","cosh","tanh","cube_root","round_down","round_up","round_nearest","absolute",
+            "percentage","percent_of","power","remainder","midpoint","distance_3d","clamp_number","round_to",
+            "minimum","maximum","is_positive","is_negative","is_zero","is_finite","to_binary","to_octal","to_hex"
+        };
+        if (numericHelperCommands.count(cmd)) {
+            const bool binary = cmd=="percentage" || cmd=="percent_of" || cmd=="power" ||
+                cmd=="remainder" || cmd=="midpoint" || cmd=="minimum" || cmd=="maximum";
+            const bool ternary = cmd=="clamp_number" || cmd=="round_to";
+            const bool spatial = cmd=="distance_3d";
+            const std::size_t expected = spatial ? 8 : (ternary ? 5 : (binary ? 4 : 3));
+            if (tokens.size()!=expected || !validName(tokens.back())) {
+                reportError(i+1,"invalid arguments for "+cmd); continue;
+            }
+            std::vector<double> v;
+            bool valid=true;
+            for(std::size_t n=1;n+1<tokens.size();++n) {
+                double number=0;
+                if(!evaluateExpression(valueFor(tokens[n],variables),variables,number) ||
+                   (cmd!="is_finite" && !std::isfinite(number))) { valid=false; break; }
+                v.push_back(number);
+            }
+            if(!valid) { reportError(i+1,cmd+" needs finite numeric inputs"); continue; }
+            double result=0; bool booleanResult=false; bool isBoolean=false; bool stringResult=false; std::string textResult;
+            if(cmd=="square") result=v[0]*v[0];
+            else if(cmd=="cube") result=v[0]*v[0]*v[0];
+            else if(cmd=="factorial") {
+                if(v[0]<0 || std::floor(v[0])!=v[0] || v[0]>170) { reportError(i+1,"factorial needs a whole number from 0 to 170"); continue; }
+                result=1; for(int k=2;k<=static_cast<int>(v[0]);++k) result*=k;
+            } else if(cmd=="is_even" || cmd=="is_odd" || cmd=="is_whole" || cmd=="is_prime" ||
+                      cmd=="is_positive" || cmd=="is_negative" || cmd=="is_zero" || cmd=="is_finite") {
+                isBoolean=true;
+                if(cmd=="is_even" || cmd=="is_odd") {
+                    if(std::floor(v[0])!=v[0] || std::abs(v[0])>9007199254740991.0) { reportError(i+1,cmd+" needs a safe whole number"); continue; }
+                    booleanResult=(static_cast<long long>(v[0])%2==0); if(cmd=="is_odd") booleanResult=!booleanResult;
+                } else if(cmd=="is_whole") booleanResult=std::floor(v[0])==v[0];
+                else if(cmd=="is_positive") booleanResult=v[0]>0;
+                else if(cmd=="is_negative") booleanResult=v[0]<0;
+                else if(cmd=="is_zero") booleanResult=v[0]==0;
+                else if(cmd=="is_finite") booleanResult=std::isfinite(v[0]);
+                else {
+                    if(v[0]<2 || std::floor(v[0])!=v[0] || v[0]>9007199254740991.0) booleanResult=false;
+                    else { booleanResult=true; const auto n=static_cast<unsigned long long>(v[0]); for(unsigned long long d=2;d<=n/d;++d) if(n%d==0){booleanResult=false;break;} }
+                }
+            } else if(cmd=="sign") result=(v[0]>0)-(v[0]<0);
+            else if(cmd=="reciprocal") { if(v[0]==0){reportError(i+1,"reciprocal cannot divide by zero");continue;} result=1.0/v[0]; }
+            else if(cmd=="radians") result=v[0]*3.14159265358979323846/180.0;
+            else if(cmd=="degrees") result=v[0]*180.0/3.14159265358979323846;
+            else if(cmd=="logarithm" || cmd=="log10") { if(v[0]<=0){reportError(i+1,"logarithm needs a value greater than zero");continue;} result=cmd=="log10"?std::log10(v[0]):std::log(v[0]); }
+            else if(cmd=="exponential") result=std::exp(v[0]);
+            else if(cmd=="sine") result=std::sin(v[0]);
+            else if(cmd=="cosine") result=std::cos(v[0]);
+            else if(cmd=="tangent") result=std::tan(v[0]);
+            else if(cmd=="asin" || cmd=="acos") { if(v[0]<-1 || v[0]>1){reportError(i+1,cmd+" input must be between -1 and 1");continue;} result=cmd=="asin"?std::asin(v[0]):std::acos(v[0]); }
+            else if(cmd=="atan") result=std::atan(v[0]);
+            else if(cmd=="sinh") result=std::sinh(v[0]);
+            else if(cmd=="cosh") result=std::cosh(v[0]);
+            else if(cmd=="tanh") result=std::tanh(v[0]);
+            else if(cmd=="cube_root") result=std::cbrt(v[0]);
+            else if(cmd=="round_down") result=std::floor(v[0]);
+            else if(cmd=="round_up") result=std::ceil(v[0]);
+            else if(cmd=="round_nearest") result=std::round(v[0]);
+            else if(cmd=="absolute") result=std::abs(v[0]);
+            else if(cmd=="percentage") result=v[0]*v[1]/100.0;
+            else if(cmd=="percent_of") { if(v[1]==0){reportError(i+1,"percent_of total cannot be zero");continue;} result=v[0]/v[1]*100.0; }
+            else if(cmd=="power") result=std::pow(v[0],v[1]);
+            else if(cmd=="remainder") { if(v[1]==0){reportError(i+1,"remainder divisor cannot be zero");continue;} result=std::fmod(v[0],v[1]); }
+            else if(cmd=="midpoint") result=(v[0]+v[1])/2.0;
+            else if(cmd=="minimum") result=(std::min)(v[0],v[1]);
+            else if(cmd=="maximum") result=(std::max)(v[0],v[1]);
+            else if(cmd=="distance_3d") result=std::sqrt((v[3]-v[0])*(v[3]-v[0])+(v[4]-v[1])*(v[4]-v[1])+(v[5]-v[2])*(v[5]-v[2]));
+            else if(cmd=="clamp_number") { if(v[1]>v[2]){reportError(i+1,"minimum cannot exceed maximum");continue;} result=std::clamp(v[0],v[1],v[2]); }
+            else if(cmd=="round_to") { if(v[1]<0 || v[1]>12 || std::floor(v[1])!=v[1]){reportError(i+1,"round_to decimal places must be a whole number from 0 to 12");continue;} const double factor=std::pow(10.0,v[1]); result=std::round(v[0]*factor)/factor; }
+            else if(cmd=="to_binary" || cmd=="to_octal" || cmd=="to_hex") {
+                if(std::floor(v[0])!=v[0] || std::abs(v[0])>9007199254740991.0){reportError(i+1,"base conversion needs a safe whole number");continue;}
+                long long number=static_cast<long long>(v[0]); const bool negative=number<0;
+                unsigned long long magnitude=negative?static_cast<unsigned long long>(-(number+1))+1:static_cast<unsigned long long>(number);
+                const int base=cmd=="to_binary"?2:(cmd=="to_octal"?8:16); const char* digits="0123456789ABCDEF";
+                std::string out; do{out.push_back(digits[magnitude%base]);magnitude/=base;}while(magnitude);
+                if(negative) out.push_back('-'); std::reverse(out.begin(),out.end()); textResult=out; stringResult=true;
+            }
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else if(stringResult){variables[tokens.back()]=textResult;types[tokens.back()]="word";}
+            else {if(!std::isfinite(result)){reportError(i+1,"numeric result is outside the supported range");continue;} variables[tokens.back()]=result;types[tokens.back()]="num";}
+            continue;
+        }
+
         // 45 additional practical numeric helpers.
         static const std::unordered_set<std::string> extraNumericCommands={
             "sqrt_number","log2","exp2","average_of","add_numbers","subtract_numbers","multiply_numbers","divide_numbers","larger_number","smaller_number","difference","sum_to","product_to","percentage_change","ratio","fraction_to_percent","percent_to_fraction","is_between","is_multiple","is_divisible","is_close","is_integer","is_not_zero","is_nonnegative","is_nonpositive","is_power_of_two","next_even","next_odd","previous_even","previous_odd","hypotenuse","distance_2d","circle_area","circle_circumference","sphere_volume","rectangle_area","rectangle_perimeter","triangle_area","fahrenheit_to_celsius","celsius_to_fahrenheit","km_to_miles","miles_to_km","hours_to_minutes","minutes_to_seconds","seconds_to_minutes"
@@ -9386,6 +9476,96 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
 
 
+
+        // 45 practical text helpers. Input is VALUE; output is stored in RESULT.
+        static const std::unordered_set<std::string> textHelperCommands={
+            "capitalize","title_case","reverse_text","trim_text","starts_with","ends_with","count_words","count_lines",
+            "first_word","last_word","remove_spaces","count_chars","is_empty","is_number","is_uppercase","is_lowercase",
+            "repeat_text","pad_left","pad_right","char_at","word_at","find_text","before_text","after_text","remove_text",
+            "replace_first","reverse_words","normalize_spaces","add_prefix","add_suffix","strip_quotes","remove_digits",
+            "remove_letters","keep_digits","keep_letters","remove_punctuation","slugify","snake_case","camel_case",
+            "kebab_case","initials","count_vowels","count_consonants","is_palindrome","duplicate_text"
+        };
+        if (textHelperCommands.count(cmd)) {
+            const bool binary=cmd=="starts_with"||cmd=="ends_with"||cmd=="find_text"||cmd=="before_text"||
+                cmd=="after_text"||cmd=="remove_text"||cmd=="add_prefix"||cmd=="add_suffix";
+            const bool ternary=cmd=="repeat_text"||cmd=="char_at"||cmd=="word_at";
+            const bool four=cmd=="pad_left"||cmd=="pad_right"||cmd=="replace_first";
+            const std::size_t expected=four?5:(ternary?4:(binary?4:3));
+            if(tokens.size()!=expected || !validName(tokens.back())){reportError(i+1,"invalid arguments for "+cmd);continue;}
+            const std::string source=valueFor(tokens[1],variables);
+            std::string result; bool booleanResult=false; bool isBoolean=false; bool numberResult=false; double number=0;
+            auto wordsOf=[](const std::string& value){std::vector<std::string> words;std::istringstream in(value);std::string word;while(in>>word)words.push_back(word);return words;};
+            auto normalize=[](const std::string& value){std::istringstream in(value);std::string word,out;while(in>>word){if(!out.empty())out+=' ';out+=word;}return out;};
+            if(cmd=="capitalize"||cmd=="title_case"){
+                result=source; bool start=true;
+                for(char& c:result){unsigned char u=static_cast<unsigned char>(c);if(std::isspace(u))start=true;else{c=static_cast<char>(start?std::toupper(u):std::tolower(u));start=false;}}
+            } else if(cmd=="reverse_text"){result=source;std::reverse(result.begin(),result.end());}
+            else if(cmd=="trim_text"){result=trim(source);}
+            else if(cmd=="starts_with"||cmd=="ends_with"){
+                const std::string part=valueFor(tokens[2],variables);isBoolean=true;
+                booleanResult=cmd=="starts_with"?(source.rfind(part,0)==0):(source.size()>=part.size()&&source.compare(source.size()-part.size(),part.size(),part)==0);
+            } else if(cmd=="count_words"){number=static_cast<double>(wordsOf(source).size());numberResult=true;}
+            else if(cmd=="count_lines"){number=source.empty()?0:static_cast<double>(1+std::count(source.begin(),source.end(),'\n'));numberResult=true;}
+            else if(cmd=="first_word"||cmd=="last_word"){auto words=wordsOf(source);result=words.empty()?"":(cmd=="first_word"?words.front():words.back());}
+            else if(cmd=="remove_spaces"){for(char c:source)if(!std::isspace(static_cast<unsigned char>(c)))result+=c;}
+            else if(cmd=="count_chars"){number=static_cast<double>(source.size());numberResult=true;}
+            else if(cmd=="is_empty"){isBoolean=true;booleanResult=trim(source).empty();}
+            else if(cmd=="is_number"){double parsed=0;isBoolean=true;booleanResult=parseNumber(trim(source),parsed);}
+            else if(cmd=="is_uppercase"||cmd=="is_lowercase"){
+                isBoolean=true;bool found=false;booleanResult=true;
+                for(unsigned char c:source)if(std::isalpha(c)){found=true;if(cmd=="is_uppercase"?!std::isupper(c):!std::islower(c)){booleanResult=false;break;}}
+                booleanResult=booleanResult&&found;
+            } else if(cmd=="repeat_text"){
+                double count=0;if(!evaluateExpression(tokens[2],variables,count)||count<0||count>10000||std::floor(count)!=count){reportError(i+1,"repeat_text count must be a whole number from 0 to 10000");continue;}
+                for(int n=0;n<static_cast<int>(count);++n)result+=source;
+            } else if(cmd=="pad_left"||cmd=="pad_right"){
+                double width=0;if(!evaluateExpression(tokens[2],variables,width)||width<0||width>100000||std::floor(width)!=width){reportError(i+1,"padding width must be a whole number from 0 to 100000");continue;}
+                const std::string fill=valueFor(tokens[3],variables);if(fill.empty()){reportError(i+1,"padding character cannot be empty");continue;}
+                result=source;while(result.size()<static_cast<std::size_t>(width)) {if(cmd=="pad_left")result=fill.substr(0,1)+result;else result+=fill.substr(0,1);}
+            } else if(cmd=="char_at"){
+                double index=0;if(!evaluateExpression(tokens[2],variables,index)||std::floor(index)!=index){reportError(i+1,"char_at index must be a whole number");continue;}
+                long long ix=static_cast<long long>(index);if(ix<0)ix+=static_cast<long long>(source.size());result=(ix>=0&&static_cast<std::size_t>(ix)<source.size())?std::string(1,source[static_cast<std::size_t>(ix)]):"";
+            } else if(cmd=="word_at"){
+                double index=0;if(!evaluateExpression(tokens[2],variables,index)||std::floor(index)!=index){reportError(i+1,"word_at index must be a whole number");continue;}
+                auto words=wordsOf(source);long long ix=static_cast<long long>(index);if(ix<0)ix+=static_cast<long long>(words.size());result=(ix>=0&&static_cast<std::size_t>(ix)<words.size())?words[static_cast<std::size_t>(ix)]:"";
+            } else if(cmd=="find_text"){number=static_cast<double>(source.find(valueFor(tokens[2],variables)));if(source.find(valueFor(tokens[2],variables))==std::string::npos)number=-1;numberResult=true;}
+            else if(cmd=="before_text"||cmd=="after_text"||cmd=="remove_text"){
+                const std::string part=valueFor(tokens[2],variables);const auto at=source.find(part);
+                if(at==std::string::npos)result=source;
+                else if(cmd=="before_text")result=source.substr(0,at);
+                else if(cmd=="after_text")result=source.substr(at+part.size());
+                else {result=source;result.erase(at,part.size());}
+            } else if(cmd=="replace_first"){
+                const std::string search=valueFor(tokens[2],variables),replacement=valueFor(tokens[3],variables);result=source;
+                if(!search.empty()){const auto at=result.find(search);if(at!=std::string::npos)result.replace(at,search.size(),replacement);}
+            } else if(cmd=="reverse_words"){auto words=wordsOf(source);for(auto it=words.rbegin();it!=words.rend();++it){if(!result.empty())result+=' ';result+=*it;}}
+            else if(cmd=="normalize_spaces"){result=normalize(source);}
+            else if(cmd=="add_prefix")result=valueFor(tokens[2],variables)+source;
+            else if(cmd=="add_suffix")result=source+valueFor(tokens[2],variables);
+            else if(cmd=="strip_quotes"){result=trim(source);if(result.size()>=2&&((result.front()=='"'&&result.back()=='"')||(result.front()=='\''&&result.back()=='\'')))result=result.substr(1,result.size()-2);}
+            else if(cmd=="remove_digits"||cmd=="remove_letters"||cmd=="keep_digits"||cmd=="keep_letters"||cmd=="remove_punctuation"){
+                for(unsigned char c:source){const bool digit=std::isdigit(c)!=0,letter=std::isalpha(c)!=0,punct=std::ispunct(c)!=0;
+                    if(cmd=="remove_digits"?!digit:cmd=="remove_letters"?!letter:cmd=="keep_digits"?digit:cmd=="keep_letters"?letter:!punct)result+=static_cast<char>(c);}
+            } else if(cmd=="slugify"||cmd=="snake_case"||cmd=="kebab_case"||cmd=="camel_case"){
+                std::vector<std::string> words=wordsOf(source);result.clear();
+                for(std::size_t n=0;n<words.size();++n){std::string w=words[n];std::transform(w.begin(),w.end(),w.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+                    if(cmd=="camel_case"&&n>0&&!w.empty())w[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));
+                    if(n){if(cmd=="snake_case")result+='_';else if(cmd=="kebab_case"||cmd=="slugify")result+='-';}
+                    for(unsigned char c:w)if(std::isalnum(c))result+=static_cast<char>(c);
+                }
+            } else if(cmd=="initials"){auto words=wordsOf(source);for(const auto& w:words)if(!w.empty()){if(!result.empty())result+='.';result+=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));}}
+            else if(cmd=="count_vowels"||cmd=="count_consonants"){
+                for(unsigned char c:source) {const char letter=static_cast<char>(std::tolower(c));const bool vowel=std::string("aeiou").find(letter)!=std::string::npos;if(std::isalpha(c) && (cmd=="count_vowels"?vowel:!vowel)) ++number;}
+                numberResult=true;
+            }
+            else if(cmd=="is_palindrome"){std::string cleaned;for(unsigned char c:source)if(std::isalnum(c))cleaned+=static_cast<char>(std::tolower(c));std::string reversed=cleaned;std::reverse(reversed.begin(),reversed.end());isBoolean=true;booleanResult=cleaned==reversed;}
+            else if(cmd=="duplicate_text")result=source+source;
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else if(numberResult){variables[tokens.back()]=number;types[tokens.back()]="num";}
+            else {variables[tokens.back()]=result;types[tokens.back()]="word";}
+            continue;
+        }
 
         // 45 additional practical text helpers.
         static const std::unordered_set<std::string> extraTextCommands={
