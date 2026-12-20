@@ -209,6 +209,22 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   play_audio
 //   play_video
 //   time
+// AUDIO AND MUSIC
+//   add (audio)
+//   audio bpm BPM                 Set tempo (30–300 BPM)
+//   audio wave sine|square|triangle|saw|noise
+//   audio volume 0..1             Set master volume
+//   audio tone HZ [BEATS] [VOLUME]
+//   audio note C4 [BEATS] [VOLUME]
+//   audio chord C4,E4,G4 [BEATS] [VOLUME]
+//   audio drum kick|snare|hat [VOLUME]  Trigger a drum at the current beat
+//   audio rest|step [BEATS]       Advance the sequencer cursor
+//   audio render FILE.wav         Export 44.1 kHz stereo PCM WAV
+//   audio play                    Render and open the preview
+//   audio clear                   Clear the current sequence
+//   audio info                    Show tempo and output settings
+//   Tone/note/rest commands advance by beats; drums are layered at the current beat.
+//   WAV renders are limited to 60 seconds.
 // NETWORK AND WEB
 //   http_get
 //   http_post
