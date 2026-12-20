@@ -2057,6 +2057,7 @@ struct UiStyle {
     bool hasShadowY = false;
     bool hasGrid = false;
     bool hasGridColor = false;
+    bool hasZ = false, hasAngle = false, hasLineWidth = false, hasVisible = false, hasNoClip = false;
     std::string background;
     std::string text;
     std::string label;
@@ -2073,6 +2074,9 @@ struct UiStyle {
     double shadowX = 0, shadowY = 0;
     double gridSize = 0;
     std::string gridColor = "#FFFFFF18";
+    int z = 0;
+    double angle = 0, lineWidth = 1;
+    bool visible = true, noClip = false;
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
@@ -2599,7 +2603,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"grad",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"sigmoid",L"sub",L"sum",L"tensor",L"tanh",L"transpose",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"grad",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"sigmoid",L"sub",L"sum",L"tensor",L"tanh",L"transpose",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -3106,8 +3110,10 @@ void showDesktopDictionary(HWND owner) {
         L"  style NAME ( ... )            Define a reusable visual style\r\n"
         L"  style name NAME ( ... )       Legacy spelling for style definition\r\n"
         L"  style apply OBJECT NAME       Apply a style to a UI object\r\n"
-        L"  Properties: label, x, y, w, h, background, text, radius, opacity\r\n"
-        L"  CSS aliases: font-color, font-size, text-bold, text-align\r\n"
+        L"  Properties: label, x, y, w, h, z, angle, line_width, visible, noclip\r\n"
+        L"  Appearance: background, text, gradient, shadow, glow, grid, radius, opacity\r\n"
+        L"  Typography: font, size, bold, align; CSS aliases include background-color,\r\n"
+        L"  border-radius, font-family, font-size, font-weight, text-color, z-index\r\n"
         L"  button style NAME uses the style label and a name derived from NAME\r\n\r\n"
         L"3D SCENES  (add (3d))\r\n"
         L"  3d box NAME x X y Y z Z w W h H d D color COLOR\r\n"
@@ -3125,9 +3131,8 @@ void showDesktopDictionary(HWND owner) {
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
-        L"  add (controls) | add (animation)
-//   Controls: key_* and controller_* states; mouse_left/right/middle;
-//   pointer_x/y/down, pointer_delta_x/y, pointer_moved.\r\n"
+        L"  add (controls) | add (animation)\r\n"
+        L"  Controls: key_* and controller_* states; mouse_left/right/middle; pointer_x/y/down, pointer_delta_x/y, pointer_moved.\r\n"
         L"  move_ui OBJECT x DX y DY\r\n\r\n"
         L"WEB, MEDIA, AND AI\r\n"
         L"NETWORK  (add (network))\r\n"
@@ -12630,6 +12635,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasGrid) item.gridSize = style.gridSize;
                     if (style.hasGridColor) item.gridColor = style.gridColor;
+                    if (style.hasZ) item.z = style.z;
+                    if (style.hasAngle) item.angle = style.angle;
+                    if (style.hasLineWidth) item.lineWidth = style.lineWidth;
+                    if (style.hasVisible) item.visible = style.visible;
+                    if (style.hasNoClip) item.noClip = style.noClip;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -12698,11 +12708,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const auto parts = tokenize(trim(program[row]));
                 if (parts.empty()) continue;
                 std::string property = lower(parts[0]);
-                if (property == "color") property = "background";
-                if (property == "text_color" || property == "font_color" || property == "font-color") property = "text";
+                if (property == "color" || property == "background-color") property = "background";
+                if (property == "text_color" || property == "font_color" || property == "font-color" || property == "text-color") property = "text";
                 if (property == "font-size") property = "size";
+                if (property == "font-family") property = "font";
                 if (property == "text-align") property = "align";
-                if (property == "text-bold") property = "bold";
+                if (property == "text-bold" || property == "font-weight") property = "bold";
+                if (property == "border-radius") property = "radius";
+                if (property == "z-index" || property == "layer") property = "z";
+                if (property == "rotation") property = "angle";
+                if (property == "stroke-width") property = "line_width";
+                if (property == "no_clip") property = "noclip";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
@@ -12739,6 +12755,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     validStyle = parseUiMeasurement(getValue(1), 2, style.gridSize) && style.gridSize > 0; style.hasGrid = validStyle;
                 } else if (property == "grid_color" && parts.size() == 2) {
                     style.gridColor = getValue(1); validStyle = parseColor(style.gridColor, red, green, blue); style.hasGridColor = validStyle;
+                } else if (property == "z" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), number) && number >= -100000 && number <= 100000;
+                    if (validStyle) { style.z = static_cast<int>(number); style.hasZ = true; }
+                } else if (property == "angle" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.angle) && std::abs(style.angle) <= 360000; style.hasAngle = validStyle;
+                } else if (property == "line_width" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.lineWidth) && style.lineWidth > 0 && style.lineWidth <= 100; style.hasLineWidth = validStyle;
+                } else if (property == "visible" && parts.size() == 2) {
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    style.visible = flag == "true" || flag == "1"; style.hasVisible = validStyle;
+                } else if (property == "noclip" && parts.size() == 2) {
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    style.noClip = flag == "true" || flag == "1"; style.hasNoClip = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -13267,6 +13296,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     const UiStyle& style = styleIt->second;
                     if (style.hasBackground) button.color = style.background;
                     if (style.hasText) button.textColor = style.text;
+                    if (style.hasGradient) button.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) button.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) button.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) button.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) button.shadowX = style.shadowX;
+                    if (style.hasShadowY) button.shadowY = style.shadowY;
+                    if (style.hasVisible) button.visible = style.visible;
+                    if (style.hasNoClip) button.noClip = style.noClip;
                     if (style.hasLabel) button.label = style.label;
                     if (style.hasX) { button.x = style.x; hasX = true; }
                     if (style.hasY) { button.y = style.y; hasY = true; }
