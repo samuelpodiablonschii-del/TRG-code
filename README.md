@@ -489,6 +489,26 @@ say selected found_at last_name all_names
 
 ## Libraries
 
+### Additional domain libraries
+
+Ten focused libraries are available, each with one core command:
+
+| Library | Command | Purpose |
+|---|---|---|
+| `geometry` | `geometry_distance X1 Y1 X2 Y2 RESULT` | 2D point distance |
+| `color` | `color_hex_valid HEX RESULT` | Validate 6- or 8-digit hexadecimal colors |
+| `datetime` | `datetime_is_leap_year YEAR RESULT` | Gregorian leap-year check |
+| `validation` | `validation_ipv4 ADDRESS RESULT` | Validate dotted-decimal IPv4 addresses |
+| `encoding` | `encoding_hex_encode TEXT RESULT` | Encode text as hexadecimal |
+| `hashing` | `hashing_fnv1a TEXT RESULT` | Stable 64-bit FNV-1a hash |
+| `randomx` | `randomx_int MIN MAX RESULT` | Generate an inclusive random integer |
+| `collections` | `collections_chunk_count ITEM_COUNT CHUNK_SIZE RESULT` | Calculate fixed-size chunk count |
+| `vector3` | `vector3_dot AX AY AZ BX BY BZ RESULT` | 3D vector dot product |
+| `formatting` | `formatting_bytes BYTE_COUNT RESULT` | Format byte counts using IEC units |
+
+Enable one with `add (geometry)` or `use geometry`. Each command validates its inputs and writes its result to the final variable argument.
+
+
 Libraries are file-wide. Put `add (...)` anywhere in the file and every line in that file can use it. Do not put a block after a library line.
 
 ```text

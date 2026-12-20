@@ -1478,7 +1478,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size"};
+ static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"geometry",L"color",L"datetime",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry_distance",L"color_hex_valid",L"datetime_is_leap_year",L"validation_ipv4",L"encoding_hex_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);auto addCompletion=[&](const std::wstring& w){if(w.size()<pre.size())return;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i])return;SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());};for(auto&w:words)addCompletion(w);static const std::vector<std::wstring> expandedLibraryWords=[](){std::vector<std::wstring> result;const wchar_t* libraries[]={L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive"};const wchar_t* operations[]={L"text_empty",L"text_is_number",L"text_is_integer",L"text_is_alpha",L"text_is_alphanumeric",L"text_is_digits",L"text_is_lowercase",L"text_is_uppercase",L"text_has_whitespace",L"text_first",L"text_last",L"text_before",L"text_after",L"text_slice",L"text_pad_left",L"text_pad_right",L"text_repeat",L"text_count",L"text_remove",L"text_replace_first",L"text_trim_left",L"text_trim_right",L"text_collapse_spaces",L"text_line_count",L"text_get_line",L"text_split_count",L"text_first_word",L"text_last_word",L"text_remove_prefix",L"text_remove_suffix",L"number_abs",L"number_round",L"number_floor",L"number_ceil",L"number_sqrt",L"number_log",L"number_log10",L"number_sin",L"number_cos",L"number_tan",L"number_min",L"number_max",L"number_clamp",L"number_lerp",L"number_map",L"number_percent",L"number_sign",L"number_even",L"number_odd",L"number_is_finite",L"path_normalize",L"path_stem",L"path_parent",L"path_is_absolute",L"path_is_file",L"path_is_directory",L"path_exists",L"path_size",L"path_depth",L"path_with_extension",L"path_join",L"path_relative",L"path_extension_is",L"path_filename_no_ext",L"path_is_within_project",L"list_count",L"list_first",L"list_last",L"list_contains",L"list_index",L"list_item",L"list_reverse",L"list_sort",L"list_unique",L"list_join",L"list_split",L"list_append",L"list_prepend",L"list_remove",L"list_sum",L"hex_encode",L"hex_decode",L"url_encode",L"url_decode",L"html_escape",L"html_unescape",L"json_escape",L"csv_escape",L"slugify",L"uri_valid",L"list_take",L"list_drop",L"list_slice",L"list_insert",L"list_remove_at",L"list_count_unique",L"list_contains_all",L"list_intersection",L"list_difference",L"list_sort_numeric",L"text_capitalize",L"text_title_case",L"text_reverse_words",L"text_keep_digits",L"text_remove_digits",L"number_clamp01",L"number_approach",L"number_distance",L"number_in_range",L"list_frequency",L"text_normalize",L"text_initials",L"text_truncate",L"text_is_email",L"text_extract_numbers",L"number_smoothstep",L"number_wrap",L"number_gcd",L"number_factorial",L"list_rotate"};for(const wchar_t* library:libraries)for(const wchar_t* operation:operations)result.push_back(std::wstring(library)+L"_"+operation);return result;}();for(const auto& w:expandedLibraryWords)addCompletion(w);
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -4546,10 +4546,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
-        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"};
         if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
-            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"});
+            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"});
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
@@ -7650,7 +7650,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 {"archive_slugify","archive:slugify"},
                 {"archive_uri_valid","archive:uri_valid"}
             };
-            static const char* extraLibraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+            static const char* extraLibraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"};
             static const char* extraOperations[] = {"text_capitalize","text_title_case","text_reverse_words","text_keep_digits","text_remove_digits","number_clamp01","number_approach","number_distance","number_in_range","list_frequency"};
             for (const char* library : extraLibraries)
                 for (const char* operation : extraOperations)
@@ -7662,7 +7662,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             }
             static const bool deepExtensionHelpersRegistered = [&]() {
-                const char* libraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+                const char* libraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"};
                 const char* operations[] = {"text_normalize","text_initials","text_truncate","text_is_email","text_extract_numbers","number_smoothstep","number_wrap","number_gcd","number_factorial","list_rotate"};
                 for (const char* library : libraries)
                     for (const char* operation : operations)
@@ -7980,6 +7980,78 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                 }
             }
+            }
+
+
+            // Ten focused domain libraries. Each has one deterministic core command.
+            if (cmd=="geometry_distance") {
+                if(!need("geometry"))continue;
+                if(tokens.size()!=6){reportError(i+1,"use geometry_distance X1 Y1 X2 Y2 RESULT");continue;}
+                double x1=0,y1=0,x2=0,y2=0;
+                if(!parseNumber(valueFor(tokens[1],variables),x1)||!parseNumber(valueFor(tokens[2],variables),y1)||!parseNumber(valueFor(tokens[3],variables),x2)||!parseNumber(valueFor(tokens[4],variables),y2)){reportError(i+1,"coordinates must be numeric");continue;}
+                outNum(tokens[5],std::hypot(x2-x1,y2-y1));continue;
+            }
+            if (cmd=="color_hex_valid") {
+                if(!need("color"))continue;
+                if(tokens.size()!=3){reportError(i+1,"use color_hex_valid HEX RESULT");continue;}
+                std::string v=valueFor(tokens[1],variables);if(!v.empty()&&v[0]=='#')v.erase(0,1);
+                bool ok=(v.size()==6||v.size()==8)&&std::all_of(v.begin(),v.end(),[](unsigned char c){return std::isxdigit(c)!=0;});
+                outBool(tokens[2],ok);continue;
+            }
+            if (cmd=="datetime_is_leap_year") {
+                if(!need("datetime"))continue;
+                if(tokens.size()!=3){reportError(i+1,"use datetime_is_leap_year YEAR RESULT");continue;}
+                double y=0;if(!parseNumber(valueFor(tokens[1],variables),y)||y<1||y>9999||std::floor(y)!=y){reportError(i+1,"year must be an integer from 1 to 9999");continue;}
+                int year=static_cast<int>(y);outBool(tokens[2],year%400==0||(year%4==0&&year%100!=0));continue;
+            }
+            if (cmd=="validation_ipv4") {
+                if(!need("validation"))continue;
+                if(tokens.size()!=3){reportError(i+1,"use validation_ipv4 ADDRESS RESULT");continue;}
+                std::string v=valueFor(tokens[1],variables);std::istringstream in(v);std::string part;int count=0;bool ok=true;
+                while(std::getline(in,part,'.')){++count;if(part.empty()||part.size()>3||(part.size()>1&&part[0]=='0')||!std::all_of(part.begin(),part.end(),[](unsigned char c){return std::isdigit(c)!=0;})){ok=false;break;}int n=std::stoi(part);if(n>255){ok=false;break;}}
+                outBool(tokens[2],ok&&count==4);continue;
+            }
+            if (cmd=="encoding_hex_encode") {
+                if(!need("encoding"))continue;
+                if(tokens.size()<3){reportError(i+1,"use encoding_hex_encode TEXT RESULT");continue;}
+                std::string v;for(std::size_t k=1;k+1<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                static const char digits[]="0123456789ABCDEF";std::string encoded;encoded.reserve(v.size()*2);
+                for(unsigned char c:v){encoded+=digits[c>>4];encoded+=digits[c&15];}
+                outWord(tokens.back(),encoded);continue;
+            }
+            if (cmd=="hashing_fnv1a") {
+                if(!need("hashing"))continue;
+                if(tokens.size()<3){reportError(i+1,"use hashing_fnv1a TEXT RESULT");continue;}
+                std::string v;for(std::size_t k=1;k+1<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                std::uint64_t h=14695981039346656037ull;for(unsigned char c:v){h^=c;h*=1099511628211ull;}
+                std::ostringstream out;out<<std::hex<<std::setfill('0')<<std::setw(16)<<h;outWord(tokens.back(),out.str());continue;
+            }
+            if (cmd=="randomx_int") {
+                if(!need("randomx"))continue;
+                if(tokens.size()!=4){reportError(i+1,"use randomx_int MIN MAX RESULT");continue;}
+                double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||std::floor(a)!=a||std::floor(b)!=b||a>b||a<std::numeric_limits<int>::min()||b>std::numeric_limits<int>::max()){reportError(i+1,"bounds must be ordered 32-bit integers");continue;}
+                std::uniform_int_distribution<int> dist(static_cast<int>(a),static_cast<int>(b));outNum(tokens[3],dist(trgRandomEngine));continue;
+            }
+            if (cmd=="collections_chunk_count") {
+                if(!need("collections"))continue;
+                if(tokens.size()!=4){reportError(i+1,"use collections_chunk_count ITEM_COUNT CHUNK_SIZE RESULT");continue;}
+                double n=0,s=0;if(!parseNumber(valueFor(tokens[1],variables),n)||!parseNumber(valueFor(tokens[2],variables),s)||n<0||s<1||std::floor(n)!=n||std::floor(s)!=s){reportError(i+1,"item count must be non-negative and chunk size a positive integer");continue;}
+                outNum(tokens[3],std::ceil(n/s));continue;
+            }
+            if (cmd=="vector3_dot") {
+                if(!need("vector3"))continue;
+                if(tokens.size()!=8){reportError(i+1,"use vector3_dot AX AY AZ BX BY BZ RESULT");continue;}
+                double v[6]{};bool ok=true;for(int k=0;k<6;++k)if(!parseNumber(valueFor(tokens[k+1],variables),v[k]))ok=false;
+                if(!ok){reportError(i+1,"vector components must be numeric");continue;}
+                outNum(tokens[7],v[0]*v[3]+v[1]*v[4]+v[2]*v[5]);continue;
+            }
+            if (cmd=="formatting_bytes") {
+                if(!need("formatting"))continue;
+                if(tokens.size()!=3){reportError(i+1,"use formatting_bytes BYTE_COUNT RESULT");continue;}
+                double n=0;if(!parseNumber(valueFor(tokens[1],variables),n)||n<0){reportError(i+1,"byte count must be non-negative");continue;}
+                const char* suffix[]={"B","KiB","MiB","GiB","TiB"};int unit=0;double amount=n;
+                while(amount>=1024.0&&unit<4){amount/=1024.0;++unit;}
+                std::ostringstream out;out<<std::fixed<<std::setprecision(unit==0?0:2)<<amount<<" "<<suffix[unit];outWord(tokens[2],out.str());continue;
             }
 
             if(fileOp!=fileOps.end()){
@@ -9602,7 +9674,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() == 2 && tokens[1].size() >= 3 &&
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
-                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"};
                 if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\\r\\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
@@ -9647,7 +9719,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
-                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"});
+                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","geometry","color","datetime","validation","encoding","hashing","randomx","collections","vector3","formatting"});
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
