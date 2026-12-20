@@ -731,8 +731,10 @@ web_theme dark
 web_badge "NEW"
 web_heading "Build something better"
 web_text "Create polished pages directly from TRG."
+web_grid 2
 web_card "Fast" "A clean responsive layout with no HTML required."
 web_card "Flexible" "Change the theme and style individual elements."
+web_grid_end
 web_link "TRG website" "https://TRG-official.vercel.app"
 web_input "username" "Enter a username"
 web_button "Continue" "Button clicked"
@@ -746,6 +748,7 @@ web_show
 - `web_page TITLE`: start a page and set its title.
 - `web_theme dark|light`: switch the page colour palette.
 - `web_heading TEXT` and `web_text TEXT`: add headings and paragraphs.
+- `web_grid COLUMNS` and `web_grid_end`: group cards into a responsive 1–4 column grid.
 - `web_card TITLE [TEXT]`: add a responsive content card.
 - `web_badge TEXT`: add a compact badge.
 - `web_link LABEL URL`: add a safe HTTP(S), mailto, anchor, or local link.
