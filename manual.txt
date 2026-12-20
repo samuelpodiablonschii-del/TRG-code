@@ -31,7 +31,7 @@
 // maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts,
 // clipboard, notifications, archive.
 // Each extension library retains its original 2 domain commands and 13 common
-// helpers, and adds 100 implemented utility commands (115 commands per library).
+// helpers, and adds 120 implemented utility commands (135 commands per library).
 // Prefix every suffix below with the library name and an underscore, for example:
 // video_number_lerp, gps_text_slice, archive_hex_encode.
 // TEXT (30): text_empty, text_is_number, text_is_integer, text_is_alpha, text_is_alphanumeric, text_is_digits, text_is_lowercase, text_is_uppercase, text_has_whitespace, text_first, text_last, text_before, text_after, text_slice, text_pad_left, text_pad_right, text_repeat, text_count, text_remove, text_replace_first, text_trim_left, text_trim_right, text_collapse_spaces, text_line_count, text_get_line, text_split_count, text_first_word, text_last_word, text_remove_prefix, text_remove_suffix.
@@ -69,6 +69,19 @@
 //   list_sort_numeric ITEMS DELIMITER RESULT
 // List operations preserve item text and order except for explicit sorting.
 // Numeric sorting rejects non-numeric entries; each input is capped at 100000 items.
+//
+// ADDITIONAL DEEP UTILITIES (all 20 extension libraries)
+//   text_normalize TEXT RESULT                  Collapse whitespace and trim both ends.
+//   text_initials TEXT RESULT                   Extract uppercase initials from words.
+//   text_truncate TEXT MAX_LENGTH SUFFIX RESULT Bound text length using a chosen suffix.
+//   text_is_email TEXT RESULT                   Validate a basic email-address shape.
+//   text_extract_numbers TEXT RESULT            Extract signed, decimal and exponent numbers.
+//   number_smoothstep VALUE EDGE0 EDGE1 RESULT   Smoothly interpolate between two edges.
+//   number_wrap VALUE MIN MAX RESULT             Wrap a number into [MIN, MAX).
+//   number_gcd FIRST SECOND RESULT               Greatest common divisor of whole numbers.
+//   number_factorial VALUE RESULT                Factorial for whole numbers from 0 through 170.
+//   list_rotate ITEMS DELIMITER SHIFT RESULT     Rotate a delimited list; positive shifts move right.
+// All ten commands are namespaced with the imported library, e.g. video_text_normalize.
 //
 // TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
 // Every recognized command token found in the current C++ interpreter is indexed below.
