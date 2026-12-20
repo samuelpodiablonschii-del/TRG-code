@@ -12389,7 +12389,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         continue;
                     }
                     trgArtScene = std::move(imported);
-                    std::cout << "Imported SVG: " << artPath.u8string() << " (" << trgArtScene.items().size() << " vector objects)\\n";
+                    std::cout << "Imported SVG: " << artPath.u8string() << " (" << trgArtScene.items().size() << " vector objects)\n";
                 } else {
                     std::ofstream artOutput(artPath, std::ios::binary | std::ios::trunc);
                     if (!artOutput) {
@@ -12401,7 +12401,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         reportError(i + 1, "could not finish writing SVG file", artPath.u8string());
                         continue;
                     }
-                    std::cout << "Exported SVG: " << artPath.u8string() << "\\n";
+                    std::cout << "Exported SVG: " << artPath.u8string() << "\n";
                 }
                 continue;
             }
