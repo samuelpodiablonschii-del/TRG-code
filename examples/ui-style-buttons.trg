@@ -10,8 +10,8 @@ style my-style
     x 7
     color "#FFFFFF"
     text_color "#202020"
-    width 28
-    height 10
+    w 28
+    h 10
 )
 
 button style my-style
