@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
             "sin", "cos", "tan", "floor", "ceil", "round", "random_int", "random_float",
             "read_file", "write_file", "append_file", "delete_file", "file_exists",
             "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading", "web_text",
-            "web_color", "web_button", "web_image", "web_show", "web_theme", "web_card", "web_badge", "web_link", "web_input", "web_divider", "web_spacer", "web_style", "web_grid", "web_grid_end", "webview",
+            "web_color", "web_button", "web_image", "web_show", "web_theme", "web_card", "web_badge", "web_link", "web_input", "web_divider", "web_spacer", "web_style", "web_grid", "web_grid_end", "page", "title", "heading", "text", "paragraph", "theme", "row", "columns", "endrow", "card", "badge", "link", "input", "button", "image", "divider", "spacer", "style", "background", "hero", "section", "footer", "note", "quote", "bullet", "progress", "description", "accent", "video", "navbar", "webview",
             "android_open", "android_apps", "android_installed", "android_notification", "android_popup",
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
