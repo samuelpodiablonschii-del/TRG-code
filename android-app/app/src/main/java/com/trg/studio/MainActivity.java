@@ -1773,11 +1773,14 @@ public final class MainActivity extends Activity {
         }
         if (command.equals("art")) {
             boolean canonicalCreate = tokens.size() >= 3 && tokens.get(2).equals("=");
+            boolean typingCreate = canonicalCreate && tokens.size() == 4 && !trailingSpace;
+            boolean choosingCreate = canonicalCreate && tokens.size() == 3;
+            boolean choosingShape = canonicalCreate && tokens.size() == 4 && trailingSpace;
             boolean expectingShape = canonicalCreate
-                    ? (tokens.size() <= 4)
+                    ? (typingCreate || choosingCreate || choosingShape)
                     : (tokens.size() <= 2 || (tokens.size() == 3 && !trailingSpace));
             if (expectingShape) {
-                String[] grammar = canonicalCreate && tokens.size() <= 3
+                String[] grammar = (typingCreate || choosingCreate)
                         ? new String[]{"create"}
                         : new String[]{"line", "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"};
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
