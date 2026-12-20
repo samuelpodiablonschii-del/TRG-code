@@ -142,7 +142,7 @@ if portrait = true (
 say "Current ratio:" aspect_ratio
 ```
 
-UI image coordinates and dimensions can be omitted and use automatic defaults. Images support optional `x`, `y`, `w`/`width`, and `h`/`height` properties. Set a dimension to `auto`, or omit it, to preserve the source image's intrinsic aspect ratio. For example, `w 5 h auto` fixes the width to five percent of the UI canvas and calculates the height from the image file's own ratio. With both dimensions automatic, the image is shown at its natural pixel size, scaled down only when needed to fit the canvas.
+UI image coordinates and dimensions can be omitted and use automatic defaults. Images support optional `x`, `y`, `w`, and `h` properties. Set a dimension to `auto`, or omit it, to preserve the source image's intrinsic aspect ratio. For example, `w 5 h auto` fixes the width to five percent of the UI canvas and calculates the height from the image file's own ratio. With both dimensions automatic, the image is shown at its natural pixel size, scaled down only when needed to fit the canvas.
 
 ```text
 add (ui)
@@ -858,13 +858,13 @@ style apply panel action-style
 
 A style-backed button takes its label and appearance from the style when those properties are present. Its stable name is derived from the style name (hyphens become underscores); an explicit `name NAME` property can override it. A style may omit its label. Direct buttons may omit both `name` and `label`; omitted names are generated as `button_1`, `button_2`, and so on, and an omitted label creates an unlabeled button. Explicit button properties override matching style properties.
 
-Supported style properties are `label`, `x`, `y`, `width`/`height`, `background`/`color`, `text`/`text_color`/`font-color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`/`font-size`, `bold`/`text-bold`, and `align`/`text-align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
+Supported style properties are `label`, `x`, `y`, `w`, `h`, `background`/`color`, `text`/`text_color`/`font-color`, `glow COLOR [INTENSITY]`, `radius`, `opacity`, `font`, `size`/`font-size`, `bold`/`text-bold`, and `align`/`text-align`. Blocks use background, geometry, glow, radius, and opacity. Buttons also support label, geometry, text colour, font, text size, and bold. Text labels support position, text colour, font, size, bold, alignment, and opacity. Glow is currently rendered on blocks.
 
 ### Editing 2D UI objects
 
 After `add (ui)`, TRG can create and edit objects at runtime. Coordinates and sizes use the same 0–100 canvas units as the UI library.
 
-**2D coordinate origin:** the bottom-left corner is `x 0 y 0`. X increases to the right and Y increases upwards. For blocks, buttons, sprites, and pixel-buffer displays, `x/y` identifies the object's bottom-left corner; width and height extend right and up. Text `y` identifies its baseline, measured upwards from the bottom. Pointer input and `pointer_y` use the same bottom-left coordinate system. The desktop, Android, and web renderers convert this to their native screen coordinates automatically. Three-dimensional objects already use a conventional Y-up world axis. Pixel-buffer pixel indices remain image-row coordinates (top row first), because they address raw image memory.
+**2D coordinate origin:** the bottom-left corner is `x 0 y 0`. X increases to the right and Y increases upwards. For blocks, buttons, sprites, and pixel-buffer displays, `x/y` identifies the object's bottom-left corner; `w` and `h` extend right and up. Text `y` identifies its baseline, measured upwards from the bottom. Pointer input and `pointer_y` use the same bottom-left coordinate system. The desktop, Android, and web renderers convert this to their native screen coordinates automatically. Three-dimensional objects already use a conventional Y-up world axis. Pixel-buffer pixel indices remain image-row coordinates (top row first), because they address raw image memory.
 
 ```text
 add (ui)
