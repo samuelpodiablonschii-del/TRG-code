@@ -1,7 +1,8 @@
-// Four-bar synth and drum loop.
-// Drums are layered at the current beat; notes and chords advance the beat cursor.
+// Define and save a reusable four-bar beat.
+// The sound variable stores the whole sequence; no WAV file is created.
 add (audio)
 
+sound clubBeat
 audio bpm 112
 audio wave triangle
 audio volume 0.65
@@ -30,5 +31,5 @@ audio drum snare
 audio drum hat
 audio chord "C4,E4,G4" 2
 
-audio render beat.wav
-audio play
+sound save
+sound play clubBeat
