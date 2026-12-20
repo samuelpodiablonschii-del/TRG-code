@@ -8094,7 +8094,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             const double potential = std::clamp(
                                 entry.second.potential * (1.0 - hbl.decay) + input, -30.0, 30.0);
                             nextPotential[entry.first] = potential;
-                            nextActivation[entry.first] = 1.0 / (1.0 + std::exp(-potential));
+                            nextActivation[entry.first] = std::tanh(std::max(0.0, potential));
                         }
                         for (auto& entry : hbl.neurons) {
                             entry.second.potential = nextPotential[entry.first];
