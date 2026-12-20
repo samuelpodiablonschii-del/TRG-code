@@ -22186,3 +22186,20 @@ int main(int argc, char** argv) {
 // add (formatting)  formatting_bytes BYTE_COUNT RESULT
 // All ten imports also expose the shared extension-library utility commands.
 // The full regression fixture is tests/domain_libraries.trg.
+
+
+// TEN NEW FOCUSED UTILITY LIBRARIES
+// Enable each library once near the top of a program.
+// add (matrix)       matrix_transpose MATRIX ROWS COLUMNS RESULT
+// add (signal)       signal_smooth NUMBERS WINDOW RESULT
+// add (textsearch)   textsearch_distance TEXT_A TEXT_B RESULT
+// add (datecalc)     datecalc_days_between YYYY-MM-DD YYYY-MM-DD RESULT
+// add (unitsx)       unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT
+// add (graph)        graph_degree EDGES NODE RESULT
+// add (statisticsx)  statisticsx_percentile NUMBERS PERCENTILE RESULT
+// add (sortx)        sortx_numeric NUMBERS RESULT
+// add (simulation)   simulation_euler_step POSITION VELOCITY ACCELERATION DT NEW_POSITION NEW_VELOCITY
+// add (algebra)      algebra_quadratic_roots A B C ROOT_1 ROOT_2
+// Matrix rows use semicolons and matrix columns use commas.
+// Numeric sample lists use commas. Supported units: m/km/cm/mm/mi/ft/in,
+// kg/g/lb/oz, and c/f/k. All ten are enabled by add (all).
