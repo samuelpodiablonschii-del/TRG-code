@@ -489,6 +489,8 @@ struct AiModel {
 struct HblNeuron {
     double activation = 0.0;
     double threshold = 0.5;
+    double potential = 0.0;
+    double bias = 0.0;
 };
 struct HblConnection {
     std::string from;
@@ -499,15 +501,76 @@ struct HblModel {
     std::unordered_map<std::string, HblNeuron> neurons;
     std::vector<HblConnection> connections;
     std::string neuroProfile;
+    double decay = 0.15;
+    std::size_t steps = 0;
 };
 struct NeuroProfile {
     std::unordered_map<std::string, double> values;
 };
 struct AiTextModel {
     std::vector<std::string> corpusTokens;
+    // Context keys contain up to order previous tokens, separated by 0x1f.
+    // The empty key stores unigram fallbacks.
     std::unordered_map<std::string, std::unordered_map<std::string, std::size_t>> transitions;
+    std::size_t order = 3;
+    std::size_t topK = 0;
+    double temperature = 1.0;
+    std::size_t vocabularySize = 0;
     bool trained = false;
 };
+
+std::vector<std::string> aiTextTokenize(const std::string& text) {
+    std::vector<std::string> result;
+    std::istringstream input(text);
+    std::string token;
+    while (input >> token && result.size() < 1024) result.push_back(token);
+    return result;
+}
+
+std::string aiTextContextKey(const std::vector<std::string>& tokens,
+                             std::size_t end, std::size_t contextLength) {
+    const std::size_t begin = end > contextLength ? end - contextLength : 0;
+    std::string key;
+    for (std::size_t index = begin; index < end; ++index) {
+        if (!key.empty()) key.push_back('\\x1f');
+        key += tokens[index];
+    }
+    return key;
+}
+
+template <typename RandomEngine>
+bool aiTextSampleNext(const AiTextModel& model,
+                      const std::vector<std::string>& history,
+                      RandomEngine& engine, std::string& nextToken) {
+    if (!model.trained || model.transitions.empty()) return false;
+    const std::size_t maximumContext = std::min(model.order, history.size());
+    const std::unordered_map<std::string, std::size_t>* choices = nullptr;
+    for (std::size_t context = maximumContext + 1; context-- > 0;) {
+        const std::string key = aiTextContextKey(history, history.size(), context);
+        auto found = model.transitions.find(key);
+        if (found != model.transitions.end() && !found->second.empty()) {
+            choices = &found->second;
+            break;
+        }
+    }
+    if (!choices) return false;
+
+    std::vector<std::pair<std::string, std::size_t>> candidates(choices->begin(), choices->end());
+    std::sort(candidates.begin(), candidates.end(), [](const auto& left, const auto& right) {
+        if (left.second != right.second) return left.second > right.second;
+        return left.first < right.first;
+    });
+    if (model.topK > 0 && candidates.size() > model.topK) candidates.resize(model.topK);
+
+    std::vector<double> weights;
+    weights.reserve(candidates.size());
+    const double inverseTemperature = 1.0 / std::clamp(model.temperature, 0.1, 5.0);
+    for (const auto& candidate : candidates)
+        weights.push_back(std::pow(static_cast<double>(candidate.second), inverseTemperature));
+    std::discrete_distribution<std::size_t> distribution(weights.begin(), weights.end());
+    nextToken = candidates[distribution(engine)].first;
+    return true;
+}
 
 std::vector<std::vector<double>> aiForwardPass(
     const AiModel& model, const std::vector<double>& inputs) {
@@ -7886,7 +7949,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (action == "hbl") {
                 if (tokens.size() < 4) {
-                    reportError(i + 1, "use ai hbl create|neuron|connect|stimulate|learn|activate|reset ...");
+                    reportError(i + 1, "use ai hbl create|neuron|connect|disconnect|remove|set|bias|threshold|stimulate|step|decay|learn|activate|state|stats|reset ...");
                     continue;
                 }
                 const std::string operation = lower(tokens[2]);
@@ -7911,7 +7974,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     double threshold = 0.5;
-                    if (tokens.size() == 6 && (!parseNumber(tokens[5], threshold) || threshold < 0 || threshold > 1)) {
+                    if (tokens.size() == 6 && (!parseNumber(tokens[5], threshold) || !std::isfinite(threshold) || threshold < 0 || threshold > 1)) {
                         reportError(i + 1, "neuron threshold must be between 0 and 1");
                         continue;
                     }
@@ -7924,12 +7987,69 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     double weight = 0;
-                    if (!parseNumber(tokens[6], weight) || !std::isfinite(weight) || weight < -1 || weight > 1 ||
-                        hbl.connections.size() >= 100000) {
-                        reportError(i + 1, "connection weight must be between -1 and 1; models are limited to 100000 connections");
+                    if (!parseNumber(tokens[6], weight) || !std::isfinite(weight) || weight < -1 || weight > 1) {
+                        reportError(i + 1, "connection weight must be between -1 and 1");
                         continue;
                     }
-                    hbl.connections.push_back({tokens[4], tokens[5], weight});
+                    auto existing = std::find_if(hbl.connections.begin(), hbl.connections.end(),
+                        [&](const HblConnection& edge) { return edge.from == tokens[4] && edge.to == tokens[5]; });
+                    if (existing != hbl.connections.end()) existing->weight = weight;
+                    else if (hbl.connections.size() < 100000) hbl.connections.push_back({tokens[4], tokens[5], weight});
+                    else { reportError(i + 1, "models are limited to 100000 connections"); continue; }
+                    continue;
+                }
+                if (operation == "disconnect") {
+                    if (tokens.size() != 6) { reportError(i + 1, "use ai hbl disconnect MODEL FROM_NEURON TO_NEURON"); continue; }
+                    const auto oldSize = hbl.connections.size();
+                    hbl.connections.erase(std::remove_if(hbl.connections.begin(), hbl.connections.end(),
+                        [&](const HblConnection& edge) { return edge.from == tokens[4] && edge.to == tokens[5]; }),
+                        hbl.connections.end());
+                    if (oldSize == hbl.connections.size()) reportError(i + 1, "HBL connection does not exist");
+                    continue;
+                }
+                if (operation == "remove") {
+                    if (tokens.size() != 5 || !hbl.neurons.count(tokens[4])) {
+                        reportError(i + 1, "use ai hbl remove MODEL NEURON_ID");
+                        continue;
+                    }
+                    hbl.neurons.erase(tokens[4]);
+                    hbl.connections.erase(std::remove_if(hbl.connections.begin(), hbl.connections.end(),
+                        [&](const HblConnection& edge) { return edge.from == tokens[4] || edge.to == tokens[4]; }),
+                        hbl.connections.end());
+                    continue;
+                }
+                if (operation == "set" || operation == "threshold" || operation == "bias") {
+                    if (tokens.size() != 6 || !hbl.neurons.count(tokens[4])) {
+                        reportError(i + 1, "use ai hbl set|threshold|bias MODEL NEURON VALUE");
+                        continue;
+                    }
+                    double value = 0;
+                    if (!parseNumber(tokens[5], value) || !std::isfinite(value)) {
+                        reportError(i + 1, "neuron value must be finite");
+                        continue;
+                    }
+                    HblNeuron& neuron = hbl.neurons[tokens[4]];
+                    if (operation == "set") {
+                        if (value < 0 || value > 1) { reportError(i + 1, "activation must be between 0 and 1"); continue; }
+                        neuron.activation = value;
+                        neuron.potential = std::clamp(value, -30.0, 30.0);
+                    } else if (operation == "threshold") {
+                        if (value < 0 || value > 1) { reportError(i + 1, "threshold must be between 0 and 1"); continue; }
+                        neuron.threshold = value;
+                    } else {
+                        if (value < -10 || value > 10) { reportError(i + 1, "neuron bias must be between -10 and 10"); continue; }
+                        neuron.bias = value;
+                    }
+                    continue;
+                }
+                if (operation == "decay") {
+                    if (tokens.size() != 5) { reportError(i + 1, "use ai hbl decay MODEL VALUE"); continue; }
+                    double value = 0;
+                    if (!parseNumber(tokens[4], value) || !std::isfinite(value) || value < 0 || value > 1) {
+                        reportError(i + 1, "HBL decay must be between 0 and 1");
+                        continue;
+                    }
+                    hbl.decay = value;
                     continue;
                 }
                 if (operation == "stimulate") {
@@ -7942,13 +8062,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         reportError(i + 1, "stimulation strength must be a finite number");
                         continue;
                     }
-                    hbl.neurons[tokens[4]].activation = std::clamp(strength, 0.0, 1.0);
-                    const double sourceActivation = hbl.neurons[tokens[4]].activation;
+                    HblNeuron& source = hbl.neurons[tokens[4]];
+                    source.activation = std::clamp(strength, 0.0, 1.0);
+                    source.potential = std::clamp(strength, -30.0, 30.0);
+                    const double sourceActivation = source.activation;
                     for (const HblConnection& edge : hbl.connections) {
                         if (edge.from == tokens[4]) {
                             HblNeuron& target = hbl.neurons[edge.to];
                             target.activation = std::clamp(target.activation + sourceActivation * edge.weight, 0.0, 1.0);
+                            target.potential = std::clamp(target.potential + sourceActivation * edge.weight, -30.0, 30.0);
                         }
+                    }
+                    continue;
+                }
+                if (operation == "step" || operation == "propagate") {
+                    if (tokens.size() != 4 && tokens.size() != 5) {
+                        reportError(i + 1, "use ai hbl step MODEL [STEP_COUNT]");
+                        continue;
+                    }
+                    double countValue = 1;
+                    if (tokens.size() == 5 && (!parseNumber(tokens[4], countValue) || countValue < 1 ||
+                        countValue > 1000 || std::floor(countValue) != countValue)) {
+                        reportError(i + 1, "HBL step count must be a whole number from 1 to 1000");
+                        continue;
+                    }
+                    for (int step = 0; step < static_cast<int>(countValue); ++step) {
+                        std::unordered_map<std::string, double> nextPotential;
+                        std::unordered_map<std::string, double> nextActivation;
+                        for (const auto& entry : hbl.neurons) {
+                            double input = entry.second.bias;
+                            for (const HblConnection& edge : hbl.connections) {
+                                if (edge.to == entry.first)
+                                    input += hbl.neurons.at(edge.from).activation * edge.weight;
+                            }
+                            const double potential = std::clamp(
+                                entry.second.potential * (1.0 - hbl.decay) + input, -30.0, 30.0);
+                            nextPotential[entry.first] = potential;
+                            nextActivation[entry.first] = 1.0 / (1.0 + std::exp(-potential));
+                        }
+                        for (auto& entry : hbl.neurons) {
+                            entry.second.potential = nextPotential[entry.first];
+                            entry.second.activation = nextActivation[entry.first];
+                        }
+                        ++hbl.steps;
                     }
                     continue;
                 }
@@ -7979,22 +8135,41 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     appendOutput("Applied Hebbian learning to " + std::to_string(hbl.connections.size()) + " HBL connections.\r\n");
                     continue;
                 }
-                if (operation == "activate") {
+                if (operation == "activate" || operation == "state") {
                     if (tokens.size() != 6 || !hbl.neurons.count(tokens[4]) || !validName(tokens[5])) {
-                        reportError(i + 1, "use ai hbl activate MODEL NEURON_ID RESULT");
+                        reportError(i + 1, "use ai hbl activate|state MODEL NEURON_ID RESULT");
                         continue;
                     }
                     const HblNeuron& neuron = hbl.neurons[tokens[4]];
-                    variables[tokens[5]] = neuron.activation >= neuron.threshold;
-                    types[tokens[5]] = "toggle";
+                    if (operation == "activate") {
+                        variables[tokens[5]] = neuron.activation >= neuron.threshold;
+                        types[tokens[5]] = "toggle";
+                    } else {
+                        variables[tokens[5]] = neuron.activation;
+                        types[tokens[5]] = "num";
+                    }
+                    continue;
+                }
+                if (operation == "stats") {
+                    if (tokens.size() != 5 || !validName(tokens[4])) {
+                        reportError(i + 1, "use ai hbl stats MODEL RESULT");
+                        continue;
+                    }
+                    variables[tokens[4]] = "neurons=" + std::to_string(hbl.neurons.size()) +
+                        ";connections=" + std::to_string(hbl.connections.size()) +
+                        ";steps=" + std::to_string(hbl.steps) + ";decay=" + std::to_string(hbl.decay);
+                    types[tokens[4]] = "word";
                     continue;
                 }
                 if (operation == "reset") {
                     if (tokens.size() != 4) { reportError(i + 1, "use ai hbl reset MODEL"); continue; }
-                    for (auto& entry : hbl.neurons) entry.second.activation = 0.0;
+                    for (auto& entry : hbl.neurons) {
+                        entry.second.activation = 0.0;
+                        entry.second.potential = 0.0;
+                    }
                     continue;
                 }
-                reportError(i + 1, "unknown HBL operation; use create, neuron, connect, stimulate, learn, activate, or reset", operation);
+                reportError(i + 1, "unknown HBL operation; use create, neuron, connect, disconnect, remove, set, bias, threshold, stimulate, step, decay, learn, activate, state, stats, or reset", operation);
                 continue;
             }
             if (action == "neuro") {
@@ -8070,12 +8245,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (action == "llm") {
-                if (tokens.size() < 3) { reportError(i + 1, "use ai llm create|teach|train|generate ..."); continue; }
+                if (tokens.size() < 3) {
+                    reportError(i + 1, "use ai llm create|teach|train|configure|predict|generate|tokenize|vocab|stats|clear ...");
+                    continue;
+                }
                 const std::string operation = lower(tokens[2]);
                 if (operation == "create") {
-                    if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use ai llm create MODEL"); continue; }
-                    aiTextModels[tokens[3]] = AiTextModel{};
-                    appendOutput("Created compact local text model " + tokens[3] + ".\r\n");
+                    if ((tokens.size() != 4 && tokens.size() != 5) || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai llm create MODEL [ORDER_1_TO_5]");
+                        continue;
+                    }
+                    AiTextModel model;
+                    if (tokens.size() == 5) {
+                        double order = 0;
+                        if (!parseNumber(tokens[4], order) || order < 1 || order > 5 || std::floor(order) != order) {
+                            reportError(i + 1, "LLM context order must be a whole number from 1 to 5");
+                            continue;
+                        }
+                        model.order = static_cast<std::size_t>(order);
+                    }
+                    aiTextModels[tokens[3]] = std::move(model);
+                    appendOutput("Created configurable local language model " + tokens[3] +
+                        " (context order " + std::to_string(aiTextModels[tokens[3]].order) + ").\r\n");
                     continue;
                 }
                 if (tokens.size() < 4 || !aiTextModels.count(tokens[3])) {
@@ -8083,19 +8274,53 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
                 AiTextModel& textModel = aiTextModels[tokens[3]];
+                if (operation == "configure") {
+                    if (tokens.size() != 6) {
+                        reportError(i + 1, "use ai llm configure MODEL order|temperature|top_k VALUE");
+                        continue;
+                    }
+                    const std::string setting = lower(tokens[4]);
+                    double value = 0;
+                    if (!parseNumber(tokens[5], value) || !std::isfinite(value)) {
+                        reportError(i + 1, "LLM setting must be a finite number");
+                        continue;
+                    }
+                    if (setting == "order") {
+                        if (value < 1 || value > 5 || std::floor(value) != value) {
+                            reportError(i + 1, "LLM context order must be a whole number from 1 to 5");
+                            continue;
+                        }
+                        textModel.order = static_cast<std::size_t>(value);
+                        textModel.trained = false;
+                    } else if (setting == "temperature") {
+                        if (value < 0.1 || value > 5.0) {
+                            reportError(i + 1, "LLM temperature must be between 0.1 and 5");
+                            continue;
+                        }
+                        textModel.temperature = value;
+                    } else if (setting == "top_k") {
+                        if (value < 0 || value > 128 || std::floor(value) != value) {
+                            reportError(i + 1, "LLM top_k must be a whole number from 0 to 128; 0 means no limit");
+                            continue;
+                        }
+                        textModel.topK = static_cast<std::size_t>(value);
+                    } else {
+                        reportError(i + 1, "unknown LLM setting; use order, temperature, or top_k", setting);
+                        continue;
+                    }
+                    continue;
+                }
                 if (operation == "teach") {
-                    if (tokens.size() != 5 || tokens[4].empty() || tokens[4].size() > 65536 ||
-                        textModel.corpusTokens.size() > 100000 - 1024) {
+                    if (tokens.size() != 5 || tokens[4].empty() || tokens[4].size() > 65536) {
                         reportError(i + 1, "use ai llm teach MODEL \"TEXT\"; each text sample is limited to 64 KiB");
                         continue;
                     }
-                    std::istringstream words(tokens[4]);
-                    std::string word;
-                    std::size_t added = 0;
-                    while (words >> word) {
-                        textModel.corpusTokens.push_back(word);
-                        if (++added > 1024) break;
+                    const std::vector<std::string> sample = aiTextTokenize(tokens[4]);
+                    if (sample.empty() || textModel.corpusTokens.size() + sample.size() > 100000) {
+                        reportError(i + 1, "LLM training data must contain tokens and stay within the 100000-token model limit");
+                        continue;
                     }
+                    textModel.corpusTokens.insert(textModel.corpusTokens.end(), sample.begin(), sample.end());
                     textModel.trained = false;
                     continue;
                 }
@@ -8105,38 +8330,119 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     textModel.transitions.clear();
-                    for (std::size_t index = 1; index < textModel.corpusTokens.size(); ++index)
-                        ++textModel.transitions[textModel.corpusTokens[index - 1]][textModel.corpusTokens[index]];
+                    std::unordered_set<std::string> vocabulary;
+                    for (std::size_t index = 0; index < textModel.corpusTokens.size(); ++index) {
+                        const std::string& next = textModel.corpusTokens[index];
+                        vocabulary.insert(next);
+                        ++textModel.transitions[""][next];
+                        const std::size_t contextLimit = std::min(textModel.order, index);
+                        for (std::size_t context = 1; context <= contextLimit; ++context)
+                            ++textModel.transitions[aiTextContextKey(textModel.corpusTokens, index, context)][next];
+                    }
+                    textModel.vocabularySize = vocabulary.size();
                     textModel.trained = true;
-                    appendOutput("Trained compact next-token text model " + tokens[3] + " from " +
-                        std::to_string(textModel.corpusTokens.size()) + " tokens. This is a bounded n-gram baseline, not a transformer LLM.\r\n");
+                    appendOutput("Trained order-" + std::to_string(textModel.order) + " local next-token model " +
+                        tokens[3] + " from " + std::to_string(textModel.corpusTokens.size()) +
+                        " tokens and " + std::to_string(textModel.vocabularySize) +
+                        " vocabulary entries. This remains an n-gram baseline, not a transformer LLM.\r\n");
                     continue;
                 }
-                if (operation == "generate") {
-                    if (tokens.size() != 7 || !textModel.trained || !validName(tokens[6])) {
-                        reportError(i + 1, "use ai llm generate MODEL START_WORD TOKEN_COUNT RESULT (train the model first)");
+                if (operation == "tokenize") {
+                    if (tokens.size() != 6 || !validName(tokens[5])) {
+                        reportError(i + 1, "use ai llm tokenize MODEL \"TEXT\" RESULT");
                         continue;
                     }
-                    double countValue = 0;
-                    if (!parseNumber(tokens[5], countValue) || countValue < 1 || countValue > 128 ||
-                        std::floor(countValue) != countValue) {
-                        reportError(i + 1, "generated token count must be a whole number from 1 to 128");
-                        continue;
+                    const auto tokenized = aiTextTokenize(tokens[4]);
+                    std::string result;
+                    for (const std::string& token : tokenized) {
+                        if (!result.empty()) result += ";";
+                        result += token;
                     }
-                    std::string current = tokens[4], generated = current;
-                    for (int step = 0; step < static_cast<int>(countValue); ++step) {
-                        auto found = textModel.transitions.find(current);
-                        if (found == textModel.transitions.end() || found->second.empty()) break;
-                        const auto best = std::max_element(found->second.begin(), found->second.end(),
-                            [](const auto& a, const auto& b) { return a.second < b.second; });
-                        current = best->first;
-                        generated += " " + current;
-                    }
-                    variables[tokens[6]] = generated;
-                    types[tokens[6]] = "word";
+                    variables[tokens[5]] = result;
+                    types[tokens[5]] = "word";
                     continue;
                 }
-                reportError(i + 1, "unknown text-model operation; use create, teach, train, or generate", operation);
+                if (operation == "predict" || operation == "generate") {
+                    if (!textModel.trained) {
+                        reportError(i + 1, "train the LLM model before prediction or generation");
+                        continue;
+                    }
+                    const bool generate = operation == "generate";
+                    if ((generate && tokens.size() != 7) || (!generate && tokens.size() != 6) ||
+                        !validName(tokens[generate ? 6 : 5])) {
+                        reportError(i + 1, generate
+                            ? "use ai llm generate MODEL \"PROMPT\" TOKEN_COUNT RESULT"
+                            : "use ai llm predict MODEL \"PROMPT\" RESULT");
+                        continue;
+                    }
+                    std::vector<std::string> history = aiTextTokenize(tokens[4]);
+                    if (history.empty()) {
+                        reportError(i + 1, "LLM prompt must contain at least one token");
+                        continue;
+                    }
+                    std::size_t count = 1;
+                    if (generate) {
+                        double countValue = 0;
+                        if (!parseNumber(tokens[5], countValue) || countValue < 1 || countValue > 128 ||
+                            std::floor(countValue) != countValue) {
+                            reportError(i + 1, "generated token count must be a whole number from 1 to 128");
+                            continue;
+                        }
+                        count = static_cast<std::size_t>(countValue);
+                    }
+                    std::string generated = tokens[4];
+                    for (std::size_t step = 0; step < count; ++step) {
+                        std::string next;
+                        if (!aiTextSampleNext(textModel, history, trgRandomEngine, next)) break;
+                        history.push_back(next);
+                        generated += " " + next;
+                        if (generated.size() > 65536) break;
+                    }
+                    variables[tokens[generate ? 6 : 5]] = generated;
+                    types[tokens[generate ? 6 : 5]] = "word";
+                    continue;
+                }
+                if (operation == "vocab") {
+                    if (tokens.size() != 5 || !validName(tokens[4])) {
+                        reportError(i + 1, "use ai llm vocab MODEL RESULT");
+                        continue;
+                    }
+                    std::unordered_set<std::string> unique(textModel.corpusTokens.begin(), textModel.corpusTokens.end());
+                    std::vector<std::string> words(unique.begin(), unique.end());
+                    std::sort(words.begin(), words.end());
+                    std::string result;
+                    for (const std::string& word : words) {
+                        if (!result.empty()) result += ";";
+                        result += word;
+                    }
+                    variables[tokens[4]] = result;
+                    types[tokens[4]] = "word";
+                    continue;
+                }
+                if (operation == "stats") {
+                    if (tokens.size() != 5 || !validName(tokens[4])) {
+                        reportError(i + 1, "use ai llm stats MODEL RESULT");
+                        continue;
+                    }
+                    variables[tokens[4]] = "tokens=" + std::to_string(textModel.corpusTokens.size()) +
+                        ";vocabulary=" + std::to_string(textModel.vocabularySize) +
+                        ";order=" + std::to_string(textModel.order) +
+                        ";temperature=" + std::to_string(textModel.temperature) +
+                        ";top_k=" + std::to_string(textModel.topK) +
+                        ";contexts=" + std::to_string(textModel.transitions.size()) +
+                        ";trained=" + std::string(textModel.trained ? "true" : "false");
+                    types[tokens[4]] = "word";
+                    continue;
+                }
+                if (operation == "clear") {
+                    if (tokens.size() != 4) { reportError(i + 1, "use ai llm clear MODEL"); continue; }
+                    textModel.corpusTokens.clear();
+                    textModel.transitions.clear();
+                    textModel.vocabularySize = 0;
+                    textModel.trained = false;
+                    continue;
+                }
+                reportError(i + 1, "unknown LLM operation; use create, teach, train, configure, predict, generate, tokenize, vocab, stats, or clear", operation);
                 continue;
             }
             if (action == "create") {
