@@ -1943,3 +1943,465 @@ assert_equal archive_hex_decode_result "TRG"
 assert_equal archive_path_is_within_project_result true
 
 say "TRG_EXPANDED_EXTENSION_MATRIX_FINISHED"
+
+
+// Ten additional commands: video
+add (video)
+video_text_capitalize "tRG language" video_extra_1
+assert_equal video_extra_1 "Trg language"
+video_text_title_case "trg code language" video_extra_2
+assert_equal video_extra_2 "Trg Code Language"
+video_text_reverse_words "TRG code works" video_extra_3
+assert_equal video_extra_3 "works code TRG"
+video_text_keep_digits "TRG-2026-code" video_extra_4
+assert_equal video_extra_4 "2026"
+video_text_remove_digits "TRG-2026-code" video_extra_5
+assert_equal video_extra_5 "TRG--code"
+video_number_clamp01 1.7 video_extra_6
+assert_equal video_extra_6 1
+video_number_approach 2 10 3 video_extra_7
+assert_equal video_extra_7 5
+video_number_distance 12 7 video_extra_8
+assert_equal video_extra_8 5
+video_number_in_range 5 1 9 video_extra_9
+assert_equal video_extra_9 true
+video_list_frequency "red,blue,red" "," "red" video_extra_10
+assert_equal video_extra_10 2
+
+// Ten additional commands: camera
+add (camera)
+camera_text_capitalize "tRG language" camera_extra_1
+assert_equal camera_extra_1 "Trg language"
+camera_text_title_case "trg code language" camera_extra_2
+assert_equal camera_extra_2 "Trg Code Language"
+camera_text_reverse_words "TRG code works" camera_extra_3
+assert_equal camera_extra_3 "works code TRG"
+camera_text_keep_digits "TRG-2026-code" camera_extra_4
+assert_equal camera_extra_4 "2026"
+camera_text_remove_digits "TRG-2026-code" camera_extra_5
+assert_equal camera_extra_5 "TRG--code"
+camera_number_clamp01 1.7 camera_extra_6
+assert_equal camera_extra_6 1
+camera_number_approach 2 10 3 camera_extra_7
+assert_equal camera_extra_7 5
+camera_number_distance 12 7 camera_extra_8
+assert_equal camera_extra_8 5
+camera_number_in_range 5 1 9 camera_extra_9
+assert_equal camera_extra_9 true
+camera_list_frequency "red,blue,red" "," "red" camera_extra_10
+assert_equal camera_extra_10 2
+
+// Ten additional commands: speech
+add (speech)
+speech_text_capitalize "tRG language" speech_extra_1
+assert_equal speech_extra_1 "Trg language"
+speech_text_title_case "trg code language" speech_extra_2
+assert_equal speech_extra_2 "Trg Code Language"
+speech_text_reverse_words "TRG code works" speech_extra_3
+assert_equal speech_extra_3 "works code TRG"
+speech_text_keep_digits "TRG-2026-code" speech_extra_4
+assert_equal speech_extra_4 "2026"
+speech_text_remove_digits "TRG-2026-code" speech_extra_5
+assert_equal speech_extra_5 "TRG--code"
+speech_number_clamp01 1.7 speech_extra_6
+assert_equal speech_extra_6 1
+speech_number_approach 2 10 3 speech_extra_7
+assert_equal speech_extra_7 5
+speech_number_distance 12 7 speech_extra_8
+assert_equal speech_extra_8 5
+speech_number_in_range 5 1 9 speech_extra_9
+assert_equal speech_extra_9 true
+speech_list_frequency "red,blue,red" "," "red" speech_extra_10
+assert_equal speech_extra_10 2
+
+// Ten additional commands: midi
+add (midi)
+midi_text_capitalize "tRG language" midi_extra_1
+assert_equal midi_extra_1 "Trg language"
+midi_text_title_case "trg code language" midi_extra_2
+assert_equal midi_extra_2 "Trg Code Language"
+midi_text_reverse_words "TRG code works" midi_extra_3
+assert_equal midi_extra_3 "works code TRG"
+midi_text_keep_digits "TRG-2026-code" midi_extra_4
+assert_equal midi_extra_4 "2026"
+midi_text_remove_digits "TRG-2026-code" midi_extra_5
+assert_equal midi_extra_5 "TRG--code"
+midi_number_clamp01 1.7 midi_extra_6
+assert_equal midi_extra_6 1
+midi_number_approach 2 10 3 midi_extra_7
+assert_equal midi_extra_7 5
+midi_number_distance 12 7 midi_extra_8
+assert_equal midi_extra_8 5
+midi_number_in_range 5 1 9 midi_extra_9
+assert_equal midi_extra_9 true
+midi_list_frequency "red,blue,red" "," "red" midi_extra_10
+assert_equal midi_extra_10 2
+
+// Ten additional commands: microphone
+add (microphone)
+microphone_text_capitalize "tRG language" microphone_extra_1
+assert_equal microphone_extra_1 "Trg language"
+microphone_text_title_case "trg code language" microphone_extra_2
+assert_equal microphone_extra_2 "Trg Code Language"
+microphone_text_reverse_words "TRG code works" microphone_extra_3
+assert_equal microphone_extra_3 "works code TRG"
+microphone_text_keep_digits "TRG-2026-code" microphone_extra_4
+assert_equal microphone_extra_4 "2026"
+microphone_text_remove_digits "TRG-2026-code" microphone_extra_5
+assert_equal microphone_extra_5 "TRG--code"
+microphone_number_clamp01 1.7 microphone_extra_6
+assert_equal microphone_extra_6 1
+microphone_number_approach 2 10 3 microphone_extra_7
+assert_equal microphone_extra_7 5
+microphone_number_distance 12 7 microphone_extra_8
+assert_equal microphone_extra_8 5
+microphone_number_in_range 5 1 9 microphone_extra_9
+assert_equal microphone_extra_9 true
+microphone_list_frequency "red,blue,red" "," "red" microphone_extra_10
+assert_equal microphone_extra_10 2
+
+// Ten additional commands: bluetooth
+add (bluetooth)
+bluetooth_text_capitalize "tRG language" bluetooth_extra_1
+assert_equal bluetooth_extra_1 "Trg language"
+bluetooth_text_title_case "trg code language" bluetooth_extra_2
+assert_equal bluetooth_extra_2 "Trg Code Language"
+bluetooth_text_reverse_words "TRG code works" bluetooth_extra_3
+assert_equal bluetooth_extra_3 "works code TRG"
+bluetooth_text_keep_digits "TRG-2026-code" bluetooth_extra_4
+assert_equal bluetooth_extra_4 "2026"
+bluetooth_text_remove_digits "TRG-2026-code" bluetooth_extra_5
+assert_equal bluetooth_extra_5 "TRG--code"
+bluetooth_number_clamp01 1.7 bluetooth_extra_6
+assert_equal bluetooth_extra_6 1
+bluetooth_number_approach 2 10 3 bluetooth_extra_7
+assert_equal bluetooth_extra_7 5
+bluetooth_number_distance 12 7 bluetooth_extra_8
+assert_equal bluetooth_extra_8 5
+bluetooth_number_in_range 5 1 9 bluetooth_extra_9
+assert_equal bluetooth_extra_9 true
+bluetooth_list_frequency "red,blue,red" "," "red" bluetooth_extra_10
+assert_equal bluetooth_extra_10 2
+
+// Ten additional commands: gps
+add (gps)
+gps_text_capitalize "tRG language" gps_extra_1
+assert_equal gps_extra_1 "Trg language"
+gps_text_title_case "trg code language" gps_extra_2
+assert_equal gps_extra_2 "Trg Code Language"
+gps_text_reverse_words "TRG code works" gps_extra_3
+assert_equal gps_extra_3 "works code TRG"
+gps_text_keep_digits "TRG-2026-code" gps_extra_4
+assert_equal gps_extra_4 "2026"
+gps_text_remove_digits "TRG-2026-code" gps_extra_5
+assert_equal gps_extra_5 "TRG--code"
+gps_number_clamp01 1.7 gps_extra_6
+assert_equal gps_extra_6 1
+gps_number_approach 2 10 3 gps_extra_7
+assert_equal gps_extra_7 5
+gps_number_distance 12 7 gps_extra_8
+assert_equal gps_extra_8 5
+gps_number_in_range 5 1 9 gps_extra_9
+assert_equal gps_extra_9 true
+gps_list_frequency "red,blue,red" "," "red" gps_extra_10
+assert_equal gps_extra_10 2
+
+// Ten additional commands: sensors
+add (sensors)
+sensors_text_capitalize "tRG language" sensors_extra_1
+assert_equal sensors_extra_1 "Trg language"
+sensors_text_title_case "trg code language" sensors_extra_2
+assert_equal sensors_extra_2 "Trg Code Language"
+sensors_text_reverse_words "TRG code works" sensors_extra_3
+assert_equal sensors_extra_3 "works code TRG"
+sensors_text_keep_digits "TRG-2026-code" sensors_extra_4
+assert_equal sensors_extra_4 "2026"
+sensors_text_remove_digits "TRG-2026-code" sensors_extra_5
+assert_equal sensors_extra_5 "TRG--code"
+sensors_number_clamp01 1.7 sensors_extra_6
+assert_equal sensors_extra_6 1
+sensors_number_approach 2 10 3 sensors_extra_7
+assert_equal sensors_extra_7 5
+sensors_number_distance 12 7 sensors_extra_8
+assert_equal sensors_extra_8 5
+sensors_number_in_range 5 1 9 sensors_extra_9
+assert_equal sensors_extra_9 true
+sensors_list_frequency "red,blue,red" "," "red" sensors_extra_10
+assert_equal sensors_extra_10 2
+
+// Ten additional commands: maps
+add (maps)
+maps_text_capitalize "tRG language" maps_extra_1
+assert_equal maps_extra_1 "Trg language"
+maps_text_title_case "trg code language" maps_extra_2
+assert_equal maps_extra_2 "Trg Code Language"
+maps_text_reverse_words "TRG code works" maps_extra_3
+assert_equal maps_extra_3 "works code TRG"
+maps_text_keep_digits "TRG-2026-code" maps_extra_4
+assert_equal maps_extra_4 "2026"
+maps_text_remove_digits "TRG-2026-code" maps_extra_5
+assert_equal maps_extra_5 "TRG--code"
+maps_number_clamp01 1.7 maps_extra_6
+assert_equal maps_extra_6 1
+maps_number_approach 2 10 3 maps_extra_7
+assert_equal maps_extra_7 5
+maps_number_distance 12 7 maps_extra_8
+assert_equal maps_extra_8 5
+maps_number_in_range 5 1 9 maps_extra_9
+assert_equal maps_extra_9 true
+maps_list_frequency "red,blue,red" "," "red" maps_extra_10
+assert_equal maps_extra_10 2
+
+// Ten additional commands: pdf
+add (pdf)
+pdf_text_capitalize "tRG language" pdf_extra_1
+assert_equal pdf_extra_1 "Trg language"
+pdf_text_title_case "trg code language" pdf_extra_2
+assert_equal pdf_extra_2 "Trg Code Language"
+pdf_text_reverse_words "TRG code works" pdf_extra_3
+assert_equal pdf_extra_3 "works code TRG"
+pdf_text_keep_digits "TRG-2026-code" pdf_extra_4
+assert_equal pdf_extra_4 "2026"
+pdf_text_remove_digits "TRG-2026-code" pdf_extra_5
+assert_equal pdf_extra_5 "TRG--code"
+pdf_number_clamp01 1.7 pdf_extra_6
+assert_equal pdf_extra_6 1
+pdf_number_approach 2 10 3 pdf_extra_7
+assert_equal pdf_extra_7 5
+pdf_number_distance 12 7 pdf_extra_8
+assert_equal pdf_extra_8 5
+pdf_number_in_range 5 1 9 pdf_extra_9
+assert_equal pdf_extra_9 true
+pdf_list_frequency "red,blue,red" "," "red" pdf_extra_10
+assert_equal pdf_extra_10 2
+
+// Ten additional commands: email
+add (email)
+email_text_capitalize "tRG language" email_extra_1
+assert_equal email_extra_1 "Trg language"
+email_text_title_case "trg code language" email_extra_2
+assert_equal email_extra_2 "Trg Code Language"
+email_text_reverse_words "TRG code works" email_extra_3
+assert_equal email_extra_3 "works code TRG"
+email_text_keep_digits "TRG-2026-code" email_extra_4
+assert_equal email_extra_4 "2026"
+email_text_remove_digits "TRG-2026-code" email_extra_5
+assert_equal email_extra_5 "TRG--code"
+email_number_clamp01 1.7 email_extra_6
+assert_equal email_extra_6 1
+email_number_approach 2 10 3 email_extra_7
+assert_equal email_extra_7 5
+email_number_distance 12 7 email_extra_8
+assert_equal email_extra_8 5
+email_number_in_range 5 1 9 email_extra_9
+assert_equal email_extra_9 true
+email_list_frequency "red,blue,red" "," "red" email_extra_10
+assert_equal email_extra_10 2
+
+// Ten additional commands: websocket
+add (websocket)
+websocket_text_capitalize "tRG language" websocket_extra_1
+assert_equal websocket_extra_1 "Trg language"
+websocket_text_title_case "trg code language" websocket_extra_2
+assert_equal websocket_extra_2 "Trg Code Language"
+websocket_text_reverse_words "TRG code works" websocket_extra_3
+assert_equal websocket_extra_3 "works code TRG"
+websocket_text_keep_digits "TRG-2026-code" websocket_extra_4
+assert_equal websocket_extra_4 "2026"
+websocket_text_remove_digits "TRG-2026-code" websocket_extra_5
+assert_equal websocket_extra_5 "TRG--code"
+websocket_number_clamp01 1.7 websocket_extra_6
+assert_equal websocket_extra_6 1
+websocket_number_approach 2 10 3 websocket_extra_7
+assert_equal websocket_extra_7 5
+websocket_number_distance 12 7 websocket_extra_8
+assert_equal websocket_extra_8 5
+websocket_number_in_range 5 1 9 websocket_extra_9
+assert_equal websocket_extra_9 true
+websocket_list_frequency "red,blue,red" "," "red" websocket_extra_10
+assert_equal websocket_extra_10 2
+
+// Ten additional commands: server
+add (server)
+server_text_capitalize "tRG language" server_extra_1
+assert_equal server_extra_1 "Trg language"
+server_text_title_case "trg code language" server_extra_2
+assert_equal server_extra_2 "Trg Code Language"
+server_text_reverse_words "TRG code works" server_extra_3
+assert_equal server_extra_3 "works code TRG"
+server_text_keep_digits "TRG-2026-code" server_extra_4
+assert_equal server_extra_4 "2026"
+server_text_remove_digits "TRG-2026-code" server_extra_5
+assert_equal server_extra_5 "TRG--code"
+server_number_clamp01 1.7 server_extra_6
+assert_equal server_extra_6 1
+server_number_approach 2 10 3 server_extra_7
+assert_equal server_extra_7 5
+server_number_distance 12 7 server_extra_8
+assert_equal server_extra_8 5
+server_number_in_range 5 1 9 server_extra_9
+assert_equal server_extra_9 true
+server_list_frequency "red,blue,red" "," "red" server_extra_10
+assert_equal server_extra_10 2
+
+// Ten additional commands: image
+add (image)
+image_text_capitalize "tRG language" image_extra_1
+assert_equal image_extra_1 "Trg language"
+image_text_title_case "trg code language" image_extra_2
+assert_equal image_extra_2 "Trg Code Language"
+image_text_reverse_words "TRG code works" image_extra_3
+assert_equal image_extra_3 "works code TRG"
+image_text_keep_digits "TRG-2026-code" image_extra_4
+assert_equal image_extra_4 "2026"
+image_text_remove_digits "TRG-2026-code" image_extra_5
+assert_equal image_extra_5 "TRG--code"
+image_number_clamp01 1.7 image_extra_6
+assert_equal image_extra_6 1
+image_number_approach 2 10 3 image_extra_7
+assert_equal image_extra_7 5
+image_number_distance 12 7 image_extra_8
+assert_equal image_extra_8 5
+image_number_in_range 5 1 9 image_extra_9
+assert_equal image_extra_9 true
+image_list_frequency "red,blue,red" "," "red" image_extra_10
+assert_equal image_extra_10 2
+
+// Ten additional commands: spreadsheet
+add (spreadsheet)
+spreadsheet_text_capitalize "tRG language" spreadsheet_extra_1
+assert_equal spreadsheet_extra_1 "Trg language"
+spreadsheet_text_title_case "trg code language" spreadsheet_extra_2
+assert_equal spreadsheet_extra_2 "Trg Code Language"
+spreadsheet_text_reverse_words "TRG code works" spreadsheet_extra_3
+assert_equal spreadsheet_extra_3 "works code TRG"
+spreadsheet_text_keep_digits "TRG-2026-code" spreadsheet_extra_4
+assert_equal spreadsheet_extra_4 "2026"
+spreadsheet_text_remove_digits "TRG-2026-code" spreadsheet_extra_5
+assert_equal spreadsheet_extra_5 "TRG--code"
+spreadsheet_number_clamp01 1.7 spreadsheet_extra_6
+assert_equal spreadsheet_extra_6 1
+spreadsheet_number_approach 2 10 3 spreadsheet_extra_7
+assert_equal spreadsheet_extra_7 5
+spreadsheet_number_distance 12 7 spreadsheet_extra_8
+assert_equal spreadsheet_extra_8 5
+spreadsheet_number_in_range 5 1 9 spreadsheet_extra_9
+assert_equal spreadsheet_extra_9 true
+spreadsheet_list_frequency "red,blue,red" "," "red" spreadsheet_extra_10
+assert_equal spreadsheet_extra_10 2
+
+// Ten additional commands: markdown
+add (markdown)
+markdown_text_capitalize "tRG language" markdown_extra_1
+assert_equal markdown_extra_1 "Trg language"
+markdown_text_title_case "trg code language" markdown_extra_2
+assert_equal markdown_extra_2 "Trg Code Language"
+markdown_text_reverse_words "TRG code works" markdown_extra_3
+assert_equal markdown_extra_3 "works code TRG"
+markdown_text_keep_digits "TRG-2026-code" markdown_extra_4
+assert_equal markdown_extra_4 "2026"
+markdown_text_remove_digits "TRG-2026-code" markdown_extra_5
+assert_equal markdown_extra_5 "TRG--code"
+markdown_number_clamp01 1.7 markdown_extra_6
+assert_equal markdown_extra_6 1
+markdown_number_approach 2 10 3 markdown_extra_7
+assert_equal markdown_extra_7 5
+markdown_number_distance 12 7 markdown_extra_8
+assert_equal markdown_extra_8 5
+markdown_number_in_range 5 1 9 markdown_extra_9
+assert_equal markdown_extra_9 true
+markdown_list_frequency "red,blue,red" "," "red" markdown_extra_10
+assert_equal markdown_extra_10 2
+
+// Ten additional commands: fonts
+add (fonts)
+fonts_text_capitalize "tRG language" fonts_extra_1
+assert_equal fonts_extra_1 "Trg language"
+fonts_text_title_case "trg code language" fonts_extra_2
+assert_equal fonts_extra_2 "Trg Code Language"
+fonts_text_reverse_words "TRG code works" fonts_extra_3
+assert_equal fonts_extra_3 "works code TRG"
+fonts_text_keep_digits "TRG-2026-code" fonts_extra_4
+assert_equal fonts_extra_4 "2026"
+fonts_text_remove_digits "TRG-2026-code" fonts_extra_5
+assert_equal fonts_extra_5 "TRG--code"
+fonts_number_clamp01 1.7 fonts_extra_6
+assert_equal fonts_extra_6 1
+fonts_number_approach 2 10 3 fonts_extra_7
+assert_equal fonts_extra_7 5
+fonts_number_distance 12 7 fonts_extra_8
+assert_equal fonts_extra_8 5
+fonts_number_in_range 5 1 9 fonts_extra_9
+assert_equal fonts_extra_9 true
+fonts_list_frequency "red,blue,red" "," "red" fonts_extra_10
+assert_equal fonts_extra_10 2
+
+// Ten additional commands: clipboard
+add (clipboard)
+clipboard_text_capitalize "tRG language" clipboard_extra_1
+assert_equal clipboard_extra_1 "Trg language"
+clipboard_text_title_case "trg code language" clipboard_extra_2
+assert_equal clipboard_extra_2 "Trg Code Language"
+clipboard_text_reverse_words "TRG code works" clipboard_extra_3
+assert_equal clipboard_extra_3 "works code TRG"
+clipboard_text_keep_digits "TRG-2026-code" clipboard_extra_4
+assert_equal clipboard_extra_4 "2026"
+clipboard_text_remove_digits "TRG-2026-code" clipboard_extra_5
+assert_equal clipboard_extra_5 "TRG--code"
+clipboard_number_clamp01 1.7 clipboard_extra_6
+assert_equal clipboard_extra_6 1
+clipboard_number_approach 2 10 3 clipboard_extra_7
+assert_equal clipboard_extra_7 5
+clipboard_number_distance 12 7 clipboard_extra_8
+assert_equal clipboard_extra_8 5
+clipboard_number_in_range 5 1 9 clipboard_extra_9
+assert_equal clipboard_extra_9 true
+clipboard_list_frequency "red,blue,red" "," "red" clipboard_extra_10
+assert_equal clipboard_extra_10 2
+
+// Ten additional commands: notifications
+add (notifications)
+notifications_text_capitalize "tRG language" notifications_extra_1
+assert_equal notifications_extra_1 "Trg language"
+notifications_text_title_case "trg code language" notifications_extra_2
+assert_equal notifications_extra_2 "Trg Code Language"
+notifications_text_reverse_words "TRG code works" notifications_extra_3
+assert_equal notifications_extra_3 "works code TRG"
+notifications_text_keep_digits "TRG-2026-code" notifications_extra_4
+assert_equal notifications_extra_4 "2026"
+notifications_text_remove_digits "TRG-2026-code" notifications_extra_5
+assert_equal notifications_extra_5 "TRG--code"
+notifications_number_clamp01 1.7 notifications_extra_6
+assert_equal notifications_extra_6 1
+notifications_number_approach 2 10 3 notifications_extra_7
+assert_equal notifications_extra_7 5
+notifications_number_distance 12 7 notifications_extra_8
+assert_equal notifications_extra_8 5
+notifications_number_in_range 5 1 9 notifications_extra_9
+assert_equal notifications_extra_9 true
+notifications_list_frequency "red,blue,red" "," "red" notifications_extra_10
+assert_equal notifications_extra_10 2
+
+// Ten additional commands: archive
+add (archive)
+archive_text_capitalize "tRG language" archive_extra_1
+assert_equal archive_extra_1 "Trg language"
+archive_text_title_case "trg code language" archive_extra_2
+assert_equal archive_extra_2 "Trg Code Language"
+archive_text_reverse_words "TRG code works" archive_extra_3
+assert_equal archive_extra_3 "works code TRG"
+archive_text_keep_digits "TRG-2026-code" archive_extra_4
+assert_equal archive_extra_4 "2026"
+archive_text_remove_digits "TRG-2026-code" archive_extra_5
+assert_equal archive_extra_5 "TRG--code"
+archive_number_clamp01 1.7 archive_extra_6
+assert_equal archive_extra_6 1
+archive_number_approach 2 10 3 archive_extra_7
+assert_equal archive_extra_7 5
+archive_number_distance 12 7 archive_extra_8
+assert_equal archive_extra_8 5
+archive_number_in_range 5 1 9 archive_extra_9
+assert_equal archive_extra_9 true
+archive_list_frequency "red,blue,red" "," "red" archive_extra_10
+assert_equal archive_extra_10 2
+say "TRG_200_ADDITIONAL_LIBRARY_COMMANDS_PASSED"
