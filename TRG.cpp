@@ -11309,8 +11309,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (property == "font-size") property = "size";
                 if (property == "text-align") property = "align";
                 if (property == "text-bold") property = "bold";
-                if (property == "w") property = "width";
-                if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
@@ -11475,8 +11473,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
                 lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
                 lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
-                lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
-                lower(tokens[2]) != "height" && lower(tokens[2]) != "name";
+                lower(tokens[2]) != "h" && lower(tokens[2]) != "name";
             if (explicitTextName) {
                 text.name = valueFor(tokens[2], variables);
                 text.value = valueFor(tokens[3], variables);
@@ -12305,7 +12302,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     item.z=static_cast<int>(number);
                 } else if(key=="w") {
                     if(!parseNumber(value,item.lineWidth)||item.lineWidth<=0||item.lineWidth>20) {
-                        reportError(i+1,"curve width must be greater than 0 and at most 20",value); validCurve=false; break;
+                        reportError(i+1,"curve w must be greater than 0 and at most 20",value); validCurve=false; break;
                     }
                 } else { reportError(i+1,"curve supports color, z, and w properties",key); validCurve=false; break; }
             }
@@ -12448,7 +12445,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const bool namedSprite = !explicitSpriteName && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "w" && lower(tokens[2]) != "h" &&
-                lower(tokens[2]) != "width" && lower(tokens[2]) != "height" &&
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "opacity";
             const std::size_t spritePathIndex = explicitSpriteName ? 3 : namedSprite ? 2 : 1;
             const std::size_t spriteProperties = spritePathIndex + 1;
