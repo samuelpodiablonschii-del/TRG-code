@@ -109,7 +109,7 @@ The exact surface syntax must be finalized alongside parser and autocomplete cha
 
 ## Implemented first slice (experimental)
 
-The C VM now recognizes an opt-in `safety strict` directive and runs a pre-bytecode primitive type-analysis pass. It currently checks `num`, `word`, `toggle`/`boolean` declarations, obvious literal/known-variable initializer mismatches, and obvious reassignment mismatches. It tracks simple parenthesized block scopes and preserves compatibility behavior when the directive is absent. A dedicated CMake smoke-test target covers accepted programs, rejected mismatches, scoped shadowing, and compatibility mode.
+The C VM now recognizes an opt-in `safety strict` directive and runs a pre-bytecode primitive type-analysis pass. It currently checks `num`, `word`, `bool`/`boolean`/`toggle` declarations, typed parameters in the supported `define name type parameter (` form, obvious literal/known-variable initializer mismatches, and obvious reassignment mismatches. It tracks simple parenthesized block scopes and preserves compatibility behavior when the directive is absent. CMake, the Windows batch build, and the portable shell build include a dedicated smoke-test target covering accepted programs, rejected mismatches, scoped shadowing, typed parameter assignment, and compatibility mode.
 
 This is deliberately a small first slice, not a completed strict profile. It does not yet prove all expression types, validate every command output/parameter, reject every undeclared name, or provide ownership, borrowing, lifetime, or thread-safety guarantees. The analyzer must be expanded before strict mode can be recommended for security-critical code.
 
