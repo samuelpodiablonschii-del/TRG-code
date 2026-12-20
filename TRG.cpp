@@ -773,6 +773,7 @@ struct UiStyle {
     bool hasShadowY = false;
     bool hasGrid = false;
     bool hasGridColor = false;
+    bool hasZ = false, hasAngle = false, hasLineWidth = false, hasVisible = false, hasNoClip = false;
     std::string background;
     std::string text;
     std::string label;
@@ -789,6 +790,9 @@ struct UiStyle {
     double shadowX = 0, shadowY = 0;
     double gridSize = 0;
     std::string gridColor = "#FFFFFF18";
+    int z = 0;
+    double angle = 0, lineWidth = 1;
+    bool visible = true, noClip = false;
     double radius = 0;
     double opacity = 1.0;
     std::string font = "sans";
@@ -11344,6 +11348,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (style.hasShadowY) item.shadowY = style.shadowY;
                     if (style.hasGrid) item.gridSize = style.gridSize;
                     if (style.hasGridColor) item.gridColor = style.gridColor;
+                    if (style.hasZ) item.z = style.z;
+                    if (style.hasAngle) item.angle = style.angle;
+                    if (style.hasLineWidth) item.lineWidth = style.lineWidth;
+                    if (style.hasVisible) item.visible = style.visible;
+                    if (style.hasNoClip) item.noClip = style.noClip;
                     if (style.hasRadius) item.cornerRadius = style.radius;
                     if (style.hasOpacity) item.opacity = style.opacity;
                     if (style.hasX) item.x = style.x;
@@ -11412,11 +11421,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const auto parts = tokenize(trim(program[row]));
                 if (parts.empty()) continue;
                 std::string property = lower(parts[0]);
-                if (property == "color") property = "background";
-                if (property == "text_color" || property == "font_color" || property == "font-color") property = "text";
+                if (property == "color" || property == "background-color") property = "background";
+                if (property == "text_color" || property == "font_color" || property == "font-color" || property == "text-color") property = "text";
                 if (property == "font-size") property = "size";
+                if (property == "font-family") property = "font";
                 if (property == "text-align") property = "align";
-                if (property == "text-bold") property = "bold";
+                if (property == "text-bold" || property == "font-weight") property = "bold";
+                if (property == "border-radius") property = "radius";
+                if (property == "z-index" || property == "layer") property = "z";
+                if (property == "rotation") property = "angle";
+                if (property == "stroke-width") property = "line_width";
+                if (property == "no_clip") property = "noclip";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
@@ -11453,6 +11468,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     validStyle = parseUiMeasurement(getValue(1), 2, style.gridSize) && style.gridSize > 0; style.hasGrid = validStyle;
                 } else if (property == "grid_color" && parts.size() == 2) {
                     style.gridColor = getValue(1); validStyle = parseColor(style.gridColor, red, green, blue); style.hasGridColor = validStyle;
+                } else if (property == "z" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), number) && number >= -100000 && number <= 100000;
+                    if (validStyle) { style.z = static_cast<int>(number); style.hasZ = true; }
+                } else if (property == "angle" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.angle) && std::abs(style.angle) <= 360000; style.hasAngle = validStyle;
+                } else if (property == "line_width" && parts.size() == 2) {
+                    validStyle = parseNumber(getValue(1), style.lineWidth) && style.lineWidth > 0 && style.lineWidth <= 100; style.hasLineWidth = validStyle;
+                } else if (property == "visible" && parts.size() == 2) {
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    style.visible = flag == "true" || flag == "1"; style.hasVisible = validStyle;
+                } else if (property == "noclip" && parts.size() == 2) {
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                    style.noClip = flag == "true" || flag == "1"; style.hasNoClip = validStyle;
                 } else if (property == "radius" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.radius) && style.radius >= 0; style.hasRadius = validStyle;
                 } else if (property == "opacity" && parts.size() == 2) {
@@ -11981,6 +12009,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     const UiStyle& style = styleIt->second;
                     if (style.hasBackground) button.color = style.background;
                     if (style.hasText) button.textColor = style.text;
+                    if (style.hasGradient) button.gradientColor = style.gradient;
+                    if (style.hasGradientAngle) button.gradientAngle = style.gradientAngle;
+                    if (style.hasShadow) button.shadowColor = style.shadow;
+                    if (style.hasShadowBlur) button.shadowBlur = style.shadowBlur;
+                    if (style.hasShadowX) button.shadowX = style.shadowX;
+                    if (style.hasShadowY) button.shadowY = style.shadowY;
+                    if (style.hasVisible) button.visible = style.visible;
+                    if (style.hasNoClip) button.noClip = style.noClip;
                     if (style.hasLabel) button.label = style.label;
                     if (style.hasX) { button.x = style.x; hasX = true; }
                     if (style.hasY) { button.y = style.y; hasY = true; }
