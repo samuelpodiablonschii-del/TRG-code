@@ -33,6 +33,7 @@ TESTS = [
     ("locale_formatting.trg", "TRG_LOCALE_FORMATTING_PASSED"),
     ("style_library.trg", "TRG_STYLE_LIBRARY_PASSED"),
     ("style_shorthand.trg", "TRG_STYLE_SHORTHAND_PASSED"),
+    ("web_library.trg", "TRG_WEB_LIBRARY_PASSED"),
     ("block_label.trg", "TRG_BLOCK_LABEL_PASSED"),
     ("curve.trg", "TRG_CURVE_PASSED"),
     ("input_widget.trg", "TRG_INPUT_WIDGET_PASSED"),
