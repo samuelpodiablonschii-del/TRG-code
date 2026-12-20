@@ -11494,8 +11494,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (property == "size" && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), style.size) && style.size > 0; style.hasSize = validStyle;
                 } else if (property == "bold" && parts.size() == 2) {
-                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0";
-                    style.bold = flag == "true" || flag == "1"; style.hasBold = validStyle;
+                    const std::string flag = lower(getValue(1)); validStyle = flag == "true" || flag == "false" || flag == "1" || flag == "0" || flag == "bold" || flag == "normal";
+                    style.bold = flag == "true" || flag == "1" || flag == "bold"; style.hasBold = validStyle;
                 } else if (property == "align" && parts.size() == 2) {
                     style.align = lower(getValue(1)); validStyle = style.align == "left" || style.align == "center" || style.align == "right"; style.hasAlign = validStyle;
                 } else validStyle = false;
