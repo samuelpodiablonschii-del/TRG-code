@@ -38,6 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "TRG-AI.h"
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
@@ -821,6 +822,7 @@ std::vector<EveryTask> everyTasks;
 std::vector<CollisionWatch> collisionWatches;
 std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
+std::unordered_map<std::string, trg::ai::Tensor> aiTensors;
 std::unordered_map<std::string, HblModel> aiHblModels;
 std::unordered_map<std::string, NeuroProfile> aiNeuroProfiles;
 std::unordered_map<std::string, AiTextModel> aiTextModels;
@@ -1313,7 +1315,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"grad",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"sigmoid",L"sub",L"sum",L"tensor",L"tanh",L"transpose",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -1820,7 +1822,7 @@ void showDesktopDictionary(HWND owner) {
         L"  style NAME ( ... )            Define a reusable visual style\r\n"
         L"  style name NAME ( ... )       Legacy spelling for style definition\r\n"
         L"  style apply OBJECT NAME       Apply a style to a UI object\r\n"
-        L"  Properties: label, x, y, width, height, background, text, radius, opacity\r\n"
+        L"  Properties: label, x, y, w, h, background, text, radius, opacity\r\n"
         L"  CSS aliases: font-color, font-size, text-bold, text-align\r\n"
         L"  button style NAME uses the style label and a name derived from NAME\r\n\r\n"
         L"3D SCENES  (add (3d))\r\n"
@@ -3394,6 +3396,9 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
     if (controlsEnabled) {
         for (const auto& control : keyboardControls)
             variables[control.first] = (GetAsyncKeyState(control.second) & 0x8000) ? "press" : "released";
+        variables["mouse_left"] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? "press" : "released";
+        variables["mouse_right"] = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? "press" : "released";
+        variables["mouse_middle"] = (GetAsyncKeyState(VK_MBUTTON) & 0x8000) ? "press" : "released";
         struct ControllerState { unsigned long packetNumber; unsigned short buttons; unsigned char leftTrigger, rightTrigger; short thumbLX, thumbLY, thumbRX, thumbRY; };
         using GetControllerState = unsigned long (WINAPI*)(unsigned long, ControllerState*);
         static HMODULE module = nullptr; static GetControllerState getState = nullptr; static std::once_flag once;
@@ -3457,6 +3462,10 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
             return SDL_SCANCODE_UNKNOWN;
         };
         for (const auto& control : keyboardControls) { auto code=scancode(control.first); variables[control.first]=(keyboard&&code!=SDL_SCANCODE_UNKNOWN&&keyboard[code])?"press":"released"; }
+        const Uint32 mouseButtons = SDL_GetMouseState(nullptr, nullptr);
+        variables["mouse_left"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_LEFT)) ? "press" : "released";
+        variables["mouse_right"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_RIGHT)) ? "press" : "released";
+        variables["mouse_middle"] = (mouseButtons & SDL_BUTTON(SDL_BUTTON_MIDDLE)) ? "press" : "released";
         variables["controller_connected"]="released";
         for(const auto& control:controllerControls) variables[control.first]="released";
         for(const char* axis:{"controller_left_stick_x","controller_left_stick_y","controller_right_stick_x","controller_right_stick_y","controller_left_stick_magnitude","controller_right_stick_magnitude","controller_left_trigger","controller_right_trigger"}) variables[axis]=0.0;
@@ -3552,9 +3561,21 @@ void initializeControls(Vars& variables, Types& types) {
     variables["pointer_x"] = 0.0;
     variables["pointer_y"] = 0.0;
     variables["pointer_down"] = "released";
+    variables["mouse_left"] = "released";
+    variables["mouse_right"] = "released";
+    variables["mouse_middle"] = "released";
+    variables["pointer_delta_x"] = 0.0;
+    variables["pointer_delta_y"] = 0.0;
+    variables["pointer_moved"] = "released";
     types["pointer_x"] = "num";
     types["pointer_y"] = "num";
     types["pointer_down"] = "word";
+    types["mouse_left"] = "word";
+    types["mouse_right"] = "word";
+    types["mouse_middle"] = "word";
+    types["pointer_delta_x"] = "num";
+    types["pointer_delta_y"] = "num";
+    types["pointer_moved"] = "word";
     const char* mobileControls[] = {
         "mobile_tap", "mobile_hold", "mobile_swipe_left", "mobile_swipe_right",
         "mobile_swipe_up", "mobile_swipe_down", "mobile_button_1", "mobile_button_2",
@@ -3591,6 +3612,12 @@ void initializeControls(Vars& variables, Types& types) {
         androidMobileInputs["mobile_touch_count"]="0";
         androidMobileInputs["pointer_x"]="0"; androidMobileInputs["pointer_y"]="0";
         androidMobileInputs["pointer_down"]="released";
+        androidMobileInputs["mouse_left"]="released";
+        androidMobileInputs["mouse_right"]="released";
+        androidMobileInputs["mouse_middle"]="released";
+        androidMobileInputs["pointer_delta_x"]="0";
+        androidMobileInputs["pointer_delta_y"]="0";
+        androidMobileInputs["pointer_moved"]="released";
     }
 #endif
 }
@@ -7742,6 +7769,87 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, evaluate, save, or load"); continue; }
             const std::string action = lower(tokens[1]);
+            if (action == "tensor") {
+                if (tokens.size() < 3) {
+                    reportError(i + 1, "use ai tensor create|add|sub|mul|div|matmul|relu|sigmoid|tanh|sum|mean|backward|grad|zero_grad|transpose MODEL ...");
+                    continue;
+                }
+                const std::string op = lower(tokens[2]);
+                auto parseList = [&](const std::string& raw, std::vector<double>& values) {
+                    std::stringstream stream(raw); std::string part;
+                    while (std::getline(stream, part, ';')) {
+                        double value = 0;
+                        if (!parseNumber(trim(part), value) || !std::isfinite(value)) return false;
+                        values.push_back(value);
+                    }
+                    return !values.empty();
+                };
+                auto parseShape = [&](const std::string& raw, std::vector<std::size_t>& shape) {
+                    std::stringstream stream(raw); std::string part;
+                    while (std::getline(stream, part, ';')) {
+                        double value = 0;
+                        if (!parseNumber(trim(part), value) || value < 1 || value > 1000000 || std::floor(value) != value) return false;
+                        shape.push_back(static_cast<std::size_t>(value));
+                    }
+                    return !shape.empty();
+                };
+                if (op == "create") {
+                    if ((tokens.size()!=6 && tokens.size()!=7) || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai tensor create NAME SHAPE VALUES [grad]");
+                        continue;
+                    }
+                    std::vector<std::size_t> shape; std::vector<double> values;
+                    if (!parseShape(tokens[4],shape) || !parseList(tokens[5],values)) {
+                        reportError(i + 1, "tensor shape and values must be semicolon-separated numbers");
+                        continue;
+                    }
+                    bool grad = tokens.size()==7 && lower(tokens[6])=="grad";
+                    try { aiTensors[tokens[3]]=trg::ai::Tensor(shape,values,grad); }
+                    catch (const std::exception& e) { reportError(i+1,e.what()); continue; }
+                    appendOutput("Created tensor "+tokens[3]+".\r\n"); continue;
+                }
+                if (op=="add"||op=="sub"||op=="mul"||op=="div"||op=="matmul") {
+                    if(tokens.size()!=6||!validName(tokens[5])||!aiTensors.count(tokens[3])||!aiTensors.count(tokens[4])) {
+                        reportError(i+1,"use ai tensor add|sub|mul|div|matmul LEFT RIGHT RESULT"); continue;
+                    }
+                    try {
+                        const auto&a=aiTensors.at(tokens[3]);const auto&b=aiTensors.at(tokens[4]);
+                        if(op=="add")aiTensors[tokens[5]]=trg::ai::Tensor::add(a,b);
+                        else if(op=="sub")aiTensors[tokens[5]]=trg::ai::Tensor::sub(a,b);
+                        else if(op=="mul")aiTensors[tokens[5]]=trg::ai::Tensor::mul(a,b);
+                        else if(op=="div")aiTensors[tokens[5]]=trg::ai::Tensor::div(a,b);
+                        else aiTensors[tokens[5]]=trg::ai::Tensor::matmul(a,b);
+                    } catch(const std::exception&e){reportError(i+1,e.what());continue;}
+                    continue;
+                }
+                if(op=="relu"||op=="sigmoid"||op=="tanh"||op=="sum"||op=="mean"||op=="transpose") {
+                    if(tokens.size()!=5||!validName(tokens[4])||!aiTensors.count(tokens[3])){reportError(i+1,"use ai tensor OP INPUT RESULT");continue;}
+                    try {
+                        const auto&x=aiTensors.at(tokens[3]);
+                        if(op=="relu")aiTensors[tokens[4]]=trg::ai::Tensor::relu(x);
+                        else if(op=="sigmoid")aiTensors[tokens[4]]=trg::ai::Tensor::sigmoid(x);
+                        else if(op=="tanh")aiTensors[tokens[4]]=trg::ai::Tensor::tanh(x);
+                        else if(op=="sum")aiTensors[tokens[4]]=trg::ai::Tensor::sum(x);
+                        else if(op=="mean")aiTensors[tokens[4]]=trg::ai::Tensor::mean(x);
+                        else aiTensors[tokens[4]]=trg::ai::Tensor::transpose(x);
+                    }catch(const std::exception&e){reportError(i+1,e.what());continue;}
+                    continue;
+                }
+                if(op=="backward"||op=="zero_grad"||op=="grad"||op=="show") {
+                    if(tokens.size()!=(op=="grad"?5:4)||!aiTensors.count(tokens[3])){reportError(i+1,"use ai tensor backward|zero_grad|show TENSOR or ai tensor grad TENSOR RESULT");continue;}
+                    auto&x=aiTensors.at(tokens[3]);
+                    if(op=="backward"){try{x.backward();}catch(const std::exception&e){reportError(i+1,e.what());}}
+                    else if(op=="zero_grad")x.zeroGrad();
+                    else {
+                        const auto&v=op=="grad"?x.gradient():x.values();
+                        std::string result;for(double n:v){if(!result.empty())result+=";";result+=std::to_string(n);}
+                        if(op=="grad"){variables[tokens[4]]=result;types[tokens[4]]="word";}
+                        else {appendOutput("Tensor "+tokens[3]+" shape ");for(auto d:x.shape())appendOutput(std::to_string(d)+";");appendOutput(" values "+result+"\r\n");}
+                    }
+                    continue;
+                }
+                reportError(i+1,"unknown tensor operation",op); continue;
+            }
             if (action == "hbl") {
                 if (tokens.size() < 4) {
                     reportError(i + 1, "use ai hbl create|neuron|connect|stimulate|learn|activate|reset ...");
@@ -11309,8 +11417,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (property == "font-size") property = "size";
                 if (property == "text-align") property = "align";
                 if (property == "text-bold") property = "bold";
-                if (property == "w") property = "width";
-                if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
@@ -11321,12 +11427,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     style.text = getValue(1); validStyle = parseColor(style.text, red, green, blue); style.hasText = validStyle;
                 } else if (property == "label" && parts.size() == 2) {
                     style.label = getValue(1); validStyle = !style.label.empty(); style.hasLabel = validStyle;
-                } else if ((property == "x" || property == "y" || property == "width" || property == "height") && parts.size() == 2) {
+                } else if ((property == "x" || property == "y" || property == "w" || property == "h") && parts.size() == 2) {
                     validStyle = parseNumber(getValue(1), number);
                     if (validStyle && property == "x") { style.x = number; style.hasX = true; }
                     else if (validStyle && property == "y") { style.y = number; style.hasY = true; }
-                    else if (validStyle && property == "width") { validStyle = number > 0; style.width = number; style.hasWidth = validStyle; }
-                    else if (validStyle && property == "height") { validStyle = number > 0; style.height = number; style.hasHeight = validStyle; }
+                    else if (validStyle && property == "w") { validStyle = number > 0; style.width = number; style.hasWidth = validStyle; }
+                    else if (validStyle && property == "h") { validStyle = number > 0; style.height = number; style.hasHeight = validStyle; }
                 } else if (property == "glow" && (parts.size() == 2 || parts.size() == 3)) {
                     style.glow = getValue(1); validStyle = parseColor(style.glow, red, green, blue);
                     if (validStyle && parts.size() == 3) validStyle = parseNumber(getValue(2), style.glowIntensity) && style.glowIntensity >= 0 && style.glowIntensity <= 5;
@@ -11453,7 +11559,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     firstProperty = 3;
                 } else if (first == "label" || first == "placeholder" || first == "value" ||
                            first == "text" || first == "x" || first == "y" || first == "w" ||
-                           first == "h" || first == "width" || first == "height" ||
+                           first == "h" ||
                            first == "size" || first == "color" || first == "background" ||
                            first == "parent" || first == "z" || first == "noclip") {
                     firstProperty = 1;
@@ -11475,8 +11581,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
                 lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
                 lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
-                lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
-                lower(tokens[2]) != "height" && lower(tokens[2]) != "name";
+                lower(tokens[2]) != "h" && lower(tokens[2]) != "name";
             if (explicitTextName) {
                 text.name = valueFor(tokens[2], variables);
                 text.value = valueFor(tokens[3], variables);
@@ -11505,8 +11610,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else if (key == "placeholder" && isInput) text.placeholder = value;
                 else if ((key == "value" || key == "text") && isInput) text.value = value;
                 else if (key == "background" && isInput) { text.background = value; validText = parseColor(value, red, green, blue); }
-                else if ((key == "w" || key == "width") && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
-                else if ((key == "h" || key == "height") && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
+                else if (key == "w" && isInput) validText = parseUiMeasurement(value, 0, text.width) && text.width > 0;
+                else if (key == "h" && isInput) validText = parseUiMeasurement(value, 1, text.height) && text.height > 0;
                 else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
                     validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
@@ -11964,15 +12069,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (k == "radius") {
                     if (!parseNumber(property, number) || number < 0) { reportError(i + 1, "button radius must be zero or more", property); validButton = false; }
                     else button.cornerRadius = number;
-                } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
+                } else if (k == "x" || k == "y" || k == "w" || k == "h") {
                     if (lower(property) != "auto") {
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
-                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                              parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
                             reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
-                        else if (k == "w" || k == "width") button.width = number;
+                        else if (k == "w") button.width = number;
                         else button.height = number;
                     }
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
@@ -12119,13 +12224,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::string key = lower(tokens[part]);
                 const std::string value = valueFor(tokens[part + 1], variables);
                 double number = 0;
-                if (key == "x" || key == "y" || key == "w" || key == "width" || key == "h" || key == "height") {
-                    const int axis = (key == "x" || key == "w" || key == "width") ? 0 : 1;
+                if (key == "x" || key == "y" || key == "w" || key == "h") {
+                    const int axis = (key == "x" || key == "w") ? 0 : 1;
                     valid = parseUiMeasurement(value, axis, number);
                     if (valid && key == "x") item.x = number;
                     else if (valid && key == "y") item.y = number;
-                    else if (valid && (key == "w" || key == "width")) { valid = number > 0; if (valid) item.width = number; }
-                    else if (valid && (key == "h" || key == "height")) { valid = number > 0; if (valid) item.height = number; }
+                    else if (valid && key == "w") { valid = number > 0; if (valid) item.width = number; }
+                    else if (valid && key == "h") { valid = number > 0; if (valid) item.height = number; }
                 } else if (key == "color" || key == "background") {
                     unsigned red = 0, green = 0, blue = 0;
                     valid = parseColor(value, red, green, blue);
@@ -12303,11 +12408,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         reportError(i+1,"curve z must be between -50000 and 50000",value); validCurve=false; break;
                     }
                     item.z=static_cast<int>(number);
-                } else if(key=="width") {
+                } else if(key=="w") {
                     if(!parseNumber(value,item.lineWidth)||item.lineWidth<=0||item.lineWidth>20) {
-                        reportError(i+1,"curve width must be greater than 0 and at most 20",value); validCurve=false; break;
+                        reportError(i+1,"curve w must be greater than 0 and at most 20",value); validCurve=false; break;
                     }
-                } else { reportError(i+1,"curve supports color, z, and width properties",key); validCurve=false; break; }
+                } else { reportError(i+1,"curve supports color, z, and w properties",key); validCurve=false; break; }
             }
             if(!validCurve) continue;
             unsigned cr=0,cg=0,cb=0;
@@ -12406,16 +12511,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
-                           key == "h" || key == "w" || key == "height" || key == "width") {
+                           key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
                     if (!(key == "z" ? parseNumber(value, number) :
-                          parseUiMeasurement(value, key == "x" || key == "w" || key == "width" ? 0 : 1, number))) {
+                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number))) {
                         reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
                     }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
-                    else if (key == "h" || key == "height") block.height = number;
+                    else if (key == "h") block.height = number;
                     else block.width = number;
                 } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
             }
@@ -12448,7 +12553,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const bool namedSprite = !explicitSpriteName && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "w" && lower(tokens[2]) != "h" &&
-                lower(tokens[2]) != "width" && lower(tokens[2]) != "height" &&
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "opacity";
             const std::size_t spritePathIndex = explicitSpriteName ? 3 : namedSprite ? 2 : 1;
             const std::size_t spriteProperties = spritePathIndex + 1;
@@ -12474,11 +12578,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else if (!parseUiMeasurement(property, key == "x" ? 0 : 1, number)) valid = false;
                     if (key == "x") sprite.x = number;
                     else sprite.y = number;
-                } else if (key == "w" || key == "width") {
+                } else if (key == "w") {
                     if (setting == "auto") sprite.widthAuto = true;
                     else if (!parseUiMeasurement(property, 0, number) || number <= 0) valid = false;
                     else { sprite.width = number; sprite.widthAuto = false; }
-                } else if (key == "h" || key == "height") {
+                } else if (key == "h") {
                     if (setting == "auto") sprite.heightAuto = true;
                     else if (!parseUiMeasurement(property, 1, number) || number <= 0) valid = false;
                     else { sprite.height = number; sprite.heightAuto = false; }
@@ -12755,14 +12859,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     const std::string value = valueFor(rawValue, variables);
                     double number = 0;
                     bool valid = true;
-                    if (property == "x" || property == "y" || property == "width" ||
-                        property == "height" || property == "w" || property == "h") {
-                        const int axis = (property == "x" || property == "width" || property == "w") ? 0 : 1;
+                    if (property == "x" || property == "y" ||
+                        property == "w" || property == "h") {
+                        const int axis = (property == "x" || property == "w") ? 0 : 1;
                         valid = parseUiMeasurement(value, axis, number);
                         if (valid && property == "x") artObject->x = number;
                         else if (valid && property == "y") artObject->y = number;
-                        else if (valid && (property == "width" || property == "w")) { valid = number > 0; if (valid) artObject->width = number; }
-                        else if (valid && (property == "height" || property == "h")) { valid = number > 0; if (valid) artObject->height = number; }
+                        else if (valid && property == "w") { valid = number > 0; if (valid) artObject->width = number; }
+                        else if (valid && property == "h") { valid = number > 0; if (valid) artObject->height = number; }
                     } else if (property == "color" || property == "background") {
                         unsigned red = 0, green = 0, blue = 0;
                         valid = parseColor(value, red, green, blue);
@@ -14629,8 +14733,18 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
-        uiVariables["pointer_x"] = mouseX * 100.0 / canvasWidth + viewportX;
-        uiVariables["pointer_y"] = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const double previousPointerX = numericValue(uiVariables["pointer_x"]);
+        const double previousPointerY = numericValue(uiVariables["pointer_y"]);
+        const double nextPointerX = mouseX * 100.0 / canvasWidth + viewportX;
+        const double nextPointerY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        uiVariables["pointer_delta_x"] = nextPointerX - previousPointerX;
+        uiVariables["pointer_delta_y"] = nextPointerY - previousPointerY;
+        uiVariables["pointer_moved"] = message == WM_MOUSEMOVE ? "press" : "released";
+        uiVariables["pointer_x"] = nextPointerX;
+        uiVariables["pointer_y"] = nextPointerY;
+        uiVariables["mouse_left"] = (GetKeyState(VK_LBUTTON) & 0x8000) ? "press" : "released";
+        uiVariables["mouse_right"] = (GetKeyState(VK_RBUTTON) & 0x8000) ? "press" : "released";
+        uiVariables["mouse_middle"] = (GetKeyState(VK_MBUTTON) & 0x8000) ? "press" : "released";
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
         uiTypes["pointer_x"] = "num";
