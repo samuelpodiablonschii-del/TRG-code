@@ -6,22 +6,28 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Audio synthesis
 
-TRG includes a native C++ audio-generation library, enabled with \`add (audio)\`. It synthesizes sine, square, triangle, sawtooth, and noise waveforms; musical notes and chords; and generated kick, snare, and hi-hat sounds. The beat sequencer uses BPM and writes standard 44.1 kHz stereo PCM WAV files.
+TRG includes a native C++ audio-generation library, enabled with \`add (audio)\`. Audio sequences play directly through the native audio output when the program finishes; no WAV file is required. The engine synthesizes sine, square, triangle, sawtooth, and noise waveforms; musical notes and chords; and generated kick, snare, and hi-hat sounds.
+
+Named sound variables save complete beat or melody patterns for reuse:
 
 \`\`\`trg
 add (audio)
+
+sound clubBeat
 audio bpm 112
 audio wave triangle
 audio volume 0.65
 audio drum kick
 audio drum hat
 audio chord "C4,E4,G4" 1
-audio render beat.wav
-audio play
+audio drum snare
+audio note A4 1
+sound save
+
+sound play clubBeat
 \`\`\`
 
-Drums are layered at the current beat. Tone, note, chord, rest, and step commands advance the beat cursor. WAV renders are limited to 60 seconds. See [the complete beat example](examples/audio-beats.trg) and [the command manual](manual.txt).
-
+Use \`audio play\` to play the current sequence immediately, or \`audio render beat.wav\` when you explicitly want a WAV export. Playback uses Android AudioTrack, Windows waveOut, or SDL queued audio on Linux. See [the complete beat example](examples/audio-beats.trg) and [the command manual](manual.txt).
 
 ## Experimental TRG-C migration
 
