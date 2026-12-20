@@ -1,7 +1,7 @@
 #pragma once
 
 // TRG Audio: dependency-free PCM synthesis and beat sequencing.
-// The interpreter renders standard WAV files; each host runtime handles playback.
+// Real-time PCM synthesis shared by the interpreter's native audio backends.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -59,6 +59,14 @@ public:
     void clear() {
         voices_.clear();
         cursor_ = 0.0;
+    }
+
+    bool hasAudio() const { return !voices_.empty(); }
+    const std::vector<Voice>& voices() const { return voices_; }
+    double durationSeconds() const {
+        double duration = cursor_;
+        for (const Voice& voice : voices_) duration = std::max(duration, voice.start + voice.duration);
+        return duration + 0.08;
     }
 
     void reset() {
@@ -141,29 +149,23 @@ public:
         return true;
     }
 
-    bool renderWav(const std::string& path, std::string& error) const {
+    bool renderPcm(std::vector<std::int16_t>& pcm, std::string& error) const {
         error.clear();
-        if (path.empty()) { error = "output path is empty"; return false; }
-        if (voices_.empty()) { error = "there is no audio to render"; return false; }
-
-        double duration = cursor_;
-        for (const Voice& voice : voices_) duration = std::max(duration, voice.start + voice.duration);
-        duration += 0.08;
+        pcm.clear();
+        if (voices_.empty()) { error = "there is no audio to play"; return false; }
+        const double duration = durationSeconds();
         if (!std::isfinite(duration) || duration <= 0.0 || duration > 60.0) {
-            error = "audio render length must be between 0 and 60 seconds";
+            error = "audio length must be between 0 and 60 seconds";
             return false;
         }
-
         const std::size_t frames = static_cast<std::size_t>(std::ceil(duration * sampleRate));
-        if (frames > std::numeric_limits<std::uint32_t>::max() / 4u) {
-            error = "audio render is too large";
+        if (frames > std::numeric_limits<std::size_t>::max() / 2u) {
+            error = "audio output is too large";
             return false;
         }
-
         std::vector<float> mix(frames, 0.0f);
         std::mt19937 random(0x545247u);
         std::uniform_real_distribution<double> noise(-1.0, 1.0);
-
         for (const Voice& voice : voices_) {
             const std::size_t first = std::min(frames, static_cast<std::size_t>(voice.start * sampleRate));
             const std::size_t last = std::min(frames, static_cast<std::size_t>((voice.start + voice.duration) * sampleRate));
@@ -174,7 +176,6 @@ public:
                 const double phase = 2.0 * 3.14159265358979323846 * voice.frequency * t;
                 const double rawNoise = noise(random);
                 double sample = 0.0;
-
                 if (voice.kind == Voice::Kind::Tone) {
                     const double sine = std::sin(phase);
                     switch (voice.waveform) {
@@ -197,16 +198,33 @@ public:
                     sample = (rawNoise - previousNoise * 0.72) * std::exp(-t * 42.0) * 0.7;
                 }
                 previousNoise = rawNoise;
-
                 const double attack = std::min(1.0, t / 0.006);
                 const double release = std::min(1.0, std::max(0.0, (localDuration - t) / 0.025));
                 mix[index] += static_cast<float>(sample * std::min(attack, release) * voice.volume * volume_);
             }
         }
+        pcm.resize(frames * 2u);
+        for (std::size_t i = 0; i < frames; ++i) {
+            const double scaled = std::clamp(static_cast<double>(mix[i]), -1.0, 1.0);
+            const auto value = static_cast<std::int16_t>(scaled < 0.0 ? scaled * 32768.0 : scaled * 32767.0);
+            pcm[i * 2u] = value;
+            pcm[i * 2u + 1u] = value;
+        }
+        return true;
+    }
 
+    bool renderWav(const std::string& path, std::string& error) const {
+        error.clear();
+        if (path.empty()) { error = "output path is empty"; return false; }
+        std::vector<std::int16_t> pcm;
+        if (!renderPcm(pcm, error)) return false;
+        if (pcm.size() > std::numeric_limits<std::uint32_t>::max() / 2u) {
+            error = "WAV output is too large";
+            return false;
+        }
+        const std::uint32_t dataBytes = static_cast<std::uint32_t>(pcm.size() * 2u);
         std::ofstream output(path, std::ios::binary | std::ios::trunc);
         if (!output) { error = "could not create WAV file"; return false; }
-        const std::uint32_t dataBytes = static_cast<std::uint32_t>(frames * 4u);
         output.write("RIFF", 4);
         write32(output, 36u + dataBytes);
         output.write("WAVEfmt ", 8);
@@ -219,13 +237,8 @@ public:
         write16(output, 16u);
         output.write("data", 4);
         write32(output, dataBytes);
-
-        for (float value : mix) {
-            const double scaled = std::clamp(static_cast<double>(value), -1.0, 1.0);
-            const auto pcm = static_cast<std::int16_t>(scaled < 0.0 ? scaled * 32768.0 : scaled * 32767.0);
-            const std::uint16_t bits = static_cast<std::uint16_t>(pcm);
-            output.put(static_cast<char>(bits & 0xffu));
-            output.put(static_cast<char>((bits >> 8u) & 0xffu));
+        for (std::int16_t sample : pcm) {
+            const std::uint16_t bits = static_cast<std::uint16_t>(sample);
             output.put(static_cast<char>(bits & 0xffu));
             output.put(static_cast<char>((bits >> 8u) & 0xffu));
         }
