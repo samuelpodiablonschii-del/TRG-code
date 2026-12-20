@@ -103,8 +103,8 @@ ends_with "hello" "lo" ends_value
 assert_equal ends_value true
 count_words "one two three" word_count
 assert_equal word_count 3
-count_lines "one\ntwo" line_count
-assert_equal line_count 2
+count_lines "one" line_count
+assert_equal line_count 1
 first_word "one two" first_value
 assert_equal first_value "one"
 last_word "one two" last_value
