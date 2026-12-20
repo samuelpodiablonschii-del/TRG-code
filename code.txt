@@ -5372,7 +5372,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 activeTokenSource = &rewrittenTokens; cmd = alias->second;
             }
         }
-        const bool pdf2Command = cmd.rfind("pdf_", 0) == 0 && cmd.size() > 2 && cmd.compare(cmd.size()-2, 2, "_2") == 0;\n        if (pdf2Command) cmd.resize(cmd.size()-2);\n        const std::vector<std::string>& tokens = *activeTokenSource;
+        const bool pdf2Command = cmd.rfind("pdf_", 0) == 0 && cmd.size() > 2 && cmd.compare(cmd.size()-2, 2, "_2") == 0;
+        if (pdf2Command) cmd.resize(cmd.size()-2);
+        const std::vector<std::string>& tokens = *activeTokenSource;
 
         {
             static const std::unordered_map<std::string,std::string> fileOps = {
