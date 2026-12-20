@@ -1663,7 +1663,6 @@ public final class MainActivity extends Activity {
         // This also supports completion after a comma in a multi-assignment RHS.
         int assignmentEquals = line.indexOf('=');
         if (assignmentEquals >= 0 && !currentIsQuoted) {
-            String rhs = line.substring(assignmentEquals + 1);
             String prefix = current.toLowerCase(Locale.ROOT);
             java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
                     "^\\s*(?:num|word|toggle|color|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
