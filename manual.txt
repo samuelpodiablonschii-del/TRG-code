@@ -19144,3 +19144,9 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+
+// CANONICAL SYNTAX STANDARD
+// TRG-SYNTAX-STANDARD.md defines the canonical grammar and compatibility rules.
+// All new syntax, examples, and Studio completions must follow that standard.
+// Existing aliases remain accepted unless a separately documented migration removes them.
