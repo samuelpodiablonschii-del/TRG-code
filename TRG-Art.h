@@ -215,7 +215,7 @@ inline std::string toSvg(const Scene& scene){
         else if(a.kind==Kind::Polygon||a.kind==Kind::Polyline){o<<" points=\"";for(auto p:a.points)o<<number(p.x)<<','<<number(p.y)<<' ';o<<"\"";}
         if(!a.parent.empty())o<<" data-trg-parent=\""<<escapeXml(a.parent)<<"\"";
         if(a.kind==Kind::Image||a.kind==Kind::Use){if(!a.href.empty())o<<" href=\""<<escapeXml(a.href)<<"\"";}
-        const std::string fill=a.fill.kind==PaintKind::None?"none":a.fill.kind==PaintKind::Solid?a.fill.color:a.fill.reference.empty()?a.color:"url(#"+a.fill.reference+")";
+        const std::string fill=a.fill.kind==PaintKind::None?"none":a.fill.kind==PaintKind::Solid?(a.fill.color=="#FFFFFFFF"?a.color:a.fill.color):a.fill.reference.empty()?a.color:"url(#"+a.fill.reference+")";
         const std::string stroke=a.stroke.kind==PaintKind::None?"none":a.stroke.kind==PaintKind::Solid?a.stroke.color:a.stroke.reference.empty()?a.strokeColor:"url(#"+a.stroke.reference+")";
         o<<" fill=\""<<escapeXml(fill)<<"\" stroke=\""<<escapeXml(stroke)<<"\" stroke-width=\""<<number(a.strokeWidth)<<"\" opacity=\""<<number(a.opacity)<<"\"";
         if(a.fillRule==FillRule::EvenOdd)o<<" fill-rule=\"evenodd\"";
