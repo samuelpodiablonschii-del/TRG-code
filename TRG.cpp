@@ -3481,7 +3481,7 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
     if (controlsEnabled) {
         std::lock_guard<std::mutex> lock(androidInputMutex);
         for (const auto& control : androidMobileInputs) {
-            if (control.first.find("_stick_")!=std::string::npos || control.first.find("_trigger")!=std::string::npos || control.first=="mobile_touch_count")
+            if (control.first.find("_stick_")!=std::string::npos || control.first.find("_trigger")!=std::string::npos || control.first=="mobile_touch_count" || control.first=="pointer_x" || control.first=="pointer_y" || control.first=="pointer_delta_x" || control.first=="pointer_delta_y")
                 variables[control.first]=std::strtod(control.second.c_str(),nullptr);
             else variables[control.first]=control.second;
         }
