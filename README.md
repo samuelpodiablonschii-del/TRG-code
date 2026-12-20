@@ -491,7 +491,7 @@ say selected found_at last_name all_names
 
 ### Additional domain libraries
 
-Ten focused libraries are available, each with one core command:
+Twenty focused libraries are available, each with one core command:
 
 | Library | Command | Purpose |
 |---|---|---|
@@ -505,6 +505,16 @@ Ten focused libraries are available, each with one core command:
 | `collections` | `collections_chunk_count ITEM_COUNT CHUNK_SIZE RESULT` | Calculate fixed-size chunk count |
 | `vector3` | `vector3_dot AX AY AZ BX BY BZ RESULT` | 3D vector dot product |
 | `formatting` | `formatting_bytes BYTE_COUNT RESULT` | Format byte counts using IEC units |
+| `matrix` | `matrix_transpose MATRIX ROWS COLUMNS RESULT` | Transpose a numeric matrix (`;` rows, `,` columns) |
+| `signal` | `signal_smooth NUMBERS WINDOW RESULT` | Trailing moving average |
+| `textsearch` | `textsearch_distance TEXT_A TEXT_B RESULT` | Levenshtein edit distance |
+| `datecalc` | `datecalc_days_between DATE_A DATE_B RESULT` | Difference between ISO dates |
+| `unitsx` | `unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT` | Convert supported length, mass, and temperature units |
+| `graph` | `graph_degree EDGES NODE RESULT` | Count neighbours in a comma-separated edge list |
+| `statisticsx` | `statisticsx_percentile NUMBERS PERCENTILE RESULT` | Interpolated percentile |
+| `sortx` | `sortx_numeric NUMBERS RESULT` | Sort comma-separated numbers |
+| `simulation` | `simulation_euler_step POSITION VELOCITY ACCELERATION DT NEW_POSITION NEW_VELOCITY` | Constant-acceleration simulation step |
+| `algebra` | `algebra_quadratic_roots A B C ROOT_1 ROOT_2` | Solve a quadratic with real roots |
 
 Enable one with `add (geometry)` or `use geometry`. Each command validates its inputs and writes its result to the final variable argument.
 
