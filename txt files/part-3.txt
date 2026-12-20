@@ -1086,7 +1086,7 @@ img{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
             if (!webEnabled || webPageHtml.empty() || tokens.size() < 2) { reportError(i + 1, "use web_button LABEL [MESSAGE] after web_page"); continue; }
             const std::string label = htmlEscape(valueFor(tokens[1], variables));
             const std::string message = htmlEscape(tokens.size() > 2 ? valueFor(tokens[2], variables) : valueFor(tokens[1], variables));
-            webPageHtml += "<button data-message=\"" + message + "\" onclick=\"alert(this.dataset.message)\">" + label + "</button> ";
+            webPageHtml += "<button class=\\"trg-button\\" type=\\"button\\" data-message=\\"" + message + "\\" onclick=\\"alert(this.dataset.message)\\">" + label + "</button> ";
             continue;
         }
 
