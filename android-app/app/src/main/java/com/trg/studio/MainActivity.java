@@ -416,6 +416,14 @@ public final class MainActivity extends Activity {
             "archive_path_extension"
         ));
 
+        String[] extensionLibraries = {"video", "camera", "speech", "midi", "microphone", "bluetooth", "gps", "sensors", "maps", "pdf", "email", "websocket", "server", "image", "spreadsheet", "markdown", "fonts", "clipboard", "notifications", "archive"};
+        String[] extensionOperations = {"text_empty", "text_is_number", "text_is_integer", "text_is_alpha", "text_is_alphanumeric", "text_is_digits", "text_is_lowercase", "text_is_uppercase", "text_has_whitespace", "text_first", "text_last", "text_before", "text_after", "text_slice", "text_pad_left", "text_pad_right", "text_repeat", "text_count", "text_remove", "text_replace_first", "text_trim_left", "text_trim_right", "text_collapse_spaces", "text_line_count", "text_get_line", "text_split_count", "text_first_word", "text_last_word", "text_remove_prefix", "text_remove_suffix", "number_abs", "number_round", "number_floor", "number_ceil", "number_sqrt", "number_log", "number_log10", "number_sin", "number_cos", "number_tan", "number_min", "number_max", "number_clamp", "number_lerp", "number_map", "number_percent", "number_sign", "number_even", "number_odd", "number_is_finite", "path_normalize", "path_stem", "path_parent", "path_is_absolute", "path_is_file", "path_is_directory", "path_exists", "path_size", "path_depth", "path_with_extension", "path_join", "path_relative", "path_extension_is", "path_filename_no_ext", "path_is_within_project", "list_count", "list_first", "list_last", "list_contains", "list_index", "list_item", "list_reverse", "list_sort", "list_unique", "list_join", "list_split", "list_append", "list_prepend", "list_remove", "list_sum", "hex_encode", "hex_decode", "url_encode", "url_decode", "html_escape", "html_unescape", "json_escape", "csv_escape", "slugify", "uri_valid"};
+        for (String library : extensionLibraries) {
+            for (String operation : extensionOperations) {
+                BASE_COMMANDS.add(library + "_" + operation);
+            }
+        }
+
         for (char key = 'a'; key <= 'z'; key++) CONTROL_IDENTIFIERS.add("key_" + key);
         for (char key = '0'; key <= '9'; key++) CONTROL_IDENTIFIERS.add("key_" + key);
         for (int key = 1; key <= 24; key++) CONTROL_IDENTIFIERS.add("key_f" + key);
