@@ -1032,7 +1032,7 @@ img{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
             const bool safeUrl = lowerUrl.rfind("https://", 0) == 0 || lowerUrl.rfind("http://", 0) == 0 ||
                                  lowerUrl.rfind("mailto:", 0) == 0 || (!url.empty() && url.front() == '#') ||
                                  (!url.empty() && url.front() == '/');
-            if (!safeUrl || url.find_first_of("\\\"\\r\\n\\t") != std::string::npos) { reportError(i + 1, "web_link accepts http, https, mailto, #anchor, or local / paths", url); continue; }
+            if (!safeUrl || url.find_first_of("\\\"\r\n\t") != std::string::npos) { reportError(i + 1, "web_link accepts http, https, mailto, #anchor, or local / paths", url); continue; }
             webPageHtml += "<a class=\"trg-link\" href=\"" + htmlEscape(url) + "\" rel=\"noopener noreferrer\">" + label + " <span aria-hidden=\"true\">↗</span></a> ";
             continue;
         }
@@ -1074,7 +1074,7 @@ img{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
             bool allowed = false;
             for (const std::string& candidate : allowedProperties) if (property == candidate) { allowed = true; break; }
             const bool validSelector = !selector.empty() && selector.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#._: >-*") == std::string::npos;
-            const bool validValue = !value.empty() && value.find_first_of(";{}<>\\r\\n") == std::string::npos &&
+            const bool validValue = !value.empty() && value.find_first_of(";{}<>\r\n") == std::string::npos &&
                 lower(value).find("url(") == std::string::npos && lower(value).find("expression") == std::string::npos;
             if (!allowed || !validSelector || !validValue) { reportError(i + 1, "web_style needs a safe selector, allowed CSS property, and single-line value"); continue; }
             const std::size_t styleEnd = webPageHtml.find("</style>");
