@@ -463,7 +463,7 @@ assert_equal archive_rotated "d,a,b,c"
  assert_equal focused_root_one 1
  assert_equal focused_root_two 2
 
-say "TRG_DEEP_EXTENSION_MATRIX_PASSED"
+
 
 // Ten additional domain libraries, each enabled by one import.
 add (semver)
@@ -509,3 +509,72 @@ assert_equal csv_index 3
 add (tree)
 tree_depth "(A(B(C))(D))" tree_level
 assert_equal tree_level 3
+
+ 
+// Ten more focused libraries.
+add (easing)
+easing_value in_out_cubic 0.25 eased
+if eased < 0.06249 ( say "ERROR easing value too low" )
+if eased > 0.06251 ( say "ERROR easing value too high" )
+easing_text_length "TRG" easing_text_size
+assert_equal easing_text_size 3
+
+add (bezier)
+bezier_point 0 0 10 10 0.5 bezier_mid
+assert_equal bezier_mid 5
+bezier_text_length "TRG" bezier_text_size
+assert_equal bezier_text_size 3
+
+add (angles)
+angle_wrap 540 wrapped_angle
+assert_equal wrapped_angle 180
+angles_text_length "TRG" angles_text_size
+assert_equal angles_text_size 3
+
+add (pathfind)
+pathfind_route 5 5 0 0 4 4 "2,0;2,1;2,2;2,3" route
+assert_equal route "0,0;1,0;1,1;1,2;1,3;1,4;2,4;3,4;4,4"
+pathfind_text_length "TRG" pathfind_text_size
+assert_equal pathfind_text_size 3
+
+add (probability)
+probability_binomial 10 3 0.5 chance
+if chance < 0.11718 ( say "ERROR binomial probability too low" )
+if chance > 0.11719 ( say "ERROR binomial probability too high" )
+probability_text_length "TRG" probability_text_size
+assert_equal probability_text_size 3
+
+add (timeline)
+timeline_sample "0:0,10:100,20:50" 15 timeline_value
+assert_equal timeline_value 75
+timeline_text_length "TRG" timeline_text_size
+assert_equal timeline_text_size 3
+
+add (colorx)
+colorx_lerp "#FF0000" "#0000FF" 0.5 mixed_color
+assert_equal mixed_color "#800080"
+colorx_text_length "TRG" colorx_text_size
+assert_equal colorx_text_size 3
+
+add (noise)
+noise_value 12.5 42 noise_sample
+if noise_sample < 0 ( say "ERROR noise below zero" )
+if noise_sample > 1 ( say "ERROR noise above one" )
+noise_text_length "TRG" noise_text_size
+assert_equal noise_text_size 3
+
+add (stateflow)
+stateflow_next idle start "idle:start>running,running:stop>idle" next_state
+assert_equal next_state "running"
+stateflow_next running pause "idle:start>running,running:stop>idle" unchanged_state
+assert_equal unchanged_state "running"
+stateflow_text_length "TRG" stateflow_text_size
+assert_equal stateflow_text_size 3
+
+add (vector2)
+vector2_length 3 4 vector_length
+assert_equal vector_length 5
+vector2_text_length "TRG" vector2_text_size
+assert_equal vector2_text_size 3
+
+say "TRG_DEEP_EXTENSION_MATRIX_PASSED"

@@ -1649,3 +1649,21 @@ The regression fixture is `tests/domain_libraries.trg`. These are deterministic 
 | `add (tree)` | `tree_depth PARENTHESIZED_TREE RESULT` | Validate parentheses and return maximum nesting depth |
 
 Each library is enabled by one top-level `add (...)` directive. These commands are included in Studio autocomplete and the deep extension regression test.
+
+
+## Ten additional focused libraries
+
+| Import | Command | Purpose |
+|---|---|---|
+| add (easing) | easing_value MODE PROGRESS RESULT | Calculate linear, quadratic, cubic, or smoothstep easing. |
+| add (bezier) | bezier_point P0 P1 P2 P3 PROGRESS RESULT | Sample a cubic Bézier curve. |
+| add (angles) | angle_wrap DEGREES RESULT | Normalize degrees to the range (-180, 180]. |
+| add (pathfind) | pathfind_route WIDTH HEIGHT START_X START_Y END_X END_Y BLOCKED_CELLS RESULT | Find a shortest four-direction grid route around blocked cells. |
+| add (probability) | probability_binomial TRIALS SUCCESSES P RESULT | Calculate a binomial probability. |
+| add (timeline) | timeline_sample KEYFRAMES TIME RESULT | Interpolate ordered time:value keyframes. |
+| add (colorx) | colorx_lerp COLOR_A COLOR_B AMOUNT RESULT | Blend #RRGGBB or #AARRGGBB colours. |
+| add (noise) | noise_value POSITION SEED RESULT | Generate deterministic smooth one-dimensional value noise. |
+| add (stateflow) | stateflow_next CURRENT_STATE EVENT TRANSITIONS RESULT | Apply a matching state/event transition. |
+| add (vector2) | vector2_length X Y RESULT | Calculate a 2D vector's magnitude. |
+
+Each library is enabled with one top-level add (...) directive. These commands are included in Studio autocomplete and the deep extension regression fixture.
