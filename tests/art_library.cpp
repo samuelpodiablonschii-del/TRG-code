@@ -29,4 +29,21 @@ int main() {
     Joystick stick; stick.centerX=50; stick.centerY=50; stick.radius=10;
     stick.set(70,50); assert(std::abs(stick.valueX-1.0)<1e-9);
     stick.release(); assert(!stick.active && stick.valueX==0 && stick.valueY==0);
+
+    Scene animated;
+    Art character; character.name="character"; character.kind=Kind::Circle;
+    assert(animated.put(character));
+    Animation rotation; rotation.property="rotation"; rotation.from="0"; rotation.to="90";
+    rotation.duration=2; rotation.easing="ease-in-out";
+    assert(animated.animateProperty("character",rotation));
+    Animation opacity; opacity.property="opacity"; opacity.from="1"; opacity.to="0";
+    opacity.duration=2;
+    assert(animated.animateProperty("character",opacity));
+    Animation tint; tint.property="color"; tint.from="#000000FF"; tint.to="#FFFFFFFF";
+    tint.duration=2;
+    assert(animated.animateProperty("character",tint));
+    animated.update(1);
+    assert(std::abs(animated.find("character")->rotation-45.0)<1e-6);
+    assert(std::abs(animated.find("character")->opacity-0.5)<1e-6);
+    assert(animated.find("character")->color=="#808080FF");
 }

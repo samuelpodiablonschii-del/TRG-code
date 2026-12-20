@@ -126,13 +126,72 @@ public:
         Art*a=find(name);if(!a||!finite(x)||!finite(y)||!finite(seconds)||seconds<=0)return;
         a->fromX=a->x;a->fromY=a->y;a->toX=x;a->toY=y;a->animationTime=0;a->animationDuration=seconds;a->looping=loop;
     }
+    bool animateProperty(const std::string& name, Animation animation) {
+        Art* item=find(name);
+        if(!item || animation.property.empty() || !finite(animation.duration) ||
+           animation.duration<=0 || !finite(animation.delay) || animation.delay<0 ||
+           !finite(animation.repeat) || animation.repeat<=0) return false;
+        const std::string property=lower(animation.property);
+        const bool numeric=property=="x"||property=="y"||property=="width"||property=="height"||
+            property=="rotation"||property=="rotate"||property=="scalex"||property=="scale_x"||
+            property=="scaley"||property=="scale_y"||property=="opacity"||property=="radius"||
+            property=="strokewidth"||property=="stroke_width"||property=="fontsize"||property=="font_size";
+        const bool paint=property=="color"||property=="fill"||property=="stroke"||property=="strokecolor";
+        if(!numeric&&!paint)return false;
+        if(numeric){double from=0,to=0;if(!parseNumber(animation.from,from)||!parseNumber(animation.to,to))return false;}
+        else {unsigned a=0,b=0;if(!parseColor(animation.from,a)||!parseColor(animation.to,b))return false;}
+        animation.elapsed=0;animation.enabled=true;item->animations.push_back(std::move(animation));return true;
+    }
     void update(double dt){
         if(!finite(dt)||dt<=0)return;
-        for(auto&a:items_){if(a.animationDuration<=0)continue;a.animationTime+=dt;
-            double t=a.looping?std::fmod(a.animationTime/a.animationDuration,1.0):std::min(a.animationTime/a.animationDuration,1.0);
-            double ox=a.x,oy=a.y;a.x=a.fromX+(a.toX-a.fromX)*t;a.y=a.fromY+(a.toY-a.fromY)*t;
-            if(a.kind==Kind::Group){double dx=a.x-ox,dy=a.y-oy;if(dx||dy)for(auto&c:items_)if(descendantOf(c,a.name)){c.x+=dx;c.y+=dy;}}
-            if(!a.looping&&t>=1)a.animationDuration=0;
+        for(auto&a:items_){
+            if(a.animationDuration>0){
+                a.animationTime+=dt;
+                double t=a.looping?std::fmod(a.animationTime/a.animationDuration,1.0):std::min(a.animationTime/a.animationDuration,1.0);
+                double ox=a.x,oy=a.y;a.x=a.fromX+(a.toX-a.fromX)*t;a.y=a.fromY+(a.toY-a.fromY)*t;
+                if(a.kind==Kind::Group){double dx=a.x-ox,dy=a.y-oy;if(dx||dy)for(auto&c:items_)if(descendantOf(c,a.name)){c.x+=dx;c.y+=dy;}}
+                if(!a.looping&&t>=1)a.animationDuration=0;
+            }
+            for(Animation& animation:a.animations){
+                if(!animation.enabled)continue;
+                animation.elapsed+=dt;
+                if(animation.elapsed<animation.delay)continue;
+                const double local=animation.elapsed-animation.delay;
+                const double cycle=std::max(0.001,animation.duration);
+                const double total=cycle*std::max(1.0,animation.repeat);
+                const bool finished=!animation.indefinite&&local>=total;
+                double t=finished?1.0:std::fmod(local,cycle)/cycle;
+                const auto cycleIndex=static_cast<unsigned long long>(local/cycle);
+                if(animation.alternate&&(cycleIndex&1ULL))t=1.0-t;
+                t=ease(t,animation.easing);
+                const std::string property=lower(animation.property);
+                if(property=="color"||property=="fill"||property=="stroke"||property=="strokecolor"){
+                    unsigned from=0,to=0;
+                    if(parseColor(animation.from,from)&&parseColor(animation.to,to)){
+                        const unsigned color=interpolateColor(from,to,t);
+                        const std::string value=colorString(color);
+                        if(property=="stroke"||property=="strokecolor"){a.strokeColor=value;a.stroke.color=value;}
+                        else {a.color=value;a.fill.color=value;}
+                    }
+                }else{
+                    double from=0,to=0;
+                    if(parseNumber(animation.from,from)&&parseNumber(animation.to,to)){
+                        const double value=from+(to-from)*t;
+                        if(property=="x")a.x=value;
+                        else if(property=="y")a.y=value;
+                        else if(property=="width")a.width=std::max(0.0,value);
+                        else if(property=="height")a.height=std::max(0.0,value);
+                        else if(property=="rotation"||property=="rotate")a.rotation=value;
+                        else if(property=="scalex"||property=="scale_x")a.scaleX=value;
+                        else if(property=="scaley"||property=="scale_y")a.scaleY=value;
+                        else if(property=="opacity")a.opacity=std::clamp(value,0.0,1.0);
+                        else if(property=="radius")a.radius=std::max(0.0,value);
+                        else if(property=="strokewidth"||property=="stroke_width")a.strokeWidth=std::max(0.0,value);
+                        else if(property=="fontsize"||property=="font_size")a.fontSize=std::max(0.0,value);
+                    }
+                }
+                if(finished)animation.enabled=false;
+            }
         }
     }
     const std::vector<Art>& items()const{return items_;}
@@ -144,6 +203,35 @@ public:
     std::string title,description;
     std::unordered_map<std::string,Definition> definitions;
 private:
+    static bool parseNumber(const std::string& text,double& value){
+        try{std::size_t used=0;value=std::stod(text,&used);return used==text.size()&&std::isfinite(value);}catch(...){return false;}
+    }
+    static bool parseColor(const std::string& text,unsigned& value){
+        if(text.size()!=7&&text.size()!=9)return false;
+        if(text[0]!='#')return false;
+        try{value=static_cast<unsigned>(std::stoul(text.substr(1),nullptr,16));return true;}catch(...){return false;}
+    }
+    static std::string lower(std::string text){
+        for(char& c:text)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    }
+    static unsigned interpolateColor(unsigned a,unsigned b,double t){
+        const unsigned alphaA=(a>>24)&255,alphaB=(b>>24)&255;
+        const unsigned redA=(a>>16)&255,redB=(b>>16)&255;
+        const unsigned greenA=(a>>8)&255,greenB=(b>>8)&255;
+        const unsigned blueA=a&255,blueB=b&255;
+        auto mix=[&](unsigned x,unsigned y){return static_cast<unsigned>(std::lround(x+(static_cast<double>(y)-x)*t));};
+        return (mix(alphaA,alphaB)<<24)|(mix(redA,redB)<<16)|(mix(greenA,greenB)<<8)|mix(blueA,blueB);
+    }
+    static std::string colorString(unsigned value){
+        std::ostringstream out;out<<'#'<<std::uppercase<<std::hex<<std::setw(8)<<std::setfill('0')<<value;return out.str();
+    }
+    static double ease(double t,const std::string& name){
+        if(name=="ease-in")return t*t;
+        if(name=="ease-out")return 1.0-(1.0-t)*(1.0-t);
+        if(name=="ease-in-out")return t<0.5?2.0*t*t:1.0-std::pow(-2.0*t+2.0,2.0)/2.0;
+        return t;
+    }
     static bool finite(double v){return std::isfinite(v);}
     bool descendantOf(const Art&i,const std::string&a)const{
         std::string p=i.parent;while(!p.empty()){if(p==a)return true;const Art*q=find(p);if(!q)break;p=q->parent;}return false;
