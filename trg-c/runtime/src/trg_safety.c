@@ -9,9 +9,6 @@ typedef struct safe_symbol { const char *name; size_t length; int type; size_t d
 static bool eq(const char *s,const trg_token *t,const char *v){
     return t&&t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(s,t,v);
 }
-static bool same_name(const char *s,const trg_token *a,const trg_token *b){
-    return a&&b&&a->length==b->length&&!memcmp(s+a->offset,s+b->offset,a->length);
-}
 static int lookup(const char *s,const safe_symbol *symbols,size_t count,const trg_token *name,size_t depth){
     for(size_t i=count;i>0;i--)if(symbols[i-1].depth<=depth&&symbols[i-1].length==name->length&&!memcmp(symbols[i-1].name,s+name->offset,name->length))return symbols[i-1].type;
     return SAFE_UNKNOWN;
