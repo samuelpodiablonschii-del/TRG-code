@@ -49,7 +49,7 @@ bool trg_safety_check(const char *source,const trg_token *tokens,size_t token_co
     if(first+1<token_count&&eq(source,&tokens[first],"safety")&&eq(source,&tokens[first+1],"strict"))strict=true;
     for(size_t i=first;i+1<token_count;i++){
         if(tokens[i].kind==TRG_TOKEN_NEWLINE)continue;
-        if(eq(source,&tokens[i],"safety")&&i!=first){
+        if(eq(source,&tokens[i],"safety")&&i!=first&&(i==0||tokens[i-1].kind==TRG_TOKEN_NEWLINE)){
             trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,tokens[i].line,tokens[i].column,"strict safety: the safety directive must be the first non-empty statement");
             return false;
         }
