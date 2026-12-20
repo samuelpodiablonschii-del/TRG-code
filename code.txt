@@ -5387,7 +5387,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             auto outWord=[&](const std::string& n,const std::string& v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="word";};
             auto outNum=[&](const std::string& n,double v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="num";};
             auto outBool=[&](const std::string& n,bool v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="toggle";};
-            auto need=[&](const std::string& lib){if(extendedLibrariesEnabled.count(lib)||(lib=="pdf"&&pdf2Command&&extendedLibrariesEnabled.count("pdf2")))return true;reportError(i+1,"command needs add ("+(pdf2Command?std::string("pdf2"):lib)+")",cmd);return false;};
+            auto need=[&](const std::string& lib){if(lib=="pdf"&&pdf2Command){if(extendedLibrariesEnabled.count("pdf2"))return true;}else if(extendedLibrariesEnabled.count(lib))return true;reportError(i+1,"command needs add ("+(pdf2Command?std::string("pdf2"):lib)+")",cmd);return false;};
 
             // Domain-specific utilities for the ten additional standard libraries.
             auto domainNumber=[&](std::size_t index,double& result){return index<tokens.size()&&parseNumber(valueFor(tokens[index],variables),result);};
