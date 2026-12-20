@@ -52,6 +52,23 @@ int main(void){
         "score = score + 1\n";
     assert(compiles(scoped,&d));
 
+    const char mixed_arithmetic[]="safety strict\nnum total = 1 + \"two\"\n";
+    assert(!compiles(mixed_arithmetic,&d));
+    assert(d.code==TRG_ERROR_TYPE);
+    assert(strstr(d.message,"incompatible operand types")!=NULL);
+
+    const char mixed_word_concat[]="safety strict\nword title = \"TRG\" + 1\n";
+    assert(!compiles(mixed_word_concat,&d));
+    assert(d.code==TRG_ERROR_TYPE);
+
+    const char mixed_boolean[]="safety strict\ntoggle ready = true and 1\n";
+    assert(!compiles(mixed_boolean,&d));
+    assert(d.code==TRG_ERROR_TYPE);
+
+    const char mixed_comparison[]="safety strict\ntoggle valid = 1 == \"one\"\n";
+    assert(!compiles(mixed_comparison,&d));
+    assert(d.code==TRG_ERROR_TYPE);
+
     const char compatibility[]="num score = 1\nscore = \"legacy dynamic assignment\"\n";
     assert(compiles(compatibility,&d));
     puts("TRG strict safety type-check tests passed.");
