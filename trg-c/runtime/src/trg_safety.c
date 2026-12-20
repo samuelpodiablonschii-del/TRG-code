@@ -22,7 +22,7 @@ static bool add_symbol(const char *s,safe_symbol *symbols,size_t *count,const tr
 static int declared_type(const char *s,const trg_token *t){
     if(eq(s,t,"num"))return SAFE_NUMBER;
     if(eq(s,t,"word"))return SAFE_WORD;
-    if(eq(s,t,"toggle")||eq(s,t,"boolean"))return SAFE_BOOL;
+    if(eq(s,t,"toggle")||eq(s,t,"boolean")||eq(s,t,"bool"))return SAFE_BOOL;
     return SAFE_UNKNOWN;
 }
 static int expression_type(const char *s,const trg_token *t,size_t end,const safe_symbol *symbols,size_t count,size_t depth){
