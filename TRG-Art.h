@@ -197,6 +197,7 @@ inline std::string toSvg(const Scene& scene){
         o<<"<defs>";for(const auto&entry:scene.definitions){const auto&d=entry.second;
             if(d.type=="linearGradient"||d.type=="radialGradient"){o<<'<'<<d.type<<" id=\""<<escapeXml(d.id)<<"\"";if(!d.href.empty())o<<" href=\"#"<<escapeXml(d.href)<<"\"";
                 o<<">";for(const auto&s:d.stops)o<<"<stop offset=\""<<number(s.offset)<<"\" stop-color=\""<<escapeXml(s.color)<<"\" stop-opacity=\""<<number(s.opacity)<<"\"/>";o<<"</"<<d.type<<">";}
+            else if(d.type=="raw") o<<d.content;
             else if(d.type=="clipPath"||d.type=="mask"||d.type=="pattern"||d.type=="symbol"||d.type=="marker"||d.type=="filter")
                 o<<"<"<<d.type<<" id=\""<<escapeXml(d.id)<<"\">"<<d.content<<"</"<<d.type<<">";
         }o<<"</defs>";
