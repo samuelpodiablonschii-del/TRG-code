@@ -117,4 +117,4 @@ This is deliberately a small first slice, not a completed strict profile. It doe
 
 The experimental C VM currently has tagged runtime values, typed declarations for a limited set of variable kinds, runtime assignment checks, bounded execution, checked arithmetic outcomes, project-root file confinement, and reference-counted list/dictionary/dataframe storage. These are useful foundations, but they are not a static type system, ownership checker, borrow checker, lifetime checker, or complete thread-safety system. The production C++ interpreter is separate and remains the compatibility implementation.
 
-Do not advertise `safety strict` as available until the compiler actually enforces the guarantees above and the negative test suite passes.
+The `safety strict` directive is available in the experimental C VM for the limited primitive checks described above. Do not describe it as Rust-equivalent or use it as a security boundary until ownership, borrowing, lifetime, concurrency, full type/effect checking, and the complete negative test suite are implemented and validated.
