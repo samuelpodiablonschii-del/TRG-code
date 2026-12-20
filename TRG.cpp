@@ -38,6 +38,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "TRG-AI.h"
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
@@ -821,6 +822,7 @@ std::vector<EveryTask> everyTasks;
 std::vector<CollisionWatch> collisionWatches;
 std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, AiModel> aiModels;
+std::unordered_map<std::string, trg::ai::Tensor> aiTensors;
 std::unordered_map<std::string, HblModel> aiHblModels;
 std::unordered_map<std::string, NeuroProfile> aiNeuroProfiles;
 std::unordered_map<std::string, AiTextModel> aiTextModels;
@@ -1313,7 +1315,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"ask",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"duplicate",L"else",L"every",L"exists",L"file",L"filter",L"for",L"format",L"function",L"get",L"grad",L"group",L"if",L"import",L"input",L"insert",L"json",L"label",L"length",L"list",L"load",L"loop",L"map",L"math",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"physics",L"pixel",L"plane",L"pop",L"push",L"query",L"random",L"read_file",L"rectangle",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"sigmoid",L"sub",L"sum",L"tensor",L"tanh",L"transpose",L"set_color",L"set_text",L"size",L"sort",L"spawn",L"sphere",L"sprite",L"stop",L"style",L"table",L"text",L"time",L"toggle",L"try",L"ui",L"visible",L"wait",L"while",L"word",L"write_file",L"x",L"y",L"z"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -7742,6 +7744,87 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!aiEnabled) { reportError(i + 1, "AI commands need add (ai)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use ai create, network, teach, train, predict, classify, evaluate, save, or load"); continue; }
             const std::string action = lower(tokens[1]);
+            if (action == "tensor") {
+                if (tokens.size() < 3) {
+                    reportError(i + 1, "use ai tensor create|add|sub|mul|div|matmul|relu|sigmoid|tanh|sum|mean|backward|grad|zero_grad|transpose MODEL ...");
+                    continue;
+                }
+                const std::string op = lower(tokens[2]);
+                auto parseList = [&](const std::string& raw, std::vector<double>& values) {
+                    std::stringstream stream(raw); std::string part;
+                    while (std::getline(stream, part, ';')) {
+                        double value = 0;
+                        if (!parseNumber(trim(part), value) || !std::isfinite(value)) return false;
+                        values.push_back(value);
+                    }
+                    return !values.empty();
+                };
+                auto parseShape = [&](const std::string& raw, std::vector<std::size_t>& shape) {
+                    std::stringstream stream(raw); std::string part;
+                    while (std::getline(stream, part, ';')) {
+                        double value = 0;
+                        if (!parseNumber(trim(part), value) || value < 1 || value > 1000000 || std::floor(value) != value) return false;
+                        shape.push_back(static_cast<std::size_t>(value));
+                    }
+                    return !shape.empty();
+                };
+                if (op == "create") {
+                    if ((tokens.size()!=6 && tokens.size()!=7) || !validName(tokens[3])) {
+                        reportError(i + 1, "use ai tensor create NAME SHAPE VALUES [grad]");
+                        continue;
+                    }
+                    std::vector<std::size_t> shape; std::vector<double> values;
+                    if (!parseShape(tokens[4],shape) || !parseList(tokens[5],values)) {
+                        reportError(i + 1, "tensor shape and values must be semicolon-separated numbers");
+                        continue;
+                    }
+                    bool grad = tokens.size()==7 && lower(tokens[6])=="grad";
+                    try { aiTensors[tokens[3]]=trg::ai::Tensor(shape,values,grad); }
+                    catch (const std::exception& e) { reportError(i+1,e.what()); continue; }
+                    appendOutput("Created tensor "+tokens[3]+".\r\n"); continue;
+                }
+                if (op=="add"||op=="sub"||op=="mul"||op=="div"||op=="matmul") {
+                    if(tokens.size()!=6||!validName(tokens[5])||!aiTensors.count(tokens[3])||!aiTensors.count(tokens[4])) {
+                        reportError(i+1,"use ai tensor add|sub|mul|div|matmul LEFT RIGHT RESULT"); continue;
+                    }
+                    try {
+                        const auto&a=aiTensors.at(tokens[3]);const auto&b=aiTensors.at(tokens[4]);
+                        if(op=="add")aiTensors[tokens[5]]=trg::ai::Tensor::add(a,b);
+                        else if(op=="sub")aiTensors[tokens[5]]=trg::ai::Tensor::sub(a,b);
+                        else if(op=="mul")aiTensors[tokens[5]]=trg::ai::Tensor::mul(a,b);
+                        else if(op=="div")aiTensors[tokens[5]]=trg::ai::Tensor::div(a,b);
+                        else aiTensors[tokens[5]]=trg::ai::Tensor::matmul(a,b);
+                    } catch(const std::exception&e){reportError(i+1,e.what());continue;}
+                    continue;
+                }
+                if(op=="relu"||op=="sigmoid"||op=="tanh"||op=="sum"||op=="mean"||op=="transpose") {
+                    if(tokens.size()!=5||!validName(tokens[4])||!aiTensors.count(tokens[3])){reportError(i+1,"use ai tensor OP INPUT RESULT");continue;}
+                    try {
+                        const auto&x=aiTensors.at(tokens[3]);
+                        if(op=="relu")aiTensors[tokens[4]]=trg::ai::Tensor::relu(x);
+                        else if(op=="sigmoid")aiTensors[tokens[4]]=trg::ai::Tensor::sigmoid(x);
+                        else if(op=="tanh")aiTensors[tokens[4]]=trg::ai::Tensor::tanh(x);
+                        else if(op=="sum")aiTensors[tokens[4]]=trg::ai::Tensor::sum(x);
+                        else if(op=="mean")aiTensors[tokens[4]]=trg::ai::Tensor::mean(x);
+                        else aiTensors[tokens[4]]=trg::ai::Tensor::transpose(x);
+                    }catch(const std::exception&e){reportError(i+1,e.what());continue;}
+                    continue;
+                }
+                if(op=="backward"||op=="zero_grad"||op=="grad"||op=="show") {
+                    if(tokens.size()!=(op=="grad"?5:4)||!aiTensors.count(tokens[3])){reportError(i+1,"use ai tensor backward|zero_grad|show TENSOR or ai tensor grad TENSOR RESULT");continue;}
+                    auto&x=aiTensors.at(tokens[3]);
+                    if(op=="backward"){try{x.backward();}catch(const std::exception&e){reportError(i+1,e.what());}}
+                    else if(op=="zero_grad")x.zeroGrad();
+                    else {
+                        const auto&v=op=="grad"?x.gradient():x.values();
+                        std::string result;for(double n:v){if(!result.empty())result+=";";result+=std::to_string(n);}
+                        if(op=="grad"){variables[tokens[4]]=result;types[tokens[4]]="word";}
+                        else {appendOutput("Tensor "+tokens[3]+" shape ");for(auto d:x.shape())appendOutput(std::to_string(d)+";");appendOutput(" values "+result+"\r\n");}
+                    }
+                    continue;
+                }
+                reportError(i+1,"unknown tensor operation",op); continue;
+            }
             if (action == "hbl") {
                 if (tokens.size() < 4) {
                     reportError(i + 1, "use ai hbl create|neuron|connect|stimulate|learn|activate|reset ...");
