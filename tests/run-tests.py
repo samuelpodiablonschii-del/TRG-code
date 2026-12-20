@@ -46,6 +46,7 @@ TESTS = [
     ("ai_hbl_neuro_text.trg", "TRG_AI_HBL_NEURO_TEXT_TESTS_PASSED"),
     ("commands_90.trg", "TRG_90_COMMANDS_PASSED"),
     ("commands_90_more.trg", "TRG_90_MORE_COMMANDS_PASSED"),
+    ("extension_libraries_15.trg", "TRG_EXTENSION_LIBRARIES_15_COMMANDS_PASSED"),
     ("stack_trace.trg", ["line 3: unknown command", "at inner_task (called from line 6)", "at outer_task (called from line 8)"], True),
 ]
 
