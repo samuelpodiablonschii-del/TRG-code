@@ -4,6 +4,25 @@
 
 Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source. See [`TRG-PLATFORM-ROADMAP.md`](TRG-PLATFORM-ROADMAP.md) for the cross-platform widget catalogue and the next data, AI, and language upgrades. Read [`TRG-SAFETY.md`](TRG-SAFETY.md) for the Rust-inspired memory-safety, ownership, borrow-checking, type-system, and concurrency plan, including a clear list of guarantees that are not implemented yet.
 
+## Audio synthesis
+
+TRG includes a native C++ audio-generation library, enabled with \`add (audio)\`. It synthesizes sine, square, triangle, sawtooth, and noise waveforms; musical notes and chords; and generated kick, snare, and hi-hat sounds. The beat sequencer uses BPM and writes standard 44.1 kHz stereo PCM WAV files.
+
+\`\`\`trg
+add (audio)
+audio bpm 112
+audio wave triangle
+audio volume 0.65
+audio drum kick
+audio drum hat
+audio chord "C4,E4,G4" 1
+audio render beat.wav
+audio play
+\`\`\`
+
+Drums are layered at the current beat. Tone, note, chord, rest, and step commands advance the beat cursor. WAV renders are limited to 60 seconds. See [the complete beat example](examples/audio-beats.trg) and [the command manual](manual.txt).
+
+
 ## Experimental TRG-C migration
 
 The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its C11 runtime foundation, lexer, parser, bytecode compiler/VM, and experimental command-line runner are under `trg-c/runtime`. The C VM currently supports a limited core subset (typed declarations, expressions, short-circuit logic, output/input callbacks, conditionals, and loops); it is not yet a replacement for the production C++ interpreter or the more complete C++ TRGVM.
