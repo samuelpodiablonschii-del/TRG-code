@@ -14097,8 +14097,20 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                                                    const auto& b1, const auto& b2) {
                         const double c1=cross(a1,a2,b1), c2=cross(a1,a2,b2);
                         const double c3=cross(b1,b2,a1), c4=cross(b1,b2,a2);
-                        return ((c1 <= 0 && c2 >= 0) || (c1 >= 0 && c2 <= 0)) &&
-                               ((c3 <= 0 && c4 >= 0) || (c3 >= 0 && c4 <= 0));
+                        const auto onSegment = [](const auto& p, const auto& q, const auto& r) {
+                            constexpr double epsilon = 1e-9;
+                            return q.first >= std::min(p.first,r.first)-epsilon &&
+                                   q.first <= std::max(p.first,r.first)+epsilon &&
+                                   q.second >= std::min(p.second,r.second)-epsilon &&
+                                   q.second <= std::max(p.second,r.second)+epsilon;
+                        };
+                        if (((c1 < 0 && c2 > 0) || (c1 > 0 && c2 < 0)) &&
+                            ((c3 < 0 && c4 > 0) || (c3 > 0 && c4 < 0))) return true;
+                        constexpr double epsilon = 1e-9;
+                        return (std::abs(c1)<=epsilon && onSegment(a1,b1,a2)) ||
+                               (std::abs(c2)<=epsilon && onSegment(a1,b2,a2)) ||
+                               (std::abs(c3)<=epsilon && onSegment(b1,a1,b2)) ||
+                               (std::abs(c4)<=epsilon && onSegment(b1,a2,b2));
                     };
                     const auto contains = [](const auto& polygon, const auto& point) {
                         bool inside = false;
