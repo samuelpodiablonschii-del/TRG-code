@@ -1631,3 +1631,21 @@ assert_equal human_size "1.50 KiB"
 ```
 
 The regression fixture is `tests/domain_libraries.trg`. These are deterministic utility APIs except for `randomx_int`, which uses a native random-number generator and supports inclusive integer bounds.
+
+
+## Ten more focused libraries
+
+| Import | Command | Purpose |
+|---|---|---|
+| `add (semver)` | `semver_compare VERSION_A VERSION_B RESULT` | Compare numeric version components |
+| `add (toml)` | `toml_get SOURCE KEY RESULT` | Read a simple TOML key/value |
+| `add (ini)` | `ini_get SOURCE SECTION KEY RESULT` | Read an INI value |
+| `add (unicode)` | `unicode_codepoint TEXT RESULT` | Decode the first UTF-8 code point |
+| `add (permutation)` | `permutation_count N R RESULT` | Calculate nPr |
+| `add (markup)` | `markup_strip MARKUP RESULT` | Strip markup tags |
+| `add (jsonschema)` | `jsonschema_type JSON EXPECTED_TYPE RESULT` | Basic JSON root-type check (not full JSON Schema validation) |
+| `add (protocol)` | `protocol_scheme URL RESULT` | Extract a URL scheme |
+| `add (csvtools)` | `csvtools_column_index HEADER_ROW DELIMITER COLUMN_NAME RESULT` | Find a 1-based CSV column index |
+| `add (tree)` | `tree_depth PARENTHESIZED_TREE RESULT` | Validate parentheses and return maximum nesting depth |
+
+Each library is enabled by one top-level `add (...)` directive. These commands are included in Studio autocomplete and the deep extension regression test.
