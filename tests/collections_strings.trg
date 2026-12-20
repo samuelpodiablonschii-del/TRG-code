@@ -43,10 +43,10 @@ if highest = 5 (
 )
 
 stack history
-stack_push history "first"
-stack_push history "second"
-stack_peek history latest
-stack_pop history removed
+add "first" to history
+add "second" to history
+peek at history into latest
+take from history into removed
 if latest = "second" (
     if removed = "second" (
         say "TRG_STACK_PASSED"
@@ -54,10 +54,10 @@ if latest = "second" (
 )
 
 queue tasks
-queue_enqueue tasks "one"
-queue_enqueue tasks "two"
-queue_peek tasks next_task
-queue_dequeue tasks completed_task
+add "one" to tasks
+add "two" to tasks
+peek at tasks into next_task
+take from tasks into completed_task
 if next_task = "one" (
     if completed_task = "one" (
         say "TRG_QUEUE_PASSED"
