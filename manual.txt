@@ -690,6 +690,18 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // Multiple assignment evaluates all right-hand values before writing any target:
 // x, y = y, x safely swaps two values. Both sides must contain the same number
 // of comma-separated items.
+// Plain-English collection forms are also supported:
+// add VALUE to LIST_OR_STACK_OR_QUEUE
+// take from LIST_OR_STACK_OR_QUEUE into RESULT
+// peek at LIST_OR_STACK_OR_QUEUE into RESULT
+// set DICTIONARY KEY VALUE
+// get DICTIONARY KEY into RESULT
+// has DICTIONARY KEY into RESULT
+// remove KEY from DICTIONARY
+// count DICTIONARY into RESULT
+// These forms also support nested dictionary keys such as profile.city.
+// Existing push/pop, stack_push/stack_pop, queue_enqueue/queue_dequeue,
+// and dict_set/dict_get/dict_has/dict_remove/dict_count spellings remain valid.
 // Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
 // pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
 // existing element in place; it does not shift the remaining list elements.
