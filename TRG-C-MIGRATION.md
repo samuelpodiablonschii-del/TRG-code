@@ -17,6 +17,7 @@ Move the TRG language implementation to portable C without changing the language
 | 8 | Toolchain and compilation | Partial: C CLI source runner and versioned `.trgc` bytecode compile/run; standalone native launcher packaging embeds validated source in the C runtime executable; ahead-of-time native code generation remains |
 | 9 | Compatibility and regression testing | Regression tests authored for runtime, frontend, VM, callbacks, CSV dataframes, structs, executable code variables, pixel buffers, regex, database persistence, async HTTP invalid-URL handling, import aliases with exported-global dictionaries and function-bearing modules, wait timing and `.trgc` v4 round-trip; local execution and C++ differential testing pending |
 | 10 | Final migration and C++ production removal | Not started |
+| 11 | Rust-inspired strict safety profile (typed semantic IR, ownership, borrow/lifetime checking, thread-safety and audited library effects) | Specification added in `TRG-SAFETY.md`; compiler enforcement not started |
 
 The existing C++ TRGVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
 
