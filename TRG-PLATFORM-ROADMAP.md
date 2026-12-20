@@ -60,22 +60,24 @@ Next data milestones:
 
 ### AI — neural networks, HBL, and neuroscience simulation foundations
 
-The runtime retains its existing CPU logistic/dense-network training and model persistence.
+The runtime retains its existing CPU logistic/dense-network training and model persistence, plus the differentiable tensor/autograd foundation in `TRG-AI.h`.
 
-The C++ interpreter now also provides:
-- HBL network construction with named neurons, weighted directed connections, stimulation, activation reads, reset, and bounded Hebbian weight updates.
+The C++ interpreter provides:
+- HBL networks with named neurons, weighted directed connections, stimulation, synchronous propagation steps, leaky potential decay, per-neuron thresholds and bias, bounded Hebbian learning, numeric activation reads, active-state checks, statistics, connection removal, neuron removal, and reset.
 - Configurable neuroscience simulation profiles for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets are normalized model parameters (0–1), not measurements of biological chemistry. A profile can modulate an HBL model's learning rate.
-- An experimental local next-token transition model under `ai llm`, with text ingestion, training, and short generation. This is a bounded n-gram baseline, **not a transformer LLM** and not a claim of large-language-model training.
+- A local variable-order n-gram language model with bounded text ingestion, context windows (orders 1–5), longest-context backoff, temperature and top-k sampling, prompt-based next-token prediction, multi-token generation, tokenization, vocabulary inspection, model statistics, and reset/clear.
+
+The local language model is a practical token-prediction baseline, **not a transformer LLM**. It does not claim large-scale language-model training.
 
 Examples and regression coverage are in `tests/ai_hbl_neuro_text.trg`; user-facing syntax is documented in `manual.txt` and `README.md`.
 
 Next AI milestones:
-1. Implement a genuine small transformer language-model backend with tokenization, embeddings, attention, backpropagation, checkpoints, and dataset batching.
-2. Add explicit train/validation/test splits and reproducible random seeds.
-3. Add configurable activation functions, loss functions, optimizers, and batch sizes to neural networks.
+1. Implement a genuine small transformer language-model backend using the existing tensor/autograd layer: embeddings, positional encoding, multi-head self-attention, feed-forward blocks, softmax cross-entropy, and causal masking.
+2. Add deterministic model seeds, train/validation/test splits, mini-batch training, gradient clipping, and checkpoint persistence.
+3. Add configurable activation functions, loss functions, optimizers, and batch sizes to dense neural networks.
 4. Add regression and multi-class classification, plus decision trees, random forests, k-means, and nearest-neighbour models.
 5. Add feature scaling, categorical encoding, batch prediction, and dataset-to-model workflows.
-6. Add HBL persistence, richer neuron dynamics, temporal traces, and associative recall.
+6. Add HBL persistence, richer neuron dynamics, temporal traces, eligibility traces, and associative recall.
 
 ## UI component catalogue — target 79 widgets
 
