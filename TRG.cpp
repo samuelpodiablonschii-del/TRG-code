@@ -10572,13 +10572,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if(!webEnabled||webPageHtml.empty()||tokens.size()<3){reportError(i+1,"use input NAME PLACEHOLDER");continue;}
             const std::string name=valueFor(tokens[1],variables),placeholder=valueFor(tokens[2],variables);
             if(name.empty()||name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos){reportError(i+1,"invalid input name",name);continue;}
-            webPageHtml+="<label class=\\"trg-input\\">"+htmlEscape(name)+"<input name=\\""+htmlEscape(name)+"\\" placeholder=\\""+htmlEscape(placeholder)+"\\" autocomplete=\\"off\\"></label>";continue;
+            webPageHtml+="<label class=\"trg-input\">"+htmlEscape(name)+"<input name=\""+htmlEscape(name)+"\" placeholder=\""+htmlEscape(placeholder)+"\" autocomplete=\"off\"></label>";continue;
         }
-        if (cmd == "web_divider") {if(!webEnabled||webPageHtml.empty()){reportError(i+1,"divider needs a page");continue;}webPageHtml+="<hr class=\\"trg-divider\\">";continue;}
+        if (cmd == "web_divider") {if(!webEnabled||webPageHtml.empty()){reportError(i+1,"divider needs a page");continue;}webPageHtml+="<hr class=\"trg-divider\">";continue;}
         if (cmd == "web_spacer") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use spacer HEIGHT");continue;}double h=0;
             if(!parseNumber(valueFor(tokens[1],variables),h)||!std::isfinite(h)||h<0||h>300){reportError(i+1,"spacer height must be 0 to 300");continue;}
-            webPageHtml+="<div aria-hidden=\\"true\\" style=\\"height:"+std::to_string(h)+"px\\"></div>";continue;
+            webPageHtml+="<div aria-hidden=\"true\" style=\"height:"+std::to_string(h)+"px\"></div>";continue;
         }
         if (cmd == "web_style") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=4){reportError(i+1,"use style SELECTOR PROPERTY VALUE");continue;}
@@ -10599,12 +10599,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_description") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use description TEXT");continue;}
             std::string value;for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}
-            const auto at=webPageHtml.find("</head>");if(at!=std::string::npos)webPageHtml.insert(at,"<meta name=\\"description\\" content=\\""+htmlEscape(value)+"\\">");continue;
+            const auto at=webPageHtml.find("</head>");if(at!=std::string::npos)webPageHtml.insert(at,"<meta name=\"description\" content=\""+htmlEscape(value)+"\">");continue;
         }
         if (cmd == "web_progress") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use progress PERCENT");continue;}
             double pct=0;if(!parseNumber(valueFor(tokens[1],variables),pct)||!std::isfinite(pct)||pct<0||pct>100){reportError(i+1,"progress must be 0 to 100");continue;}
-            webPageHtml+="<div class=\\"trg-progress\\" role=\\"progressbar\\" aria-valuemin=\\"0\\" aria-valuemax=\\"100\\" aria-valuenow=\\""+std::to_string(static_cast<int>(pct))+"\\"><span style=\\"width:"+std::to_string(pct)+"%\\"></span></div>";continue;
+            webPageHtml+="<div class=\"trg-progress\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\""+std::to_string(static_cast<int>(pct))+"\"><span style=\"width:"+std::to_string(pct)+"%\"></span></div>";continue;
         }
         if (cmd == "web_video") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use video PROJECT_FILE");continue;}
@@ -10612,7 +10612,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if(!valid||!std::filesystem::is_regular_file(path)){reportError(i+1,"video must be inside the TRG project folder");continue;}
             std::ifstream file(path,std::ios::binary);std::ostringstream bytes;bytes<<file.rdbuf();const std::string ext=lower(path.extension().u8string());
             const std::string mime=ext==".webm"?"video/webm":"video/mp4";
-            webPageHtml+="<video controls playsinline preload=\\"metadata\\" src=\\"data:"+mime+";base64,"+base64Encode(bytes.str())+"\\"></video>";continue;
+            webPageHtml+="<video controls playsinline preload=\"metadata\" src=\"data:"+mime+";base64,"+base64Encode(bytes.str())+"\"></video>";continue;
         }
 
         if (cmd == "web_button") {
