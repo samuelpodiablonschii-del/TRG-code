@@ -104,4 +104,94 @@ if distance_value > 5.01 (
 if upper_value != "HELLO" (
     say "ERROR uppercase failed"
 )
+assert_equal sqrt_value 9
+assert_equal log2_value 3
+assert_equal exp2_value 32
+assert_equal average_value 6
+assert_equal add_value 12
+assert_equal subtract_value 4
+assert_equal multiply_value 32
+assert_equal divide_value 2
+assert_equal larger_value 8
+assert_equal smaller_value 4
+assert_equal difference_value 4
+assert_equal sum_value 15
+assert_equal product_value 120
+assert_equal change_value 25
+assert_equal ratio_value 2
+assert_equal fraction_percent 25
+assert_equal fraction_value 0.25
+assert_equal between_value true
+assert_equal multiple_value true
+assert_equal divisible_value true
+assert_equal close_value true
+assert_equal integer_value true
+assert_equal not_zero_value true
+assert_equal nonnegative_value true
+assert_equal nonpositive_value true
+assert_equal power_two_value true
+assert_equal next_even_value 6
+assert_equal next_odd_value 5
+assert_equal previous_even_value 2
+assert_equal previous_odd_value 3
+assert_equal hypotenuse_value 5
+assert_equal distance_value 5
+assert_equal circle_area_value 12.566370614359172
+assert_equal circumference_value 12.566370614359172
+assert_equal sphere_volume_value 4.1887902047863905
+assert_equal rectangle_area_value 20
+assert_equal rectangle_perimeter_value 18
+assert_equal triangle_area_value 10
+assert_equal celsius_value 0
+assert_equal fahrenheit_value 32
+assert_equal miles_value 0.621371192237334
+assert_equal km_value 1.609344
+assert_equal minutes_value 120
+assert_equal seconds_value 120
+assert_equal minutes_again 2
+assert_equal lower_value "hello"
+assert_equal upper_value "HELLO"
+assert_equal swap_value "hEllO"
+assert_equal letters_value 2
+assert_equal digits_value 3
+assert_equal spaces_value 2
+assert_equal punctuation_value 2
+assert_equal contains_value true
+assert_equal word_contains_value true
+assert_equal replaced_all "two two"
+assert_equal remove_first_value "bnana"
+assert_equal remove_last_value "banan"
+assert_equal left_value "abc"
+assert_equal right_value "def"
+assert_equal drop_left_value "cdef"
+assert_equal drop_right_value "abcd"
+assert_equal substring_value "bcd"
+assert_equal inserted_value "abXYcd"
+assert_equal removed_at_value "acd"
+assert_equal trim_start_value "hello"
+assert_equal trim_end_value "hello"
+assert_equal first_char_value "c"
+assert_equal last_char_value "t"
+assert_equal no_first_char "at"
+assert_equal no_last_char "ca"
+assert_equal centered_value "--x--"
+assert_equal no_newlines "one two"
+assert_equal line_break_value "hello\n"
+assert_equal one_space_value "a b"
+assert_equal clean_value "one two"
+assert_equal masked_value "******7890"
+assert_equal no_vowels_value "hll"
+assert_equal vowels_value "eo"
+assert_equal reverse_lines_value "one two"
+assert_equal sorted_words "apple banana pear"
+assert_equal unique_words_value "one two"
+assert_equal email_value true
+assert_equal url_value true
+assert_equal alpha_value true
+assert_equal digits_only_value true
+assert_equal alphanumeric_value true
+assert_equal sentence_count 2
+assert_equal second_sentence "Two."
+assert_equal no_word_value "two"
+assert_equal replace_word_value "one three"
 say "TRG_90_MORE_COMMANDS_PASSED"
