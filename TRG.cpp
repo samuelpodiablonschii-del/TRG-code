@@ -14733,8 +14733,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
-        const double previousPointerX = std::get<double>(uiVariables["pointer_x"].value);
-        const double previousPointerY = std::get<double>(uiVariables["pointer_y"].value);
+        const double previousPointerX = numericValue(uiVariables["pointer_x"]);
+        const double previousPointerY = numericValue(uiVariables["pointer_y"]);
         const double nextPointerX = mouseX * 100.0 / canvasWidth + viewportX;
         const double nextPointerY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_delta_x"] = nextPointerX - previousPointerX;
