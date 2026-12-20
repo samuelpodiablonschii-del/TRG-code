@@ -12254,7 +12254,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     trgArtScene = std::move(imported);
-                    sayOutput("Imported SVG: " + artPath.u8string() + " (" + std::to_string(trgArtScene.items().size()) + " vector objects)");
+                    std::cout << "Imported SVG: " << artPath.u8string() << " (" << trgArtScene.items().size() << " vector objects)\\n";
                 } else {
                     std::ofstream artOutput(artPath, std::ios::binary | std::ios::trunc);
                     if (!artOutput) {
@@ -12266,7 +12266,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         reportError(i + 1, "could not finish writing SVG file", artPath.u8string());
                         continue;
                     }
-                    sayOutput("Exported SVG: " + artPath.u8string());
+                    std::cout << "Exported SVG: " << artPath.u8string() << "\\n";
                 }
                 continue;
             }
