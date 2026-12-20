@@ -1659,6 +1659,30 @@ public final class MainActivity extends Activity {
         String current = trailingSpace ? "" : tokens.get(tokens.size() - 1);
         boolean currentIsQuoted = current.startsWith("\"") || current.startsWith("'");
 
+        // Assignment expressions can reference any variable declared above.
+        // This also supports completion after a comma in a multi-assignment RHS.
+        int assignmentEquals = line.indexOf('=');
+        if (assignmentEquals >= 0 && !currentIsQuoted) {
+            String rhs = line.substring(assignmentEquals + 1);
+            String prefix = current.toLowerCase(Locale.ROOT);
+            java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
+                    "^\\s*(?:num|word|toggle|color|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+            HashSet<String> declaredVariables = new HashSet<>();
+            for (String sourceLine : source.split("\\n")) {
+                java.util.regex.Matcher matcher = declaration.matcher(sourceLine);
+                if (matcher.find()) declaredVariables.add(matcher.group(1));
+            }
+            if (rhs.trim().isEmpty() || rhs.trim().endsWith(",")) {
+                for (String variable : declaredVariables) {
+                    if (variable.toLowerCase(Locale.ROOT).startsWith(prefix)
+                            && !variable.equalsIgnoreCase(current)) candidates.add(variable);
+                }
+                java.util.Collections.sort(candidates);
+                if (!candidates.isEmpty()) return candidates;
+            }
+        }
+
         if (tokens.size() == 1 && !trailingSpace) {
             String prefix = current.toLowerCase(Locale.ROOT);
             for (String item : BASE_COMMANDS) {
