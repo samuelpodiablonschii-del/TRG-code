@@ -6,6 +6,7 @@ ai hbl neuron brain input 0.5
 ai hbl neuron brain concept 0.4
 ai hbl connect brain input concept 0.7
 ai hbl stimulate brain input 1
+ai hbl set brain input 1
 ai hbl step brain 3
 ai hbl threshold brain concept 0.45
 ai hbl bias brain concept 0.1
@@ -26,6 +27,7 @@ ai neuro get focus_state acetylcholine acetylcholine_value
 ai neuro bind focus_state brain
 
 ai llm create tiny_text 3
+ai llm configure tiny_text order 3
 ai llm configure tiny_text temperature 0.8
 ai llm configure tiny_text top_k 4
 ai llm teach tiny_text "hello there hello world hello there"
@@ -42,6 +44,7 @@ say "HBL_CONCEPT_STATE=" concept_state
 say "HBL_CONCEPT_ACTIVE=" concept_active
 say "HBL_RESET=" concept_reset
 say "HBL_STATS=" brain_stats
+say "HBL_AFTER_REMOVE=" brain_stats_after_remove
 say "DOPAMINE_PRESET=" dopamine_value
 say "ACETYLCHOLINE_PRESET=" acetylcholine_value
 say "LLM_NEXT_TOKEN=" next_token
