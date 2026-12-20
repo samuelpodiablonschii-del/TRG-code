@@ -9395,9 +9395,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const bool binary=cmd=="contains_text"||cmd=="contains_word"||cmd=="remove_first"||cmd=="remove_last"||
                 cmd=="remove_word"||cmd=="replace_word";
             const bool ternary=cmd=="take_left"||cmd=="take_right"||cmd=="drop_left"||cmd=="drop_right"||
-                cmd=="sentence_at";
-            const bool four=cmd=="replace_all"||cmd=="substring"||cmd=="insert_text"||cmd=="remove_at"||
-                cmd=="pad_center"||cmd=="sentence_at";
+                cmd=="remove_at"||cmd=="sentence_at";
+            const bool four=cmd=="replace_all"||cmd=="substring"||cmd=="insert_text"||
+                cmd=="pad_center"||cmd=="replace_word";
             const std::size_t expected=four?5:(ternary?4:(binary?4:3));
             if(tokens.size()!=expected||!validName(tokens.back())){reportError(i+1,"invalid arguments for "+cmd);continue;}
             const std::string source=valueFor(tokens[1],variables);
