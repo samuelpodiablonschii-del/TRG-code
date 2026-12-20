@@ -1032,7 +1032,7 @@ img{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
             const bool safeUrl = lowerUrl.rfind("https://", 0) == 0 || lowerUrl.rfind("http://", 0) == 0 ||
                                  lowerUrl.rfind("mailto:", 0) == 0 || (!url.empty() && url.front() == '#') ||
                                  (!url.empty() && url.front() == '/');
-            if (!safeUrl || url.find_first_of("\\"\\r\\n\\t") != std::string::npos) { reportError(i + 1, "web_link accepts http, https, mailto, #anchor, or local / paths", url); continue; }
+            if (!safeUrl || url.find_first_of("\\\"\\r\\n\\t") != std::string::npos) { reportError(i + 1, "web_link accepts http, https, mailto, #anchor, or local / paths", url); continue; }
             webPageHtml += "<a class=\"trg-link\" href=\"" + htmlEscape(url) + "\" rel=\"noopener noreferrer\">" + label + " <span aria-hidden=\"true\">↗</span></a> ";
             continue;
         }
