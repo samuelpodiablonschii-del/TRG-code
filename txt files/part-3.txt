@@ -1005,6 +1005,22 @@ img{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
             continue;
         }
 
+        if (cmd == "web_grid") {
+            if (!webEnabled || webPageHtml.empty() || tokens.size() != 2) { reportError(i + 1, "use web_grid COLUMNS after web_page"); continue; }
+            double columns = 0;
+            if (!parseNumber(valueFor(tokens[1], variables), columns) || columns < 1 || columns > 4 || std::floor(columns) != columns) {
+                reportError(i + 1, "web_grid columns must be a whole number from 1 to 4", tokens[1]); continue;
+            }
+            webPageHtml += "<div class=\\"trg-grid\\" style=\\"--trg-cols:" + std::to_string(static_cast<int>(columns)) + "\\">";
+            continue;
+        }
+
+        if (cmd == "web_grid_end") {
+            if (!webEnabled || webPageHtml.empty() || tokens.size() != 1) { reportError(i + 1, "use web_grid_end inside a web page"); continue; }
+            webPageHtml += "</div>";
+            continue;
+        }
+
         if (cmd == "web_card") {
             if (!webEnabled || webPageHtml.empty() || tokens.size() < 2) { reportError(i + 1, "use web_card TITLE [TEXT] after web_page"); continue; }
             const std::string title = htmlEscape(valueFor(tokens[1], variables));
