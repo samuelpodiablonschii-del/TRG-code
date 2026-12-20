@@ -764,6 +764,7 @@ std::string suggestedCommand(const std::string& input) {
         "play_audio", "show_image", "play_video", "run_wasm", "web_page", "web_heading",
         "web_text", "web_color", "web_button", "web_image", "web_show",
         "web_theme", "web_card", "web_badge", "web_link", "web_input", "web_divider", "web_spacer", "web_style", "web_grid", "web_grid_end",
+        "page", "title", "heading", "text", "paragraph", "theme", "row", "columns", "endrow", "card", "badge", "link", "input", "button", "image", "divider", "spacer", "style", "background", "hero", "section", "footer", "note", "quote", "bullet", "progress", "description", "accent", "video", "navbar",
         "binary", "bit", "checksum", "regex", "compress"
     };
     const std::string word = lower(input);
