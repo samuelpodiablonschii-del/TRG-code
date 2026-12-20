@@ -7539,7 +7539,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     if(op.rfind("number_",0)==0) {
-                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"){if((op=="number_clamp"&&tokens.size()!=5)||(op=="number_lerp"&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||(op=="number_percent"&&tokens.size()!=4)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
+                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"||op=="number_percent"){if((op=="number_clamp"&&tokens.size()!=5)||(op=="number_lerp"&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||(op=="number_percent"&&tokens.size()!=4)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
                         else if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}
                         if(!numberArg(1,a)){reportError(i+1,"value must be numeric");continue;}
                         if(op=="number_abs")writeNum(std::abs(a));
@@ -7594,7 +7594,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             else if(op=="list_sort"){std::sort(items.begin(),items.end());std::string out;for(const auto& item:items){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
                             else if(op=="list_unique"){std::unordered_set<std::string> seen;std::string out;for(const auto& item:items)if(seen.insert(item).second){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
                             else {double sum=0;for(const auto& item:items){double n=0;if(!parseNumber(item,n)){reportError(i+1,"list_sum requires numeric items");sum=std::numeric_limits<double>::quiet_NaN();break;}sum+=n;}if(std::isfinite(sum))writeNum(sum);}
-                        } else if(op=="list_contains"||op=="list_index"||op=="list_item"||op=="list_split") {
+                        } else if(op=="list_contains"||op=="list_index"||op=="list_item") {
                             if(tokens.size()!=5){reportError(i+1,"use "+cmd+" ITEMS DELIMITER VALUE_OR_INDEX RESULT");continue;}auto items=splitValues(value,stringArg(2));std::string target=stringArg(3);
                             if(op=="list_contains"||op=="list_index"){auto it=std::find(items.begin(),items.end(),target);if(op=="list_contains")writeBool(it!=items.end());else writeNum(it==items.end()?-1:static_cast<double>(it-items.begin()));}
                             else if(op=="list_item"){double n=0;if(!parseNumber(target,n)||n<1||std::floor(n)!=n){reportError(i+1,"list item index starts at 1");continue;}std::size_t ix=static_cast<std::size_t>(n);writeWord(ix<=items.size()?items[ix-1]:"");}
