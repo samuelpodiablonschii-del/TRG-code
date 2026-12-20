@@ -1880,6 +1880,18 @@ struct PhysicsBody {
     double squishVelocityY = 0.0;
 };
 
+
+enum class PhysicsConstraintKind { Distance, Rope, Spring };
+struct PhysicsConstraint {
+    std::string name;
+    std::string first;
+    std::string second;
+    PhysicsConstraintKind kind = PhysicsConstraintKind::Distance;
+    double restLength = 0.0;
+    double stiffness = 80.0;
+    double damping = 8.0;
+};
+
 struct AiSample { std::vector<double> inputs; double expected = 0; };
 struct AiDenseLayer {
     std::size_t inputCount = 0;
@@ -2297,6 +2309,7 @@ std::vector<UiAnimation> uiAnimations;
 std::vector<EveryTask> everyTasks;
 std::vector<CollisionWatch> collisionWatches;
 std::unordered_map<std::string, PhysicsBody> physicsBodies;
+std::unordered_map<std::string, PhysicsConstraint> physicsConstraints;
 std::unordered_map<std::string, AiModel> aiModels;
 std::unordered_map<std::string, trg::ai::Tensor> aiTensors;
 std::unordered_map<std::string, HblModel> aiHblModels;
@@ -10682,7 +10695,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "physics") {
             if (!physicsEnabled) { reportError(i + 1, "physics commands need add (physics)"); continue; }
-            if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|reset|freeze|unfreeze|remove|step"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "body" || action == "solid" || action == "trigger") {
                 if (tokens.size() != 3 || !validName(tokens[2])) {
@@ -10700,6 +10713,60 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 body.solid = action == "solid" || action == "body";
                 body.trigger = action == "trigger";
                 physicsBodies[body.name] = body;
+                continue;
+            }
+
+            if (action == "joint" || action == "rope" || action == "spring") {
+                const bool spring = action == "spring";
+                if ((!spring && tokens.size() != 5 && tokens.size() != 6) ||
+                    (spring && tokens.size() != 8) ||
+                    !validName(tokens[2]) || tokens[3] == tokens[4] ||
+                    !physicsBodies.count(tokens[3]) || !physicsBodies.count(tokens[4])) {
+                    reportError(i + 1, spring
+                        ? "use physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING"
+                        : "use physics joint|rope NAME BODY_A BODY_B [LENGTH]");
+                    continue;
+                }
+                double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
+                if (!uiEntityBounds(tokens[3], ax, ay, aw, ah) ||
+                    !uiEntityBounds(tokens[4], bx, by, bw, bh)) {
+                    reportError(i + 1, "physics constraints need two existing UI bodies");
+                    continue;
+                }
+                const double currentLength = std::hypot((bx+bw*0.5)-(ax+aw*0.5),
+                                                         (by+bh*0.5)-(ay+ah*0.5));
+                PhysicsConstraint constraint;
+                constraint.name = tokens[2];
+                constraint.first = tokens[3];
+                constraint.second = tokens[4];
+                constraint.kind = spring ? PhysicsConstraintKind::Spring :
+                    (action == "rope" ? PhysicsConstraintKind::Rope : PhysicsConstraintKind::Distance);
+                constraint.restLength = currentLength;
+                if (tokens.size() == 6 && !spring) {
+                    if (!evaluateExpression(tokens[5], variables, constraint.restLength) ||
+                        !std::isfinite(constraint.restLength) || constraint.restLength < 0) {
+                        reportError(i + 1, "constraint length must be a finite non-negative number");
+                        continue;
+                    }
+                }
+                if (spring) {
+                    if (!evaluateExpression(tokens[5], variables, constraint.restLength) ||
+                        !evaluateExpression(tokens[6], variables, constraint.stiffness) ||
+                        !evaluateExpression(tokens[7], variables, constraint.damping) ||
+                        !std::isfinite(constraint.restLength) || constraint.restLength < 0 ||
+                        !std::isfinite(constraint.stiffness) || constraint.stiffness < 0 || constraint.stiffness > 5000 ||
+                        !std::isfinite(constraint.damping) || constraint.damping < 0 || constraint.damping > 100) {
+                        reportError(i + 1, "spring needs LENGTH >= 0, STIFFNESS 0..5000 and DAMPING 0..100");
+                        continue;
+                    }
+                }
+                physicsConstraints[constraint.name] = std::move(constraint);
+                continue;
+            }
+            if (action == "constraint_remove") {
+                if (tokens.size() != 3 || !physicsConstraints.erase(tokens[2])) {
+                    reportError(i + 1, "use physics constraint_remove CONSTRAINT_NAME");
+                }
                 continue;
             }
             if (action == "reset") {
@@ -10745,6 +10812,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (action == "remove") {
                 if (tokens.size() != 3) { reportError(i + 1, "use physics remove OBJECT"); continue; }
                 physicsBodies.erase(tokens[2]);
+                for (auto it = physicsConstraints.begin(); it != physicsConstraints.end();) {
+                    if (it->second.first == tokens[2] || it->second.second == tokens[2]) it = physicsConstraints.erase(it);
+                    else ++it;
+                }
                 continue;
             }
             if (action == "position") {
@@ -15431,6 +15502,46 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                 updateCollider(name, currentX, nextY, false);
             }
         }
+    }
+
+    // Connected-body constraints are resolved after free-body integration.
+    // Joints and ropes correct positions; springs apply a damped Hooke force.
+    for (auto& entry : physicsConstraints) {
+        PhysicsConstraint& constraint = entry.second;
+        auto first = physicsBodies.find(constraint.first);
+        auto second = physicsBodies.find(constraint.second);
+        if (first == physicsBodies.end() || second == physicsBodies.end()) continue;
+        double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
+        if (!uiEntityBounds(constraint.first, ax, ay, aw, ah) ||
+            !uiEntityBounds(constraint.second, bx, by, bw, bh)) continue;
+        const double acx=ax+aw*0.5, acy=ay+ah*0.5;
+        const double bcx=bx+bw*0.5, bcy=by+bh*0.5;
+        const double dx=bcx-acx, dy=bcy-acy, distance=std::hypot(dx,dy);
+        if (distance < 1e-9) continue;
+        const double nx=dx/distance, ny=dy/distance;
+        const bool moveA=first->second.dynamic && !first->second.frozen;
+        const bool moveB=second->second.dynamic && !second->second.frozen;
+        const double invA=moveA?1.0:0.0, invB=moveB?1.0:0.0;
+        const double invTotal=invA+invB;
+        if (constraint.kind == PhysicsConstraintKind::Spring) {
+            if (invTotal <= 0) continue;
+            const double relative=(second->second.vx-first->second.vx)*nx+
+                                  (second->second.vy-first->second.vy)*ny;
+            const double force=std::clamp(
+                constraint.stiffness*(distance-constraint.restLength)+constraint.damping*relative,
+                -20000.0,20000.0);
+            if (moveA) { first->second.vx += nx*force*dt; first->second.vy += ny*force*dt; }
+            if (moveB) { second->second.vx -= nx*force*dt; second->second.vy -= ny*force*dt; }
+            continue;
+        }
+        const double error=distance-constraint.restLength;
+        if ((constraint.kind == PhysicsConstraintKind::Rope && error <= 0) ||
+            invTotal <= 0) continue;
+        const double correction=std::clamp(error, -distance, distance);
+        if (moveA) setUiEntityPosition(constraint.first,
+            ax+nx*correction*invA/invTotal, ay+ny*correction*invA/invTotal);
+        if (moveB) setUiEntityPosition(constraint.second,
+            bx-nx*correction*invB/invTotal, by-ny*correction*invB/invTotal);
     }
     refreshCollisionWatches(variables, currentTypes);
     for (const CollisionWatch& watch : collisionWatches) {

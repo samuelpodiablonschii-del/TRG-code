@@ -9310,7 +9310,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
             if (action == "joint" || action == "rope" || action == "spring") {
                 const bool spring = action == "spring";
-                if ((!spring && tokens.size() != 6 && tokens.size() != 7) ||
+                if ((!spring && tokens.size() != 5 && tokens.size() != 6) ||
                     (spring && tokens.size() != 8) ||
                     !validName(tokens[2]) || tokens[3] == tokens[4] ||
                     !physicsBodies.count(tokens[3]) || !physicsBodies.count(tokens[4])) {
@@ -9334,8 +9334,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 constraint.kind = spring ? PhysicsConstraintKind::Spring :
                     (action == "rope" ? PhysicsConstraintKind::Rope : PhysicsConstraintKind::Distance);
                 constraint.restLength = currentLength;
-                if (tokens.size() == 7 && !spring) {
-                    if (!evaluateExpression(tokens[6], variables, constraint.restLength) ||
+                if (tokens.size() == 6 && !spring) {
+                    if (!evaluateExpression(tokens[5], variables, constraint.restLength) ||
                         !std::isfinite(constraint.restLength) || constraint.restLength < 0) {
                         reportError(i + 1, "constraint length must be a finite non-negative number");
                         continue;
@@ -14129,7 +14129,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         const double error=distance-constraint.restLength;
         if ((constraint.kind == PhysicsConstraintKind::Rope && error <= 0) ||
             invTotal <= 0) continue;
-        const double correction=std::clamp(error, -distance, distance)*0.5;
+        const double correction=std::clamp(error, -distance, distance);
         if (moveA) setUiEntityPosition(constraint.first,
             ax+nx*correction*invA/invTotal, ay+ny*correction*invA/invTotal);
         if (moveB) setUiEntityPosition(constraint.second,
