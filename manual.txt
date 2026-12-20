@@ -694,7 +694,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // add VALUE to LIST_OR_STACK_OR_QUEUE
 // take from LIST_OR_STACK_OR_QUEUE into RESULT
 // peek at LIST_OR_STACK_OR_QUEUE into RESULT
-// set DICTIONARY KEY VALUE
+// For lists, peek reads index 0 and take removes the final item. For stacks,
+// peek/take use the top; for queues, they use the front.
+//// set DICTIONARY KEY VALUE
 // get DICTIONARY KEY into RESULT
 // has DICTIONARY KEY into RESULT
 // remove KEY from DICTIONARY
