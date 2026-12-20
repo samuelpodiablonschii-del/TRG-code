@@ -692,13 +692,13 @@ RLE output is text-safe and stores each run as a count plus a hexadecimal byte. 
 
 ### AI and machine learning
 
-`add (ai)` provides CPU-based neural networks and an experimental neuroscience toolkit. Existing dense-network training remains available. New HBL commands create neuron networks, connect neurons, stimulate activations, apply Hebbian learning, and read neuron activation states.
+`add (ai)` combines CPU dense networks, differentiable tensors, HBL neural simulations, neuroscience profiles, and a local language-model toolkit.
 
-Neuroscience profiles provide normalized, configurable simulation variables for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets include `balanced`, `focus`, `calm`, `learning`, and `alert`. These are model parameters, not measurements of real human brain chemistry.
+**HBL neural simulation** supports named neurons, weighted directed connections, synchronous propagation steps, per-neuron activation thresholds and bias, activation decay, Hebbian learning, state inspection, network statistics, connection removal, neuron removal, and reset. Neuroscience profiles can modulate the learning rate. Their chemical values are normalized simulation parameters, not measurements of real human brain chemistry.
 
-The first `ai llm` implementation is a compact next-token transition baseline: it can ingest local text samples, train token-transition counts, and generate short continuations. It is **not a transformer LLM** and does not provide large-scale language-model training yet.
+**Local language-model tools** support whitespace tokenization, training-corpus ingestion, configurable context order (1–5), longest-context backoff, temperature sampling, top-k filtering, next-token prediction, multi-token generation, vocabulary inspection, model statistics, and clearing a model. The current backend is a bounded variable-order n-gram model. It is useful for experimenting with token prediction and generation, but it is **not a transformer LLM** and does not claim large-scale language-model training.
 
-```text
+```trg
 add (ai)
 
 ai hbl create brain
@@ -706,18 +706,34 @@ ai hbl neuron brain input 0.5
 ai hbl neuron brain concept 0.4
 ai hbl connect brain input concept 0.7
 ai hbl stimulate brain input 1
+ai hbl step brain 3
+ai hbl threshold brain concept 0.45
+ai hbl bias brain concept 0.1
+ai hbl decay brain 0.15
 ai hbl learn brain 0.05
-ai hbl activate brain concept active
+ai hbl state brain concept activation
+ai hbl activate brain concept is_active
+ai hbl stats brain brain_stats
 
 ai neuro preset focus_state focus
 ai neuro bind focus_state brain
 ai neuro get focus_state dopamine dopamine_level
 
-ai llm create tiny_text
+ai llm create tiny_text 3
+ai llm configure tiny_text temperature 0.8
+ai llm configure tiny_text top_k 8
 ai llm teach tiny_text "hello there hello world hello there"
 ai llm train tiny_text
-ai llm generate tiny_text hello 8 generated_text
+ai llm predict tiny_text "hello there" next_token
+ai llm generate tiny_text "hello there" 8 generated_text
+ai llm tokenize tiny_text "hello there" token_list
+ai llm vocab tiny_text vocabulary
+ai llm stats tiny_text model_stats
 ```
+
+HBL operations include `create`, `neuron`, `connect`, `disconnect`, `remove`, `set`, `bias`, `threshold`, `stimulate`, `step`, `decay`, `learn`, `activate`, `state`, `stats`, and `reset`.
+
+LLM operations include `create`, `configure`, `teach`, `train`, `predict`, `generate`, `tokenize`, `vocab`, `stats`, and `clear`. Configure `order` from 1–5, `temperature` from 0.1–5, and `top_k` from 0–128 (0 disables the candidate limit).
 
 ## Web, media, and low-level libraries
 
