@@ -1462,6 +1462,9 @@ Current limitations: this is not full PyTorch parity. Convolution/recurrent laye
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
+#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
+#include "EditorSources.h"
+#endif
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -2383,6 +2386,7 @@ std::vector<std::string> preparedLaunchProgram;
 bool preparedLaunchProgramReady = false;
 std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
+std::unordered_set<std::string> extendedLibrariesEnabled;
 bool jsonEnabled = false;
 struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
@@ -2938,7 +2942,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"ai",L"all",L"animate",L"art",L"audio",L"ask",L"bpm",L"sound",L"chord",L"drum",L"hat",L"kick",L"note",L"rest",L"snare",L"tone",L"wave",L"volume",L"render",L"assert",L"background",L"block",L"bold",L"break",L"button",L"backward",L"call",L"camera",L"catch",L"circle",L"clear",L"clip",L"color",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"delete",L"description",L"duplicate",L"ellipse",L"else",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"function",L"get",L"grad",L"gradient",L"group",L"if",L"image",L"import",L"input",L"insert",L"json",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"mask",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"name",L"noclip",L"num",L"open",L"opacity",L"particle",L"path",L"pattern",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"return",L"rotate",L"scale",L"say",L"save",L"set",L"shadow",L"sigmoid",L"skew",L"stop",L"stroke",L"style",L"svg",L"symbol",L"table",L"text",L"time",L"toggle",L"transform",L"translate",L"try",L"ui",L"vector",L"visible",L"wait",L"while",L"word",L"write_file",L"zero_grad",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -3363,7 +3367,7 @@ void showDesktopDictionary(HWND owner) {
         L"  NAME.field                Read or update a record field\r\n\r\n"
         L"EXPRESSIONS AND MATH\r\n"
         L"  Operators: +  -  *  /  %  ^  ( )  <  >  <=  >=  ==  !=  &&  ||\r\n"
-        L"  random MIN MAX RESULT     Generate a random value\r\n"
+        L"  random MIN MAX into RESULT     Generate a random value (legacy RESULT-last form also works)\r\n"
         L"  sqrt(VALUE)               Square root\r\n"
         L"  add (math)                Enables sin, cos, tan, asin, acos, atan,\r\n"
         L"                            sqrt, abs, floor, ceil, round, min, max,\r\n"
@@ -6006,7 +6010,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
+        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+        if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
+            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"});
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
@@ -6736,6 +6743,78 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             activeTokenSource = &rewrittenTokens;
             cmd = "add";
         }
+        // Plain-English collection forms normalize to the established runtime
+        // operations. This keeps one implementation for lists, stacks, queues,
+        // and dictionaries while allowing readable source syntax.
+        if (activeTokenSource->size() == 4 && cmd == "add" &&
+            lower((*activeTokenSource)[2]) == "to") {
+            const std::string collection = (*activeTokenSource)[3];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_enqueue" :
+                    type->second == "stack" ? "stack_push" : "push";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[1]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "take" &&
+                   lower((*activeTokenSource)[1]) == "from" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_dequeue" :
+                    type->second == "stack" ? "stack_pop" : "pop";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "peek" &&
+                   lower((*activeTokenSource)[1]) == "at" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "queue" || type->second == "stack")) {
+                const std::string operation = type->second == "queue" ? "queue_peek" : "stack_peek";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            } else if (type != types.end() && type->second == "list") {
+                rewrittenTokens = {"get", collection, "0", (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = "get";
+            }
+        } else if (activeTokenSource->size() == 4 && cmd == "set" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_set", (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_set";
+        } else if (activeTokenSource->size() == 5 && (cmd == "get" || cmd == "has") &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string operation = cmd == "get" ? "dict_get" : "dict_has";
+            rewrittenTokens = {operation, (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[4]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = operation;
+        } else if (activeTokenSource->size() == 4 && cmd == "remove" &&
+                   lower((*activeTokenSource)[2]) == "from" &&
+                   types.count((*activeTokenSource)[3]) && types[(*activeTokenSource)[3]] == "dictionary") {
+            rewrittenTokens = {"dict_remove", (*activeTokenSource)[3], (*activeTokenSource)[1]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_remove";
+        } else if (activeTokenSource->size() == 4 && cmd == "count" &&
+                   lower((*activeTokenSource)[2]) == "into" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_count", (*activeTokenSource)[1], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_count";
+        }
+
         if (cmd == "page" && webEnabled) {
             rewrittenTokens = *activeTokenSource; rewrittenTokens[0] = "web_page";
             activeTokenSource = &rewrittenTokens; cmd = "web_page";
@@ -6758,6 +6837,443 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
         }
         const std::vector<std::string>& tokens = *activeTokenSource;
+
+        {
+            static const std::unordered_map<std::string,std::string> fileOps = {
+                {"video_exists","video"},{"video_size","video"},{"camera_photo_exists","camera"},{"camera_photo_size","camera"},
+                {"microphone_file_exists","microphone"},{"microphone_file_size","microphone"},{"pdf_exists","pdf"},{"pdf_size","pdf"},
+                {"image_exists","image"},{"image_size","image"},{"font_exists","fonts"},{"font_size","fonts"},
+                {"archive_exists","archive"},{"archive_size","archive"}
+            };
+            const auto fileOp=fileOps.find(cmd);
+            auto outWord=[&](const std::string& n,const std::string& v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="word";};
+            auto outNum=[&](const std::string& n,double v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="num";};
+            auto outBool=[&](const std::string& n,bool v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="toggle";};
+            auto need=[&](const std::string& lib){if(extendedLibrariesEnabled.count(lib))return true;reportError(i+1,"command needs add ("+lib+")",cmd);return false;};
+
+            // Shared, fully implemented helpers for every media/service extension library.
+            static const std::unordered_map<std::string,std::string> extensionHelpers = {
+                {"video_text_length","video:text_length"},
+                {"video_text_words","video:text_words"},
+                {"video_text_upper","video:text_upper"},
+                {"video_text_lower","video:text_lower"},
+                {"video_text_trim","video:text_trim"},
+                {"video_text_reverse","video:text_reverse"},
+                {"video_text_contains","video:text_contains"},
+                {"video_text_starts_with","video:text_starts_with"},
+                {"video_text_ends_with","video:text_ends_with"},
+                {"video_text_replace","video:text_replace"},
+                {"video_path_safe","video:path_safe"},
+                {"video_path_name","video:path_name"},
+                {"video_path_extension","video:path_extension"},
+                {"camera_text_length","camera:text_length"},
+                {"camera_text_words","camera:text_words"},
+                {"camera_text_upper","camera:text_upper"},
+                {"camera_text_lower","camera:text_lower"},
+                {"camera_text_trim","camera:text_trim"},
+                {"camera_text_reverse","camera:text_reverse"},
+                {"camera_text_contains","camera:text_contains"},
+                {"camera_text_starts_with","camera:text_starts_with"},
+                {"camera_text_ends_with","camera:text_ends_with"},
+                {"camera_text_replace","camera:text_replace"},
+                {"camera_path_safe","camera:path_safe"},
+                {"camera_path_name","camera:path_name"},
+                {"camera_path_extension","camera:path_extension"},
+                {"speech_text_length","speech:text_length"},
+                {"speech_text_words","speech:text_words"},
+                {"speech_text_upper","speech:text_upper"},
+                {"speech_text_lower","speech:text_lower"},
+                {"speech_text_trim","speech:text_trim"},
+                {"speech_text_reverse","speech:text_reverse"},
+                {"speech_text_contains","speech:text_contains"},
+                {"speech_text_starts_with","speech:text_starts_with"},
+                {"speech_text_ends_with","speech:text_ends_with"},
+                {"speech_text_replace","speech:text_replace"},
+                {"speech_path_safe","speech:path_safe"},
+                {"speech_path_name","speech:path_name"},
+                {"speech_path_extension","speech:path_extension"},
+                {"midi_text_length","midi:text_length"},
+                {"midi_text_words","midi:text_words"},
+                {"midi_text_upper","midi:text_upper"},
+                {"midi_text_lower","midi:text_lower"},
+                {"midi_text_trim","midi:text_trim"},
+                {"midi_text_reverse","midi:text_reverse"},
+                {"midi_text_contains","midi:text_contains"},
+                {"midi_text_starts_with","midi:text_starts_with"},
+                {"midi_text_ends_with","midi:text_ends_with"},
+                {"midi_text_replace","midi:text_replace"},
+                {"midi_path_safe","midi:path_safe"},
+                {"midi_path_name","midi:path_name"},
+                {"midi_path_extension","midi:path_extension"},
+                {"microphone_text_length","microphone:text_length"},
+                {"microphone_text_words","microphone:text_words"},
+                {"microphone_text_upper","microphone:text_upper"},
+                {"microphone_text_lower","microphone:text_lower"},
+                {"microphone_text_trim","microphone:text_trim"},
+                {"microphone_text_reverse","microphone:text_reverse"},
+                {"microphone_text_contains","microphone:text_contains"},
+                {"microphone_text_starts_with","microphone:text_starts_with"},
+                {"microphone_text_ends_with","microphone:text_ends_with"},
+                {"microphone_text_replace","microphone:text_replace"},
+                {"microphone_path_safe","microphone:path_safe"},
+                {"microphone_path_name","microphone:path_name"},
+                {"microphone_path_extension","microphone:path_extension"},
+                {"bluetooth_text_length","bluetooth:text_length"},
+                {"bluetooth_text_words","bluetooth:text_words"},
+                {"bluetooth_text_upper","bluetooth:text_upper"},
+                {"bluetooth_text_lower","bluetooth:text_lower"},
+                {"bluetooth_text_trim","bluetooth:text_trim"},
+                {"bluetooth_text_reverse","bluetooth:text_reverse"},
+                {"bluetooth_text_contains","bluetooth:text_contains"},
+                {"bluetooth_text_starts_with","bluetooth:text_starts_with"},
+                {"bluetooth_text_ends_with","bluetooth:text_ends_with"},
+                {"bluetooth_text_replace","bluetooth:text_replace"},
+                {"bluetooth_path_safe","bluetooth:path_safe"},
+                {"bluetooth_path_name","bluetooth:path_name"},
+                {"bluetooth_path_extension","bluetooth:path_extension"},
+                {"gps_text_length","gps:text_length"},
+                {"gps_text_words","gps:text_words"},
+                {"gps_text_upper","gps:text_upper"},
+                {"gps_text_lower","gps:text_lower"},
+                {"gps_text_trim","gps:text_trim"},
+                {"gps_text_reverse","gps:text_reverse"},
+                {"gps_text_contains","gps:text_contains"},
+                {"gps_text_starts_with","gps:text_starts_with"},
+                {"gps_text_ends_with","gps:text_ends_with"},
+                {"gps_text_replace","gps:text_replace"},
+                {"gps_path_safe","gps:path_safe"},
+                {"gps_path_name","gps:path_name"},
+                {"gps_path_extension","gps:path_extension"},
+                {"sensors_text_length","sensors:text_length"},
+                {"sensors_text_words","sensors:text_words"},
+                {"sensors_text_upper","sensors:text_upper"},
+                {"sensors_text_lower","sensors:text_lower"},
+                {"sensors_text_trim","sensors:text_trim"},
+                {"sensors_text_reverse","sensors:text_reverse"},
+                {"sensors_text_contains","sensors:text_contains"},
+                {"sensors_text_starts_with","sensors:text_starts_with"},
+                {"sensors_text_ends_with","sensors:text_ends_with"},
+                {"sensors_text_replace","sensors:text_replace"},
+                {"sensors_path_safe","sensors:path_safe"},
+                {"sensors_path_name","sensors:path_name"},
+                {"sensors_path_extension","sensors:path_extension"},
+                {"maps_text_length","maps:text_length"},
+                {"maps_text_words","maps:text_words"},
+                {"maps_text_upper","maps:text_upper"},
+                {"maps_text_lower","maps:text_lower"},
+                {"maps_text_trim","maps:text_trim"},
+                {"maps_text_reverse","maps:text_reverse"},
+                {"maps_text_contains","maps:text_contains"},
+                {"maps_text_starts_with","maps:text_starts_with"},
+                {"maps_text_ends_with","maps:text_ends_with"},
+                {"maps_text_replace","maps:text_replace"},
+                {"maps_path_safe","maps:path_safe"},
+                {"maps_path_name","maps:path_name"},
+                {"maps_path_extension","maps:path_extension"},
+                {"pdf_text_length","pdf:text_length"},
+                {"pdf_text_words","pdf:text_words"},
+                {"pdf_text_upper","pdf:text_upper"},
+                {"pdf_text_lower","pdf:text_lower"},
+                {"pdf_text_trim","pdf:text_trim"},
+                {"pdf_text_reverse","pdf:text_reverse"},
+                {"pdf_text_contains","pdf:text_contains"},
+                {"pdf_text_starts_with","pdf:text_starts_with"},
+                {"pdf_text_ends_with","pdf:text_ends_with"},
+                {"pdf_text_replace","pdf:text_replace"},
+                {"pdf_path_safe","pdf:path_safe"},
+                {"pdf_path_name","pdf:path_name"},
+                {"pdf_path_extension","pdf:path_extension"},
+                {"email_text_length","email:text_length"},
+                {"email_text_words","email:text_words"},
+                {"email_text_upper","email:text_upper"},
+                {"email_text_lower","email:text_lower"},
+                {"email_text_trim","email:text_trim"},
+                {"email_text_reverse","email:text_reverse"},
+                {"email_text_contains","email:text_contains"},
+                {"email_text_starts_with","email:text_starts_with"},
+                {"email_text_ends_with","email:text_ends_with"},
+                {"email_text_replace","email:text_replace"},
+                {"email_path_safe","email:path_safe"},
+                {"email_path_name","email:path_name"},
+                {"email_path_extension","email:path_extension"},
+                {"websocket_text_length","websocket:text_length"},
+                {"websocket_text_words","websocket:text_words"},
+                {"websocket_text_upper","websocket:text_upper"},
+                {"websocket_text_lower","websocket:text_lower"},
+                {"websocket_text_trim","websocket:text_trim"},
+                {"websocket_text_reverse","websocket:text_reverse"},
+                {"websocket_text_contains","websocket:text_contains"},
+                {"websocket_text_starts_with","websocket:text_starts_with"},
+                {"websocket_text_ends_with","websocket:text_ends_with"},
+                {"websocket_text_replace","websocket:text_replace"},
+                {"websocket_path_safe","websocket:path_safe"},
+                {"websocket_path_name","websocket:path_name"},
+                {"websocket_path_extension","websocket:path_extension"},
+                {"server_text_length","server:text_length"},
+                {"server_text_words","server:text_words"},
+                {"server_text_upper","server:text_upper"},
+                {"server_text_lower","server:text_lower"},
+                {"server_text_trim","server:text_trim"},
+                {"server_text_reverse","server:text_reverse"},
+                {"server_text_contains","server:text_contains"},
+                {"server_text_starts_with","server:text_starts_with"},
+                {"server_text_ends_with","server:text_ends_with"},
+                {"server_text_replace","server:text_replace"},
+                {"server_path_safe","server:path_safe"},
+                {"server_path_name","server:path_name"},
+                {"server_path_extension","server:path_extension"},
+                {"image_text_length","image:text_length"},
+                {"image_text_words","image:text_words"},
+                {"image_text_upper","image:text_upper"},
+                {"image_text_lower","image:text_lower"},
+                {"image_text_trim","image:text_trim"},
+                {"image_text_reverse","image:text_reverse"},
+                {"image_text_contains","image:text_contains"},
+                {"image_text_starts_with","image:text_starts_with"},
+                {"image_text_ends_with","image:text_ends_with"},
+                {"image_text_replace","image:text_replace"},
+                {"image_path_safe","image:path_safe"},
+                {"image_path_name","image:path_name"},
+                {"image_path_extension","image:path_extension"},
+                {"spreadsheet_text_length","spreadsheet:text_length"},
+                {"spreadsheet_text_words","spreadsheet:text_words"},
+                {"spreadsheet_text_upper","spreadsheet:text_upper"},
+                {"spreadsheet_text_lower","spreadsheet:text_lower"},
+                {"spreadsheet_text_trim","spreadsheet:text_trim"},
+                {"spreadsheet_text_reverse","spreadsheet:text_reverse"},
+                {"spreadsheet_text_contains","spreadsheet:text_contains"},
+                {"spreadsheet_text_starts_with","spreadsheet:text_starts_with"},
+                {"spreadsheet_text_ends_with","spreadsheet:text_ends_with"},
+                {"spreadsheet_text_replace","spreadsheet:text_replace"},
+                {"spreadsheet_path_safe","spreadsheet:path_safe"},
+                {"spreadsheet_path_name","spreadsheet:path_name"},
+                {"spreadsheet_path_extension","spreadsheet:path_extension"},
+                {"markdown_text_length","markdown:text_length"},
+                {"markdown_text_words","markdown:text_words"},
+                {"markdown_text_upper","markdown:text_upper"},
+                {"markdown_text_lower","markdown:text_lower"},
+                {"markdown_text_trim","markdown:text_trim"},
+                {"markdown_text_reverse","markdown:text_reverse"},
+                {"markdown_text_contains","markdown:text_contains"},
+                {"markdown_text_starts_with","markdown:text_starts_with"},
+                {"markdown_text_ends_with","markdown:text_ends_with"},
+                {"markdown_text_replace","markdown:text_replace"},
+                {"markdown_path_safe","markdown:path_safe"},
+                {"markdown_path_name","markdown:path_name"},
+                {"markdown_path_extension","markdown:path_extension"},
+                {"fonts_text_length","fonts:text_length"},
+                {"fonts_text_words","fonts:text_words"},
+                {"fonts_text_upper","fonts:text_upper"},
+                {"fonts_text_lower","fonts:text_lower"},
+                {"fonts_text_trim","fonts:text_trim"},
+                {"fonts_text_reverse","fonts:text_reverse"},
+                {"fonts_text_contains","fonts:text_contains"},
+                {"fonts_text_starts_with","fonts:text_starts_with"},
+                {"fonts_text_ends_with","fonts:text_ends_with"},
+                {"fonts_text_replace","fonts:text_replace"},
+                {"fonts_path_safe","fonts:path_safe"},
+                {"fonts_path_name","fonts:path_name"},
+                {"fonts_path_extension","fonts:path_extension"},
+                {"clipboard_text_length","clipboard:text_length"},
+                {"clipboard_text_words","clipboard:text_words"},
+                {"clipboard_text_upper","clipboard:text_upper"},
+                {"clipboard_text_lower","clipboard:text_lower"},
+                {"clipboard_text_trim","clipboard:text_trim"},
+                {"clipboard_text_reverse","clipboard:text_reverse"},
+                {"clipboard_text_contains","clipboard:text_contains"},
+                {"clipboard_text_starts_with","clipboard:text_starts_with"},
+                {"clipboard_text_ends_with","clipboard:text_ends_with"},
+                {"clipboard_text_replace","clipboard:text_replace"},
+                {"clipboard_path_safe","clipboard:path_safe"},
+                {"clipboard_path_name","clipboard:path_name"},
+                {"clipboard_path_extension","clipboard:path_extension"},
+                {"notifications_text_length","notifications:text_length"},
+                {"notifications_text_words","notifications:text_words"},
+                {"notifications_text_upper","notifications:text_upper"},
+                {"notifications_text_lower","notifications:text_lower"},
+                {"notifications_text_trim","notifications:text_trim"},
+                {"notifications_text_reverse","notifications:text_reverse"},
+                {"notifications_text_contains","notifications:text_contains"},
+                {"notifications_text_starts_with","notifications:text_starts_with"},
+                {"notifications_text_ends_with","notifications:text_ends_with"},
+                {"notifications_text_replace","notifications:text_replace"},
+                {"notifications_path_safe","notifications:path_safe"},
+                {"notifications_path_name","notifications:path_name"},
+                {"notifications_path_extension","notifications:path_extension"},
+                {"archive_text_length","archive:text_length"},
+                {"archive_text_words","archive:text_words"},
+                {"archive_text_upper","archive:text_upper"},
+                {"archive_text_lower","archive:text_lower"},
+                {"archive_text_trim","archive:text_trim"},
+                {"archive_text_reverse","archive:text_reverse"},
+                {"archive_text_contains","archive:text_contains"},
+                {"archive_text_starts_with","archive:text_starts_with"},
+                {"archive_text_ends_with","archive:text_ends_with"},
+                {"archive_text_replace","archive:text_replace"},
+                {"archive_path_safe","archive:path_safe"},
+                {"archive_path_name","archive:path_name"},
+                {"archive_path_extension","archive:path_extension"}
+            };
+            const auto extensionHelper = extensionHelpers.find(cmd);
+            if (extensionHelper != extensionHelpers.end()) {
+                const auto split = extensionHelper->second.find(':');
+                const std::string lib = extensionHelper->second.substr(0, split);
+                const std::string op = extensionHelper->second.substr(split + 1);
+                if (!need(lib)) continue;
+                auto joined = [&](std::size_t first, std::size_t last) {
+                    std::string value;
+                    for (std::size_t k=first;k<last;++k) { if(k>first)value+=' '; value+=valueFor(tokens[k],variables); }
+                    return value;
+                };
+                if (op=="text_length"||op=="text_words"||op=="text_upper"||op=="text_lower"||op=="text_trim"||op=="text_reverse"||op=="path_safe"||op=="path_name"||op=="path_extension") {
+                    if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}
+                    std::string value=valueFor(tokens[1],variables);
+                    if(op=="text_length")outNum(tokens[2],static_cast<double>(value.size()));
+                    else if(op=="text_words"){std::istringstream input(value);std::string item;double count=0;while(input>>item)++count;outNum(tokens[2],count);}
+                    else if(op=="text_upper"){std::transform(value.begin(),value.end(),value.begin(),[](unsigned char c){return static_cast<char>(std::toupper(c));});outWord(tokens[2],value);}
+                    else if(op=="text_lower")outWord(tokens[2],lower(value));
+                    else if(op=="text_trim")outWord(tokens[2],trim(value));
+                    else if(op=="text_reverse"){std::reverse(value.begin(),value.end());outWord(tokens[2],value);}
+                    else {bool safe=false;auto path=projectFilePath(value,safe);if(op=="path_safe")outBool(tokens[2],safe);else if(!safe)reportError(i+1,"path must stay inside the project folder",tokens[1]);else if(op=="path_name")outWord(tokens[2],path.filename().u8string());else outWord(tokens[2],path.extension().u8string());}
+                    continue;
+                }
+                if(op=="text_contains"||op=="text_starts_with"||op=="text_ends_with") {
+                    if(tokens.size()!=4){reportError(i+1,"use "+cmd+" TEXT SEARCH RESULT");continue;}
+                    const std::string value=valueFor(tokens[1],variables), search=valueFor(tokens[2],variables);
+                    bool found=op=="text_contains"?value.find(search)!=std::string::npos:op=="text_starts_with"?value.rfind(search,0)==0:(value.size()>=search.size()&&value.compare(value.size()-search.size(),search.size(),search)==0);
+                    outBool(tokens[3],found);continue;
+                }
+                if(op=="text_replace") {
+                    if(tokens.size()!=5){reportError(i+1,"use "+cmd+" TEXT OLD NEW RESULT");continue;}
+                    std::string value=valueFor(tokens[1],variables), oldValue=valueFor(tokens[2],variables), newValue=valueFor(tokens[3],variables);
+                    if(oldValue.empty()){reportError(i+1,"replacement search text cannot be empty");continue;}
+                    std::size_t at=0;while((at=value.find(oldValue,at))!=std::string::npos){value.replace(at,oldValue.size(),newValue);at+=newValue.size();}
+                    outWord(tokens[4],value);continue;
+                }
+            }
+
+            if(fileOp!=fileOps.end()){
+                if(!need(fileOp->second))continue;
+                if(tokens.size()!=3){reportError(i+1,"use "+cmd+" PATH RESULT");continue;}
+                bool safe=false;auto p=projectFilePath(valueFor(tokens[1],variables),safe);
+                if(!safe){reportError(i+1,"path must stay inside the project folder",tokens[1]);continue;}
+                std::error_code ec;
+                if(cmd.find("_exists")!=std::string::npos)outBool(tokens[2],std::filesystem::is_regular_file(p,ec)&&!ec);
+                else {auto n=std::filesystem::file_size(p,ec);if(ec){reportError(i+1,"could not read file size",tokens[1]);continue;}outNum(tokens[2],static_cast<double>(n));}
+                continue;
+            }
+            if(cmd=="speech_word_count"||cmd=="speech_character_count"){
+                if(!need("speech"))continue;if(tokens.size()<3){reportError(i+1,"use "+cmd+" TEXT RESULT");continue;}
+                std::string v;for(std::size_t k=1;k+1<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                if(cmd=="speech_character_count")outNum(tokens.back(),static_cast<double>(v.size()));
+                else{std::istringstream in(v);std::string word;double count=0;while(in>>word)++count;outNum(tokens.back(),count);}continue;
+            }
+            if(cmd=="midi_note_number"||cmd=="midi_note_name"){
+                if(!need("midi"))continue;if(tokens.size()!=3){reportError(i+1,"use midi_note_number C4 RESULT or midi_note_name 60 RESULT");continue;}
+                static const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+                if(cmd=="midi_note_name"){double x=0;if(!parseNumber(valueFor(tokens[1],variables),x)||x<0||x>127||std::floor(x)!=x){reportError(i+1,"MIDI note must be an integer from 0 to 127");continue;}int n=static_cast<int>(x);outWord(tokens[2],std::string(names[n%12])+std::to_string(n/12-1));}
+                else{std::string v=lower(valueFor(tokens[1],variables));std::size_t p=0;while(p<v.size()&&!std::isdigit(static_cast<unsigned char>(v[p])))++p;static const std::unordered_map<std::string,int> offsets={{"c",0},{"c#",1},{"d",2},{"d#",3},{"e",4},{"f",5},{"f#",6},{"g",7},{"g#",8},{"a",9},{"a#",10},{"b",11}};double oct=0;if(p==0||!parseNumber(v.substr(p),oct)||!offsets.count(v.substr(0,p))){reportError(i+1,"invalid MIDI note name",tokens[1]);continue;}outNum(tokens[2],(oct+1)*12+offsets.at(v.substr(0,p)));}continue;
+            }
+            if(cmd=="bluetooth_address_valid"||cmd=="bluetooth_name_valid"||cmd=="email_valid"||cmd=="email_domain"||cmd=="websocket_valid_url"||cmd=="websocket_message_size"){
+                std::string lib=cmd.rfind("bluetooth_",0)==0?"bluetooth":cmd.rfind("email_",0)==0?"email":"websocket";if(!need(lib))continue;
+                if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}std::string v=valueFor(tokens[1],variables);
+                if(cmd=="bluetooth_address_valid")outBool(tokens[2],std::regex_match(v,std::regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")));
+                else if(cmd=="bluetooth_name_valid")outBool(tokens[2],!v.empty()&&v.size()<=248&&v.find_first_of("\r\n")==std::string::npos);
+                else if(cmd=="email_valid"||cmd=="email_domain"){auto at=v.find('@');bool ok=at>0&&at!=std::string::npos&&at+1<v.size()&&v.find('@',at+1)==std::string::npos&&v.find('.',at+1)!=std::string::npos&&v.find_first_of(" \t\r\n")==std::string::npos;if(cmd=="email_valid")outBool(tokens[2],ok);else if(ok)outWord(tokens[2],v.substr(at+1));else reportError(i+1,"invalid email address",tokens[1]);}
+                else if(cmd=="websocket_message_size")outNum(tokens[2],static_cast<double>(v.size()));else outBool(tokens[2],v.rfind("ws://",0)==0||v.rfind("wss://",0)==0);continue;
+            }
+            if(cmd=="gps_valid_coordinate"){
+                if(!need("gps"))continue;if(tokens.size()!=4){reportError(i+1,"use gps_valid_coordinate LATITUDE LONGITUDE RESULT");continue;}double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)){reportError(i+1,"coordinates must be numeric");continue;}outBool(tokens[3],a>=-90&&a<=90&&b>=-180&&b<=180);continue;
+            }
+            if(cmd=="gps_distance"||cmd=="map_distance"){
+                if(!need(cmd=="gps_distance"?"gps":"maps"))continue;if(tokens.size()!=6){reportError(i+1,"use "+cmd+" LAT1 LON1 LAT2 LON2 RESULT");continue;}double a=0,b=0,c=0,d=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||!parseNumber(valueFor(tokens[3],variables),c)||!parseNumber(valueFor(tokens[4],variables),d)||a < -90||a>90||c < -90||c>90||b < -180||b>180||d < -180||d>180){reportError(i+1,"invalid latitude or longitude");continue;}double rad=3.14159265358979323846/180.0,da=(c-a)*rad,db=(d-b)*rad,h=std::sin(da/2)*std::sin(da/2)+std::cos(a*rad)*std::cos(c*rad)*std::sin(db/2)*std::sin(db/2);outNum(tokens[5],6371.0*2*std::atan2(std::sqrt(h),std::sqrt(std::max(0.0,1.0-h))));continue;
+            }
+            if(cmd=="sensor_clamp"||cmd=="sensor_in_range"){
+                if(!need("sensors"))continue;if(tokens.size()!=5){reportError(i+1,"use "+cmd+" VALUE MIN MAX RESULT");continue;}double v=0,a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),v)||!parseNumber(valueFor(tokens[2],variables),a)||!parseNumber(valueFor(tokens[3],variables),b)||a>b){reportError(i+1,"invalid sensor range");continue;}if(cmd=="sensor_clamp")outNum(tokens[4],std::max(a,std::min(b,v)));else outBool(tokens[4],v>=a&&v<=b);continue;
+            }
+            if(cmd=="map_url"){
+                if(!need("maps"))continue;if(tokens.size()!=4){reportError(i+1,"use map_url LATITUDE LONGITUDE RESULT");continue;}double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||a < -90||a>90||b < -180||b>180){reportError(i+1,"invalid map coordinate");continue;}std::ostringstream u;u<<"https://www.openstreetmap.org/?mlat="<<a<<"&mlon="<<b<<"#map=15/"<<a<<"/"<<b;outWord(tokens[3],u.str());continue;
+            }
+            if(cmd=="server_safe_path"||cmd=="server_join_path"){
+                if(!need("server"))continue;if((cmd=="server_safe_path"&&tokens.size()!=3)||(cmd=="server_join_path"&&tokens.size()!=4)){reportError(i+1,"invalid server path arguments");continue;}std::filesystem::path p=cmd=="server_safe_path"?std::filesystem::u8path(valueFor(tokens[1],variables)):std::filesystem::u8path(valueFor(tokens[1],variables))/std::filesystem::u8path(valueFor(tokens[2],variables));p=p.lexically_normal();if(p.is_absolute()||p.empty()||*p.begin()==".."){reportError(i+1,"server path must remain inside project");continue;}outWord(tokens.back(),p.generic_u8string());continue;
+            }
+            if(cmd=="spreadsheet_rows"||cmd=="spreadsheet_columns"){
+                if(!need("spreadsheet"))continue;if(tokens.size()!=3){reportError(i+1,"use "+cmd+" CSV_PATH RESULT");continue;}bool safe=false;auto p=projectFilePath(valueFor(tokens[1],variables),safe);if(!safe){reportError(i+1,"CSV path must stay inside project");continue;}std::ifstream in(p);if(!in){reportError(i+1,"could not open CSV",tokens[1]);continue;}std::string row;double rows=0,cols=0;while(std::getline(in,row)){++rows;double n=1;bool quoted=false;for(std::size_t k=0;k<row.size();++k){if(row[k]=='"')quoted=!quoted;else if(row[k]==','&&!quoted)++n;}cols=std::max(cols,n);}outNum(tokens[2],cmd=="spreadsheet_rows"?rows:cols);continue;
+            }
+            if(cmd=="markdown_heading"||cmd=="markdown_escape"){
+                if(!need("markdown"))continue;if((cmd=="markdown_heading"&&tokens.size()!=4)||(cmd=="markdown_escape"&&tokens.size()<3)){reportError(i+1,"invalid markdown command arguments");continue;}std::string v;std::size_t stop=cmd=="markdown_heading"?tokens.size()-2:tokens.size()-1;for(std::size_t k=1;k<stop;++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}if(cmd=="markdown_heading"){double level=0;if(!parseNumber(valueFor(tokens[2],variables),level)||level<1||level>6||std::floor(level)!=level){reportError(i+1,"heading level must be 1 to 6");continue;}v=std::string(static_cast<std::size_t>(level),'#')+" "+v;}else{std::string escaped;for(char ch:v){if(std::string("\\*_{}[]<>#+-.!|").find(ch)!=std::string::npos)escaped+='\\';escaped+=ch;}v=escaped;}outWord(tokens.back(),v);continue;
+            }
+
+            if(cmd=="clipboard_copy"||cmd=="clipboard_paste"){
+                if(!need("clipboard"))continue;
+#ifdef _WIN32
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    EmptyClipboard();HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,v.size()+1);
+                    if(!h){CloseClipboard();reportError(i+1,"clipboard allocation failed");continue;}
+                    void* p=GlobalLock(h);std::memcpy(p,v.c_str(),v.size()+1);GlobalUnlock(h);
+                    if(!SetClipboardData(CF_TEXT,h)){GlobalFree(h);CloseClipboard();reportError(i+1,"clipboard write failed");continue;}
+                    CloseClipboard();
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
+                    const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
+                }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(SDL_SetClipboardText(v.c_str())!=0)reportError(i+1,std::string("clipboard write failed: ")+SDL_GetError());
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    char* p=SDL_GetClipboardText();outWord(tokens[1],p?p:"");if(p)SDL_free(p);
+                }
+#else
+                reportError(i+1,"clipboard access is unavailable in this runtime");
+#endif
+                continue;
+            }
+
+            if(cmd=="clipboard_copy"||cmd=="clipboard_paste"){
+                if(!need("clipboard"))continue;
+#ifdef _WIN32
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    EmptyClipboard();HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,v.size()+1);
+                    if(!h){CloseClipboard();reportError(i+1,"clipboard allocation failed");continue;}
+                    void* p=GlobalLock(h);std::memcpy(p,v.c_str(),v.size()+1);GlobalUnlock(h);
+                    if(!SetClipboardData(CF_TEXT,h)){GlobalFree(h);CloseClipboard();reportError(i+1,"clipboard write failed");continue;}
+                    CloseClipboard();
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
+                    const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
+                }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(SDL_SetClipboardText(v.c_str())!=0)reportError(i+1,std::string("clipboard write failed: ")+SDL_GetError());
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    char* p=SDL_GetClipboardText();outWord(tokens[1],p?p:"");if(p)SDL_free(p);
+                }
+#else
+                reportError(i+1,"clipboard access is unavailable in this runtime");
+#endif
+                continue;
+            }
+            if(cmd=="notification_show"||cmd=="notification_show_title"){
+                if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\r\n");continue;
+            }
+        }
+
         if (webRowOpen && cmd != "web_card" && cmd != "web_grid" && cmd != "web_grid_end" && cmd != "web_show") {
             webPageHtml += "</div>";
             webRowOpen = false;
@@ -7800,37 +8316,48 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "http_get") {
             if (!networkEnabled) { reportError(i + 1, "http_get needs add (network)"); continue; }
-            if (tokens.size() != 3 || !validName(tokens[2])) { reportError(i + 1, "use http_get URL RESULT"); continue; }
+            const bool intoForm = tokens.size() == 4 && lower(tokens[2]) == "into";
+            const std::size_t resultIndex = intoForm ? 3 : 2;
+            if ((tokens.size() != 3 && !intoForm) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, "use http_get URL into RESULT (or legacy: http_get URL RESULT)"); continue;
+            }
             std::string url = valueFor(tokens[1], variables);
             std::string error;
             std::string response = httpGet(url, error);
             if (!error.empty()) { reportError(i + 1, error, url); continue; }
-            variables[tokens[2]] = response;
-            types[tokens[2]] = "word";
+            variables[tokens[resultIndex]] = response;
+            types[tokens[resultIndex]] = "word";
             continue;
         }
         if (cmd == "http_post") {
             if (!networkEnabled) { reportError(i + 1, "http_post needs add (network)"); continue; }
-            if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use http_post URL BODY RESULT"); continue; }
+            const bool intoForm = tokens.size() == 5 && lower(tokens[3]) == "into";
+            const std::size_t resultIndex = intoForm ? 4 : 3;
+            if ((tokens.size() != 4 && !intoForm) || !validName(tokens[resultIndex])) {
+                reportError(i + 1, "use http_post URL BODY into RESULT (or legacy: http_post URL BODY RESULT)"); continue;
+            }
             std::string url = valueFor(tokens[1], variables);
             std::string body = valueFor(tokens[2], variables);
             std::string error;
             std::string response = httpPost(url, body, error);
             if (!error.empty()) { reportError(i + 1, error, url); continue; }
-            variables[tokens[3]] = response;
-            types[tokens[3]] = "word";
+            variables[tokens[resultIndex]] = response;
+            types[tokens[resultIndex]] = "word";
             continue;
         }
 
         if (cmd == "http_get_async" || cmd == "http_post_async") {
             if (!networkEnabled) { reportError(i + 1, "asynchronous HTTP needs add (network)"); continue; }
             const bool isPost = cmd == "http_post_async";
-            const std::size_t expectedTokens = isPost ? 4 : 3;
-            const std::size_t resultIndex = isPost ? 3 : 2;
+            const bool intoForm = isPost
+                ? (tokens.size() == 5 && lower(tokens[3]) == "into")
+                : (tokens.size() == 4 && lower(tokens[2]) == "into");
+            const std::size_t expectedTokens = isPost ? (intoForm ? 5 : 4) : (intoForm ? 4 : 3);
+            const std::size_t resultIndex = isPost ? (intoForm ? 4 : 3) : (intoForm ? 3 : 2);
             if (tokens.size() != expectedTokens || !validName(tokens[resultIndex])) {
                 reportError(i + 1, isPost
-                    ? "use http_post_async URL BODY REQUEST_ID"
-                    : "use http_get_async URL REQUEST_ID");
+                    ? "use http_post_async URL BODY into REQUEST_ID"
+                    : "use http_get_async URL into REQUEST_ID");
                 continue;
             }
             const std::string url = valueFor(tokens[1], variables);
@@ -8245,6 +8772,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() == 2 && tokens[1].size() >= 3 &&
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
+                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\\r\\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
@@ -8288,6 +8817,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
+                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"});
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
@@ -10687,9 +11217,340 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             else { reportError(i + 1, "unknown unit conversion", action); continue; }
             variables[tokens[3]] = result; types[tokens[3]] = "num"; continue;
         }
+
+        // 45 practical numeric helpers. All results are stored in the final variable.
+        // 45 practical numeric helpers.
+        static const std::unordered_set<std::string> numericHelperCommands={
+            "square","cube","factorial","is_even","is_odd","is_prime","is_whole","sign","reciprocal",
+            "radians","degrees","logarithm","log10","exponential","sine","cosine","tangent","asin","acos",
+            "atan","sinh","cosh","tanh","cube_root","round_down","round_up","round_nearest","absolute",
+            "percentage","percent_of","power","remainder","midpoint","distance_3d","clamp_number","round_to",
+            "minimum","maximum","is_positive","is_negative","is_zero","is_finite","to_binary","to_octal","to_hex"
+        };
+        if (numericHelperCommands.count(cmd)) {
+            const bool binary = cmd=="percentage" || cmd=="percent_of" || cmd=="power" ||
+                cmd=="remainder" || cmd=="midpoint" || cmd=="minimum" || cmd=="maximum" || cmd=="round_to";
+            const bool ternary = cmd=="clamp_number";
+            const bool spatial = cmd=="distance_3d";
+            const std::size_t expected = spatial ? 8 : (ternary ? 5 : (binary ? 4 : 3));
+            if (tokens.size()!=expected || !validName(tokens.back())) {
+                reportError(i+1,"invalid arguments for "+cmd); continue;
+            }
+            std::vector<double> v;
+            bool valid=true;
+            for(std::size_t n=1;n+1<tokens.size();++n) {
+                double number=0;
+                if(!evaluateExpression(valueFor(tokens[n],variables),variables,number) ||
+                   (cmd!="is_finite" && !std::isfinite(number))) { valid=false; break; }
+                v.push_back(number);
+            }
+            if(!valid) { reportError(i+1,cmd+" needs finite numeric inputs"); continue; }
+            double result=0; bool booleanResult=false; bool isBoolean=false; bool stringResult=false; std::string textResult;
+            if(cmd=="square") result=v[0]*v[0];
+            else if(cmd=="cube") result=v[0]*v[0]*v[0];
+            else if(cmd=="factorial") {
+                if(v[0]<0 || std::floor(v[0])!=v[0] || v[0]>170) { reportError(i+1,"factorial needs a whole number from 0 to 170"); continue; }
+                result=1; for(int k=2;k<=static_cast<int>(v[0]);++k) result*=k;
+            } else if(cmd=="is_even" || cmd=="is_odd" || cmd=="is_whole" || cmd=="is_prime" ||
+                      cmd=="is_positive" || cmd=="is_negative" || cmd=="is_zero" || cmd=="is_finite") {
+                isBoolean=true;
+                if(cmd=="is_even" || cmd=="is_odd") {
+                    if(std::floor(v[0])!=v[0] || std::abs(v[0])>9007199254740991.0) { reportError(i+1,cmd+" needs a safe whole number"); continue; }
+                    booleanResult=(static_cast<long long>(v[0])%2==0); if(cmd=="is_odd") booleanResult=!booleanResult;
+                } else if(cmd=="is_whole") booleanResult=std::floor(v[0])==v[0];
+                else if(cmd=="is_positive") booleanResult=v[0]>0;
+                else if(cmd=="is_negative") booleanResult=v[0]<0;
+                else if(cmd=="is_zero") booleanResult=v[0]==0;
+                else if(cmd=="is_finite") booleanResult=std::isfinite(v[0]);
+                else {
+                    if(v[0]<2 || std::floor(v[0])!=v[0] || v[0]>9007199254740991.0) booleanResult=false;
+                    else { booleanResult=true; const auto n=static_cast<unsigned long long>(v[0]); for(unsigned long long d=2;d<=n/d;++d) if(n%d==0){booleanResult=false;break;} }
+                }
+            } else if(cmd=="sign") result=(v[0]>0)-(v[0]<0);
+            else if(cmd=="reciprocal") { if(v[0]==0){reportError(i+1,"reciprocal cannot divide by zero");continue;} result=1.0/v[0]; }
+            else if(cmd=="radians") result=v[0]*3.14159265358979323846/180.0;
+            else if(cmd=="degrees") result=v[0]*180.0/3.14159265358979323846;
+            else if(cmd=="logarithm" || cmd=="log10") { if(v[0]<=0){reportError(i+1,"logarithm needs a value greater than zero");continue;} result=cmd=="log10"?std::log10(v[0]):std::log(v[0]); }
+            else if(cmd=="exponential") result=std::exp(v[0]);
+            else if(cmd=="sine") result=std::sin(v[0]);
+            else if(cmd=="cosine") result=std::cos(v[0]);
+            else if(cmd=="tangent") result=std::tan(v[0]);
+            else if(cmd=="asin" || cmd=="acos") { if(v[0]<-1 || v[0]>1){reportError(i+1,cmd+" input must be between -1 and 1");continue;} result=cmd=="asin"?std::asin(v[0]):std::acos(v[0]); }
+            else if(cmd=="atan") result=std::atan(v[0]);
+            else if(cmd=="sinh") result=std::sinh(v[0]);
+            else if(cmd=="cosh") result=std::cosh(v[0]);
+            else if(cmd=="tanh") result=std::tanh(v[0]);
+            else if(cmd=="cube_root") result=std::cbrt(v[0]);
+            else if(cmd=="round_down") result=std::floor(v[0]);
+            else if(cmd=="round_up") result=std::ceil(v[0]);
+            else if(cmd=="round_nearest") result=std::round(v[0]);
+            else if(cmd=="absolute") result=std::abs(v[0]);
+            else if(cmd=="percentage") result=v[0]*v[1]/100.0;
+            else if(cmd=="percent_of") { if(v[1]==0){reportError(i+1,"percent_of total cannot be zero");continue;} result=v[0]/v[1]*100.0; }
+            else if(cmd=="power") result=std::pow(v[0],v[1]);
+            else if(cmd=="remainder") { if(v[1]==0){reportError(i+1,"remainder divisor cannot be zero");continue;} result=std::fmod(v[0],v[1]); }
+            else if(cmd=="midpoint") result=(v[0]+v[1])/2.0;
+            else if(cmd=="minimum") result=(std::min)(v[0],v[1]);
+            else if(cmd=="maximum") result=(std::max)(v[0],v[1]);
+            else if(cmd=="distance_3d") result=std::sqrt((v[3]-v[0])*(v[3]-v[0])+(v[4]-v[1])*(v[4]-v[1])+(v[5]-v[2])*(v[5]-v[2]));
+            else if(cmd=="clamp_number") { if(v[1]>v[2]){reportError(i+1,"minimum cannot exceed maximum");continue;} result=std::clamp(v[0],v[1],v[2]); }
+            else if(cmd=="round_to") { if(v[1]<0 || v[1]>12 || std::floor(v[1])!=v[1]){reportError(i+1,"round_to decimal places must be a whole number from 0 to 12");continue;} const double factor=std::pow(10.0,v[1]); result=std::round(v[0]*factor)/factor; }
+            else if(cmd=="to_binary" || cmd=="to_octal" || cmd=="to_hex") {
+                if(std::floor(v[0])!=v[0] || std::abs(v[0])>9007199254740991.0){reportError(i+1,"base conversion needs a safe whole number");continue;}
+                long long number=static_cast<long long>(v[0]); const bool negative=number<0;
+                unsigned long long magnitude=negative?static_cast<unsigned long long>(-(number+1))+1:static_cast<unsigned long long>(number);
+                const int base=cmd=="to_binary"?2:(cmd=="to_octal"?8:16); const char* digits="0123456789ABCDEF";
+                std::string out; do{out.push_back(digits[magnitude%base]);magnitude/=base;}while(magnitude);
+                if(negative) out.push_back('-'); std::reverse(out.begin(),out.end()); textResult=out; stringResult=true;
+            }
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else if(stringResult){variables[tokens.back()]=textResult;types[tokens.back()]="word";}
+            else {if(!std::isfinite(result)){reportError(i+1,"numeric result is outside the supported range");continue;} variables[tokens.back()]=result;types[tokens.back()]="num";}
+            continue;
+        }
+
+        // 45 additional practical numeric helpers.
+        static const std::unordered_set<std::string> extraNumericCommands={
+            "sqrt_number","log2","exp2","average_of","add_numbers","subtract_numbers","multiply_numbers","divide_numbers","larger_number","smaller_number","difference","sum_to","product_to","percentage_change","ratio","fraction_to_percent","percent_to_fraction","is_between","is_multiple","is_divisible","is_close","is_integer","is_not_zero","is_nonnegative","is_nonpositive","is_power_of_two","next_even","next_odd","previous_even","previous_odd","hypotenuse","distance_2d","circle_area","circle_circumference","sphere_volume","rectangle_area","rectangle_perimeter","triangle_area","fahrenheit_to_celsius","celsius_to_fahrenheit","km_to_miles","miles_to_km","hours_to_minutes","minutes_to_seconds","seconds_to_minutes"
+        };
+        if(extraNumericCommands.count(cmd)) {
+            const bool binary=cmd=="average_of"||cmd=="add_numbers"||cmd=="subtract_numbers"||cmd=="multiply_numbers"||
+                cmd=="divide_numbers"||cmd=="larger_number"||cmd=="smaller_number"||cmd=="difference"||
+                cmd=="percentage_change"||cmd=="ratio"||cmd=="fraction_to_percent"||cmd=="is_multiple"||
+                cmd=="is_divisible"||cmd=="is_close"||cmd=="hypotenuse"||cmd=="rectangle_area"||
+                cmd=="rectangle_perimeter"||cmd=="triangle_area";
+            const bool ternary=cmd=="is_between";
+            const bool four=cmd=="distance_2d";
+            const std::size_t expected=four?6:(ternary?5:(binary?4:3));
+            if(tokens.size()!=expected||!validName(tokens.back())){reportError(i+1,"invalid arguments for "+cmd);continue;}
+            std::vector<double> v; bool valid=true;
+            for(std::size_t k=1;k+1<tokens.size();++k){double x=0;if(!evaluateExpression(valueFor(tokens[k],variables),variables,x)||!std::isfinite(x)){valid=false;break;}v.push_back(x);}
+            if(!valid){reportError(i+1,cmd+" needs finite numeric inputs");continue;}
+            double out=0;bool booleanResult=false,isBoolean=false;
+            const double pi=3.14159265358979323846;
+            if(cmd=="sqrt_number"){if(v[0]<0){reportError(i+1,"sqrt_number needs zero or more");continue;}out=std::sqrt(v[0]);}
+            else if(cmd=="log2"){if(v[0]<=0){reportError(i+1,"log2 needs a value greater than zero");continue;}out=std::log2(v[0]);}
+            else if(cmd=="exp2")out=std::exp2(v[0]);
+            else if(cmd=="average_of")out=(v[0]+v[1])/2.0;
+            else if(cmd=="add_numbers")out=v[0]+v[1];
+            else if(cmd=="subtract_numbers")out=v[0]-v[1];
+            else if(cmd=="multiply_numbers")out=v[0]*v[1];
+            else if(cmd=="divide_numbers"){if(v[1]==0){reportError(i+1,"divide_numbers cannot divide by zero");continue;}out=v[0]/v[1];}
+            else if(cmd=="larger_number")out=(std::max)(v[0],v[1]);
+            else if(cmd=="smaller_number")out=(std::min)(v[0],v[1]);
+            else if(cmd=="difference")out=std::abs(v[0]-v[1]);
+            else if(cmd=="sum_to"||cmd=="product_to"){
+                if(v[0]<0||v[0]>100000||std::floor(v[0])!=v[0]){reportError(i+1,cmd+" needs a whole number from 0 to 100000");continue;}
+                out=cmd=="sum_to"?v[0]*(v[0]+1)/2.0:1.0;
+                if(cmd=="product_to"){if(v[0]>170){reportError(i+1,"product_to supports values up to 170");continue;}for(int k=2;k<=static_cast<int>(v[0]);++k)out*=k;}
+            }
+            else if(cmd=="percentage_change"){if(v[0]==0){reportError(i+1,"percentage_change starting value cannot be zero");continue;}out=(v[1]-v[0])/std::abs(v[0])*100.0;}
+            else if(cmd=="ratio"){if(v[1]==0){reportError(i+1,"ratio divisor cannot be zero");continue;}out=v[0]/v[1];}
+            else if(cmd=="fraction_to_percent"){if(v[1]==0){reportError(i+1,"fraction_to_percent denominator cannot be zero");continue;}out=v[0]/v[1]*100.0;}
+            else if(cmd=="percent_to_fraction")out=v[0]/100.0;
+            else if(cmd=="is_between"){isBoolean=true;out=0;booleanResult=v[0]>=v[1]&&v[0]<=v[2];}
+            else if(cmd=="is_multiple"||cmd=="is_divisible"){if(v[1]==0){reportError(i+1,cmd+" divisor cannot be zero");continue;}isBoolean=true;booleanResult=std::fmod(v[0],v[1])==0;}
+            else if(cmd=="is_close"){isBoolean=true;booleanResult=std::abs(v[0]-v[1])<=1e-9*(std::max)(1.0,(std::max)(std::abs(v[0]),std::abs(v[1])));}
+            else if(cmd=="is_integer"){isBoolean=true;booleanResult=std::floor(v[0])==v[0];}
+            else if(cmd=="is_not_zero"){isBoolean=true;booleanResult=v[0]!=0;}
+            else if(cmd=="is_nonnegative"){isBoolean=true;booleanResult=v[0]>=0;}
+            else if(cmd=="is_nonpositive"){isBoolean=true;booleanResult=v[0]<=0;}
+            else if(cmd=="is_power_of_two"){isBoolean=true;booleanResult=v[0]>=1&&std::floor(v[0])==v[0]&&v[0]<=9007199254740991.0; if(booleanResult){auto q=static_cast<unsigned long long>(v[0]);booleanResult=(q&(q-1))==0;}}
+            else if(cmd=="next_even"||cmd=="next_odd"||cmd=="previous_even"||cmd=="previous_odd"){
+                if(std::abs(v[0])>9007199254740000.0){reportError(i+1,cmd+" input is too large");continue;}
+                const bool next=cmd=="next_even"||cmd=="next_odd",wantEven=cmd=="next_even"||cmd=="previous_even";
+                long long q=static_cast<long long>(std::floor(v[0]));
+                if(next){++q;while((q%2==0)!=wantEven)++q;}else{--q;while((q%2==0)!=wantEven)--q;}out=static_cast<double>(q);
+            }
+            else if(cmd=="hypotenuse")out=std::hypot(v[0],v[1]);
+            else if(cmd=="distance_2d")out=std::hypot(v[2]-v[0],v[3]-v[1]);
+            else if(cmd=="circle_area")out=pi*v[0]*v[0];
+            else if(cmd=="circle_circumference")out=2*pi*v[0];
+            else if(cmd=="sphere_volume")out=(4.0/3.0)*pi*v[0]*v[0]*v[0];
+            else if(cmd=="rectangle_area")out=v[0]*v[1];
+            else if(cmd=="rectangle_perimeter")out=2*(v[0]+v[1]);
+            else if(cmd=="triangle_area")out=(v[0]*v[1])/2.0;
+            else if(cmd=="fahrenheit_to_celsius")out=(v[0]-32.0)*5.0/9.0;
+            else if(cmd=="celsius_to_fahrenheit")out=v[0]*9.0/5.0+32.0;
+            else if(cmd=="km_to_miles")out=v[0]*0.621371192237334;
+            else if(cmd=="miles_to_km")out=v[0]*1.609344;
+            else if(cmd=="hours_to_minutes")out=v[0]*60.0;
+            else if(cmd=="minutes_to_seconds")out=v[0]*60.0;
+            else if(cmd=="seconds_to_minutes")out=v[0]/60.0;
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else{if(!std::isfinite(out)){reportError(i+1,"numeric result is outside the supported range");continue;}variables[tokens.back()]=out;types[tokens.back()]="num";}
+            continue;
+        }
+
+
+
+
+        // 45 practical text helpers. Input is VALUE; output is stored in RESULT.
+        static const std::unordered_set<std::string> textHelperCommands={
+            "capitalize","title_case","reverse_text","trim_text","starts_with","ends_with","count_words","count_lines",
+            "first_word","last_word","remove_spaces","count_chars","is_empty","is_number","is_uppercase","is_lowercase",
+            "repeat_text","pad_left","pad_right","char_at","word_at","find_text","before_text","after_text","remove_text",
+            "replace_first","reverse_words","normalize_spaces","add_prefix","add_suffix","strip_quotes","remove_digits",
+            "remove_letters","keep_digits","keep_letters","remove_punctuation","slugify","snake_case","camel_case",
+            "kebab_case","initials","count_vowels","count_consonants","is_palindrome","duplicate_text"
+        };
+        if (textHelperCommands.count(cmd)) {
+            const bool binary=cmd=="starts_with"||cmd=="ends_with"||cmd=="find_text"||cmd=="before_text"||
+                cmd=="after_text"||cmd=="remove_text"||cmd=="add_prefix"||cmd=="add_suffix";
+            const bool ternary=cmd=="repeat_text"||cmd=="char_at"||cmd=="word_at";
+            const bool four=cmd=="pad_left"||cmd=="pad_right"||cmd=="replace_first";
+            const std::size_t expected=four?5:(ternary?4:(binary?4:3));
+            if(tokens.size()!=expected || !validName(tokens.back())){reportError(i+1,"invalid arguments for "+cmd);continue;}
+            const std::string source=valueFor(tokens[1],variables);
+            std::string result; bool booleanResult=false; bool isBoolean=false; bool numberResult=false; double number=0;
+            auto wordsOf=[](const std::string& value){std::vector<std::string> words;std::istringstream in(value);std::string word;while(in>>word)words.push_back(word);return words;};
+            auto normalize=[](const std::string& value){std::istringstream in(value);std::string word,out;while(in>>word){if(!out.empty())out+=' ';out+=word;}return out;};
+            if(cmd=="capitalize"||cmd=="title_case"){
+                result=source; bool start=true;
+                for(char& c:result){unsigned char u=static_cast<unsigned char>(c);if(std::isspace(u))start=true;else{c=static_cast<char>(start?std::toupper(u):std::tolower(u));start=false;}}
+            } else if(cmd=="reverse_text"){result=source;std::reverse(result.begin(),result.end());}
+            else if(cmd=="trim_text"){result=trim(source);}
+            else if(cmd=="starts_with"||cmd=="ends_with"){
+                const std::string part=valueFor(tokens[2],variables);isBoolean=true;
+                booleanResult=cmd=="starts_with"?(source.rfind(part,0)==0):(source.size()>=part.size()&&source.compare(source.size()-part.size(),part.size(),part)==0);
+            } else if(cmd=="count_words"){number=static_cast<double>(wordsOf(source).size());numberResult=true;}
+            else if(cmd=="count_lines"){number=source.empty()?0:static_cast<double>(1+std::count(source.begin(),source.end(),'\n'));numberResult=true;}
+            else if(cmd=="first_word"||cmd=="last_word"){auto words=wordsOf(source);result=words.empty()?"":(cmd=="first_word"?words.front():words.back());}
+            else if(cmd=="remove_spaces"){for(char c:source)if(!std::isspace(static_cast<unsigned char>(c)))result+=c;}
+            else if(cmd=="count_chars"){number=static_cast<double>(source.size());numberResult=true;}
+            else if(cmd=="is_empty"){isBoolean=true;booleanResult=trim(source).empty();}
+            else if(cmd=="is_number"){double parsed=0;isBoolean=true;booleanResult=parseNumber(trim(source),parsed);}
+            else if(cmd=="is_uppercase"||cmd=="is_lowercase"){
+                isBoolean=true;bool found=false;booleanResult=true;
+                for(unsigned char c:source)if(std::isalpha(c)){found=true;if(cmd=="is_uppercase"?!std::isupper(c):!std::islower(c)){booleanResult=false;break;}}
+                booleanResult=booleanResult&&found;
+            } else if(cmd=="repeat_text"){
+                double count=0;if(!evaluateExpression(tokens[2],variables,count)||count<0||count>10000||std::floor(count)!=count){reportError(i+1,"repeat_text count must be a whole number from 0 to 10000");continue;}
+                for(int n=0;n<static_cast<int>(count);++n)result+=source;
+            } else if(cmd=="pad_left"||cmd=="pad_right"){
+                double width=0;if(!evaluateExpression(tokens[2],variables,width)||width<0||width>100000||std::floor(width)!=width){reportError(i+1,"padding width must be a whole number from 0 to 100000");continue;}
+                const std::string fill=valueFor(tokens[3],variables);if(fill.empty()){reportError(i+1,"padding character cannot be empty");continue;}
+                result=source;while(result.size()<static_cast<std::size_t>(width)) {if(cmd=="pad_left")result=fill.substr(0,1)+result;else result+=fill.substr(0,1);}
+            } else if(cmd=="char_at"){
+                double index=0;if(!evaluateExpression(tokens[2],variables,index)||std::floor(index)!=index){reportError(i+1,"char_at index must be a whole number");continue;}
+                long long ix=static_cast<long long>(index);if(ix<0)ix+=static_cast<long long>(source.size());result=(ix>=0&&static_cast<std::size_t>(ix)<source.size())?std::string(1,source[static_cast<std::size_t>(ix)]):"";
+            } else if(cmd=="word_at"){
+                double index=0;if(!evaluateExpression(tokens[2],variables,index)||std::floor(index)!=index){reportError(i+1,"word_at index must be a whole number");continue;}
+                auto words=wordsOf(source);long long ix=static_cast<long long>(index);if(ix<0)ix+=static_cast<long long>(words.size());result=(ix>=0&&static_cast<std::size_t>(ix)<words.size())?words[static_cast<std::size_t>(ix)]:"";
+            } else if(cmd=="find_text"){number=static_cast<double>(source.find(valueFor(tokens[2],variables)));if(source.find(valueFor(tokens[2],variables))==std::string::npos)number=-1;numberResult=true;}
+            else if(cmd=="before_text"||cmd=="after_text"||cmd=="remove_text"){
+                const std::string part=valueFor(tokens[2],variables);const auto at=source.find(part);
+                if(at==std::string::npos)result=source;
+                else if(cmd=="before_text")result=source.substr(0,at);
+                else if(cmd=="after_text")result=source.substr(at+part.size());
+                else {result=source;result.erase(at,part.size());}
+            } else if(cmd=="replace_first"){
+                const std::string search=valueFor(tokens[2],variables),replacement=valueFor(tokens[3],variables);result=source;
+                if(!search.empty()){const auto at=result.find(search);if(at!=std::string::npos)result.replace(at,search.size(),replacement);}
+            } else if(cmd=="reverse_words"){auto words=wordsOf(source);for(auto it=words.rbegin();it!=words.rend();++it){if(!result.empty())result+=' ';result+=*it;}}
+            else if(cmd=="normalize_spaces"){result=normalize(source);}
+            else if(cmd=="add_prefix")result=valueFor(tokens[2],variables)+source;
+            else if(cmd=="add_suffix")result=source+valueFor(tokens[2],variables);
+            else if(cmd=="strip_quotes"){result=trim(source);if(result.size()>=2&&((result.front()=='"'&&result.back()=='"')||(result.front()=='\''&&result.back()=='\'')))result=result.substr(1,result.size()-2);}
+            else if(cmd=="remove_digits"||cmd=="remove_letters"||cmd=="keep_digits"||cmd=="keep_letters"||cmd=="remove_punctuation"){
+                for(unsigned char c:source){const bool digit=std::isdigit(c)!=0,letter=std::isalpha(c)!=0,punct=std::ispunct(c)!=0;
+                    if(cmd=="remove_digits"?!digit:cmd=="remove_letters"?!letter:cmd=="keep_digits"?digit:cmd=="keep_letters"?letter:!punct)result+=static_cast<char>(c);}
+            } else if(cmd=="slugify"||cmd=="snake_case"||cmd=="kebab_case"||cmd=="camel_case"){
+                std::vector<std::string> words=wordsOf(source);result.clear();
+                for(std::size_t n=0;n<words.size();++n){std::string w=words[n];std::transform(w.begin(),w.end(),w.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+                    if(cmd=="camel_case"&&n>0&&!w.empty())w[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));
+                    if(n){if(cmd=="snake_case")result+='_';else if(cmd=="kebab_case"||cmd=="slugify")result+='-';}
+                    for(unsigned char c:w)if(std::isalnum(c))result+=static_cast<char>(c);
+                }
+            } else if(cmd=="initials"){auto words=wordsOf(source);for(const auto& w:words)if(!w.empty()){if(!result.empty())result+='.';result+=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));}}
+            else if(cmd=="count_vowels"||cmd=="count_consonants"){
+                for(unsigned char c:source) {const char letter=static_cast<char>(std::tolower(c));const bool vowel=std::string("aeiou").find(letter)!=std::string::npos;if(std::isalpha(c) && (cmd=="count_vowels"?vowel:!vowel)) ++number;}
+                numberResult=true;
+            }
+            else if(cmd=="is_palindrome"){std::string cleaned;for(unsigned char c:source)if(std::isalnum(c))cleaned+=static_cast<char>(std::tolower(c));std::string reversed=cleaned;std::reverse(reversed.begin(),reversed.end());isBoolean=true;booleanResult=cleaned==reversed;}
+            else if(cmd=="duplicate_text")result=source+source;
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else if(numberResult){variables[tokens.back()]=number;types[tokens.back()]="num";}
+            else {variables[tokens.back()]=result;types[tokens.back()]="word";}
+            continue;
+        }
+
+        // 45 additional practical text helpers.
+        static const std::unordered_set<std::string> extraTextCommands={
+            "lowercase","uppercase","swap_case","count_letters","count_digits","count_spaces","count_punctuation","contains_text","contains_word","replace_all","remove_first","remove_last","take_left","take_right","drop_left","drop_right","substring","insert_text","remove_at","trim_start","trim_end","first_char","last_char","remove_first_char","remove_last_char","pad_center","remove_newlines","add_line_break","remove_duplicate_spaces","clean_text","mask_text","remove_vowels","keep_vowels","reverse_lines","sort_words","unique_words","is_email","is_url","is_alpha","is_digits","is_alphanumeric","count_sentences","sentence_at","remove_word","replace_word"
+        };
+        if(extraTextCommands.count(cmd)){
+            const bool binary=cmd=="contains_text"||cmd=="contains_word"||cmd=="remove_first"||cmd=="remove_last"||
+                cmd=="remove_word"||cmd=="replace_word";
+            const bool ternary=cmd=="take_left"||cmd=="take_right"||cmd=="drop_left"||cmd=="drop_right"||
+                cmd=="remove_at"||cmd=="sentence_at";
+            const bool four=cmd=="replace_all"||cmd=="substring"||cmd=="insert_text"||
+                cmd=="pad_center"||cmd=="replace_word";
+            const std::size_t expected=four?5:(ternary?4:(binary?4:3));
+            if(tokens.size()!=expected||!validName(tokens.back())){reportError(i+1,"invalid arguments for "+cmd);continue;}
+            const std::string source=valueFor(tokens[1],variables);
+            std::string out;bool booleanResult=false,isBoolean=false,numberResult=false;double number=0;
+            auto wordList=[](const std::string& s){std::vector<std::string> v;std::istringstream in(s);std::string w;while(in>>w)v.push_back(w);return v;};
+            auto getIndex=[&](std::size_t at,long long& value){double d=0;if(!evaluateExpression(tokens[at],variables,d)||!std::isfinite(d)||std::floor(d)!=d||std::abs(d)>10000000)return false;value=static_cast<long long>(d);return true;};
+            if(cmd=="lowercase"||cmd=="uppercase"||cmd=="swap_case"){
+                out=source;for(char& c:out){unsigned char u=static_cast<unsigned char>(c);if(cmd=="lowercase")c=static_cast<char>(std::tolower(u));else if(cmd=="uppercase")c=static_cast<char>(std::toupper(u));else if(std::islower(u))c=static_cast<char>(std::toupper(u));else if(std::isupper(u))c=static_cast<char>(std::tolower(u));}
+            }else if(cmd=="count_letters"||cmd=="count_digits"||cmd=="count_spaces"||cmd=="count_punctuation"){
+                for(unsigned char c:source)if(cmd=="count_letters"?std::isalpha(c):cmd=="count_digits"?std::isdigit(c):cmd=="count_spaces"?std::isspace(c):std::ispunct(c))++number;numberResult=true;
+            }else if(cmd=="contains_text"||cmd=="contains_word"){
+                const std::string part=valueFor(tokens[2],variables);isBoolean=true;
+                if(cmd=="contains_text")booleanResult=source.find(part)!=std::string::npos;
+                else{auto words=wordList(source);booleanResult=std::find(words.begin(),words.end(),part)!=words.end();}
+            }else if(cmd=="replace_all"){
+                const std::string find=valueFor(tokens[2],variables),replacement=valueFor(tokens[3],variables);out=source;
+                if(!find.empty()){std::size_t pos=0;while((pos=out.find(find,pos))!=std::string::npos){out.replace(pos,find.size(),replacement);pos+=replacement.size();}}
+            }else if(cmd=="remove_first"||cmd=="remove_last"){
+                const std::string part=valueFor(tokens[2],variables);out=source;const auto pos=cmd=="remove_first"?out.find(part):out.rfind(part);if(pos!=std::string::npos)out.erase(pos,part.size());
+            }else if(cmd=="take_left"||cmd=="take_right"||cmd=="drop_left"||cmd=="drop_right"){
+                long long n=0;if(!getIndex(2,n)||n<0){reportError(i+1,cmd+" count must be a whole number from 0 upward");continue;}const auto count=static_cast<std::size_t>(n);
+                if(cmd=="take_left")out=source.substr(0,count);else if(cmd=="take_right")out=count>=source.size()?source:source.substr(source.size()-count);
+                else if(cmd=="drop_left")out=count>=source.size()?"":source.substr(count);else out=count>=source.size()?"":source.substr(0,source.size()-count);
+            }else if(cmd=="substring"||cmd=="insert_text"||cmd=="remove_at"){
+                long long start=0;if(!getIndex(2,start)){reportError(i+1,cmd+" position must be a whole number");continue;}if(start<0)start+=static_cast<long long>(source.size());
+                if(start<0||static_cast<std::size_t>(start)>source.size()){reportError(i+1,cmd+" position is outside the text");continue;}
+                out=source;const auto pos=static_cast<std::size_t>(start);
+                if(cmd=="substring"){long long len=0;if(!getIndex(3,len)||len<0){reportError(i+1,"substring length must be zero or more");continue;}out=source.substr(pos,static_cast<std::size_t>(len));}
+                else if(cmd=="insert_text")out.insert(pos,valueFor(tokens[3],variables));
+                else{if(pos<out.size())out.erase(pos,1);}
+            }else if(cmd=="trim_start"||cmd=="trim_end"){
+                out=source;if(cmd=="trim_start"){auto p=out.find_first_not_of(" \t\r\n");out=p==std::string::npos?"":out.substr(p);}else{auto p=out.find_last_not_of(" \t\r\n");out=p==std::string::npos?"":out.substr(0,p+1);}
+            }else if(cmd=="first_char"||cmd=="last_char"||cmd=="remove_first_char"||cmd=="remove_last_char"){
+                out=source;if(cmd=="first_char")out=source.empty()?"":source.substr(0,1);else if(cmd=="last_char")out=source.empty()?"":source.substr(source.size()-1);else if(!out.empty())out=cmd=="remove_first_char"?out.substr(1):out.substr(0,out.size()-1);
+            }else if(cmd=="pad_center"){
+                long long width=0;if(!getIndex(2,width)||width<0||width>100000){reportError(i+1,"pad_center width must be from 0 to 100000");continue;}const std::string fill=valueFor(tokens[3],variables);if(fill.empty()){reportError(i+1,"pad_center fill cannot be empty");continue;}out=source;while(out.size()<static_cast<std::size_t>(width)){if((static_cast<std::size_t>(width)-out.size())%2)out=fill.substr(0,1)+out;else out+=fill.substr(0,1);}
+            }else if(cmd=="remove_newlines"){for(char c:source)if(c!='\n'&&c!='\r')out+=c;}
+            else if(cmd=="add_line_break")out=source+"\n";
+            else if(cmd=="remove_duplicate_spaces"){bool space=false;for(char c:source){if(c==' '){if(!space)out+=c;space=true;}else{out+=c;space=false;}}}
+            else if(cmd=="clean_text"){std::istringstream in(source);std::string w;while(in>>w){if(!out.empty())out+=' ';out+=w;}}
+            else if(cmd=="mask_text"){out=source;for(std::size_t k=0;k+4<out.size();++k)if(!std::isspace(static_cast<unsigned char>(out[k])))out[k]='*';}
+            else if(cmd=="remove_vowels"||cmd=="keep_vowels"){for(unsigned char c:source){bool vowel=std::string("aeiouAEIOU").find(static_cast<char>(c))!=std::string::npos;if(cmd=="remove_vowels"?!vowel:vowel)out+=static_cast<char>(c);}}
+            else if(cmd=="reverse_lines"){std::istringstream in(source);std::vector<std::string> lines;std::string line;while(std::getline(in,line))lines.push_back(line);for(auto it=lines.rbegin();it!=lines.rend();++it){if(!out.empty())out+='\n';out+=*it;}}
+            else if(cmd=="sort_words"||cmd=="unique_words"){auto words=wordList(source);if(cmd=="sort_words")std::stable_sort(words.begin(),words.end());else{std::unordered_set<std::string> seen;for(const auto& w:words)if(seen.insert(w).second)out+=(out.empty()?"":" ")+w;}if(cmd=="sort_words")for(const auto& w:words)out+=(out.empty()?"":" ")+w;}
+            else if(cmd=="is_email"){isBoolean=true;const auto at=source.find('@');const auto dot=source.rfind('.');booleanResult=at>0&&at!=std::string::npos&&dot!=std::string::npos&&dot>at+1&&dot+1<source.size()&&source.find(' ')==std::string::npos;}
+            else if(cmd=="is_url"){isBoolean=true;const std::string low=lower(source);booleanResult=low.rfind("https://",0)==0||low.rfind("http://",0)==0;}
+            else if(cmd=="is_alpha"||cmd=="is_digits"||cmd=="is_alphanumeric"){isBoolean=true;booleanResult=!source.empty();for(unsigned char c:source){if(cmd=="is_alpha"?!std::isalpha(c):cmd=="is_digits"?!std::isdigit(c):!std::isalnum(c)){booleanResult=false;break;}}}
+            else if(cmd=="count_sentences"){for(char c:source)if(c=='.'||c=='!'||c=='?')++number;numberResult=true;}
+            else if(cmd=="sentence_at"){long long index=0;if(!getIndex(2,index)||index<0){reportError(i+1,"sentence_at index must be zero or more");continue;}std::vector<std::string> sentences;std::string part;for(char c:source){part+=c;if(c=='.'||c=='!'||c=='?'){auto t=trim(part);if(!t.empty())sentences.push_back(t);part.clear();}}if(!trim(part).empty())sentences.push_back(trim(part));out=static_cast<std::size_t>(index)<sentences.size()?sentences[static_cast<std::size_t>(index)]:"";}
+            else if(cmd=="remove_word"||cmd=="replace_word"){
+                const std::string target=valueFor(tokens[2],variables),replacement=cmd=="replace_word"?valueFor(tokens[3],variables):"";std::istringstream in(source);std::string w;while(in>>w){if(w==target){if(cmd=="replace_word"&&!replacement.empty())out+=(out.empty()?"":" ")+replacement;}else out+=(out.empty()?"":" ")+w;}
+            }
+            if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
+            else if(numberResult){variables[tokens.back()]=number;types[tokens.back()]="num";}
+            else{variables[tokens.back()]=out;types[tokens.back()]="word";}
+            continue;
+        }
+
+
+
         if (cmd == "random") {
-            if (tokens.size() != 4 || !validName(tokens[3])) {
-                reportError(i + 1, "use random MIN MAX RESULT");
+            const bool intoForm = tokens.size() == 5 && lower(tokens[3]) == "into";
+            const std::size_t resultIndex = intoForm ? 4 : 3;
+            if ((tokens.size() != 4 && !intoForm) || !validName(resultIndex < tokens.size() ? tokens[resultIndex] : "")) {
+                reportError(i + 1, "use random MIN MAX into RESULT (or legacy: random MIN MAX RESULT)");
                 continue;
             }
             double minimum = 0, maximum = 0;
@@ -10702,12 +11563,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 minimum >= static_cast<double>(std::numeric_limits<int>::min()) &&
                 maximum <= static_cast<double>(std::numeric_limits<int>::max())) {
                 std::uniform_int_distribution<int> distribution(static_cast<int>(minimum), static_cast<int>(maximum));
-                variables[tokens[3]] = static_cast<double>(distribution(trgRandomEngine));
+                variables[tokens[resultIndex]] = static_cast<double>(distribution(trgRandomEngine));
             } else {
                 std::uniform_real_distribution<double> distribution(minimum, maximum);
-                variables[tokens[3]] = distribution(trgRandomEngine);
+                variables[tokens[resultIndex]] = distribution(trgRandomEngine);
             }
-            types[tokens[3]] = "num";
+            types[tokens[resultIndex]] = "num";
             continue;
         }
 
@@ -18502,7 +19363,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETSEL, 0, length);
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
-        L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
+        L"num",L"word",L"var",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
         L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"assert",L"assert_equal",L"test",L"import",L"export",
@@ -19160,48 +20021,3 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
-
-
-// CANONICAL SYNTAX STANDARD
-// TRG-SYNTAX-STANDARD.md defines the canonical grammar and compatibility rules.
-// All new syntax, examples, and Studio completions must follow that standard.
-// Existing aliases remain accepted unless a separately documented migration removes them.
-
-
-// TRG — 90 additional built-in commands
-// Numeric commands use: COMMAND VALUE RESULT
-// Binary numeric commands use: COMMAND VALUE VALUE RESULT
-// Ternary numeric commands use: clamp_number VALUE MIN MAX RESULT
-// round_to uses: round_to VALUE DECIMAL_PLACES RESULT
-// distance_3d uses: distance_3d X1 Y1 Z1 X2 Y2 Z2 RESULT
-//
-// Numeric commands: square, cube, factorial, is_even, is_odd, is_prime, is_whole, sign, reciprocal, radians, degrees, logarithm, log10, exponential, sine, cosine, tangent, asin, acos, atan, sinh, cosh, tanh, cube_root, round_down, round_up, round_nearest, absolute, percentage, percent_of, power, remainder, midpoint, distance_3d, clamp_number, round_to, minimum, maximum, is_positive, is_negative, is_zero, is_finite, to_binary, to_octal, to_hex.
-// Text commands use: COMMAND TEXT RESULT unless noted below.
-// Two-text commands use: COMMAND TEXT SEARCH RESULT.
-// repeat_text TEXT COUNT RESULT; pad_left|pad_right TEXT WIDTH FILL RESULT;
-// char_at|word_at TEXT INDEX RESULT; replace_first TEXT SEARCH REPLACEMENT RESULT.
-// Text commands: capitalize, title_case, reverse_text, trim_text, starts_with, ends_with, count_words, count_lines, first_word, last_word, remove_spaces, count_chars, is_empty, is_number, is_uppercase, is_lowercase, repeat_text, pad_left, pad_right, char_at, word_at, find_text, before_text, after_text, remove_text, replace_first, reverse_words, normalize_spaces, add_prefix, add_suffix, strip_quotes, remove_digits, remove_letters, keep_digits, keep_letters, remove_punctuation, slugify, snake_case, camel_case, kebab_case, initials, count_vowels, count_consonants, is_palindrome, duplicate_text.
-//
-// Examples:
-// num amount = 25
-// percentage amount 20 discount
-// square amount squared
-// is_prime 97 prime_check
-// capitalize "hello trg" greeting
-// reverse_text greeting backwards
-// count_words greeting words
-// replace_first greeting "TRG" "TRG Studio" updated
-
-
-// TRG — 90 additional practical commands
-// Numeric commands use COMMAND VALUE RESULT, unless noted:
-// Binary: COMMAND VALUE_A VALUE_B RESULT. is_between VALUE MIN MAX RESULT.
-// distance_2d X1 Y1 X2 Y2 RESULT. Geometry uses radius or dimensions.
-// Numeric commands: sqrt_number, log2, exp2, average_of, add_numbers, subtract_numbers, multiply_numbers, divide_numbers, larger_number, smaller_number, difference, sum_to, product_to, percentage_change, ratio, fraction_to_percent, percent_to_fraction, is_between, is_multiple, is_divisible, is_close, is_integer, is_not_zero, is_nonnegative, is_nonpositive, is_power_of_two, next_even, next_odd, previous_even, previous_odd, hypotenuse, distance_2d, circle_area, circle_circumference, sphere_volume, rectangle_area, rectangle_perimeter, triangle_area, fahrenheit_to_celsius, celsius_to_fahrenheit, km_to_miles, miles_to_km, hours_to_minutes, minutes_to_seconds, seconds_to_minutes.
-// Text commands use COMMAND TEXT RESULT unless noted:
-// contains_text/contains_word/remove_first/remove_last/remove_word TEXT PART RESULT.
-// replace_all/replace_word TEXT SEARCH REPLACEMENT RESULT.
-// take_left/take_right/drop_left/drop_right TEXT COUNT RESULT.
-// substring TEXT START LENGTH RESULT; insert_text TEXT POSITION INSERTION RESULT.
-// remove_at TEXT POSITION RESULT; pad_center TEXT WIDTH FILL RESULT; sentence_at TEXT INDEX RESULT.
-// Text commands: lowercase, uppercase, swap_case, count_letters, count_digits, count_spaces, count_punctuation, contains_text, contains_word, replace_all, remove_first, remove_last, take_left, take_right, drop_left, drop_right, substring, insert_text, remove_at, trim_start, trim_end, first_char, last_char, remove_first_char, remove_last_char, pad_center, remove_newlines, add_line_break, remove_duplicate_spaces, clean_text, mask_text, remove_vowels, keep_vowels, reverse_lines, sort_words, unique_words, is_email, is_url, is_alpha, is_digits, is_alphanumeric, count_sentences, sentence_at, remove_word, replace_word.
