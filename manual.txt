@@ -217,14 +217,21 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   audio tone HZ [BEATS] [VOLUME]
 //   audio note C4 [BEATS] [VOLUME]
 //   audio chord C4,E4,G4 [BEATS] [VOLUME]
-//   audio drum kick|snare|hat [VOLUME]  Trigger a drum at the current beat
+//   audio drum kick|snare|hat [VOLUME]  Layer percussion at the current beat
 //   audio rest|step [BEATS]       Advance the sequencer cursor
-//   audio render FILE.wav         Export 44.1 kHz stereo PCM WAV
-//   audio play                    Render and open the preview
+//   audio play                    Play immediately through native audio output
+//   audio render FILE.wav         Optional WAV export; playback does not need a file
 //   audio clear                   Clear the current sequence
 //   audio info                    Show tempo and output settings
-//   Tone/note/rest commands advance by beats; drums are layered at the current beat.
-//   WAV renders are limited to 60 seconds.
+//   sound NAME                    Begin a reusable named sound variable
+//   sound save [NAME]             Save the current sequence under a name
+//   sound play NAME               Play a saved beat or melody
+//   sound use NAME                Load a saved sound for editing
+//   sound list                    List sound variables
+//   sound clear NAME              Delete a saved sound
+//   Audio commands without a sound variable play automatically when the program finishes.
+//   Notes, tones, chords and rests advance by beats; drums layer at the current beat.
+//   Generated playback is 44.1 kHz stereo PCM and is limited to 60 seconds.
 // NETWORK AND WEB
 //   http_get
 //   http_post
