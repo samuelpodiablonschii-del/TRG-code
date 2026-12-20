@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <cstddef>
 #include <iomanip>
@@ -164,6 +165,7 @@ public:
                 const auto cycleIndex=static_cast<unsigned long long>(local/cycle);
                 if(animation.alternate&&(cycleIndex&1ULL))t=1.0-t;
                 t=ease(t,animation.easing);
+                const double oldX=a.x, oldY=a.y;
                 const std::string property=lower(animation.property);
                 if(property=="color"||property=="fill"||property=="stroke"||property=="strokecolor"){
                     unsigned from=0,to=0;
@@ -190,6 +192,10 @@ public:
                         else if(property=="fontsize"||property=="font_size")a.fontSize=std::max(0.0,value);
                     }
                 }
+                if(a.kind==Kind::Group && (a.x!=oldX || a.y!=oldY))
+                    for(auto& child:items_) if(descendantOf(child,a.name)){
+                        child.x+=a.x-oldX;child.y+=a.y-oldY;
+                    }
                 if(finished)animation.enabled=false;
             }
         }
@@ -209,7 +215,13 @@ private:
     static bool parseColor(const std::string& text,unsigned& value){
         if(text.size()!=7&&text.size()!=9)return false;
         if(text[0]!='#')return false;
-        try{value=static_cast<unsigned>(std::stoul(text.substr(1),nullptr,16));return true;}catch(...){return false;}
+        try{
+            const unsigned raw=static_cast<unsigned>(std::stoul(text.substr(1),nullptr,16));
+            if(text.size()==9) value=((raw&0xFFu)<<24)|(((raw>>24)&0xFFu)<<16)|
+                (((raw>>16)&0xFFu)<<8)|((raw>>8)&0xFFu);
+            else value=0xFF000000u|raw;
+            return true;
+        }catch(...){return false;}
     }
     static std::string lower(std::string text){
         for(char& c:text)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -224,7 +236,9 @@ private:
         return (mix(alphaA,alphaB)<<24)|(mix(redA,redB)<<16)|(mix(greenA,greenB)<<8)|mix(blueA,blueB);
     }
     static std::string colorString(unsigned value){
-        std::ostringstream out;out<<'#'<<std::uppercase<<std::hex<<std::setw(8)<<std::setfill('0')<<value;return out.str();
+        const unsigned rgba=(((value>>16)&0xFFu)<<24)|(((value>>8)&0xFFu)<<16)|
+            ((value&0xFFu)<<8)|((value>>24)&0xFFu);
+        std::ostringstream out;out<<'#'<<std::uppercase<<std::hex<<std::setw(8)<<std::setfill('0')<<rgba;return out.str();
     }
     static double ease(double t,const std::string& name){
         if(name=="ease-in")return t*t;
