@@ -837,8 +837,8 @@ style action-style
     label "Run"
     x 10
     y 10
-    width 35
-    height 12
+    w 35
+    h 12
     background #7043BE
     text #FFFFFF
     radius 7
