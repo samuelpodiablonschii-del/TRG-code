@@ -9321,8 +9321,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         };
         if (numericHelperCommands.count(cmd)) {
             const bool binary = cmd=="percentage" || cmd=="percent_of" || cmd=="power" ||
-                cmd=="remainder" || cmd=="midpoint" || cmd=="minimum" || cmd=="maximum";
-            const bool ternary = cmd=="clamp_number" || cmd=="round_to";
+                cmd=="remainder" || cmd=="midpoint" || cmd=="minimum" || cmd=="maximum" || cmd=="round_to";
+            const bool ternary = cmd=="clamp_number";
             const bool spatial = cmd=="distance_3d";
             const std::size_t expected = spatial ? 8 : (ternary ? 5 : (binary ? 4 : 3));
             if (tokens.size()!=expected || !validName(tokens.back())) {
