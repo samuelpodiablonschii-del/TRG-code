@@ -12633,6 +12633,104 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         
         const std::size_t eqPos = line.find('=');
         if (eqPos != std::string::npos) {
+            // Multiple assignment evaluates every right-hand expression before
+            // writing any destination, so swaps such as x, y = y, x are safe.
+            const std::string assignmentLeft = trim(line.substr(0, eqPos));
+            if (assignmentLeft.find(',') != std::string::npos) {
+                auto splitAssignmentParts = [](const std::string& source) {
+                    std::vector<std::string> parts;
+                    std::string current;
+                    char quote = '\\0';
+                    bool escaped = false;
+                    int depth = 0;
+                    for (char ch : source) {
+                        if (quote) {
+                            current += ch;
+                            if (escaped) escaped = false;
+                            else if (ch == '\\\\') escaped = true;
+                            else if (ch == quote) quote = '\\0';
+                        } else if (ch == '"' || ch == 39) {
+                            quote = ch;
+                            current += ch;
+                        } else if (ch == '(' || ch == '[') {
+                            ++depth;
+                            current += ch;
+                        } else if (ch == ')' || ch == ']') {
+                            --depth;
+                            current += ch;
+                        } else if (ch == ',' && depth == 0) {
+                            parts.push_back(trim(current));
+                            current.clear();
+                        } else {
+                            current += ch;
+                        }
+                    }
+                    parts.push_back(trim(current));
+                    return parts;
+                };
+                const auto targets = splitAssignmentParts(assignmentLeft);
+                const auto expressions = splitAssignmentParts(line.substr(eqPos + 1));
+                if (targets.size() != expressions.size() || targets.empty()) {
+                    reportError(i + 1, "multiple assignment needs the same number of variables and values");
+                    continue;
+                }
+                std::vector<VariableValue> evaluatedValues;
+                evaluatedValues.reserve(targets.size());
+                bool validAssignment = true;
+                std::string assignmentError;
+                for (std::size_t part = 0; part < targets.size(); ++part) {
+                    const std::string& target = targets[part];
+                    const std::string& expression = expressions[part];
+                    if (!validVariablePath(target) || !variables.count(target)) {
+                        validAssignment = false;
+                        assignmentError = "multiple assignment target must be an existing variable: " + target;
+                        break;
+                    }
+                    const std::string type = types.count(target) ? types[target] : "word";
+                    const std::string value = valueFor(expression, variables);
+                    if (type == "num") {
+                        double numeric = 0;
+                        if (!evaluateExpression(expression, variables, numeric)) {
+                            validAssignment = false;
+                            assignmentError = "invalid number in multiple assignment: " + expression;
+                            break;
+                        }
+                        evaluatedValues.emplace_back(numeric);
+                    } else if (type == "toggle") {
+                        const std::string flag = lower(value);
+                        if (flag != "true" && flag != "false") {
+                            validAssignment = false;
+                            assignmentError = "toggle assignment must be true or false";
+                            break;
+                        }
+                        evaluatedValues.emplace_back(flag == "true");
+                    } else if (type == "color") {
+                        unsigned red = 0, green = 0, blue = 0;
+                        if (!parseColor(value, red, green, blue)) {
+                            validAssignment = false;
+                            assignmentError = "invalid color in multiple assignment";
+                            break;
+                        }
+                        evaluatedValues.emplace_back(value);
+                    } else {
+                        const bool quotedLiteral = expression.size() >= 2 &&
+                            ((expression.front() == '"' && expression.back() == '"') ||
+                             (expression.front() == 39 && expression.back() == 39));
+                        if (quotedLiteral) evaluatedValues.emplace_back(value);
+                        else if (variables.count(expression)) evaluatedValues.push_back(variables.at(expression));
+                        else evaluatedValues.emplace_back(value);
+                    }
+                }
+                if (!validAssignment) {
+                    reportError(i + 1, assignmentError);
+                    continue;
+                }
+                for (std::size_t part = 0; part < targets.size(); ++part)
+                    variables[targets[part]] = evaluatedValues[part];
+                continue;
+            }
+        }
+        if (eqPos != std::string::npos) {
             std::string name = trim(line.substr(0, eqPos));
             std::string rawValue = trim(line.substr(eqPos + 1));
 
