@@ -26,6 +26,9 @@ import android.graphics.Shader;
 import android.graphics.LinearGradient;
 import android.graphics.RectF;
 import android.media.MediaPlayer;
+import android.media.AudioTrack;
+import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -289,6 +292,8 @@ public final class MainActivity extends Activity {
     private HorizontalScrollView studioTabsScroller;
     private int studioTabsRevision;
     private MediaPlayer activeAudio;
+    private AudioTrack trgSynthAudioTrack;
+    private long trgSynthFramesWritten;
     private MediaPlayer demoAudioPlayer;
     private Dialog programPreviewDialog;
     private PreviewView activeProgramPreview;
@@ -3765,6 +3770,61 @@ public final class MainActivity extends Activity {
                                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             }
         }
+    }
+
+    // Receives interleaved stereo PCM directly from the native TRG synthesizer.
+    // The final empty chunk drains the stream and releases the output device.
+    public synchronized void onTrgAudio(short[] samples, boolean finished) {
+        if (finished) {
+            AudioTrack track = trgSynthAudioTrack;
+            if (track != null) {
+                try {
+                    final long targetFrames = trgSynthFramesWritten;
+                    final long deadline = android.os.SystemClock.elapsedRealtime() + 65000L;
+                    while (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
+                            && Integer.toUnsignedLong(track.getPlaybackHeadPosition()) < targetFrames
+                            && android.os.SystemClock.elapsedRealtime() < deadline) {
+                        try { Thread.sleep(4L); }
+                        catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                    track.stop();
+                } catch (IllegalStateException ignored) {
+                } finally {
+                    track.release();
+                    trgSynthAudioTrack = null;
+                    trgSynthFramesWritten = 0L;
+                }
+            }
+            return;
+        }
+        if (samples == null || samples.length == 0) return;
+        if (trgSynthAudioTrack == null) {
+            int minimum = AudioTrack.getMinBufferSize(44100, AudioFormat.CHANNEL_OUT_STEREO,
+                    AudioFormat.ENCODING_PCM_16BIT);
+            if (minimum <= 0) throw new IllegalStateException("Android audio output is unavailable");
+            int bufferBytes = Math.max(minimum * 2, 16384);
+            trgSynthAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, 44100,
+                    AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes, AudioTrack.MODE_STREAM);
+            if (trgSynthAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
+                trgSynthAudioTrack.release();
+                trgSynthAudioTrack = null;
+                throw new IllegalStateException("Could not initialize Android audio output");
+            }
+            trgSynthFramesWritten = 0L;
+            trgSynthAudioTrack.play();
+        }
+        int offset = 0;
+        while (offset < samples.length) {
+            int written = trgSynthAudioTrack.write(samples, offset, samples.length - offset,
+                    AudioTrack.WRITE_BLOCKING);
+            if (written <= 0) throw new IllegalStateException("Android audio stream stopped");
+            offset += written;
+        }
+        trgSynthFramesWritten += samples.length / 2L;
     }
 
     private void displayTrgMedia(String action) {
