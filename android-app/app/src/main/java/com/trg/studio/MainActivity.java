@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
             "android_text", "android_install", "android_uninstall", "android_settings", "android_monitor",
             "android_foreground", "android_events", "android_device", "android_battery", "android_manage", "android_close", "android_terminate",
             "ads", "purchase", "joystick", "controls", "squishy", "squish", "squish-speed",
-            "squish-bounce", "physics"));
+            "squish-bounce", "physics", "ai", "tensor", "hbl", "llm", "neuro", "configure", "order", "temperature", "top_k", "predict", "generate", "tokenize", "vocab", "stats", "step", "propagate", "decay", "threshold", "bias", "stimulate", "activate", "state", "disconnect", "clear", "teach", "train", "preset", "bind", "learning", "balanced", "focus", "calm", "alert"));
     private static final HashSet<String> CONTROL_IDENTIFIERS = new HashSet<>();
     private static final java.util.regex.Pattern NUMBER_PATTERN =
             java.util.regex.Pattern.compile("(?<![A-Za-z_])\\d+(?:\\.\\d+)?");
