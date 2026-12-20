@@ -938,6 +938,7 @@ bool artEnabled = false;
 trg::art::Scene trgArtScene;
 bool threeDEnabled = false;
 std::string webPageHtml;
+bool webRowOpen = false;
 std::vector<std::string> readProgram(std::istream& source);
 std::size_t errorCount = 0;
 struct TrgTestRunnerState {
@@ -5092,7 +5093,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             reportError(i + 1, "TRG blocks close with ) on its own line; end commands are not used");
             continue;
         }
-        if (cmd == "print" || cmd == "show") cmd = "say";
+        if (cmd == "show" && webEnabled && !webPageHtml.empty()) cmd = "web_show";
+        else if (cmd == "print" || cmd == "show") cmd = "say";
         if (cmd == "ttrim") cmd = "trim";
         if (cmd == "use") {
             if (activeTokenSource->size() != 2) {
@@ -5110,6 +5112,27 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             rewrittenTokens.insert(rewrittenTokens.begin(), "add");
             activeTokenSource = &rewrittenTokens;
             cmd = "add";
+        }
+        if (cmd == "page" && webEnabled) {
+            rewrittenTokens = *activeTokenSource; rewrittenTokens[0] = "web_page";
+            activeTokenSource = &rewrittenTokens; cmd = "web_page";
+        } else if (webEnabled && !webPageHtml.empty()) {
+            static const std::unordered_map<std::string, std::string> webAliases = {
+                {"title","web_heading"},{"heading","web_heading"},{"text","web_text"},{"paragraph","web_text"},
+                {"theme","web_theme"},{"row","web_grid"},{"columns","web_grid"},{"endrow","web_grid_end"},
+                {"card","web_card"},{"badge","web_badge"},{"link","web_link"},{"input","web_input"},
+                {"button","web_button"},{"image","web_image"},{"divider","web_divider"},{"spacer","web_spacer"},
+                {"style","web_style"},{"background","web_color"},{"hero","web_hero"},{"section","web_section"},
+                {"footer","web_footer"},{"note","web_note"},{"quote","web_quote"},{"bullet","web_bullet"},
+                {"progress","web_progress"},{"description","web_description"},{"accent","web_accent"},{"video","web_video"},
+                {"navbar","web_navbar"}
+            };
+            const auto alias = webAliases.find(cmd);
+            if (alias != webAliases.end()) {
+                rewrittenTokens = *activeTokenSource; rewrittenTokens[0] = alias->second;
+                if (cmd == "row" && rewrittenTokens.size() == 1) rewrittenTokens.push_back("2");
+                activeTokenSource = &rewrittenTokens; cmd = alias->second;
+            }
         }
         const std::vector<std::string>& tokens = *activeTokenSource;
 
@@ -9954,23 +9977,133 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "web_page") {
             if (!webEnabled) { reportError(i + 1, "enable TRG Web with add (web)"); continue; }
-            if (tokens.size() < 2) { reportError(i + 1, "use web_page TITLE"); continue; }
-            std::string title;
-            for (std::size_t n = 1; n < tokens.size(); ++n) { if (n > 1) title += ' '; title += valueFor(tokens[n], variables); }
-            const std::string safeTitle = htmlEscape(title);
-            webPageHtml = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + safeTitle +
-                "</title><style>body{margin:0;padding:24px;font:18px system-ui;background:#20202a;color:#f3f0fa}button{padding:12px 20px;border:0;border-radius:8px;background:#7043be;color:white;font-size:16px}</style></head><body><h1>" + safeTitle + "</h1>";
-            continue;
+            if (tokens.size() < 2) { reportError(i + 1, "use page TITLE"); continue; }
+            std::string title; for(std::size_t n=1;n<tokens.size();++n){if(n>1)title+=' ';title+=valueFor(tokens[n],variables);}
+            const std::string safeTitle=htmlEscape(title); webRowOpen=false;
+            webPageHtml="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"color-scheme\" content=\"dark light\"><title>"+safeTitle+"</title><style>";
+            webPageHtml += R"TRG(
+:root{color-scheme:dark;--trg-bg:#0b0b12;--trg-panel:#151522;--trg-panel-2:#1d1b2b;--trg-text:#f6f3ff;--trg-muted:#aaa4bd;--trg-accent:#9b72ff;--trg-accent-2:#6f4bd8;--trg-border:rgba(255,255,255,.11);--trg-radius:18px;--trg-shadow:0 18px 55px rgba(0,0,0,.28)}
+*{box-sizing:border-box}html{min-height:100%;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;padding:clamp(18px,4vw,56px);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 15% 0%,rgba(111,75,216,.22),transparent 42%),var(--trg-bg);color:var(--trg-text);-webkit-font-smoothing:antialiased}
+.trg-page{width:min(100%,1040px);margin:0 auto}.trg-hero{padding:clamp(20px,5vw,56px) 0 30px}
+.trg-eyebrow{margin:0 0 10px;color:var(--trg-accent);font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+h1,h2,h3{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,7vw,64px);margin:0 0 16px;font-weight:800}h2{font-size:clamp(24px,4vw,34px);margin:28px 0 12px}
+p{color:var(--trg-muted);margin:0 0 18px}
+button,.trg-button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 20px;border:1px solid transparent;border-radius:12px;background:linear-gradient(135deg,var(--trg-accent),var(--trg-accent-2));color:#fff;font:700 15px system-ui;cursor:pointer;box-shadow:0 8px 24px rgba(111,75,216,.24);transition:transform .18s ease,filter .18s ease}
+button:hover,.trg-button:hover{transform:translateY(-2px);filter:brightness(1.1)}a{color:#c3aaff;text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:3px solid #c3aaff;outline-offset:3px}
+.trg-card{min-width:0;padding:clamp(18px,3vw,28px);margin:0;border:1px solid var(--trg-border);border-radius:var(--trg-radius);background:linear-gradient(145deg,var(--trg-panel-2),var(--trg-panel));box-shadow:var(--trg-shadow)}
+.trg-card h3{margin:0 0 9px;font-size:21px}.trg-card p{margin:0}
+.trg-row{display:grid;grid-template-columns:repeat(var(--trg-cols,2),minmax(0,1fr));gap:18px;margin:18px 0}
+.trg-badge{display:inline-flex;padding:5px 11px;border:1px solid var(--trg-border);border-radius:999px;background:rgba(155,114,255,.12);color:#d5c5ff;font-size:12px;font-weight:750}
+.trg-link{display:inline-flex;gap:7px;padding:8px 0;font-weight:700}.trg-divider{height:1px;border:0;margin:28px 0;background:var(--trg-border)}
+.trg-input{display:grid;gap:7px;margin:16px 0;color:var(--trg-muted);font-size:14px;font-weight:650}.trg-input input{width:100%;min-height:46px;padding:11px 14px;border:1px solid var(--trg-border);border-radius:11px;background:var(--trg-panel);color:var(--trg-text);font:inherit}
+.trg-note{padding:16px 18px;margin:18px 0;border:1px solid var(--trg-border);border-left:4px solid var(--trg-accent);border-radius:12px;background:var(--trg-panel);color:var(--trg-text)}
+.trg-quote{margin:22px 0;padding:8px 0 8px 20px;border-left:3px solid var(--trg-accent);font-size:20px;font-weight:650;color:var(--trg-text)}
+.trg-progress{height:10px;overflow:hidden;border-radius:99px;background:var(--trg-panel-2);margin:12px 0 20px}.trg-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--trg-accent),var(--trg-accent-2))}
+.trg-footer{margin-top:48px;padding-top:22px;border-top:1px solid var(--trg-border);color:var(--trg-muted);font-size:14px}
+.trg-hero-block{padding:28px;margin:18px 0;border-radius:24px;background:linear-gradient(125deg,rgba(155,114,255,.2),rgba(111,75,216,.04));border:1px solid var(--trg-border)}
+.trg-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0 24px;border-bottom:1px solid var(--trg-border);margin-bottom:20px}
+img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
+@media(max-width:680px){.trg-row{grid-template-columns:1fr}body{padding:18px}.trg-hero{padding-top:22px}button{width:100%}.trg-nav{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+)TRG";
+            webPageHtml+="</style></head><body><main class=\"trg-page\"><header class=\"trg-hero\"><p class=\"trg-eyebrow\">TRG WEB</p><h1>"+safeTitle+"</h1></header>"; continue;
         }
 
         if (cmd == "web_text" || cmd == "web_heading") {
-            if (!webEnabled || webPageHtml.empty()) { reportError(i + 1, "start a TRG Web page with add (web) and web_page TITLE"); continue; }
+            if (!webEnabled || webPageHtml.empty()) { reportError(i + 1, "start a page with add (web) and page TITLE"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "web text needs a value"); continue; }
-            std::string value;
-            for (std::size_t n = 1; n < tokens.size(); ++n) { if (n > 1) value += ' '; value += valueFor(tokens[n], variables); }
-            const std::string escaped = htmlEscape(value);
-            webPageHtml += cmd == "web_heading" ? "<h2>" + escaped + "</h2>" : "<p>" + escaped + "</p>";
-            continue;
+            std::string value; for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}
+            const std::string escaped=htmlEscape(value);
+            webPageHtml += cmd=="web_heading" ? "<h2>"+escaped+"</h2>" : "<p>"+escaped+"</p>"; continue;
+        }
+
+        if (cmd == "web_theme") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use theme dark|light");continue;}
+            const std::string theme=lower(valueFor(tokens[1],variables));
+            const std::string css=theme=="dark"?":root{color-scheme:dark;--trg-bg:#0b0b12;--trg-panel:#151522;--trg-panel-2:#1d1b2b;--trg-text:#f6f3ff;--trg-muted:#aaa4bd;--trg-accent:#9b72ff;--trg-accent-2:#6f4bd8;--trg-border:rgba(255,255,255,.11)}":theme=="light"?":root{color-scheme:light;--trg-bg:#f5f3fb;--trg-panel:#fff;--trg-panel-2:#fff;--trg-text:#211b31;--trg-muted:#655d75;--trg-accent:#7043be;--trg-accent-2:#56319e;--trg-border:rgba(35,24,55,.14);--trg-shadow:0 16px 42px rgba(40,25,70,.10)}":"";
+            if(css.empty()){reportError(i+1,"theme must be dark or light",theme);continue;}const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,css);continue;
+        }
+        if (cmd == "web_grid") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use row [1-4]");continue;}
+            double cols=0;if(!parseNumber(valueFor(tokens[1],variables),cols)||cols<1||cols>4||std::floor(cols)!=cols){reportError(i+1,"row columns must be 1 to 4");continue;}
+            if(webRowOpen)webPageHtml+="</div>";webPageHtml+="<div class=\\"trg-row\\" style=\\"--trg-cols:"+std::to_string(static_cast<int>(cols))+"\\">";webRowOpen=true;continue;
+        }
+        if (cmd == "web_grid_end") {if(!webEnabled||webPageHtml.empty()||!webRowOpen){reportError(i+1,"endrow needs an open row");continue;}webPageHtml+="</div>";webRowOpen=false;continue;}
+        if (cmd == "web_card") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use card TITLE [TEXT]");continue;}
+            const std::string title=htmlEscape(valueFor(tokens[1],variables));std::string body;for(std::size_t n=2;n<tokens.size();++n){if(!body.empty())body+=' ';body+=valueFor(tokens[n],variables);}
+            webPageHtml+="<article class=\\"trg-card\\"><h3>"+title+"</h3>";if(!body.empty())webPageHtml+="<p>"+htmlEscape(body)+"</p>";webPageHtml+="</article>";continue;
+        }
+        if (cmd == "web_badge" || cmd == "web_note" || cmd == "web_quote" || cmd == "web_bullet" || cmd == "web_footer" || cmd == "web_hero" || cmd == "web_section") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"component needs text");continue;}
+            std::string value;for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}const std::string safe=htmlEscape(value);
+            if(cmd=="web_badge")webPageHtml+="<span class=\\"trg-badge\\">"+safe+"</span> ";
+            else if(cmd=="web_note")webPageHtml+="<aside class=\\"trg-note\\">"+safe+"</aside>";
+            else if(cmd=="web_quote")webPageHtml+="<blockquote class=\\"trg-quote\\">"+safe+"</blockquote>";
+            else if(cmd=="web_bullet")webPageHtml+="<p>• "+safe+"</p>";
+            else if(cmd=="web_footer")webPageHtml+="<footer class=\\"trg-footer\\">"+safe+"</footer>";
+            else if(cmd=="web_hero")webPageHtml+="<section class=\\"trg-hero-block\\"><h2>"+safe+"</h2></section>";
+            else webPageHtml+="<h2>"+safe+"</h2>";continue;
+        }
+        if (cmd == "web_navbar") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use navbar LABEL URL");continue;}
+            const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
+            if(!(low.rfind("https://",0)==0||low.rfind("http://",0)==0||(!url.empty()&&url.front()=='#')||(!url.empty()&&url.front()=='/'))||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid navbar URL");continue;}
+            webPageHtml+="<nav class=\\"trg-nav\\"><strong>"+label+"</strong><a href=\\""+htmlEscape(url)+"\\">"+label+" ↗</a></nav>";continue;
+        }
+        if (cmd == "web_link") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use link LABEL URL");continue;}
+            const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
+            const bool safe=low.rfind("https://",0)==0||low.rfind("http://",0)==0||low.rfind("mailto:",0)==0||(!url.empty()&&(url.front()=='#'||url.front()=='/'));
+            if(!safe||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid link URL");continue;}
+            webPageHtml+="<a class=\\"trg-link\\" href=\\""+htmlEscape(url)+"\\" rel=\\"noopener noreferrer\\">"+label+" ↗</a> ";continue;
+        }
+        if (cmd == "web_input") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()<3){reportError(i+1,"use input NAME PLACEHOLDER");continue;}
+            const std::string name=valueFor(tokens[1],variables),placeholder=valueFor(tokens[2],variables);
+            if(name.empty()||name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos){reportError(i+1,"invalid input name",name);continue;}
+            webPageHtml+="<label class=\\"trg-input\\">"+htmlEscape(name)+"<input name=\\""+htmlEscape(name)+"\\" placeholder=\\""+htmlEscape(placeholder)+"\\" autocomplete=\\"off\\"></label>";continue;
+        }
+        if (cmd == "web_divider") {if(!webEnabled||webPageHtml.empty()){reportError(i+1,"divider needs a page");continue;}webPageHtml+="<hr class=\\"trg-divider\\">";continue;}
+        if (cmd == "web_spacer") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use spacer HEIGHT");continue;}double h=0;
+            if(!parseNumber(valueFor(tokens[1],variables),h)||!std::isfinite(h)||h<0||h>300){reportError(i+1,"spacer height must be 0 to 300");continue;}
+            webPageHtml+="<div aria-hidden=\\"true\\" style=\\"height:"+std::to_string(h)+"px\\"></div>";continue;
+        }
+        if (cmd == "web_style") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=4){reportError(i+1,"use style SELECTOR PROPERTY VALUE");continue;}
+            const std::string selector=valueFor(tokens[1],variables),property=lower(valueFor(tokens[2],variables)),value=valueFor(tokens[3],variables);
+            const std::string allowed[]={"color","background","background-color","padding","margin","border","border-radius","box-shadow","font-size","font-weight","text-align","max-width","width","gap","opacity","display"};
+            bool ok=false;for(const auto& prop:allowed)if(property==prop)ok=true;
+            const bool validSelector=!selector.empty()&&selector.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#._: >-*")==std::string::npos;
+            const bool validValue=!value.empty()&&value.find_first_of(";{}<>\\r\\n")==std::string::npos&&lower(value).find("url(")==std::string::npos&&lower(value).find("expression")==std::string::npos;
+            if(!ok||!validSelector||!validValue){reportError(i+1,"invalid or unsafe style rule");continue;}
+            const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,selector+"{"+property+":"+value+";}");continue;
+        }
+        if (cmd == "web_color" || cmd == "web_accent") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use background COLOR or accent COLOR");continue;}
+            unsigned red=0,green=0,blue=0;const std::string color=valueFor(tokens[1],variables);
+            if(!parseColor(color,red,green,blue)){reportError(i+1,"invalid color",color);continue;}
+            const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,cmd=="web_color"?"body{background:"+color+";}":":root{--trg-accent:"+color+";--trg-accent-2:"+color+";}");continue;
+        }
+        if (cmd == "web_description") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use description TEXT");continue;}
+            std::string value;for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}
+            const auto at=webPageHtml.find("</head>");if(at!=std::string::npos)webPageHtml.insert(at,"<meta name=\\"description\\" content=\\""+htmlEscape(value)+"\\">");continue;
+        }
+        if (cmd == "web_progress") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use progress PERCENT");continue;}
+            double pct=0;if(!parseNumber(valueFor(tokens[1],variables),pct)||!std::isfinite(pct)||pct<0||pct>100){reportError(i+1,"progress must be 0 to 100");continue;}
+            webPageHtml+="<div class=\\"trg-progress\\" role=\\"progressbar\\" aria-valuemin=\\"0\\" aria-valuemax=\\"100\\" aria-valuenow=\\""+std::to_string(static_cast<int>(pct))+"\\"><span style=\\"width:"+std::to_string(pct)+"%\\"></span></div>";continue;
+        }
+        if (cmd == "web_video") {
+            if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use video PROJECT_FILE");continue;}
+            bool valid=false;const auto path=projectFilePath(valueFor(tokens[1],variables),valid);
+            if(!valid||!std::filesystem::is_regular_file(path)){reportError(i+1,"video must be inside the TRG project folder");continue;}
+            std::ifstream file(path,std::ios::binary);std::ostringstream bytes;bytes<<file.rdbuf();const std::string ext=lower(path.extension().u8string());
+            const std::string mime=ext==".webm"?"video/webm":"video/mp4";
+            webPageHtml+="<video controls playsinline preload=\\"metadata\\" src=\\"data:"+mime+";base64,"+base64Encode(bytes.str())+"\\"></video>";continue;
         }
 
         if (cmd == "web_button") {
@@ -10007,7 +10140,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "web_show") {
             if (!webEnabled || webPageHtml.empty()) { reportError(i + 1, "create a TRG Web page before web_show"); continue; }
-            const std::string html = webPageHtml + "</body></html>";
+            std::string html = webPageHtml;
+            if (webRowOpen) { html += "</div>"; webRowOpen = false; }
+            html += "</main></body></html>";
 #ifdef __ANDROID__
             trgStudioActionAndroid("webpage:" + html);
 #elif defined(_WIN32)
