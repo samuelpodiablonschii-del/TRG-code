@@ -35,6 +35,13 @@ sensor_in_range 5 0 10 in_range
 assert_equal in_range true
 
 add (maps)
+map_distance 0 0 0 1 map_distance_value
+if map_distance_value < 111 (
+    say "ERROR map distance too small"
+)
+if map_distance_value > 112 (
+    say "ERROR map distance too large"
+)
 map_url 53.35 -6.26 map_link
 if map_link = "" (
     say "ERROR map URL was empty"
@@ -132,6 +139,8 @@ if student_columns < 1 (
 add (server)
 server_join_path "assets" "images/icon.png" joined_path
 assert_equal joined_path "assets/images/icon.png"
+
+add (clipboard)
 
 add (notifications)
 notification_show_title "TRG test" "notification command works"
