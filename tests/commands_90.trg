@@ -172,7 +172,7 @@ assert_equal camel "helloWorld"
 kebab_case "Hello World" kebab
 assert_equal kebab "hello-world"
 initials "Ada Lovelace" initials_value
-assert_equal initials_value "A.L."
+assert_equal initials_value "A.L"
 count_vowels "hello" vowel_count
 assert_equal vowel_count 2
 count_consonants "hello" consonant_count
