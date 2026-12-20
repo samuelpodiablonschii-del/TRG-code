@@ -1455,3 +1455,35 @@ video_url_encode "TRG language" encoded
 ```
 
 Text, number, path, list, and encoding commands return their result in the final named variable. Path inspection and file metadata commands remain confined to the active project folder. The commands are registered in the interpreter and both desktop and Android Studio autocomplete. Platform-specific hardware services are not implied by these generic utilities; the domain limitations in the starter-library section still apply.
+
+
+### Deep extension-library utilities — 10 additional commands per library
+
+All 20 extension libraries now expose the following ten additional commands. Prefix each command with the library name (for example, `video_text_title_case`, `gps_number_approach`, or `archive_list_frequency`). The commands are registered in the C++ interpreter and desktop autocomplete; Android's command dictionary reads the same manual entries.
+
+| Command suffix | Syntax after the library prefix | Result |
+|---|---|---|
+| `text_capitalize` | `TEXT RESULT` | Lowercase the text, then capitalize its first character. |
+| `text_title_case` | `TEXT RESULT` | Capitalize the first character of each whitespace-separated word. |
+| `text_reverse_words` | `TEXT RESULT` | Reverse word order while normalizing separators to one space. |
+| `text_keep_digits` | `TEXT RESULT` | Keep only decimal digit characters. |
+| `text_remove_digits` | `TEXT RESULT` | Remove decimal digit characters. |
+| `number_clamp01` | `VALUE RESULT` | Clamp a number to the inclusive range 0–1. |
+| `number_approach` | `CURRENT TARGET MAX_STEP RESULT` | Move toward the target by at most the non-negative step. |
+| `number_distance` | `A B RESULT` | Return the absolute numeric distance between two values. |
+| `number_in_range` | `VALUE MIN MAX RESULT` | Test whether a value is inside an inclusive numeric range. |
+| `list_frequency` | `ITEMS DELIMITER VALUE RESULT` | Count exact matches of a value in a delimited list. |
+
+Example:
+
+```trg
+add (video)
+video_text_title_case "trg code language" title
+video_number_approach 2 10 3 next_value
+video_list_frequency "red,blue,red" "," "red" red_count
+say title
+say next_value
+say red_count
+```
+
+The full regression fixture `tests/expanded_extension_libraries.trg` exercises all ten additions in every one of the 20 libraries (200 command cases), in addition to the existing expanded utility matrix. These are deterministic text, numeric, and delimited-list utilities; they do not imply that a library has gained a native camera, microphone, GPS, Bluetooth, archive, or other platform backend.
