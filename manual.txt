@@ -19177,3 +19177,17 @@ int main(int argc, char** argv) {
 // reverse_text greeting backwards
 // count_words greeting words
 // replace_first greeting "TRG" "TRG Studio" updated
+
+
+// TRG — 90 additional practical commands
+// Numeric commands use COMMAND VALUE RESULT, unless noted:
+// Binary: COMMAND VALUE_A VALUE_B RESULT. is_between VALUE MIN MAX RESULT.
+// distance_2d X1 Y1 X2 Y2 RESULT. Geometry uses radius or dimensions.
+// Numeric commands: sqrt_number, log2, exp2, average_of, add_numbers, subtract_numbers, multiply_numbers, divide_numbers, larger_number, smaller_number, difference, sum_to, product_to, percentage_change, ratio, fraction_to_percent, percent_to_fraction, is_between, is_multiple, is_divisible, is_close, is_integer, is_not_zero, is_nonnegative, is_nonpositive, is_power_of_two, next_even, next_odd, previous_even, previous_odd, hypotenuse, distance_2d, circle_area, circle_circumference, sphere_volume, rectangle_area, rectangle_perimeter, triangle_area, fahrenheit_to_celsius, celsius_to_fahrenheit, km_to_miles, miles_to_km, hours_to_minutes, minutes_to_seconds, seconds_to_minutes.
+// Text commands use COMMAND TEXT RESULT unless noted:
+// contains_text/contains_word/remove_first/remove_last/remove_word TEXT PART RESULT.
+// replace_all/replace_word TEXT SEARCH REPLACEMENT RESULT.
+// take_left/take_right/drop_left/drop_right TEXT COUNT RESULT.
+// substring TEXT START LENGTH RESULT; insert_text TEXT POSITION INSERTION RESULT.
+// remove_at TEXT POSITION RESULT; pad_center TEXT WIDTH FILL RESULT; sentence_at TEXT INDEX RESULT.
+// Text commands: lowercase, uppercase, swap_case, count_letters, count_digits, count_spaces, count_punctuation, contains_text, contains_word, replace_all, remove_first, remove_last, take_left, take_right, drop_left, drop_right, substring, insert_text, remove_at, trim_start, trim_end, first_char, last_char, remove_first_char, remove_last_char, pad_center, remove_newlines, add_line_break, remove_duplicate_spaces, clean_text, mask_text, remove_vowels, keep_vowels, reverse_lines, sort_words, unique_words, is_email, is_url, is_alpha, is_digits, is_alphanumeric, count_sentences, sentence_at, remove_word, replace_word.
