@@ -1165,8 +1165,8 @@ Security and platform notes: batch run executes the program named in the TRG sou
 //   (
 //       label "Continue"
 //       x 7
-//       width 28
-//       height 10
+//       w 28
+//       h 10
 //       background "#FFFFFF"
 //       text "#202020"
 //   )
@@ -1177,7 +1177,7 @@ Security and platform notes: batch run executes the program named in the TRG sou
 // derived from the style name (hyphens become underscores) unless overridden.
 // Direct button declarations may omit both name and label; missing names are
 // generated automatically.
-// Style properties include label, x, y, width, height, background/color,
+// Style properties include label, x, y, w, h, background/color,
 // text/text_color/font-color, font, size/font-size, bold/text-bold,
 // align/text-align, radius, and opacity. Explicit button properties override
 // values supplied by the style.
