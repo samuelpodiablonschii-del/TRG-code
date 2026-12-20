@@ -8399,13 +8399,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         }
                         count = static_cast<std::size_t>(countValue);
                     }
-                    std::string generated = tokens[4];
+                    std::string generated = generate ? tokens[4] : std::string();
                     for (std::size_t step = 0; step < count; ++step) {
                         std::string next;
                         if (!aiTextSampleNext(textModel, history, trgRandomEngine, next)) break;
                         history.push_back(next);
-                        generated += " " + next;
+                        if (generate) generated += " " + next;
+                        else { generated = next; break; }
                         if (generated.size() > 65536) break;
+                    }
+                    if (!generate && generated.empty()) {
+                        reportError(i + 1, "no learned next token is available for this prompt");
+                        continue;
                     }
                     variables[tokens[generate ? 6 : 5]] = generated;
                     types[tokens[generate ? 6 : 5]] = "word";
