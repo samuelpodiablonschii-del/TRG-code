@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
-            "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "record", "if", "else", "loop", "while", "group",
+            "safety", "strict", "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "record", "if", "else", "loop", "while", "group",
             "try", "catch", "throw", "switch", "case", "default", "choose", "otherwise", "enum", "lambda", "and", "or", "not",
             "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
