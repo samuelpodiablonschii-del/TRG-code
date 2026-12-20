@@ -532,7 +532,7 @@ std::string aiTextContextKey(const std::vector<std::string>& tokens,
     const std::size_t begin = end > contextLength ? end - contextLength : 0;
     std::string key;
     for (std::size_t index = begin; index < end; ++index) {
-        if (!key.empty()) key.push_back('\\x1f');
+        if (!key.empty()) key.push_back('\x1f');
         key += tokens[index];
     }
     return key;
