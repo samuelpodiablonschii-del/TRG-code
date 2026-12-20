@@ -721,17 +721,43 @@ ai llm generate tiny_text hello 8 generated_text
 
 ## Web, media, and low-level libraries
 
-TRG Web builds simple pages with TRG commands instead of writing HTML, JavaScript, or CSS. It displays through Android's WebView or the Windows default browser. Android's WebView and current Windows browsers can also load self-contained WebAssembly modules from the project folder:
+TRG Web is a responsive page builder with a modern dark theme, mobile-friendly spacing, accessible focus states, reduced-motion support, cards, badges, links, inputs and per-selector styling. It displays through Android's WebView or the Windows default browser.
 
 ```text
 add (web)
-web_page "Welcome"
-web_heading "Hello"
-web_text "A page made with TRG commands."
-web_button "More" "This button is interactive."
+
+web_page "TRG Studio"
+web_theme dark
+web_badge "NEW"
+web_heading "Build something better"
+web_text "Create polished pages directly from TRG."
+web_card "Fast" "A clean responsive layout with no HTML required."
+web_card "Flexible" "Change the theme and style individual elements."
+web_link "TRG website" "https://TRG-official.vercel.app"
+web_input "username" "Enter a username"
+web_button "Continue" "Button clicked"
+web_divider
+web_spacer 18
+web_style h1 color "#C4A7FF"
 web_show
-run_wasm "module.wasm"
 ```
+
+**Web commands**
+- `web_page TITLE`: start a page and set its title.
+- `web_theme dark|light`: switch the page colour palette.
+- `web_heading TEXT` and `web_text TEXT`: add headings and paragraphs.
+- `web_card TITLE [TEXT]`: add a responsive content card.
+- `web_badge TEXT`: add a compact badge.
+- `web_link LABEL URL`: add a safe HTTP(S), mailto, anchor, or local link.
+- `web_input NAME PLACEHOLDER`: add a labelled text field.
+- `web_button LABEL [MESSAGE]`: add a styled button that displays its message.
+- `web_image PROJECT_FILE`: embed a project image.
+- `web_divider` and `web_spacer HEIGHT`: control visual separation.
+- `web_color COLOR`: change the page background.
+- `web_style SELECTOR PROPERTY VALUE`: add a rule for a supported CSS property. Selectors and values are validated; external resource URLs and CSS injection are rejected.
+- `web_show`: open the finished page.
+
+Android's WebView and current Windows browsers can also load self-contained WebAssembly modules from the project folder with `run_wasm FILE`.
 
 `play_audio FILE`, `show_image FILE`, and `play_video FILE` open supported media from the project folder.
 
