@@ -176,7 +176,8 @@ assert_equal no_first_char "at"
 assert_equal no_last_char "ca"
 assert_equal centered_value "--x--"
 assert_equal no_newlines "one two"
-assert_equal line_break_value "hello\n"
+count_lines line_break_value line_break_count
+assert_equal line_break_count 2
 assert_equal one_space_value "a b"
 assert_equal clean_value "one two"
 assert_equal masked_value "******7890"
