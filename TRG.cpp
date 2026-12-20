@@ -9876,7 +9876,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
                 static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra"};
-                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\\r\\n"); continue; }
+                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\r\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
@@ -13996,7 +13996,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "use joke help, or run one of the standalone joke commands");
                     continue;
                 }
-                appendOutput("JOKE LIBRARY: 40 standalone commands. Try the absurd taco command.\\r\\n");
+                appendOutput("JOKE LIBRARY: 40 standalone commands. Try the absurd taco command.\r\n");
                 continue;
             }
             static const std::unordered_map<std::string, std::string> jokeMessages = {
@@ -14050,7 +14050,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "unknown joke command");
                 continue;
             }
-            appendOutput(joke->second + "\\r\\n");
+            appendOutput(joke->second + "\r\n");
             continue;
         }
 
@@ -14227,14 +14227,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_navbar") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use navbar LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
-            if(!(low.rfind("https://",0)==0||low.rfind("http://",0)==0||(!url.empty()&&url.front()=='#')||(!url.empty()&&url.front()=='/'))||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid navbar URL");continue;}
+            if(!(low.rfind("https://",0)==0||low.rfind("http://",0)==0||(!url.empty()&&url.front()=='#')||(!url.empty()&&url.front()=='/'))||url.find_first_of("\\\"\r\n\\t")!=std::string::npos){reportError(i+1,"invalid navbar URL");continue;}
             webPageHtml+="<nav class=\"trg-nav\"><strong>"+label+"</strong><a href=\""+htmlEscape(url)+"\">"+label+" ↗</a></nav>";continue;
         }
         if (cmd == "web_link") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use link LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
             const bool safe=low.rfind("https://",0)==0||low.rfind("http://",0)==0||low.rfind("mailto:",0)==0||(!url.empty()&&(url.front()=='#'||url.front()=='/'));
-            if(!safe||url.find_first_of("\\\"\\r\\n\\t")!=std::string::npos){reportError(i+1,"invalid link URL");continue;}
+            if(!safe||url.find_first_of("\\\"\r\n\\t")!=std::string::npos){reportError(i+1,"invalid link URL");continue;}
             webPageHtml+="<a class=\"trg-link\" href=\""+htmlEscape(url)+"\" rel=\"noopener noreferrer\">"+label+" ↗</a> ";continue;
         }
         if (cmd == "web_input") {
@@ -14255,7 +14255,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const std::string allowed[]={"color","background","background-color","padding","margin","border","border-radius","box-shadow","font-size","font-weight","text-align","max-width","width","gap","opacity","display"};
             bool ok=false;for(const auto& prop:allowed)if(property==prop)ok=true;
             const bool validSelector=!selector.empty()&&selector.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#._: >-*")==std::string::npos;
-            const bool validValue=!value.empty()&&value.find_first_of(";{}<>\\r\\n")==std::string::npos&&lower(value).find("url(")==std::string::npos&&lower(value).find("expression")==std::string::npos;
+            const bool validValue=!value.empty()&&value.find_first_of(";{}<>\r\n")==std::string::npos&&lower(value).find("url(")==std::string::npos&&lower(value).find("expression")==std::string::npos;
             if(!ok||!validSelector||!validValue){reportError(i+1,"invalid or unsafe style rule");continue;}
             const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,selector+"{"+property+":"+value+";}");continue;
         }
@@ -18671,7 +18671,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);
             size_t line=(size_t)std::max<LRESULT>(0,SendMessageW(codeEditor,EM_LINEFROMCHAR,c,0))+1;
             if(trgStudioBreakpoints.erase(line)==0){trgStudioBreakpoints.insert(line);appendOutput("Breakpoint added at line "+std::to_string(line)+"\r\n");}
-            else appendOutput("Breakpoint removed from line "+std::to_string(line)+"\\r\\n");
+            else appendOutput("Breakpoint removed from line "+std::to_string(line)+"\r\n");
         }else if(wParam==VK_F5||wParam==VK_F10||wParam==VK_F11){
             if(trgStudioDebugPaused){
                 {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugStepMode=wParam==VK_F5?0:(wParam==VK_F10?1:(lParam?3:2));trgStudioDebugStepDepth=trgCallStack.size();trgStudioDebugPaused=false;}
