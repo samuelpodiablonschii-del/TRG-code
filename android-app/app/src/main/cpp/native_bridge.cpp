@@ -638,8 +638,13 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     const double py = std::clamp(static_cast<double>(y), 0.0, 100.0);
     const bool pressed = down == JNI_TRUE;
     std::lock_guard<std::mutex> lock(androidInputMutex);
+    const double previousX = std::strtod(androidMobileInputs["pointer_x"].c_str(), nullptr);
+    const double previousY = std::strtod(androidMobileInputs["pointer_y"].c_str(), nullptr);
     androidMobileInputs["pointer_x"] = std::to_string(px);
     androidMobileInputs["pointer_y"] = std::to_string(py);
+    androidMobileInputs["pointer_delta_x"] = std::to_string(px - previousX);
+    androidMobileInputs["pointer_delta_y"] = std::to_string(py - previousY);
+    androidMobileInputs["pointer_moved"] = (px != previousX || py != previousY) ? "press" : "released";
     if (pressed) androidActivePointerIds.insert(pointerId);
     else androidActivePointerIds.erase(pointerId);
     androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
