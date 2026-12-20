@@ -11312,8 +11312,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (property == "font-size") property = "size";
                 if (property == "text-align") property = "align";
                 if (property == "text-bold") property = "bold";
-                if (property == "w") property = "width";
-                if (property == "h") property = "height";
                 auto getValue = [&](std::size_t index) -> std::string {
                     return index < parts.size() ? valueFor(parts[index], variables) : std::string();
                 };
@@ -11456,7 +11454,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     firstProperty = 3;
                 } else if (first == "label" || first == "placeholder" || first == "value" ||
                            first == "text" || first == "x" || first == "y" || first == "w" ||
-                           first == "h" || first == "width" || first == "height" ||
+                           first == "h" ||
                            first == "size" || first == "color" || first == "background" ||
                            first == "parent" || first == "z" || first == "noclip") {
                     firstProperty = 1;
@@ -11478,8 +11476,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
                 lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
                 lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
-                lower(tokens[2]) != "h" && lower(tokens[2]) != "width" &&
-                lower(tokens[2]) != "height" && lower(tokens[2]) != "name";
+                lower(tokens[2]) != "h" && lower(tokens[2]) != "name";
             if (explicitTextName) {
                 text.name = valueFor(tokens[2], variables);
                 text.value = valueFor(tokens[3], variables);
@@ -11967,15 +11964,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (k == "radius") {
                     if (!parseNumber(property, number) || number < 0) { reportError(i + 1, "button radius must be zero or more", property); validButton = false; }
                     else button.cornerRadius = number;
-                } else if (k == "x" || k == "y" || k == "w" || k == "h" || k == "width" || k == "height") {
+                } else if (k == "x" || k == "y" || k == "w" || k == "h") {
                     if (lower(property) != "auto") {
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
-                              parseUiMeasurement(property, k == "w" || k == "width" ? 0 : 1, number))) {
+                              parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
                             reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
-                        else if (k == "w" || k == "width") button.width = number;
+                        else if (k == "w") button.width = number;
                         else button.height = number;
                     }
                 } else { reportError(i + 1, "unknown button property", k); validButton = false; }
@@ -12354,7 +12351,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const bool namedSprite = !explicitSpriteName && tokens.size() >= 3 && validName(tokens[1]) &&
                 lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
                 lower(tokens[2]) != "w" && lower(tokens[2]) != "h" &&
-                lower(tokens[2]) != "width" && lower(tokens[2]) != "height" &&
                 lower(tokens[2]) != "parent" && lower(tokens[2]) != "opacity";
             const std::size_t spritePathIndex = explicitSpriteName ? 3 : namedSprite ? 2 : 1;
             const std::size_t spriteProperties = spritePathIndex + 1;
