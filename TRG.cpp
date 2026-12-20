@@ -5275,6 +5275,78 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             activeTokenSource = &rewrittenTokens;
             cmd = "add";
         }
+        // Plain-English collection forms normalize to the established runtime
+        // operations. This keeps one implementation for lists, stacks, queues,
+        // and dictionaries while allowing readable source syntax.
+        if (activeTokenSource->size() == 4 && cmd == "add" &&
+            lower((*activeTokenSource)[2]) == "to") {
+            const std::string collection = (*activeTokenSource)[3];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_enqueue" :
+                    type->second == "stack" ? "stack_push" : "push";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[1]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "take" &&
+                   lower((*activeTokenSource)[1]) == "from" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "list" || type->second == "stack" || type->second == "queue")) {
+                const std::string operation = type->second == "queue" ? "queue_dequeue" :
+                    type->second == "stack" ? "stack_pop" : "pop";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            }
+        } else if (activeTokenSource->size() == 5 && cmd == "peek" &&
+                   lower((*activeTokenSource)[1]) == "at" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string collection = (*activeTokenSource)[2];
+            const auto type = types.find(collection);
+            if (type != types.end() &&
+                (type->second == "queue" || type->second == "stack")) {
+                const std::string operation = type->second == "queue" ? "queue_peek" : "stack_peek";
+                rewrittenTokens = {operation, collection, (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = operation;
+            } else if (type != types.end() && type->second == "list") {
+                rewrittenTokens = {"get", collection, "0", (*activeTokenSource)[4]};
+                activeTokenSource = &rewrittenTokens;
+                cmd = "get";
+            }
+        } else if (activeTokenSource->size() == 4 && cmd == "set" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_set", (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_set";
+        } else if (activeTokenSource->size() == 5 && (cmd == "get" || cmd == "has") &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary" &&
+                   lower((*activeTokenSource)[3]) == "into") {
+            const std::string operation = cmd == "get" ? "dict_get" : "dict_has";
+            rewrittenTokens = {operation, (*activeTokenSource)[1],
+                (*activeTokenSource)[2], (*activeTokenSource)[4]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = operation;
+        } else if (activeTokenSource->size() == 4 && cmd == "remove" &&
+                   lower((*activeTokenSource)[2]) == "from" &&
+                   types.count((*activeTokenSource)[3]) && types[(*activeTokenSource)[3]] == "dictionary") {
+            rewrittenTokens = {"dict_remove", (*activeTokenSource)[3], (*activeTokenSource)[1]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_remove";
+        } else if (activeTokenSource->size() == 4 && cmd == "count" &&
+                   lower((*activeTokenSource)[2]) == "into" &&
+                   types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "dictionary") {
+            rewrittenTokens = {"dict_count", (*activeTokenSource)[1], (*activeTokenSource)[3]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "dict_count";
+        }
+
         if (cmd == "page" && webEnabled) {
             rewrittenTokens = *activeTokenSource; rewrittenTokens[0] = "web_page";
             activeTokenSource = &rewrittenTokens; cmd = "web_page";
