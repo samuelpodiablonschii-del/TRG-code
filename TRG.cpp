@@ -14778,7 +14778,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double nextPointerY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_delta_x"] = nextPointerX - previousPointerX;
         uiVariables["pointer_delta_y"] = nextPointerY - previousPointerY;
-        uiVariables["pointer_moved"] = message == WM_MOUSEMOVE ? "press" : "released";
+        uiVariables["pointer_moved"] = (message == WM_MOUSEMOVE && (nextPointerX != previousPointerX || nextPointerY != previousPointerY)) ? "press" : "released";
         uiVariables["pointer_x"] = nextPointerX;
         uiVariables["pointer_y"] = nextPointerY;
         uiVariables["mouse_left"] = (GetKeyState(VK_LBUTTON) & 0x8000) ? "press" : "released";
