@@ -42,6 +42,7 @@ TESTS = [
     ("error_count.trg", ["TRG_ERROR_COUNT_UNCAUGHT_PASSED", "TRG_ERROR_COUNT_CAUGHT_PASSED"], True),
     ("plain_english.trg", "TRG_PLAIN_ENGLISH_TESTS_PASSED"),
     ("3d_scene_roundtrip.trg", "TRG_3D_SCENE_ROUNDTRIP_PASSED"),
+    ("ai_hbl_neuro_text.trg", "TRG_AI_HBL_NEURO_TEXT_TESTS_PASSED"),
     ("stack_trace.trg", ["line 3: unknown command", "at inner_task (called from line 6)", "at outer_task (called from line 8)"], True),
 ]
 
