@@ -5648,7 +5648,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 {"archive_text_replace","archive:text_replace"},
                 {"archive_path_safe","archive:path_safe"},
                 {"archive_path_name","archive:path_name"},
-                {"archive_path_extension","archive:path_extension"}
+                {"archive_path_extension","archive:path_extension"},
                 {"video_text_empty","video:text_empty"},
                 {"video_text_is_number","video:text_is_number"},
                 {"video_text_is_integer","video:text_is_integer"},
@@ -7617,7 +7617,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             if(tokens.size()!=5){reportError(i+1,"use "+cmd+" ITEMS DELIMITER VALUE_OR_INDEX RESULT");continue;}auto items=splitValues(value,stringArg(2));std::string target=stringArg(3);
                             if(op=="list_contains"||op=="list_index"){auto it=std::find(items.begin(),items.end(),target);if(op=="list_contains")writeBool(it!=items.end());else writeNum(it==items.end()?-1:static_cast<double>(it-items.begin()));}
                             else if(op=="list_item"){double n=0;if(!parseNumber(target,n)||n<1||std::floor(n)!=n){reportError(i+1,"list item index starts at 1");continue;}std::size_t ix=static_cast<std::size_t>(n);writeWord(ix<=items.size()?items[ix-1]:"");}
-                            else {std::string out;for(const auto& item:items){if(!out.empty())out+='\\n';out+=item;}writeWord(out);}
+                            else {std::string out;for(const auto& item:items){if(!out.empty())out+='\n';out+=item;}writeWord(out);}
                         } else if(op=="list_append"||op=="list_prepend"||op=="list_remove") {
                             if(tokens.size()!=5){reportError(i+1,"use "+cmd+" ITEMS DELIMITER VALUE RESULT");continue;}std::string delim=stringArg(2),target=stringArg(3);auto items=splitValues(value,delim);
                             if(op=="list_append")items.push_back(target);else if(op=="list_prepend")items.insert(items.begin(),target);else if(op=="list_remove"){auto it=std::find(items.begin(),items.end(),target);if(it!=items.end())items.erase(it);}
