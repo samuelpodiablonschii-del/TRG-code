@@ -42,9 +42,6 @@
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
-#ifdef _WIN32
-#include <mmsystem.h>
-#endif
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -63,6 +60,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <mmsystem.h>
 #include <tlhelp32.h>
 #include <oleacc.h>
 #include <winhttp.h>
