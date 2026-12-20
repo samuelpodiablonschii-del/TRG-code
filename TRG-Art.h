@@ -52,6 +52,7 @@ struct Filter {
 struct Animation {
     std::string property, from, to, values, easing="linear";
     double duration=1, delay=0, repeat=1;
+    double elapsed=0; // Accumulated update time, including the configured delay.
     bool indefinite=false, alternate=false, enabled=true;
 };
 struct TextStyle {
