@@ -7539,7 +7539,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     if(op.rfind("number_",0)==0) {
-                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"){if((op=="number_clamp"&&tokens.size()!=5)||(op=="number_lerp"&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
+                        double a=0,b=0,c=0;if(op=="number_min"||op=="number_max"||op=="number_clamp"||op=="number_lerp"||op=="number_map"){if((op=="number_clamp"&&tokens.size()!=5)||(op=="number_lerp"&&tokens.size()!=5)||(op=="number_map"&&tokens.size()!=7)||(op=="number_percent"&&tokens.size()!=4)||((op=="number_min"||op=="number_max")&&tokens.size()!=4)){reportError(i+1,"invalid numeric command arguments");continue;}}
                         else if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}
                         if(!numberArg(1,a)){reportError(i+1,"value must be numeric");continue;}
                         if(op=="number_abs")writeNum(std::abs(a));
@@ -7567,7 +7567,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else if(op=="path_is_within_project"){if(tokens.size()!=3){reportError(i+1,"use "+cmd+" PATH RESULT");continue;}writeBool(safe);}
                         else if(op=="path_join"){if(tokens.size()!=4){reportError(i+1,"use "+cmd+" BASE_PATH CHILD_PATH RESULT");continue;}std::filesystem::path joined=std::filesystem::u8path(valueFor(tokens[1],variables))/std::filesystem::u8path(valueFor(tokens[2],variables));bool ok=false;auto checked=projectFilePath(joined.generic_u8string(),ok);if(!ok){reportError(i+1,"joined path must stay inside project");continue;}writeWord(checked.generic_u8string());}
                         else if(op=="path_with_extension"){if(tokens.size()!=4){reportError(i+1,"use "+cmd+" PATH EXTENSION RESULT");continue;}std::filesystem::path p=std::filesystem::u8path(pathValue);std::string ext=stringArg(2);if(!ext.empty()&&ext[0]!='.')ext="."+ext;p.replace_extension(ext);writeWord(p.generic_u8string());}
-                        else {if(tokens.size()!=3){reportError(i+1,"use "+cmd+" PATH RESULT");continue;}if(!safe){reportError(i+1,"path must stay inside project",tokens[1]);continue;}
+                        else {if(op=="path_extension_is" ? tokens.size()!=4 : tokens.size()!=3){reportError(i+1,"use "+cmd+" PATH [EXTENSION] RESULT");continue;}if(!safe){reportError(i+1,"path must stay inside project",tokens[1]);continue;}
                             std::error_code ec;
                             if(op=="path_normalize")writeWord(path.lexically_normal().generic_u8string());
                             else if(op=="path_stem")writeWord(path.stem().u8string());
@@ -7583,12 +7583,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     if(op.rfind("list_",0)==0) {
-                        if(op=="list_count"||op=="list_first"||op=="list_last"||op=="list_reverse"||op=="list_sort"||op=="list_unique"||op=="list_sum") {
+                        if(op=="list_count"||op=="list_first"||op=="list_last"||op=="list_reverse"||op=="list_sort"||op=="list_unique"||op=="list_sum"||op=="list_join"||op=="list_split") {
                             if(tokens.size()!=4){reportError(i+1,"use "+cmd+" ITEMS DELIMITER RESULT");continue;}const std::string delim=stringArg(2);auto items=splitValues(value,delim);
                             if(op=="list_count")writeNum(static_cast<double>(items.size()));
                             else if(op=="list_first")writeWord(items.empty()?"":items.front());
                             else if(op=="list_last")writeWord(items.empty()?"":items.back());
                             else if(op=="list_reverse"){std::reverse(items.begin(),items.end());std::string out;for(const auto& item:items){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
+                            else if(op=="list_join"){std::string out;for(const auto& item:items){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
+                            else if(op=="list_split"){std::string out;for(const auto& item:items){if(!out.empty())out+='\n';out+=item;}writeWord(out);}
                             else if(op=="list_sort"){std::sort(items.begin(),items.end());std::string out;for(const auto& item:items){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
                             else if(op=="list_unique"){std::unordered_set<std::string> seen;std::string out;for(const auto& item:items)if(seen.insert(item).second){if(!out.empty())out+=delim;out+=item;}writeWord(out);}
                             else {double sum=0;for(const auto& item:items){double n=0;if(!parseNumber(item,n)){reportError(i+1,"list_sum requires numeric items");sum=std::numeric_limits<double>::quiet_NaN();break;}sum+=n;}if(std::isfinite(sum))writeNum(sum);}
@@ -7597,7 +7599,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             if(op=="list_contains"||op=="list_index"){auto it=std::find(items.begin(),items.end(),target);if(op=="list_contains")writeBool(it!=items.end());else writeNum(it==items.end()?-1:static_cast<double>(it-items.begin()));}
                             else if(op=="list_item"){double n=0;if(!parseNumber(target,n)||n<1||std::floor(n)!=n){reportError(i+1,"list item index starts at 1");continue;}std::size_t ix=static_cast<std::size_t>(n);writeWord(ix<=items.size()?items[ix-1]:"");}
                             else {std::string out;for(const auto& item:items){if(!out.empty())out+='\\n';out+=item;}writeWord(out);}
-                        } else if(op=="list_join"||op=="list_append"||op=="list_prepend"||op=="list_remove") {
+                        } else if(op=="list_append"||op=="list_prepend"||op=="list_remove") {
                             if(tokens.size()!=5){reportError(i+1,"use "+cmd+" ITEMS DELIMITER VALUE RESULT");continue;}std::string delim=stringArg(2),target=stringArg(3);auto items=splitValues(value,delim);
                             if(op=="list_append")items.push_back(target);else if(op=="list_prepend")items.insert(items.begin(),target);else if(op=="list_remove"){auto it=std::find(items.begin(),items.end(),target);if(it!=items.end())items.erase(it);}
                             std::string out;for(const auto& item:items){if(!out.empty())out+=delim;out+=item;}writeWord(out);
