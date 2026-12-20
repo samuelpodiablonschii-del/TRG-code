@@ -11849,7 +11849,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else trgAudioProject.clear();
             } else if (action == "info") {
                 appendOutput("Audio: " + numberString(trgAudioProject.tempo()) + " BPM, " +
-                    numberString(trgAudioProject.volume()) + " master volume, 44100 Hz stereo WAV.\r\n");
+                    numberString(trgAudioProject.volume()) + " master volume, 44100 Hz stereo real-time PCM.\r\n");
             } else {
                 reportError(i + 1, "unknown audio command", tokens[1]);
             }
