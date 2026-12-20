@@ -1388,3 +1388,12 @@ curve from x 10 y 20 to x 90 y 20 bend 30 color #A65BFF z 5 w 2
 ```
 
 The curve is drawn from the first point to the second; positive bend curves upward. `color`, `z`, and `w` are optional.
+
+### Art scene property animation
+
+The C++ scene API supports property tracks through `Scene::animateProperty(name, Animation)`.
+Tracks interpolate position, dimensions, rotation, scale, opacity, radius, stroke width,
+font size, fill colour and stroke colour. Easing supports `linear`, `ease-in`,
+`ease-out` and `ease-in-out`; tracks can repeat, alternate, delay or run indefinitely.
+Colour values use CSS `#RRGGBB` or `#RRGGBBAA` notation.
+

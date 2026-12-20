@@ -211,6 +211,14 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   time
 
  
+// TRG ART SCENE ANIMATION (C++ API)
+// Scene::animateProperty(NAME, Animation) adds a property animation track.
+// Properties: x, y, width, height, rotation, scaleX, scaleY, opacity, radius,
+// strokeWidth, fontSize, color/fill, stroke/strokeColor.
+// Animation fields: from, to, duration, delay, repeat, indefinite, alternate,
+// easing (linear, ease-in, ease-out, ease-in-out). Colours use #RRGGBB/#RRGGBBAA.
+// Scene::update(SECONDS) advances all active tracks and group-child transforms.
+
 // PHYSICS CONSTRAINTS
 //   physics joint NAME BODY_A BODY_B [LENGTH]
 //       Keeps two registered bodies at a fixed centre-to-centre distance.
