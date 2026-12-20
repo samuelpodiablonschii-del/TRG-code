@@ -6357,7 +6357,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const bool intoForm = tokens.size() == 5 && lower(tokens[3]) == "into";
             const std::size_t resultIndex = intoForm ? 4 : 3;
             if ((tokens.size() != 4 && !intoForm) || !validName(tokens[resultIndex])) {
-                reportError(i + 1,, "use http_post URL BODY into RESULT (or legacy: http_post URL BODY RESULT)"); continue;
+                reportError(i + 1, "use http_post URL BODY into RESULT (or legacy: http_post URL BODY RESULT)"); continue;
             }
             std::string url = valueFor(tokens[1], variables);
             std::string body = valueFor(tokens[2], variables);
