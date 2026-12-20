@@ -13142,7 +13142,16 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (!renamed) reportError(i + 1, "unknown UI object", oldName);
                 else {
                     auto body = physicsBodies.find(oldName);
-                    if (body != physicsBodies.end()) { PhysicsBody moved = body->second; physicsBodies.erase(body); moved.name = newName; physicsBodies[newName] = moved; }
+                    if (body != physicsBodies.end()) {
+                        PhysicsBody moved = body->second;
+                        physicsBodies.erase(body);
+                        moved.name = newName;
+                        physicsBodies[newName] = moved;
+                        for (auto& constraint : physicsConstraints) {
+                            if (constraint.second.first == oldName) constraint.second.first = newName;
+                            if (constraint.second.second == oldName) constraint.second.second = newName;
+                        }
+                    }
                     for (CollisionWatch& watch : collisionWatches) { if (watch.first == oldName) watch.first = newName; if (watch.second == oldName) watch.second = newName; }
                 }
                 continue;
@@ -18195,6 +18204,7 @@ void executeProgram(const std::vector<std::string>& program) {
     collisionEnabled = false;
     physicsEnabled = false;
     physicsBodies.clear();
+    physicsConstraints.clear();
     collisionWatches.clear();
     webPageHtml.clear();
     Flow flow;
