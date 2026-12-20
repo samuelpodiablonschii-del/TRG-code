@@ -1454,7 +1454,6 @@ Current limitations: this is not full PyTorch parity. Convolution/recurrent laye
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <mmsystem.h>
 #include <tlhelp32.h>
 #include <oleacc.h>
 #include <winhttp.h>
@@ -2396,22 +2395,50 @@ bool playTrgAudioProject(const trg::audio::Project& project, std::string& error)
     if (!trgStudioAudioAndroid(pcm)) { error = "Android AudioTrack playback failed"; return false; }
     return true;
 #elif defined(_WIN32)
-    WAVEFORMATEX format{};
-    format.wFormatTag = WAVE_FORMAT_PCM; format.nChannels = 2;
-    format.nSamplesPerSec = trg::audio::Project::sampleRate; format.wBitsPerSample = 16;
-    format.nBlockAlign = 4; format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
-    HWAVEOUT device = nullptr;
-    if (waveOutOpen(&device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) { error = "could not open Windows audio output"; return false; }
-    WAVEHDR header{};
-    header.lpData = reinterpret_cast<LPSTR>(pcm.data());
-    header.dwBufferLength = static_cast<DWORD>(pcm.size() * sizeof(std::int16_t));
-    if (waveOutPrepareHeader(device, &header, sizeof(header)) != MMSYSERR_NOERROR) { waveOutClose(device); error = "could not prepare Windows audio buffer"; return false; }
-    if (waveOutWrite(device, &header, sizeof(header)) != MMSYSERR_NOERROR) {
-        waveOutUnprepareHeader(device, &header, sizeof(header)); waveOutClose(device);
+    struct TrgWaveFormatEx {
+        WORD formatTag; WORD channels; DWORD samplesPerSecond; DWORD averageBytesPerSecond;
+        WORD blockAlign; WORD bitsPerSample; WORD extraSize;
+    };
+    struct TrgWaveHeader {
+        LPSTR data; DWORD bufferLength; DWORD bytesRecorded; DWORD_PTR user;
+        DWORD flags; DWORD loops; TrgWaveHeader* next; DWORD_PTR reserved;
+    };
+    using TrgWaveOutOpen = UINT (WINAPI*)(HANDLE*, UINT, const TrgWaveFormatEx*, DWORD_PTR, DWORD_PTR, DWORD);
+    using TrgWaveOutHeader = UINT (WINAPI*)(HANDLE, TrgWaveHeader*, UINT);
+    using TrgWaveOutClose = UINT (WINAPI*)(HANDLE);
+    HMODULE winmm = LoadLibraryW(L"winmm.dll");
+    if (!winmm) { error = "Windows audio service is unavailable"; return false; }
+    const auto openOutput = reinterpret_cast<TrgWaveOutOpen>(GetProcAddress(winmm, "waveOutOpen"));
+    const auto prepare = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutPrepareHeader"));
+    const auto write = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutWrite"));
+    const auto unprepare = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutUnprepareHeader"));
+    const auto closeOutput = reinterpret_cast<TrgWaveOutClose>(GetProcAddress(winmm, "waveOutClose"));
+    if (!openOutput || !prepare || !write || !unprepare || !closeOutput) {
+        FreeLibrary(winmm); error = "Windows real-time audio functions are unavailable"; return false;
+    }
+    TrgWaveFormatEx format{};
+    format.formatTag = 1; format.channels = 2;
+    format.samplesPerSecond = trg::audio::Project::sampleRate;
+    format.bitsPerSample = 16; format.blockAlign = 4;
+    format.averageBytesPerSecond = format.samplesPerSecond * format.blockAlign;
+    HANDLE device = nullptr;
+    if (openOutput(&device, static_cast<UINT>(-1), &format, 0, 0, 0) != 0) {
+        FreeLibrary(winmm); error = "could not open Windows audio output"; return false;
+    }
+    TrgWaveHeader header{};
+    header.data = reinterpret_cast<LPSTR>(pcm.data());
+    header.bufferLength = static_cast<DWORD>(pcm.size() * sizeof(std::int16_t));
+    if (prepare(device, &header, sizeof(header)) != 0) {
+        closeOutput(device); FreeLibrary(winmm); error = "could not prepare Windows audio buffer"; return false;
+    }
+    if (write(device, &header, sizeof(header)) != 0) {
+        unprepare(device, &header, sizeof(header)); closeOutput(device); FreeLibrary(winmm);
         error = "could not start Windows audio playback"; return false;
     }
-    while ((header.dwFlags & WHDR_DONE) == 0) Sleep(5);
-    waveOutUnprepareHeader(device, &header, sizeof(header)); waveOutClose(device);
+    while ((header.flags & 1u) == 0) Sleep(5);
+    unprepare(device, &header, sizeof(header));
+    closeOutput(device);
+    FreeLibrary(winmm);
     return true;
 #elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
     if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { error = std::string("could not initialize audio: ") + SDL_GetError(); return false; }
