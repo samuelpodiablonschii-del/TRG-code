@@ -419,4 +419,48 @@ archive_number_factorial 6 archive_factorial
 assert_equal archive_factorial 720
 archive_list_rotate "a,b,c,d" "," 1 archive_rotated
 assert_equal archive_rotated "d,a,b,c"
+
+ // Ten new focused utility libraries: regression checks.
+ add (matrix)
+ matrix_transpose "1,2;3,4" 2 2 focused_matrix
+ assert_equal focused_matrix "1,3;2,4"
+
+ add (signal)
+ signal_smooth "1,2,3,4" 2 focused_signal
+ assert_equal focused_signal "1,1.5,2.5,3.5"
+
+ add (textsearch)
+ textsearch_distance "kitten" "sitting" focused_distance
+ assert_equal focused_distance 3
+
+ add (datecalc)
+ datecalc_days_between "2024-02-28" "2024-03-01" focused_days
+ assert_equal focused_days 2
+
+ add (unitsx)
+ unitsx_convert 100 "cm" "m" focused_metres
+ assert_equal focused_metres 1
+
+ add (graph)
+ graph_degree "A-B,A-C,B-C" "A" focused_degree
+ assert_equal focused_degree 2
+
+ add (statisticsx)
+ statisticsx_percentile "1,2,3,4,5" 50 focused_percentile
+ assert_equal focused_percentile 3
+
+ add (sortx)
+ sortx_numeric "3,1,2" focused_sorted
+ assert_equal focused_sorted "1,2,3"
+
+ add (simulation)
+ simulation_euler_step 0 2 2 1 focused_position focused_velocity
+ assert_equal focused_position 3
+ assert_equal focused_velocity 4
+
+ add (algebra)
+ algebra_quadratic_roots 1 -3 2 focused_root_one focused_root_two
+ assert_equal focused_root_one 1
+ assert_equal focused_root_two 2
+
 say "TRG_DEEP_EXTENSION_MATRIX_PASSED"
