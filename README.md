@@ -1571,3 +1571,43 @@ assert_equal encoded "VFJH"
 ```
 
 All ten imports are available individually and through `add (all)`. Their command names and shared helper prefixes are registered in the C++ interpreter and desktop Studio autocomplete.
+
+
+## Ten additional domain libraries
+
+The standard library now includes ten additional imports. Each library has its own domain command and also supports the shared text, number, path, list, and encoding helper families.
+
+| Import | Domain command | Purpose |
+|---|---|---|
+| `add (datetime)` | `datetime_days_in_month YEAR MONTH RESULT` | Calendar month length with Gregorian leap-year rules. |
+| `add (geometry)` | `geometry_distance X1 Y1 X2 Y2 RESULT` | Euclidean distance between two points. |
+| `add (color)` | `color_hex_to_rgb HEX RESULT` | Convert #RGB or #RRGGBB to decimal RGB components. |
+| `add (uuid)` | `uuid_is_valid TEXT RESULT` | Validate canonical 36-character UUID syntax. |
+| `add (xml)` | `xml_escape TEXT RESULT` | Escape XML special characters. |
+| `add (yaml)` | `yaml_quote TEXT RESULT` | Produce a double-quoted YAML-safe scalar. |
+| `add (checksum)` | `checksum_fnv1a TEXT RESULT` | Calculate a deterministic 32-bit FNV-1a checksum. |
+| `add (csv)` | `csv_field_count RECORD RESULT` | Count fields in one CSV record while respecting quoted commas. |
+| `add (validation)` | `validation_is_ipv4 ADDRESS RESULT` | Validate four-part IPv4 dotted-decimal addresses. |
+| `add (encoding)` | `encoding_base64_encode TEXT RESULT` | Base64-encode text. |
+
+Example:
+
+```trg
+add (datetime)
+datetime_days_in_month 2024 2 days
+assert_equal days 29
+
+add (geometry)
+geometry_distance 0 0 3 4 distance
+assert_equal distance 5
+
+add (color)
+color_hex_to_rgb "#3A7F10" rgb
+assert_equal rgb "58,127,16"
+
+add (encoding)
+encoding_base64_encode "TRG" encoded
+assert_equal encoded "VFJH"
+```
+
+All ten imports are available individually and through `add (all)`. Their command names and shared helper prefixes are registered in the C++ interpreter and desktop Studio autocomplete.
