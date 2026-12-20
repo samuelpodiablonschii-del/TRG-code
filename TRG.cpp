@@ -12640,15 +12640,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto splitAssignmentParts = [](const std::string& source) {
                     std::vector<std::string> parts;
                     std::string current;
-                    char quote = '\\0';
+                    char quote = '\0';
                     bool escaped = false;
                     int depth = 0;
                     for (char ch : source) {
                         if (quote) {
                             current += ch;
                             if (escaped) escaped = false;
-                            else if (ch == '\\\\') escaped = true;
-                            else if (ch == quote) quote = '\\0';
+                            else if (ch == '\\') escaped = true;
+                            else if (ch == quote) quote = '\0';
                         } else if (ch == '"' || ch == 39) {
                             quote = ch;
                             current += ch;
