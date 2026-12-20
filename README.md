@@ -1399,3 +1399,33 @@ Colour values use CSS `#RRGGBB` or `#RRGGBBAA` notation.
 
 
 HBL networks also support offline consolidation and diagnostics: `ai hbl sleep MODEL [CYCLES]` gently consolidates existing correlated synapses while residual activations decay; `ai hbl evaluate MODEL RESULT` reports a bounded network-health heuristic plus activity, saturation, connectivity, and tick statistics. The health value is a structural diagnostic, not a measure of task accuracy.
+
+
+### Starter extension libraries
+
+The first extension release adds 20 imports. Each has two starter commands. File metadata commands only access files inside the active TRG project folder. These starter APIs do not claim to provide hardware capture or background services: camera and microphone commands inspect media files, speech commands count text, and notifications currently write a notification event to the TRG output. Clipboard access is implemented for Windows and desktop Linux; other runtimes report that it is unavailable.
+
+| Import | Commands |
+|---|---|
+| `add (video)` | `video_exists PATH RESULT`, `video_size PATH RESULT` |
+| `add (camera)` | `camera_photo_exists PATH RESULT`, `camera_photo_size PATH RESULT` |
+| `add (speech)` | `speech_word_count TEXT RESULT`, `speech_character_count TEXT RESULT` |
+| `add (midi)` | `midi_note_number C4 RESULT`, `midi_note_name 60 RESULT` |
+| `add (microphone)` | `microphone_file_exists PATH RESULT`, `microphone_file_size PATH RESULT` |
+| `add (bluetooth)` | `bluetooth_address_valid ADDRESS RESULT`, `bluetooth_name_valid NAME RESULT` |
+| `add (gps)` | `gps_valid_coordinate LAT LON RESULT`, `gps_distance LAT1 LON1 LAT2 LON2 RESULT` |
+| `add (sensors)` | `sensor_clamp VALUE MIN MAX RESULT`, `sensor_in_range VALUE MIN MAX RESULT` |
+| `add (maps)` | `map_distance LAT1 LON1 LAT2 LON2 RESULT`, `map_url LAT LON RESULT` |
+| `add (pdf)` | `pdf_exists PATH RESULT`, `pdf_size PATH RESULT` |
+| `add (email)` | `email_valid ADDRESS RESULT`, `email_domain ADDRESS RESULT` |
+| `add (websocket)` | `websocket_valid_url URL RESULT`, `websocket_message_size TEXT RESULT` |
+| `add (server)` | `server_safe_path PATH RESULT`, `server_join_path BASE CHILD RESULT` |
+| `add (image)` | `image_exists PATH RESULT`, `image_size PATH RESULT` |
+| `add (spreadsheet)` | `spreadsheet_rows CSV_PATH RESULT`, `spreadsheet_columns CSV_PATH RESULT` |
+| `add (markdown)` | `markdown_heading TEXT LEVEL RESULT`, `markdown_escape TEXT RESULT` |
+| `add (fonts)` | `font_exists PATH RESULT`, `font_size PATH RESULT` |
+| `add (clipboard)` | `clipboard_copy TEXT`, `clipboard_paste RESULT` |
+| `add (notifications)` | `notification_show MESSAGE`, `notification_show_title TITLE MESSAGE` |
+| `add (archive)` | `archive_exists PATH RESULT`, `archive_size PATH RESULT` |
+
+`add (all)` enables these imports as well. The commands are intentionally small first-release utilities; platform-native camera, microphone, Bluetooth, GPS, sensor, PDF parsing, archive extraction, and OS notification backends remain future expansions.
