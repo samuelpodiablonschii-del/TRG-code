@@ -339,7 +339,7 @@ void trgStudioActionAndroid(const std::string& action) {
 }
 
 bool trgStudioAudioAndroid(const std::vector<std::int16_t>& samples) {
-    if (!trgJavaVm || !trgActivity) return false;
+    if ((samples.size() % 2u) != 0u || !trgJavaVm || !trgActivity) return false;
     JNIEnv* env = nullptr;
     if (trgJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return false;
     jclass activityClass = env->GetObjectClass(trgActivity);
