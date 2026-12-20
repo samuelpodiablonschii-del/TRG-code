@@ -1,0 +1,82 @@
+#include "trg_safety.h"
+#include <string.h>
+
+enum { SAFE_UNKNOWN=0, SAFE_NUMBER, SAFE_WORD, SAFE_BOOL };
+typedef struct safe_symbol { const char *name; size_t length; int type; size_t depth; } safe_symbol;
+#define SAFE_MAX_SYMBOLS 2048u
+#define SAFE_MAX_DEPTH 128u
+
+static bool eq(const char *s,const trg_token *t,const char *v){
+    return t&&t->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(s,t,v);
+}
+static bool same_name(const char *s,const trg_token *a,const trg_token *b){
+    return a&&b&&a->length==b->length&&!memcmp(s+a->offset,s+b->offset,a->length);
+}
+static int lookup(const char *s,const safe_symbol *symbols,size_t count,const trg_token *name,size_t depth){
+    for(size_t i=count;i>0;i--)if(symbols[i-1].depth<=depth&&symbols[i-1].length==name->length&&!memcmp(symbols[i-1].name,s+name->offset,name->length))return symbols[i-1].type;
+    return SAFE_UNKNOWN;
+}
+static bool add_symbol(const char *s,safe_symbol *symbols,size_t *count,const trg_token *name,int type,size_t depth,const char *source_name,trg_diagnostic *d){
+    for(size_t i=*count;i>0;i--){if(symbols[i-1].depth<depth)break;if(symbols[i-1].depth==depth&&symbols[i-1].length==name->length&&!memcmp(symbols[i-1].name,s+name->offset,name->length)){
+        trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,name->line,name->column,"strict safety: duplicate declaration in the same scope");return false;}}
+    if(*count>=SAFE_MAX_SYMBOLS){trg_diagnostic_set(d,TRG_ERROR_OVERFLOW,source_name,name->line,name->column,"strict safety: symbol limit exceeded");return false;}
+    symbols[(*count)++]=(safe_symbol){s+name->offset,name->length,type,depth};return true;
+}
+static int declared_type(const char *s,const trg_token *t){
+    if(eq(s,t,"num"))return SAFE_NUMBER;
+    if(eq(s,t,"word"))return SAFE_WORD;
+    if(eq(s,t,"toggle")||eq(s,t,"boolean"))return SAFE_BOOL;
+    return SAFE_UNKNOWN;
+}
+static int expression_type(const char *s,const trg_token *t,size_t end,const safe_symbol *symbols,size_t count,size_t depth){
+    if(!t||t>=end)return SAFE_UNKNOWN;
+    int type=SAFE_UNKNOWN;
+    if(t->kind==TRG_TOKEN_NUMBER)type=SAFE_NUMBER;
+    else if(t->kind==TRG_TOKEN_STRING)type=SAFE_WORD;
+    else if(eq(s,t,"true")||eq(s,t,"false"))type=SAFE_BOOL;
+    else if(t->kind==TRG_TOKEN_IDENTIFIER)type=lookup(s,symbols,count,t,depth);
+    if(type==SAFE_UNKNOWN)return type;
+    for(const trg_token *p=t+1;p<end;p++){
+        if(p->kind==TRG_TOKEN_EQUAL_EQUAL||p->kind==TRG_TOKEN_BANG_EQUAL||p->kind==TRG_TOKEN_LESS||p->kind==TRG_TOKEN_LESS_EQUAL||p->kind==TRG_TOKEN_GREATER||p->kind==TRG_TOKEN_GREATER_EQUAL||p->kind==TRG_TOKEN_AND||p->kind==TRG_TOKEN_OR||eq(s,p,"and")||eq(s,p,"or"))return SAFE_BOOL;
+        if(p->kind==TRG_TOKEN_PLUS&&type==SAFE_WORD)continue;
+        if(p->kind==TRG_TOKEN_PLUS||p->kind==TRG_TOKEN_MINUS||p->kind==TRG_TOKEN_STAR||p->kind==TRG_TOKEN_SLASH||p->kind==TRG_TOKEN_PERCENT||p->kind==TRG_TOKEN_CARET){
+            if(type!=SAFE_NUMBER)return SAFE_UNKNOWN;
+        }
+    }
+    return type;
+}
+bool trg_safety_check(const char *source,const trg_token *tokens,size_t token_count,const char *source_name,trg_diagnostic *d){
+    if(!source||!tokens||!token_count||!d)return false;
+    bool strict=false;
+    for(size_t i=0;i+1<token_count&&tokens[i].kind!=TRG_TOKEN_NEWLINE;i++){
+        if(eq(source,&tokens[i],"safety")&&i+1<token_count&&eq(source,&tokens[i+1],"strict"))strict=true;
+    }
+    if(!strict)return true;
+    safe_symbol symbols[SAFE_MAX_SYMBOLS];size_t symbol_count=0,depth=0;
+    for(size_t i=0;i<token_count;){
+        if(tokens[i].kind==TRG_TOKEN_EOF)break;
+        if(tokens[i].kind==TRG_TOKEN_NEWLINE){i++;continue;}
+        size_t end=i;while(end<token_count&&tokens[end].kind!=TRG_TOKEN_NEWLINE&&tokens[end].kind!=TRG_TOKEN_EOF)end++;
+        if(i==0&&eq(source,&tokens[i],"safety")){i=end+1;continue;}
+        if(tokens[i].kind==TRG_TOKEN_RIGHT_PAREN&&end==i+1){
+            if(depth){depth--;while(symbol_count&&symbols[symbol_count-1].depth>depth)symbol_count--;}
+            i=end+1;continue;
+        }
+        int type=declared_type(source,&tokens[i]);
+        if(type!=SAFE_UNKNOWN&&i+1<end&&tokens[i+1].kind==TRG_TOKEN_IDENTIFIER){
+            const trg_token *name=&tokens[i+1];
+            if(!add_symbol(source,symbols,&symbol_count,name,type,depth,source_name,d))return false;
+            if(i+2<end&&tokens[i+2].kind==TRG_TOKEN_EQUAL){
+                int actual=expression_type(source,&tokens[i+3],tokens+end,symbols,symbol_count,depth);
+                if(actual!=SAFE_UNKNOWN&&actual!=type){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,name->line,name->column,"strict safety: initializer type does not match declared variable type");return false;}
+            }
+        }else if(tokens[i].kind==TRG_TOKEN_IDENTIFIER&&i+1<end&&tokens[i+1].kind==TRG_TOKEN_EQUAL){
+            int expected=lookup(source,symbols,symbol_count,&tokens[i],depth);
+            int actual=expression_type(source,&tokens[i+2],tokens+end,symbols,symbol_count,depth);
+            if(expected!=SAFE_UNKNOWN&&actual!=SAFE_UNKNOWN&&expected!=actual){trg_diagnostic_set(d,TRG_ERROR_TYPE,source_name,tokens[i].line,tokens[i].column,"strict safety: assignment changes a variable's declared type");return false;}
+        }
+        if(end>i&&tokens[end-1].kind==TRG_TOKEN_LEFT_PAREN){if(depth+1>=SAFE_MAX_DEPTH){trg_diagnostic_set(d,TRG_ERROR_OVERFLOW,source_name,tokens[end-1].line,tokens[end-1].column,"strict safety: scope nesting limit exceeded");return false;}depth++;}
+        i=end+1;
+    }
+    return true;
+}
