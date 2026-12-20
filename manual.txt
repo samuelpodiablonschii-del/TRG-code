@@ -22172,16 +22172,17 @@ int main(int argc, char** argv) {
 // commands. All ten are enabled by add (all).
 
 
+
 // TEN ADDITIONAL DOMAIN LIBRARIES
-// add (datetime)    datetime_days_in_month YEAR MONTH RESULT
+// add (datetime)    datetime_is_leap_year YEAR RESULT
 // add (geometry)    geometry_distance X1 Y1 X2 Y2 RESULT
-// add (color)       color_hex_to_rgb HEX RESULT
-// add (uuid)        uuid_is_valid TEXT RESULT
-// add (xml)         xml_escape TEXT RESULT
-// add (yaml)        yaml_quote TEXT RESULT
-// add (checksum)    checksum_fnv1a TEXT RESULT
-// add (csv)         csv_field_count CSV_RECORD RESULT
-// add (validation)  validation_is_ipv4 ADDRESS RESULT
-// add (encoding)    encoding_base64_encode TEXT RESULT
-// Each import also provides the shared text/number/path/list/encoding utility
-// commands. All ten are enabled by add (all).
+// add (color)       color_hex_valid HEX RESULT
+// add (validation)  validation_ipv4 ADDRESS RESULT
+// add (encoding)    encoding_hex_encode TEXT RESULT
+// add (hashing)     hashing_fnv1a TEXT RESULT
+// add (randomx)     randomx_int MIN MAX RESULT
+// add (collections) collections_chunk_count TOTAL CHUNK_SIZE RESULT
+// add (vector3)     vector3_dot AX AY AZ BX BY BZ RESULT
+// add (formatting)  formatting_bytes BYTE_COUNT RESULT
+// All ten imports also expose the shared extension-library utility commands.
+// The full regression fixture is tests/domain_libraries.trg.
