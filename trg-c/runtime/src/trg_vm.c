@@ -2,6 +2,7 @@
 #define _XOPEN_SOURCE 700
 #endif
 #include "trg_vm.h"
+#include "trg_safety.h"
 #include <errno.h>
 #include <float.h>
 #include <ctype.h>
@@ -212,6 +213,7 @@ static bool dictionary_key_expression(compiler *c){
 }
 static bool block(compiler *c);
 static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t->kind==TRG_TOKEN_EOF||t->kind==TRG_TOKEN_RIGHT_PAREN)return true;
+    if(isword(c,"safety")){c->at++;if(!isword(c,"strict"))return fail(c,"safety currently supports only the strict profile");c->at++;while(cur(c)&&cur(c)->kind!=TRG_TOKEN_NEWLINE&&cur(c)->kind!=TRG_TOKEN_EOF)c->at++;return true;}
     if(isword(c,"struct")){
         c->at++;const trg_token *type_name=cur(c);if(!type_name||type_name->kind!=TRG_TOKEN_IDENTIFIER)return fail(c,"struct requires a type name");
         for(size_t i=0;i<c->struct_count;i++)if(strlen(c->structs[i].name)==type_name->length&&!memcmp(c->structs[i].name,c->source+type_name->offset,type_name->length))return fail(c,"duplicate struct type");
@@ -973,7 +975,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
 }
 static bool block(compiler *c){skip_nl(c);while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){size_t before=c->at;if(!statement(c))return false;if(c->at==before)return fail(c,"compiler made no progress");skip_nl(c);}return expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' to close block");}
 
-bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg_vm_program **out,trg_diagnostic *d){if(!source||!out||!d){if(d)trg_diagnostic_set(d,TRG_ERROR_INVALID_ARGUMENT,source_name,1,1,"source, program output and diagnostic are required");return false;}*out=NULL;trg_diagnostic_clear(d);trg_vm_program *p=(trg_vm_program*)calloc(1,sizeof(*p));if(!p){trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating program");return false;}trg_token *tokens=(trg_token*)calloc(VM_MAX_TOKENS,sizeof(*tokens));if(!tokens){free(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating token buffer");return false;}size_t count=0;if(!trg_lex(source,length,tokens,VM_MAX_TOKENS,&count,source_name,d)){free(tokens);free(p);return false;}compiler c={0};c.current_function=-1;c.source=source;c.source_length=length;c.source_name=source_name;c.tokens=tokens;c.token_count=count;c.out=p;c.diag=d;
+bool trg_vm_compile(const char *source,size_t length,const char *source_name,trg_vm_program **out,trg_diagnostic *d){if(!source||!out||!d){if(d)trg_diagnostic_set(d,TRG_ERROR_INVALID_ARGUMENT,source_name,1,1,"source, program output and diagnostic are required");return false;}*out=NULL;trg_diagnostic_clear(d);trg_vm_program *p=(trg_vm_program*)calloc(1,sizeof(*p));if(!p){trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating program");return false;}trg_token *tokens=(trg_token*)calloc(VM_MAX_TOKENS,sizeof(*tokens));if(!tokens){free(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,1,1,"out of memory allocating token buffer");return false;}size_t count=0;if(!trg_lex(source,length,tokens,VM_MAX_TOKENS,&count,source_name,d)){free(tokens);free(p);return false;}if(!trg_safety_check(source,tokens,count,source_name,d)){free(tokens);free(p);return false;}compiler c={0};c.current_function=-1;c.source=source;c.source_length=length;c.source_name=source_name;c.tokens=tokens;c.token_count=count;c.out=p;c.diag=d;
     for(size_t scan=0;scan+1<count;scan++)if(tokens[scan].kind==TRG_TOKEN_IDENTIFIER&&(trg_token_text_equals(source,&tokens[scan],"define")||trg_token_text_equals(source,&tokens[scan],"lambda"))&&tokens[scan+1].kind==TRG_TOKEN_IDENTIFIER){
         const trg_token *name=&tokens[scan+1];bool exists=false;for(size_t f=0;f<p->function_count;f++)if(strlen(p->functions[f].name)==name->length&&!memcmp(p->functions[f].name,source+name->offset,name->length)){exists=true;break;}
         if(!exists){if(!grow((void**)&p->functions,&p->function_capacity,p->function_count,sizeof(*p->functions))){free(tokens);trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,name->line,name->column,"unable to predeclare function");return false;}vm_function *f=&p->functions[p->function_count++];memset(f,0,sizeof(*f));f->name=slice(source+name->offset,name->length);if(!f->name){free(tokens);trg_vm_program_destroy(p);trg_diagnostic_set(d,TRG_ERROR_OUT_OF_MEMORY,source_name,name->line,name->column,"unable to store forward function name");return false;}}
