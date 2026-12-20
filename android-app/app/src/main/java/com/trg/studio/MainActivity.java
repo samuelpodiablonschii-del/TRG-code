@@ -1725,14 +1725,13 @@ public final class MainActivity extends Activity {
                 java.util.Collections.sort(candidates);
                 return candidates;
             }
-            int marker = command.equals("take") ? 1 : 1;
-            if (tokens.size() >= 3 && !trailingSpace && current.equalsIgnoreCase(tokens.get(2))) {
-                if ("into".startsWith(current.toLowerCase(Locale.ROOT)) &&
-                        !"into".equalsIgnoreCase(current)) candidates.add("into");
-                return candidates;
-            }
             if (tokens.size() == 3 && trailingSpace) {
                 candidates.add("into");
+                return candidates;
+            }
+            if (tokens.size() == 4 && !trailingSpace) {
+                String prefix = current.toLowerCase(Locale.ROOT);
+                if ("into".startsWith(prefix) && !"into".equals(prefix)) candidates.add("into");
                 return candidates;
             }
         }
@@ -1742,18 +1741,21 @@ public final class MainActivity extends Activity {
                 if (tokens.size() == 2) {
                     String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
                     if ("to".startsWith(prefix) && !"to".equals(prefix)) candidates.add("to");
-                } else if (tokens.size() == 3) {
-                    String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-                    if ("to".startsWith(prefix) && !"to".equals(prefix)) candidates.add("to");
-                    else if (tokens.get(2).equalsIgnoreCase("to")) {
+                } else if (tokens.size() >= 3) {
+                    if (tokens.get(2).equalsIgnoreCase("to")) {
+                        String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
                         java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
                                 "^\\s*(?:list|queue|stack)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                                 java.util.regex.Pattern.CASE_INSENSITIVE);
                         for (String sourceLine : source.split("\\n")) {
                             java.util.regex.Matcher matcher = declaration.matcher(sourceLine);
-                            if (matcher.find()) candidates.add(matcher.group(1));
+                            if (matcher.find() && matcher.group(1).toLowerCase(Locale.ROOT).startsWith(prefix))
+                                candidates.add(matcher.group(1));
                         }
                         java.util.Collections.sort(candidates);
+                    } else {
+                        String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                        if ("to".startsWith(prefix) && !"to".equals(prefix)) candidates.add("to");
                     }
                 }
                 return candidates;
