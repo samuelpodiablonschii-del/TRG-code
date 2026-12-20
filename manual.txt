@@ -656,6 +656,14 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // define NAME PARAMETERS ( ... ) declares a reusable function.
 // return VALUE sends a result back to the caller.
 // Capture a returned value using -> RESULT_VARIABLE.
+// Commands that write a result also accept the explicit destination form:
+// random MIN MAX into RESULT
+// http_get URL into RESPONSE
+// http_post URL BODY into RESPONSE
+// http_get_async URL into REQUEST_ID
+// http_post_async URL BODY into REQUEST_ID
+// The older result-last forms remain supported for existing programs. Prefer
+// "into" in new code so the destination is visually distinct from input values.
 // Example:
 // define calculate_score wins losses (
 //     num points = wins * 3
@@ -687,6 +695,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // existing element in place; it does not shift the remaining list elements.
 // Check the command dictionary and examples
 // below for the exact form accepted by each operation.
+//
+// For random values, prefer: random 1 10 into roll
+// The older form random 1 10 roll remains valid.
 //
 // Numeric arrays are available for large numeric workloads. They use contiguous
 // std::vector<double> storage rather than allocating a VariableValue object for
