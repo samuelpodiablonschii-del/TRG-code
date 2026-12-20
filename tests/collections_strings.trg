@@ -42,6 +42,16 @@ if highest = 5 (
     say "TRG_REVERSE_PASSED"
 )
 
+list plain_values = "first"
+add "second" to plain_values
+peek at plain_values into plain_first
+take from plain_values into plain_last
+if plain_first = "first" (
+    if plain_last = "second" (
+        say "TRG_PLAIN_LIST_SYNTAX_PASSED"
+    )
+)
+
 stack history
 add "first" to history
 add "second" to history
