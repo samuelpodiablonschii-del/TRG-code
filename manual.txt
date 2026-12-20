@@ -606,9 +606,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //     say score
 // )
 //
-// `set VARIABLE VALUE` only assigns an existing variable. Declare it first with
-// `num` or `word`; this prevents spelling mistakes from silently creating
-// variables. For legacy scripts, set TRG_ALLOW_IMPLICIT_SET=1 to restore old behavior.
+// Assign existing variables directly with NAME = EXPRESSION; `set NAME VALUE`
+// remains available as an explicit alternative. Declare variables first with
+// `num`, `word`, `toggle`, or another supported type.
+// Multiple assignment evaluates all right-hand values before writing any target:
+// x, y = y, x safely swaps two values. Both sides must contain the same number
+// of comma-separated items.
 // Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
 // pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
 // existing element in place; it does not shift the remaining list elements.
@@ -2914,7 +2917,9 @@ void showDesktopDictionary(HWND owner) {
         L"  color NAME = #RRGGBB      Color value (default #FFFFFFFF)\r\n"
         L"  error_count               Number of interpreter errors, including caught errors\r\n"
         L"  list NAME                 Create a list\r\n"
-        L"  set NAME VALUE            Update a variable\r\n"
+        L"  NAME = EXPRESSION         Assign/update an existing variable\r\n"
+        L"  x, y = y, x               Multiple assignment; safely swap values\r\n"
+        L"  set NAME VALUE            Explicit alternative for updating a variable\r\n"
         L"  increase NAME [AMOUNT]    Add to a number\r\n"
         L"  decrease NAME [AMOUNT]    Subtract from a number\r\n"
         L"  NAME.field                Read or update a record field\r\n\r\n"
