@@ -1673,14 +1673,12 @@ public final class MainActivity extends Activity {
                 java.util.regex.Matcher matcher = declaration.matcher(sourceLine);
                 if (matcher.find()) declaredVariables.add(matcher.group(1));
             }
-            if (rhs.trim().isEmpty() || rhs.trim().endsWith(",")) {
-                for (String variable : declaredVariables) {
-                    if (variable.toLowerCase(Locale.ROOT).startsWith(prefix)
-                            && !variable.equalsIgnoreCase(current)) candidates.add(variable);
-                }
-                java.util.Collections.sort(candidates);
-                if (!candidates.isEmpty()) return candidates;
+            for (String variable : declaredVariables) {
+                if (variable.toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && !variable.equalsIgnoreCase(current)) candidates.add(variable);
             }
+            java.util.Collections.sort(candidates);
+            if (!candidates.isEmpty()) return candidates;
         }
 
         if (tokens.size() == 1 && !trailingSpace) {
