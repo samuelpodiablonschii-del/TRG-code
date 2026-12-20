@@ -1487,3 +1487,23 @@ say red_count
 ```
 
 The full regression fixture `tests/expanded_extension_libraries.trg` exercises all ten additions in every one of the 20 libraries (200 command cases), in addition to the existing expanded utility matrix. These are deterministic text, numeric, and delimited-list utilities; they do not imply that a library has gained a native camera, microphone, GPS, Bluetooth, archive, or other platform backend.
+
+
+### Additional deep extension-library commands
+
+Each of the 20 extension libraries also exposes these ten shared utilities. Prefix the suffix with the library name, for example `gps_number_wrap` or `archive_text_extract_numbers`.
+
+| Suffix | Syntax after the library prefix | Purpose |
+|---|---|---|
+| `text_normalize` | `TEXT RESULT` | Trim and collapse whitespace. |
+| `text_initials` | `TEXT RESULT` | Return uppercase initials from each word. |
+| `text_truncate` | `TEXT MAX_LENGTH SUFFIX RESULT` | Truncate text and append a suffix within the maximum length. |
+| `text_is_email` | `TEXT RESULT` | Validate a basic email-address shape. |
+| `text_extract_numbers` | `TEXT RESULT` | Extract signed decimal and scientific-notation numbers into a comma-separated result. |
+| `number_smoothstep` | `VALUE EDGE0 EDGE1 RESULT` | Smoothly interpolate between two edges. |
+| `number_wrap` | `VALUE MIN MAX RESULT` | Wrap a number into the half-open interval [MIN, MAX). |
+| `number_gcd` | `FIRST SECOND RESULT` | Calculate the greatest common divisor of two non-negative integers. |
+| `number_factorial` | `VALUE RESULT` | Calculate factorial for whole numbers from 0 through 170. |
+| `list_rotate` | `ITEMS DELIMITER SHIFT RESULT` | Rotate a delimited list by a signed number of positions. |
+
+The regression matrix in `tests/deep_extension_libraries.trg` checks all 200 library-command combinations. These shared utilities do not claim to provide native hardware or service backends.
