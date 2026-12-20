@@ -127,7 +127,7 @@ public final class MainActivity extends Activity {
             "gradient", "gradient_angle", "shadow", "shadow_blur", "shadow_x", "shadow_y",
             "glow", "grid", "grid_color", "radius", "background-color", "text-color",
             "font-family", "font-size", "font-weight", "border-radius", "font-color", "text-align", "text-bold",
-            "list", "push", "get", "remove", "pop", "insert", "index_of", "split", "join", "trim", "substring",
+            "list", "push", "get", "remove", "pop", "insert", "take", "peek", "has", "into", "index_of", "split", "join", "trim", "substring",
             "upper", "lower", "length", "contains", "replace", "set", "style", "particle", "particles",
             "curve", "aim", "noclip", "input", "manual", "pixel", "pixel_buffer", "clear", "fill", "line", "circle",
             "rectangle", "rounded_rectangle", "while", "repeat", "for", "each", "return", "assert", "test",
