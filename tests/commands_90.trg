@@ -113,7 +113,8 @@ remove_spaces "a b c" no_spaces
 assert_equal no_spaces "abc"
 count_chars "abc" char_count
 assert_equal char_count 3
-is_empty "" empty_value
+word empty_input = "   "
+is_empty empty_input empty_value
 assert_equal empty_value true
 is_number "12.5" number_value
 assert_equal number_value true
@@ -149,7 +150,8 @@ add_prefix "world" "hello " prefixed
 assert_equal prefixed "hello world"
 add_suffix "hello" "!" suffixed
 assert_equal suffixed "hello!"
-strip_quotes "'hi'" unquoted
+word quoted_text = "'hi'"
+strip_quotes quoted_text unquoted
 assert_equal unquoted "hi"
 remove_digits "a1b2" no_digits
 assert_equal no_digits "ab"
