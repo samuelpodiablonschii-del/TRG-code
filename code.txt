@@ -12714,6 +12714,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             break;
                         }
                         evaluatedValues.emplace_back(value);
+                    } else if (variables.count(expression)) {
+                        // Preserve the complete runtime value for word, code,
+                        // list, dictionary, queue, stack, and other variable types.
+                        evaluatedValues.push_back(variables.at(expression));
                     } else {
                         const bool quotedLiteral = expression.size() >= 2 &&
                             ((expression.front() == '"' && expression.back() == '"') ||
