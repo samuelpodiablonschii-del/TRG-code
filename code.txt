@@ -9311,13 +9311,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         // 45 practical numeric helpers. All results are stored in the final variable.
-        if (std::unordered_set<std::string>{
+        static const std::unordered_set<std::string> numericHelperCommands={
             "square","cube","factorial","is_even","is_odd","is_prime","is_whole","sign","reciprocal",
             "radians","degrees","logarithm","log10","exponential","sine","cosine","tangent","asin","acos",
             "atan","sinh","cosh","tanh","cube_root","round_down","round_up","round_nearest","absolute",
             "percentage","percent_of","power","remainder","midpoint","distance_3d","clamp_number","round_to",
             "minimum","maximum","is_positive","is_negative","is_zero","is_finite","to_binary","to_octal","to_hex"
-        }.count(cmd)) {
+        };
+        if (numericHelperCommands.count(cmd)) {
             const bool binary = cmd=="percentage" || cmd=="percent_of" || cmd=="power" ||
                 cmd=="remainder" || cmd=="midpoint" || cmd=="minimum" || cmd=="maximum";
             const bool ternary = cmd=="clamp_number" || cmd=="round_to";
@@ -9400,14 +9401,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
 
         // 45 practical text helpers. Input is VALUE; output is stored in RESULT.
-        if (std::unordered_set<std::string>{
+        static const std::unordered_set<std::string> textHelperCommands={
             "capitalize","title_case","reverse_text","trim_text","starts_with","ends_with","count_words","count_lines",
             "first_word","last_word","remove_spaces","count_chars","is_empty","is_number","is_uppercase","is_lowercase",
             "repeat_text","pad_left","pad_right","char_at","word_at","find_text","before_text","after_text","remove_text",
             "replace_first","reverse_words","normalize_spaces","add_prefix","add_suffix","strip_quotes","remove_digits",
             "remove_letters","keep_digits","keep_letters","remove_punctuation","slugify","snake_case","camel_case",
             "kebab_case","initials","count_vowels","count_consonants","is_palindrome","duplicate_text"
-        }.count(cmd)) {
+        };
+        if (textHelperCommands.count(cmd)) {
             const bool binary=cmd=="starts_with"||cmd=="ends_with"||cmd=="find_text"||cmd=="before_text"||
                 cmd=="after_text"||cmd=="remove_text"||cmd=="add_prefix"||cmd=="add_suffix";
             const bool ternary=cmd=="repeat_text"||cmd=="char_at"||cmd=="word_at";
@@ -9418,15 +9420,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::string result; bool booleanResult=false; bool isBoolean=false; bool numberResult=false; double number=0;
             auto wordsOf=[](const std::string& value){std::vector<std::string> words;std::istringstream in(value);std::string word;while(in>>word)words.push_back(word);return words;};
             auto normalize=[](const std::string& value){std::istringstream in(value);std::string word,out;while(in>>word){if(!out.empty())out+=' ';out+=word;}return out;};
-            auto transformWords=[&](bool upperFirst,bool camel,bool kebab,bool snake){
-                std::vector<std::string> words=wordsOf(source); result.clear();
-                for(std::size_t n=0;n<words.size();++n){
-                    std::string w=words[n]; std::transform(w.begin(),w.end(),w.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
-                    if(upperFirst && (n>0 || !camel) && !w.empty()) w[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));
-                    if(n){if(kebab)result+='-';else if(snake)result+='_';}
-                    result+=w;
-                }
-            };
             if(cmd=="capitalize"||cmd=="title_case"){
                 result=source; bool start=true;
                 for(char& c:result){unsigned char u=static_cast<unsigned char>(c);if(std::isspace(u))start=true;else{c=static_cast<char>(start?std::toupper(u):std::tolower(u));start=false;}}
@@ -9485,7 +9478,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     for(unsigned char c:w)if(std::isalnum(c))result+=static_cast<char>(c);
                 }
             } else if(cmd=="initials"){auto words=wordsOf(source);for(const auto& w:words)if(!w.empty()){if(!result.empty())result+='.';result+=static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));}}
-            else if(cmd=="count_vowels"||cmd=="count_consonants"){for(unsigned char c:source)if(std::isalpha(c)){char q=static_cast<char>(std::tolower(c));if(std::string("aeiou").find(q)!=std::string::npos)++number;else ++number;} if(cmd=="count_consonants"){number=0;for(unsigned char c:source)if(std::isalpha(c)&&std::string("aeiou").find(static_cast<char>(std::tolower(c)))==std::string::npos)++number;}else{number=0;for(unsigned char c:source)if(std::string("aeiou").find(static_cast<char>(std::tolower(c)))!=std::string::npos)++number;}numberResult=true;}
+            else if(cmd=="count_vowels"||cmd=="count_consonants"){
+                for(unsigned char c:source) {
+                    const char letter=static_cast<char>(std::tolower(c));
+                    const bool vowel=std::string("aeiou").find(letter)!=std::string::npos;
+                    if(std::isalpha(c) && (cmd=="count_vowels"?vowel:!vowel)) ++number;
+                }
+                numberResult=true;
+            }
             else if(cmd=="is_palindrome"){std::string cleaned;for(unsigned char c:source)if(std::isalnum(c))cleaned+=static_cast<char>(std::tolower(c));std::string reversed=cleaned;std::reverse(reversed.begin(),reversed.end());isBoolean=true;booleanResult=cleaned==reversed;}
             else if(cmd=="duplicate_text")result=source+source;
             if(isBoolean){variables[tokens.back()]=booleanResult;types[tokens.back()]="toggle";}
