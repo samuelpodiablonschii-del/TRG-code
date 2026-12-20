@@ -4,7 +4,8 @@ add (pdf2)
 pdf_exists_2 "TRG.cpp" pdf2_source_exists
 assert_equal pdf2_source_exists true
 pdf_size_2 "TRG.cpp" pdf2_source_size
-// File size is platform- and checkout-dependent; the command must return it.\npdf_text_length_2 "TRG language" pdf2_text_length
+// File size is platform- and checkout-dependent; the command must return it.
+pdf_text_length_2 "TRG language" pdf2_text_length
 assert_equal pdf2_text_length 12
 pdf_text_words_2 "TRG code language" pdf2_text_words
 assert_equal pdf2_text_words 3
