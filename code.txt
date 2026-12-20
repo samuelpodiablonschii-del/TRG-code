@@ -922,6 +922,7 @@ std::vector<std::string> preparedLaunchProgram;
 bool preparedLaunchProgramReady = false;
 std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
+std::unordered_set<std::string> extendedLibrariesEnabled;
 bool jsonEnabled = false;
 struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
@@ -1477,7 +1478,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z"};
+ static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);for(auto&w:words){if(w.size()<pre.size())continue;bool ok=true;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i]){ok=false;break;}if(ok)SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());}
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -4545,6 +4546,8 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
+        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+        if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.crypto = libraries.logging = libraries.profiler = true;
@@ -5369,6 +5372,108 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
         }
         const std::vector<std::string>& tokens = *activeTokenSource;
+
+        {
+            static const std::unordered_map<std::string,std::string> fileOps = {
+                {"video_exists","video"},{"video_size","video"},{"camera_photo_exists","camera"},{"camera_photo_size","camera"},
+                {"microphone_file_exists","microphone"},{"microphone_file_size","microphone"},{"pdf_exists","pdf"},{"pdf_size","pdf"},
+                {"image_exists","image"},{"image_size","image"},{"font_exists","fonts"},{"font_size","fonts"},
+                {"archive_exists","archive"},{"archive_size","archive"}
+            };
+            const auto fileOp=fileOps.find(cmd);
+            auto outWord=[&](const std::string& n,const std::string& v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="word";};
+            auto outNum=[&](const std::string& n,double v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="num";};
+            auto outBool=[&](const std::string& n,bool v){if(!validName(n)){reportError(i+1,"invalid result variable",n);return;}variables[n]=v;types[n]="toggle";};
+            auto need=[&](const std::string& lib){if(extendedLibrariesEnabled.count(lib))return true;reportError(i+1,"command needs add ("+lib+")",cmd);return false;};
+            if(fileOp!=fileOps.end()){
+                if(!need(fileOp->second))continue;
+                if(tokens.size()!=3){reportError(i+1,"use "+cmd+" PATH RESULT");continue;}
+                bool safe=false;auto p=projectFilePath(valueFor(tokens[1],variables),safe);
+                if(!safe){reportError(i+1,"path must stay inside the project folder",tokens[1]);continue;}
+                std::error_code ec;
+                if(cmd.find("_exists")!=std::string::npos)outBool(tokens[2],std::filesystem::is_regular_file(p,ec)&&!ec);
+                else {auto n=std::filesystem::file_size(p,ec);if(ec){reportError(i+1,"could not read file size",tokens[1]);continue;}outNum(tokens[2],static_cast<double>(n));}
+                continue;
+            }
+            if(cmd=="speech_word_count"||cmd=="speech_character_count"){
+                if(!need("speech"))continue;if(tokens.size()<3){reportError(i+1,"use "+cmd+" TEXT RESULT");continue;}
+                std::string v;for(std::size_t k=1;k+1<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                if(cmd=="speech_character_count")outNum(tokens.back(),static_cast<double>(v.size()));
+                else{std::istringstream in(v);std::string word;double count=0;while(in>>word)++count;outNum(tokens.back(),count);}continue;
+            }
+            if(cmd=="midi_note_number"||cmd=="midi_note_name"){
+                if(!need("midi"))continue;if(tokens.size()!=3){reportError(i+1,"use midi_note_number C4 RESULT or midi_note_name 60 RESULT");continue;}
+                static const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+                if(cmd=="midi_note_name"){double x=0;if(!parseNumber(valueFor(tokens[1],variables),x)||x<0||x>127||std::floor(x)!=x){reportError(i+1,"MIDI note must be an integer from 0 to 127");continue;}int n=static_cast<int>(x);outWord(tokens[2],std::string(names[n%12])+std::to_string(n/12-1));}
+                else{std::string v=lower(valueFor(tokens[1],variables));std::size_t p=0;while(p<v.size()&&!std::isdigit(static_cast<unsigned char>(v[p])))++p;static const std::unordered_map<std::string,int> offsets={{"c",0},{"c#",1},{"d",2},{"d#",3},{"e",4},{"f",5},{"f#",6},{"g",7},{"g#",8},{"a",9},{"a#",10},{"b",11}};double oct=0;if(p==0||!parseNumber(v.substr(p),oct)||!offsets.count(v.substr(0,p))){reportError(i+1,"invalid MIDI note name",tokens[1]);continue;}outNum(tokens[2],(oct+1)*12+offsets.at(v.substr(0,p)));}continue;
+            }
+            if(cmd=="bluetooth_address_valid"||cmd=="bluetooth_name_valid"||cmd=="email_valid"||cmd=="email_domain"||cmd=="websocket_valid_url"||cmd=="websocket_message_size"){
+                std::string lib=cmd.rfind("bluetooth_",0)==0?"bluetooth":cmd.rfind("email_",0)==0?"email":"websocket";if(!need(lib))continue;
+                if(tokens.size()!=3){reportError(i+1,"use "+cmd+" VALUE RESULT");continue;}std::string v=valueFor(tokens[1],variables);
+                if(cmd=="bluetooth_address_valid")outBool(tokens[2],std::regex_match(v,std::regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")));
+                else if(cmd=="bluetooth_name_valid")outBool(tokens[2],!v.empty()&&v.size()<=248&&v.find_first_of("\\r\\n")==std::string::npos);
+                else if(cmd=="email_valid"||cmd=="email_domain"){auto at=v.find('@');bool ok=at>0&&at!=std::string::npos&&at+1<v.size()&&v.find('@',at+1)==std::string::npos&&v.find('.',at+1)!=std::string::npos&&v.find_first_of(" \\t\\r\\n")==std::string::npos;if(cmd=="email_valid")outBool(tokens[2],ok);else if(ok)outWord(tokens[2],v.substr(at+1));else reportError(i+1,"invalid email address",tokens[1]);}
+                else if(cmd=="websocket_message_size")outNum(tokens[2],static_cast<double>(v.size()));else outBool(tokens[2],v.rfind("ws://",0)==0||v.rfind("wss://",0)==0);continue;
+            }
+            if(cmd=="gps_valid_coordinate"){
+                if(!need("gps"))continue;if(tokens.size()!=4){reportError(i+1,"use gps_valid_coordinate LATITUDE LONGITUDE RESULT");continue;}double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)){reportError(i+1,"coordinates must be numeric");continue;}outBool(tokens[3],a>=-90&&a<=90&&b>=-180&&b<=180);continue;
+            }
+            if(cmd=="gps_distance"||cmd=="map_distance"){
+                if(!need(cmd=="gps_distance"?"gps":"maps"))continue;if(tokens.size()!=6){reportError(i+1,"use "+cmd+" LAT1 LON1 LAT2 LON2 RESULT");continue;}double a=0,b=0,c=0,d=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||!parseNumber(valueFor(tokens[3],variables),c)||!parseNumber(valueFor(tokens[4],variables),d)||a < -90||a>90||c < -90||c>90||b < -180||b>180||d < -180||d>180){reportError(i+1,"invalid latitude or longitude");continue;}double rad=3.14159265358979323846/180.0,da=(c-a)*rad,db=(d-b)*rad,h=std::sin(da/2)*std::sin(da/2)+std::cos(a*rad)*std::cos(c*rad)*std::sin(db/2)*std::sin(db/2);outNum(tokens[5],6371.0*2*std::atan2(std::sqrt(h),std::sqrt(std::max(0.0,1.0-h))));continue;
+            }
+            if(cmd=="sensor_clamp"||cmd=="sensor_in_range"){
+                if(!need("sensors"))continue;if(tokens.size()!=5){reportError(i+1,"use "+cmd+" VALUE MIN MAX RESULT");continue;}double v=0,a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),v)||!parseNumber(valueFor(tokens[2],variables),a)||!parseNumber(valueFor(tokens[3],variables),b)||a>b){reportError(i+1,"invalid sensor range");continue;}if(cmd=="sensor_clamp")outNum(tokens[4],std::max(a,std::min(b,v)));else outBool(tokens[4],v>=a&&v<=b);continue;
+            }
+            if(cmd=="map_url"){
+                if(!need("maps"))continue;if(tokens.size()!=4){reportError(i+1,"use map_url LATITUDE LONGITUDE RESULT");continue;}double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||a < -90||a>90||b < -180||b>180){reportError(i+1,"invalid map coordinate");continue;}std::ostringstream u;u<<"https://www.openstreetmap.org/?mlat="<<a<<"&mlon="<<b<<"#map=15/"<<a<<"/"<<b;outWord(tokens[3],u.str());continue;
+            }
+            if(cmd=="server_safe_path"||cmd=="server_join_path"){
+                if(!need("server"))continue;if((cmd=="server_safe_path"&&tokens.size()!=3)||(cmd=="server_join_path"&&tokens.size()!=4)){reportError(i+1,"invalid server path arguments");continue;}std::filesystem::path p=cmd=="server_safe_path"?std::filesystem::u8path(valueFor(tokens[1],variables)):std::filesystem::u8path(valueFor(tokens[1],variables))/std::filesystem::u8path(valueFor(tokens[2],variables));p=p.lexically_normal();if(p.is_absolute()||p.empty()||*p.begin()==".."){reportError(i+1,"server path must remain inside project");continue;}outWord(tokens.back(),p.generic_u8string());continue;
+            }
+            if(cmd=="spreadsheet_rows"||cmd=="spreadsheet_columns"){
+                if(!need("spreadsheet"))continue;if(tokens.size()!=3){reportError(i+1,"use "+cmd+" CSV_PATH RESULT");continue;}bool safe=false;auto p=projectFilePath(valueFor(tokens[1],variables),safe);if(!safe){reportError(i+1,"CSV path must stay inside project");continue;}std::ifstream in(p);if(!in){reportError(i+1,"could not open CSV",tokens[1]);continue;}std::string row;double rows=0,cols=0;while(std::getline(in,row)){++rows;double n=1;bool quoted=false;for(std::size_t k=0;k<row.size();++k){if(row[k]=='"')quoted=!quoted;else if(row[k]==','&&!quoted)++n;}cols=std::max(cols,n);}outNum(tokens[2],cmd=="spreadsheet_rows"?rows:cols);continue;
+            }
+            if(cmd=="markdown_heading"||cmd=="markdown_escape"){
+                if(!need("markdown"))continue;if((cmd=="markdown_heading"&&tokens.size()!=4)||(cmd=="markdown_escape"&&tokens.size()<3)){reportError(i+1,"invalid markdown command arguments");continue;}std::string v;std::size_t stop=cmd=="markdown_heading"?tokens.size()-2:tokens.size()-1;for(std::size_t k=1;k<stop;++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}if(cmd=="markdown_heading"){double level=0;if(!parseNumber(valueFor(tokens[2],variables),level)||level<1||level>6||std::floor(level)!=level){reportError(i+1,"heading level must be 1 to 6");continue;}v=std::string(static_cast<std::size_t>(level),'#')+" "+v;}else{std::string escaped;for(char ch:v){if(std::string("\\\\*_{}[]<>#+-.!|").find(ch)!=std::string::npos)escaped+='\\\\';escaped+=ch;}v=escaped;}outWord(tokens.back(),v);continue;
+            }
+
+            if(cmd=="clipboard_copy"||cmd=="clipboard_paste"){
+                if(!need("clipboard"))continue;
+#ifdef _WIN32
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    EmptyClipboard();HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,v.size()+1);
+                    if(!h){CloseClipboard();reportError(i+1,"clipboard allocation failed");continue;}
+                    void* p=GlobalLock(h);std::memcpy(p,v.c_str(),v.size()+1);GlobalUnlock(h);
+                    if(!SetClipboardData(CF_TEXT,h)){GlobalFree(h);CloseClipboard();reportError(i+1,"clipboard write failed");continue;}
+                    CloseClipboard();
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    if(!OpenClipboard(nullptr)){reportError(i+1,"could not open clipboard");continue;}
+                    HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
+                    const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
+                }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+                if(cmd=="clipboard_copy"){
+                    if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
+                    std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
+                    if(SDL_SetClipboardText(v.c_str())!=0)reportError(i+1,std::string("clipboard write failed: ")+SDL_GetError());
+                }else{
+                    if(tokens.size()!=2){reportError(i+1,"use clipboard_paste RESULT");continue;}
+                    char* p=SDL_GetClipboardText();outWord(tokens[1],p?p:"");if(p)SDL_free(p);
+                }
+#else
+                reportError(i+1,"clipboard access is unavailable in this runtime");
+#endif
+                continue;
+            }
+            if(cmd=="notification_show"||cmd=="notification_show_title"){
+                if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\\r\\n");continue;
+            }
+        }
+
         if (webRowOpen && cmd != "web_card" && cmd != "web_grid" && cmd != "web_grid_end" && cmd != "web_show") {
             webPageHtml += "</div>";
             webRowOpen = false;
@@ -6867,6 +6972,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() == 2 && tokens[1].size() >= 3 &&
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
+                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"};
+                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\\r\\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
@@ -6910,6 +7017,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
+                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive"});
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
