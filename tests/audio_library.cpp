@@ -18,6 +18,17 @@ int main() {
     assert(audio.rest(0.25));
     assert(audio.addTone(440.0, 1.0));
 
+    std::vector<std::int16_t> realtimePcm;
+    std::string realtimeError;
+    assert(audio.renderPcm(realtimePcm, realtimeError));
+    assert(realtimePcm.size() > 44100u);
+    assert(realtimePcm.size() % 2u == 0u);
+    assert(std::any_of(realtimePcm.begin(), realtimePcm.end(), [](std::int16_t sample) { return sample != 0; }));
+    trg::audio::Project savedSound = audio;
+    assert(savedSound.hasAudio());
+    assert(savedSound.voices().size() == audio.voices().size());
+    assert(savedSound.tempo() == audio.tempo());
+
     const auto output = std::filesystem::temp_directory_path() / "trg-audio-library-test.wav";
     std::string error;
     assert(audio.renderWav(output.string(), error));
