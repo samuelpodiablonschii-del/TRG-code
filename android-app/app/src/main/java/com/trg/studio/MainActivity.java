@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
             "ads", "purchase", "joystick", "controls", "squishy", "squish", "squish-speed",
             "squish-bounce", "physics", "ai", "tensor", "hbl", "llm", "neuro", "configure", "order", "temperature", "top_k", "predict", "generate", "tokenize", "vocab", "stats", "step", "propagate", "decay", "threshold", "bias", "stimulate", "activate", "state", "disconnect", "sleep", "evaluate", "clear", "teach", "train", "preset", "bind", "learning", "balanced", "focus", "calm", "alert"));
     static {
-        String[] extensionLibraries = {"datetime","geometry","color","validation","encoding","hashing","randomx","collections","vector3","formatting"};
+        String[] extensionLibraries = {"video", "camera", "speech", "midi", "microphone", "bluetooth", "gps", "sensors", "maps", "pdf", "email", "websocket", "server", "image", "spreadsheet", "markdown", "fonts", "clipboard", "notifications", "archive", "datetime", "geometry", "color", "uuid", "xml", "yaml", "checksum", "csv", "validation", "encoding", "hashing", "randomx", "collections", "vector3", "formatting", "matrix", "signal", "textsearch", "datecalc", "unitsx", "graph", "statisticsx", "sortx", "simulation", "algebra", "semver", "toml", "ini", "unicode", "permutation", "markup", "jsonschema", "protocol", "csvtools", "tree"};
         String[] extensionOperations = {
             "text_length","text_words","text_upper","text_lower","text_trim","text_reverse",
             "text_contains","text_starts_with","text_ends_with","text_replace","path_safe",
@@ -175,7 +175,7 @@ public final class MainActivity extends Activity {
             "number_approach","number_distance","number_in_range","list_frequency","text_normalize",
             "text_initials","text_truncate","text_is_email","text_extract_numbers","number_smoothstep",
             "number_wrap","number_gcd","number_factorial","list_rotate"
-        };
+        , "text_between", "text_mask", "text_word_at", "text_reverse_lines", "text_pad_center", "number_lcm", "number_round_to", "number_is_prime", "number_modulo", "number_power"};
         for (String library : extensionLibraries)
             for (String operation : extensionOperations)
                 BASE_COMMANDS.add(library + "_" + operation);
