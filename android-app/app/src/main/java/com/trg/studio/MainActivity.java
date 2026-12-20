@@ -117,7 +117,7 @@ public final class MainActivity extends Activity {
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
             "safety", "strict", "say", "ask", "word", "encrypt", "decrypt", "num", "toggle", "color", "code", "record", "if", "else", "loop", "while", "group",
             "try", "catch", "throw", "switch", "case", "default", "choose", "otherwise", "enum", "lambda", "and", "or", "not",
-            "wait", "every", "random", "collides", "touching", "watch_collision", "move_ui",
+            "wait", "every", "random", "into", "collides", "touching", "watch_collision", "move_ui",
             "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "repeat", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "art", "joystick", "animate",
@@ -1772,14 +1772,22 @@ public final class MainActivity extends Activity {
             }
         }
         if (command.equals("art")) {
-            if (tokens.size() <= 2 || (tokens.size() == 3 && !trailingSpace)) {
-                String[] shapes = {"line", "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"};
+            boolean canonicalCreate = tokens.size() >= 3 && tokens.get(2).equals("=");
+            boolean expectingShape = canonicalCreate
+                    ? (tokens.size() <= 4)
+                    : (tokens.size() <= 2 || (tokens.size() == 3 && !trailingSpace));
+            if (expectingShape) {
+                String[] grammar = canonicalCreate && tokens.size() <= 3
+                        ? new String[]{"create"}
+                        : new String[]{"line", "square", "circle", "triangle", "pentagon", "hexagon", "star", "rocket"};
                 String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
-                for (String shape : shapes)
+                for (String shape : grammar)
                     if (shape.startsWith(prefix) && !shape.equals(prefix)) candidates.add(shape);
                 return candidates;
             }
-            String[] artProperties = {"x", "y", "w", "h", "color", "rotation", "opacity", "radius"};
+            String[] artProperties = {"x", "y", "w", "h", "color", "rotation", "opacity",
+                    "radius", "z", "grid", "grid_color", "gradient", "gradient_angle",
+                    "shadow", "shadow_blur", "shadow_x", "shadow_y", "glow"};
             String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
             for (String property : artProperties)
                 if (property.startsWith(prefix) && !property.equals(prefix)) candidates.add(property);
