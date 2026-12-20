@@ -539,4 +539,424 @@ assert_equal archive_replace "two two"
 assert_equal archive_safe true
 assert_equal archive_name "file.dat"
 assert_equal archive_ext ".dat"
+add (video)
+video_list_take "a,b,c,d" "," 2 video_take
+assert_equal video_take "a,b"
+video_list_drop "a,b,c,d" "," 2 video_drop
+assert_equal video_drop "c,d"
+video_list_slice "a,b,c,d" "," 2 2 video_slice
+assert_equal video_slice "b,c"
+video_list_insert "a,c" "," 2 "b" video_insert
+assert_equal video_insert "a,b,c"
+video_list_remove_at "a,b,c" "," 2 video_remove
+assert_equal video_remove "a,c"
+video_list_count_unique "a,b,a,c,b" "," video_unique_count
+assert_equal video_unique_count 3
+video_list_contains_all "a,b,c" "," "b,c" video_all
+assert_equal video_all true
+video_list_intersection "a,b,c" "," "b,c,d" video_intersection
+assert_equal video_intersection "b,c"
+video_list_difference "a,b,c" "," "b" video_difference
+assert_equal video_difference "a,c"
+video_list_sort_numeric "10,2,-1" "," video_sorted
+assert_equal video_sorted "-1,2,10"
+add (camera)
+camera_list_take "a,b,c,d" "," 2 camera_take
+assert_equal camera_take "a,b"
+camera_list_drop "a,b,c,d" "," 2 camera_drop
+assert_equal camera_drop "c,d"
+camera_list_slice "a,b,c,d" "," 2 2 camera_slice
+assert_equal camera_slice "b,c"
+camera_list_insert "a,c" "," 2 "b" camera_insert
+assert_equal camera_insert "a,b,c"
+camera_list_remove_at "a,b,c" "," 2 camera_remove
+assert_equal camera_remove "a,c"
+camera_list_count_unique "a,b,a,c,b" "," camera_unique_count
+assert_equal camera_unique_count 3
+camera_list_contains_all "a,b,c" "," "b,c" camera_all
+assert_equal camera_all true
+camera_list_intersection "a,b,c" "," "b,c,d" camera_intersection
+assert_equal camera_intersection "b,c"
+camera_list_difference "a,b,c" "," "b" camera_difference
+assert_equal camera_difference "a,c"
+camera_list_sort_numeric "10,2,-1" "," camera_sorted
+assert_equal camera_sorted "-1,2,10"
+add (speech)
+speech_list_take "a,b,c,d" "," 2 speech_take
+assert_equal speech_take "a,b"
+speech_list_drop "a,b,c,d" "," 2 speech_drop
+assert_equal speech_drop "c,d"
+speech_list_slice "a,b,c,d" "," 2 2 speech_slice
+assert_equal speech_slice "b,c"
+speech_list_insert "a,c" "," 2 "b" speech_insert
+assert_equal speech_insert "a,b,c"
+speech_list_remove_at "a,b,c" "," 2 speech_remove
+assert_equal speech_remove "a,c"
+speech_list_count_unique "a,b,a,c,b" "," speech_unique_count
+assert_equal speech_unique_count 3
+speech_list_contains_all "a,b,c" "," "b,c" speech_all
+assert_equal speech_all true
+speech_list_intersection "a,b,c" "," "b,c,d" speech_intersection
+assert_equal speech_intersection "b,c"
+speech_list_difference "a,b,c" "," "b" speech_difference
+assert_equal speech_difference "a,c"
+speech_list_sort_numeric "10,2,-1" "," speech_sorted
+assert_equal speech_sorted "-1,2,10"
+add (midi)
+midi_list_take "a,b,c,d" "," 2 midi_take
+assert_equal midi_take "a,b"
+midi_list_drop "a,b,c,d" "," 2 midi_drop
+assert_equal midi_drop "c,d"
+midi_list_slice "a,b,c,d" "," 2 2 midi_slice
+assert_equal midi_slice "b,c"
+midi_list_insert "a,c" "," 2 "b" midi_insert
+assert_equal midi_insert "a,b,c"
+midi_list_remove_at "a,b,c" "," 2 midi_remove
+assert_equal midi_remove "a,c"
+midi_list_count_unique "a,b,a,c,b" "," midi_unique_count
+assert_equal midi_unique_count 3
+midi_list_contains_all "a,b,c" "," "b,c" midi_all
+assert_equal midi_all true
+midi_list_intersection "a,b,c" "," "b,c,d" midi_intersection
+assert_equal midi_intersection "b,c"
+midi_list_difference "a,b,c" "," "b" midi_difference
+assert_equal midi_difference "a,c"
+midi_list_sort_numeric "10,2,-1" "," midi_sorted
+assert_equal midi_sorted "-1,2,10"
+add (microphone)
+microphone_list_take "a,b,c,d" "," 2 microphone_take
+assert_equal microphone_take "a,b"
+microphone_list_drop "a,b,c,d" "," 2 microphone_drop
+assert_equal microphone_drop "c,d"
+microphone_list_slice "a,b,c,d" "," 2 2 microphone_slice
+assert_equal microphone_slice "b,c"
+microphone_list_insert "a,c" "," 2 "b" microphone_insert
+assert_equal microphone_insert "a,b,c"
+microphone_list_remove_at "a,b,c" "," 2 microphone_remove
+assert_equal microphone_remove "a,c"
+microphone_list_count_unique "a,b,a,c,b" "," microphone_unique_count
+assert_equal microphone_unique_count 3
+microphone_list_contains_all "a,b,c" "," "b,c" microphone_all
+assert_equal microphone_all true
+microphone_list_intersection "a,b,c" "," "b,c,d" microphone_intersection
+assert_equal microphone_intersection "b,c"
+microphone_list_difference "a,b,c" "," "b" microphone_difference
+assert_equal microphone_difference "a,c"
+microphone_list_sort_numeric "10,2,-1" "," microphone_sorted
+assert_equal microphone_sorted "-1,2,10"
+add (bluetooth)
+bluetooth_list_take "a,b,c,d" "," 2 bluetooth_take
+assert_equal bluetooth_take "a,b"
+bluetooth_list_drop "a,b,c,d" "," 2 bluetooth_drop
+assert_equal bluetooth_drop "c,d"
+bluetooth_list_slice "a,b,c,d" "," 2 2 bluetooth_slice
+assert_equal bluetooth_slice "b,c"
+bluetooth_list_insert "a,c" "," 2 "b" bluetooth_insert
+assert_equal bluetooth_insert "a,b,c"
+bluetooth_list_remove_at "a,b,c" "," 2 bluetooth_remove
+assert_equal bluetooth_remove "a,c"
+bluetooth_list_count_unique "a,b,a,c,b" "," bluetooth_unique_count
+assert_equal bluetooth_unique_count 3
+bluetooth_list_contains_all "a,b,c" "," "b,c" bluetooth_all
+assert_equal bluetooth_all true
+bluetooth_list_intersection "a,b,c" "," "b,c,d" bluetooth_intersection
+assert_equal bluetooth_intersection "b,c"
+bluetooth_list_difference "a,b,c" "," "b" bluetooth_difference
+assert_equal bluetooth_difference "a,c"
+bluetooth_list_sort_numeric "10,2,-1" "," bluetooth_sorted
+assert_equal bluetooth_sorted "-1,2,10"
+add (gps)
+gps_list_take "a,b,c,d" "," 2 gps_take
+assert_equal gps_take "a,b"
+gps_list_drop "a,b,c,d" "," 2 gps_drop
+assert_equal gps_drop "c,d"
+gps_list_slice "a,b,c,d" "," 2 2 gps_slice
+assert_equal gps_slice "b,c"
+gps_list_insert "a,c" "," 2 "b" gps_insert
+assert_equal gps_insert "a,b,c"
+gps_list_remove_at "a,b,c" "," 2 gps_remove
+assert_equal gps_remove "a,c"
+gps_list_count_unique "a,b,a,c,b" "," gps_unique_count
+assert_equal gps_unique_count 3
+gps_list_contains_all "a,b,c" "," "b,c" gps_all
+assert_equal gps_all true
+gps_list_intersection "a,b,c" "," "b,c,d" gps_intersection
+assert_equal gps_intersection "b,c"
+gps_list_difference "a,b,c" "," "b" gps_difference
+assert_equal gps_difference "a,c"
+gps_list_sort_numeric "10,2,-1" "," gps_sorted
+assert_equal gps_sorted "-1,2,10"
+add (sensors)
+sensors_list_take "a,b,c,d" "," 2 sensors_take
+assert_equal sensors_take "a,b"
+sensors_list_drop "a,b,c,d" "," 2 sensors_drop
+assert_equal sensors_drop "c,d"
+sensors_list_slice "a,b,c,d" "," 2 2 sensors_slice
+assert_equal sensors_slice "b,c"
+sensors_list_insert "a,c" "," 2 "b" sensors_insert
+assert_equal sensors_insert "a,b,c"
+sensors_list_remove_at "a,b,c" "," 2 sensors_remove
+assert_equal sensors_remove "a,c"
+sensors_list_count_unique "a,b,a,c,b" "," sensors_unique_count
+assert_equal sensors_unique_count 3
+sensors_list_contains_all "a,b,c" "," "b,c" sensors_all
+assert_equal sensors_all true
+sensors_list_intersection "a,b,c" "," "b,c,d" sensors_intersection
+assert_equal sensors_intersection "b,c"
+sensors_list_difference "a,b,c" "," "b" sensors_difference
+assert_equal sensors_difference "a,c"
+sensors_list_sort_numeric "10,2,-1" "," sensors_sorted
+assert_equal sensors_sorted "-1,2,10"
+add (maps)
+maps_list_take "a,b,c,d" "," 2 maps_take
+assert_equal maps_take "a,b"
+maps_list_drop "a,b,c,d" "," 2 maps_drop
+assert_equal maps_drop "c,d"
+maps_list_slice "a,b,c,d" "," 2 2 maps_slice
+assert_equal maps_slice "b,c"
+maps_list_insert "a,c" "," 2 "b" maps_insert
+assert_equal maps_insert "a,b,c"
+maps_list_remove_at "a,b,c" "," 2 maps_remove
+assert_equal maps_remove "a,c"
+maps_list_count_unique "a,b,a,c,b" "," maps_unique_count
+assert_equal maps_unique_count 3
+maps_list_contains_all "a,b,c" "," "b,c" maps_all
+assert_equal maps_all true
+maps_list_intersection "a,b,c" "," "b,c,d" maps_intersection
+assert_equal maps_intersection "b,c"
+maps_list_difference "a,b,c" "," "b" maps_difference
+assert_equal maps_difference "a,c"
+maps_list_sort_numeric "10,2,-1" "," maps_sorted
+assert_equal maps_sorted "-1,2,10"
+add (pdf)
+pdf_list_take "a,b,c,d" "," 2 pdf_take
+assert_equal pdf_take "a,b"
+pdf_list_drop "a,b,c,d" "," 2 pdf_drop
+assert_equal pdf_drop "c,d"
+pdf_list_slice "a,b,c,d" "," 2 2 pdf_slice
+assert_equal pdf_slice "b,c"
+pdf_list_insert "a,c" "," 2 "b" pdf_insert
+assert_equal pdf_insert "a,b,c"
+pdf_list_remove_at "a,b,c" "," 2 pdf_remove
+assert_equal pdf_remove "a,c"
+pdf_list_count_unique "a,b,a,c,b" "," pdf_unique_count
+assert_equal pdf_unique_count 3
+pdf_list_contains_all "a,b,c" "," "b,c" pdf_all
+assert_equal pdf_all true
+pdf_list_intersection "a,b,c" "," "b,c,d" pdf_intersection
+assert_equal pdf_intersection "b,c"
+pdf_list_difference "a,b,c" "," "b" pdf_difference
+assert_equal pdf_difference "a,c"
+pdf_list_sort_numeric "10,2,-1" "," pdf_sorted
+assert_equal pdf_sorted "-1,2,10"
+add (email)
+email_list_take "a,b,c,d" "," 2 email_take
+assert_equal email_take "a,b"
+email_list_drop "a,b,c,d" "," 2 email_drop
+assert_equal email_drop "c,d"
+email_list_slice "a,b,c,d" "," 2 2 email_slice
+assert_equal email_slice "b,c"
+email_list_insert "a,c" "," 2 "b" email_insert
+assert_equal email_insert "a,b,c"
+email_list_remove_at "a,b,c" "," 2 email_remove
+assert_equal email_remove "a,c"
+email_list_count_unique "a,b,a,c,b" "," email_unique_count
+assert_equal email_unique_count 3
+email_list_contains_all "a,b,c" "," "b,c" email_all
+assert_equal email_all true
+email_list_intersection "a,b,c" "," "b,c,d" email_intersection
+assert_equal email_intersection "b,c"
+email_list_difference "a,b,c" "," "b" email_difference
+assert_equal email_difference "a,c"
+email_list_sort_numeric "10,2,-1" "," email_sorted
+assert_equal email_sorted "-1,2,10"
+add (websocket)
+websocket_list_take "a,b,c,d" "," 2 websocket_take
+assert_equal websocket_take "a,b"
+websocket_list_drop "a,b,c,d" "," 2 websocket_drop
+assert_equal websocket_drop "c,d"
+websocket_list_slice "a,b,c,d" "," 2 2 websocket_slice
+assert_equal websocket_slice "b,c"
+websocket_list_insert "a,c" "," 2 "b" websocket_insert
+assert_equal websocket_insert "a,b,c"
+websocket_list_remove_at "a,b,c" "," 2 websocket_remove
+assert_equal websocket_remove "a,c"
+websocket_list_count_unique "a,b,a,c,b" "," websocket_unique_count
+assert_equal websocket_unique_count 3
+websocket_list_contains_all "a,b,c" "," "b,c" websocket_all
+assert_equal websocket_all true
+websocket_list_intersection "a,b,c" "," "b,c,d" websocket_intersection
+assert_equal websocket_intersection "b,c"
+websocket_list_difference "a,b,c" "," "b" websocket_difference
+assert_equal websocket_difference "a,c"
+websocket_list_sort_numeric "10,2,-1" "," websocket_sorted
+assert_equal websocket_sorted "-1,2,10"
+add (server)
+server_list_take "a,b,c,d" "," 2 server_take
+assert_equal server_take "a,b"
+server_list_drop "a,b,c,d" "," 2 server_drop
+assert_equal server_drop "c,d"
+server_list_slice "a,b,c,d" "," 2 2 server_slice
+assert_equal server_slice "b,c"
+server_list_insert "a,c" "," 2 "b" server_insert
+assert_equal server_insert "a,b,c"
+server_list_remove_at "a,b,c" "," 2 server_remove
+assert_equal server_remove "a,c"
+server_list_count_unique "a,b,a,c,b" "," server_unique_count
+assert_equal server_unique_count 3
+server_list_contains_all "a,b,c" "," "b,c" server_all
+assert_equal server_all true
+server_list_intersection "a,b,c" "," "b,c,d" server_intersection
+assert_equal server_intersection "b,c"
+server_list_difference "a,b,c" "," "b" server_difference
+assert_equal server_difference "a,c"
+server_list_sort_numeric "10,2,-1" "," server_sorted
+assert_equal server_sorted "-1,2,10"
+add (image)
+image_list_take "a,b,c,d" "," 2 image_take
+assert_equal image_take "a,b"
+image_list_drop "a,b,c,d" "," 2 image_drop
+assert_equal image_drop "c,d"
+image_list_slice "a,b,c,d" "," 2 2 image_slice
+assert_equal image_slice "b,c"
+image_list_insert "a,c" "," 2 "b" image_insert
+assert_equal image_insert "a,b,c"
+image_list_remove_at "a,b,c" "," 2 image_remove
+assert_equal image_remove "a,c"
+image_list_count_unique "a,b,a,c,b" "," image_unique_count
+assert_equal image_unique_count 3
+image_list_contains_all "a,b,c" "," "b,c" image_all
+assert_equal image_all true
+image_list_intersection "a,b,c" "," "b,c,d" image_intersection
+assert_equal image_intersection "b,c"
+image_list_difference "a,b,c" "," "b" image_difference
+assert_equal image_difference "a,c"
+image_list_sort_numeric "10,2,-1" "," image_sorted
+assert_equal image_sorted "-1,2,10"
+add (spreadsheet)
+spreadsheet_list_take "a,b,c,d" "," 2 spreadsheet_take
+assert_equal spreadsheet_take "a,b"
+spreadsheet_list_drop "a,b,c,d" "," 2 spreadsheet_drop
+assert_equal spreadsheet_drop "c,d"
+spreadsheet_list_slice "a,b,c,d" "," 2 2 spreadsheet_slice
+assert_equal spreadsheet_slice "b,c"
+spreadsheet_list_insert "a,c" "," 2 "b" spreadsheet_insert
+assert_equal spreadsheet_insert "a,b,c"
+spreadsheet_list_remove_at "a,b,c" "," 2 spreadsheet_remove
+assert_equal spreadsheet_remove "a,c"
+spreadsheet_list_count_unique "a,b,a,c,b" "," spreadsheet_unique_count
+assert_equal spreadsheet_unique_count 3
+spreadsheet_list_contains_all "a,b,c" "," "b,c" spreadsheet_all
+assert_equal spreadsheet_all true
+spreadsheet_list_intersection "a,b,c" "," "b,c,d" spreadsheet_intersection
+assert_equal spreadsheet_intersection "b,c"
+spreadsheet_list_difference "a,b,c" "," "b" spreadsheet_difference
+assert_equal spreadsheet_difference "a,c"
+spreadsheet_list_sort_numeric "10,2,-1" "," spreadsheet_sorted
+assert_equal spreadsheet_sorted "-1,2,10"
+add (markdown)
+markdown_list_take "a,b,c,d" "," 2 markdown_take
+assert_equal markdown_take "a,b"
+markdown_list_drop "a,b,c,d" "," 2 markdown_drop
+assert_equal markdown_drop "c,d"
+markdown_list_slice "a,b,c,d" "," 2 2 markdown_slice
+assert_equal markdown_slice "b,c"
+markdown_list_insert "a,c" "," 2 "b" markdown_insert
+assert_equal markdown_insert "a,b,c"
+markdown_list_remove_at "a,b,c" "," 2 markdown_remove
+assert_equal markdown_remove "a,c"
+markdown_list_count_unique "a,b,a,c,b" "," markdown_unique_count
+assert_equal markdown_unique_count 3
+markdown_list_contains_all "a,b,c" "," "b,c" markdown_all
+assert_equal markdown_all true
+markdown_list_intersection "a,b,c" "," "b,c,d" markdown_intersection
+assert_equal markdown_intersection "b,c"
+markdown_list_difference "a,b,c" "," "b" markdown_difference
+assert_equal markdown_difference "a,c"
+markdown_list_sort_numeric "10,2,-1" "," markdown_sorted
+assert_equal markdown_sorted "-1,2,10"
+add (fonts)
+fonts_list_take "a,b,c,d" "," 2 fonts_take
+assert_equal fonts_take "a,b"
+fonts_list_drop "a,b,c,d" "," 2 fonts_drop
+assert_equal fonts_drop "c,d"
+fonts_list_slice "a,b,c,d" "," 2 2 fonts_slice
+assert_equal fonts_slice "b,c"
+fonts_list_insert "a,c" "," 2 "b" fonts_insert
+assert_equal fonts_insert "a,b,c"
+fonts_list_remove_at "a,b,c" "," 2 fonts_remove
+assert_equal fonts_remove "a,c"
+fonts_list_count_unique "a,b,a,c,b" "," fonts_unique_count
+assert_equal fonts_unique_count 3
+fonts_list_contains_all "a,b,c" "," "b,c" fonts_all
+assert_equal fonts_all true
+fonts_list_intersection "a,b,c" "," "b,c,d" fonts_intersection
+assert_equal fonts_intersection "b,c"
+fonts_list_difference "a,b,c" "," "b" fonts_difference
+assert_equal fonts_difference "a,c"
+fonts_list_sort_numeric "10,2,-1" "," fonts_sorted
+assert_equal fonts_sorted "-1,2,10"
+add (clipboard)
+clipboard_list_take "a,b,c,d" "," 2 clipboard_take
+assert_equal clipboard_take "a,b"
+clipboard_list_drop "a,b,c,d" "," 2 clipboard_drop
+assert_equal clipboard_drop "c,d"
+clipboard_list_slice "a,b,c,d" "," 2 2 clipboard_slice
+assert_equal clipboard_slice "b,c"
+clipboard_list_insert "a,c" "," 2 "b" clipboard_insert
+assert_equal clipboard_insert "a,b,c"
+clipboard_list_remove_at "a,b,c" "," 2 clipboard_remove
+assert_equal clipboard_remove "a,c"
+clipboard_list_count_unique "a,b,a,c,b" "," clipboard_unique_count
+assert_equal clipboard_unique_count 3
+clipboard_list_contains_all "a,b,c" "," "b,c" clipboard_all
+assert_equal clipboard_all true
+clipboard_list_intersection "a,b,c" "," "b,c,d" clipboard_intersection
+assert_equal clipboard_intersection "b,c"
+clipboard_list_difference "a,b,c" "," "b" clipboard_difference
+assert_equal clipboard_difference "a,c"
+clipboard_list_sort_numeric "10,2,-1" "," clipboard_sorted
+assert_equal clipboard_sorted "-1,2,10"
+add (notifications)
+notifications_list_take "a,b,c,d" "," 2 notifications_take
+assert_equal notifications_take "a,b"
+notifications_list_drop "a,b,c,d" "," 2 notifications_drop
+assert_equal notifications_drop "c,d"
+notifications_list_slice "a,b,c,d" "," 2 2 notifications_slice
+assert_equal notifications_slice "b,c"
+notifications_list_insert "a,c" "," 2 "b" notifications_insert
+assert_equal notifications_insert "a,b,c"
+notifications_list_remove_at "a,b,c" "," 2 notifications_remove
+assert_equal notifications_remove "a,c"
+notifications_list_count_unique "a,b,a,c,b" "," notifications_unique_count
+assert_equal notifications_unique_count 3
+notifications_list_contains_all "a,b,c" "," "b,c" notifications_all
+assert_equal notifications_all true
+notifications_list_intersection "a,b,c" "," "b,c,d" notifications_intersection
+assert_equal notifications_intersection "b,c"
+notifications_list_difference "a,b,c" "," "b" notifications_difference
+assert_equal notifications_difference "a,c"
+notifications_list_sort_numeric "10,2,-1" "," notifications_sorted
+assert_equal notifications_sorted "-1,2,10"
+add (archive)
+archive_list_take "a,b,c,d" "," 2 archive_take
+assert_equal archive_take "a,b"
+archive_list_drop "a,b,c,d" "," 2 archive_drop
+assert_equal archive_drop "c,d"
+archive_list_slice "a,b,c,d" "," 2 2 archive_slice
+assert_equal archive_slice "b,c"
+archive_list_insert "a,c" "," 2 "b" archive_insert
+assert_equal archive_insert "a,b,c"
+archive_list_remove_at "a,b,c" "," 2 archive_remove
+assert_equal archive_remove "a,c"
+archive_list_count_unique "a,b,a,c,b" "," archive_unique_count
+assert_equal archive_unique_count 3
+archive_list_contains_all "a,b,c" "," "b,c" archive_all
+assert_equal archive_all true
+archive_list_intersection "a,b,c" "," "b,c,d" archive_intersection
+assert_equal archive_intersection "b,c"
+archive_list_difference "a,b,c" "," "b" archive_difference
+assert_equal archive_difference "a,c"
+archive_list_sort_numeric "10,2,-1" "," archive_sorted
+assert_equal archive_sorted "-1,2,10"
 say "TRG_EXTENSION_LIBRARIES_15_COMMANDS_PASSED"
