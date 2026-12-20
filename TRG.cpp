@@ -1479,7 +1479,7 @@ void updateWindowsAutocomplete(){
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
  static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size"};
- SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);auto addCompletion=[&](const std::wstring& w){if(w.size()<pre.size())return;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i])return;SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());};for(auto&w:words)addCompletion(w);static const std::vector<std::wstring> expandedLibraryWords=[](){std::vector<std::wstring> result;const wchar_t* libraries[]={L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive"};const wchar_t* operations[]={L"text_empty",L"text_is_number",L"text_is_integer",L"text_is_alpha",L"text_is_alphanumeric",L"text_is_digits",L"text_is_lowercase",L"text_is_uppercase",L"text_has_whitespace",L"text_first",L"text_last",L"text_before",L"text_after",L"text_slice",L"text_pad_left",L"text_pad_right",L"text_repeat",L"text_count",L"text_remove",L"text_replace_first",L"text_trim_left",L"text_trim_right",L"text_collapse_spaces",L"text_line_count",L"text_get_line",L"text_split_count",L"text_first_word",L"text_last_word",L"text_remove_prefix",L"text_remove_suffix",L"number_abs",L"number_round",L"number_floor",L"number_ceil",L"number_sqrt",L"number_log",L"number_log10",L"number_sin",L"number_cos",L"number_tan",L"number_min",L"number_max",L"number_clamp",L"number_lerp",L"number_map",L"number_percent",L"number_sign",L"number_even",L"number_odd",L"number_is_finite",L"path_normalize",L"path_stem",L"path_parent",L"path_is_absolute",L"path_is_file",L"path_is_directory",L"path_exists",L"path_size",L"path_depth",L"path_with_extension",L"path_join",L"path_relative",L"path_extension_is",L"path_filename_no_ext",L"path_is_within_project",L"list_count",L"list_first",L"list_last",L"list_contains",L"list_index",L"list_item",L"list_reverse",L"list_sort",L"list_unique",L"list_join",L"list_split",L"list_append",L"list_prepend",L"list_remove",L"list_sum",L"hex_encode",L"hex_decode",L"url_encode",L"url_decode",L"html_escape",L"html_unescape",L"json_escape",L"csv_escape",L"slugify",L"uri_valid",L"text_capitalize",L"text_title_case",L"text_reverse_words",L"text_keep_digits",L"text_remove_digits",L"number_clamp01",L"number_approach",L"number_distance",L"number_in_range",L"list_frequency"};for(const wchar_t* library:libraries)for(const wchar_t* operation:operations)result.push_back(std::wstring(library)+L"_"+operation);return result;}();for(const auto& w:expandedLibraryWords)addCompletion(w);
+ SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);auto addCompletion=[&](const std::wstring& w){if(w.size()<pre.size())return;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i])return;SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());};for(auto&w:words)addCompletion(w);static const std::vector<std::wstring> expandedLibraryWords=[](){std::vector<std::wstring> result;const wchar_t* libraries[]={L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive"};const wchar_t* operations[]={L"text_empty",L"text_is_number",L"text_is_integer",L"text_is_alpha",L"text_is_alphanumeric",L"text_is_digits",L"text_is_lowercase",L"text_is_uppercase",L"text_has_whitespace",L"text_first",L"text_last",L"text_before",L"text_after",L"text_slice",L"text_pad_left",L"text_pad_right",L"text_repeat",L"text_count",L"text_remove",L"text_replace_first",L"text_trim_left",L"text_trim_right",L"text_collapse_spaces",L"text_line_count",L"text_get_line",L"text_split_count",L"text_first_word",L"text_last_word",L"text_remove_prefix",L"text_remove_suffix",L"number_abs",L"number_round",L"number_floor",L"number_ceil",L"number_sqrt",L"number_log",L"number_log10",L"number_sin",L"number_cos",L"number_tan",L"number_min",L"number_max",L"number_clamp",L"number_lerp",L"number_map",L"number_percent",L"number_sign",L"number_even",L"number_odd",L"number_is_finite",L"path_normalize",L"path_stem",L"path_parent",L"path_is_absolute",L"path_is_file",L"path_is_directory",L"path_exists",L"path_size",L"path_depth",L"path_with_extension",L"path_join",L"path_relative",L"path_extension_is",L"path_filename_no_ext",L"path_is_within_project",L"list_count",L"list_first",L"list_last",L"list_contains",L"list_index",L"list_item",L"list_reverse",L"list_sort",L"list_unique",L"list_join",L"list_split",L"list_append",L"list_prepend",L"list_remove",L"list_sum",L"hex_encode",L"hex_decode",L"url_encode",L"url_decode",L"html_escape",L"html_unescape",L"json_escape",L"csv_escape",L"slugify",L"uri_valid",L"list_take",L"list_drop",L"list_slice",L"list_insert",L"list_remove_at",L"list_count_unique",L"list_contains_all",L"list_intersection",L"list_difference",L"list_sort_numeric",L"text_capitalize",L"text_title_case",L"text_reverse_words",L"text_keep_digits",L"text_remove_digits",L"number_clamp01",L"number_approach",L"number_distance",L"number_in_range",L"list_frequency"};for(const wchar_t* library:libraries)for(const wchar_t* operation:operations)result.push_back(std::wstring(library)+L"_"+operation);return result;}();for(const auto& w:expandedLibraryWords)addCompletion(w);
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
 }
@@ -7456,6 +7456,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const char* operation : extraOperations)
                     extensionHelpers.emplace(std::string(library)+"_"+operation,
                         std::string(library)+":"+operation);
+            for (const std::string& library : {std::string("video"), std::string("camera"), std::string("speech"), std::string("midi"), std::string("microphone"), std::string("bluetooth"), std::string("gps"), std::string("sensors"), std::string("maps"), std::string("pdf"), std::string("email"), std::string("websocket"), std::string("server"), std::string("image"), std::string("spreadsheet"), std::string("markdown"), std::string("fonts"), std::string("clipboard"), std::string("notifications"), std::string("archive")}) {
+                for (const std::string& operation : {std::string("list_take"), std::string("list_drop"), std::string("list_slice"), std::string("list_insert"), std::string("list_remove_at"), std::string("list_count_unique"), std::string("list_contains_all"), std::string("list_intersection"), std::string("list_difference"), std::string("list_sort_numeric")}) {
+                    extensionHelpers.emplace(library + "_" + operation, library + ":" + operation);
+                }
+            }
             const auto extensionHelper = extensionHelpers.find(cmd);
             if (extensionHelper != extensionHelpers.end()) {
                 const auto split = extensionHelper->second.find(':');
@@ -7494,6 +7499,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
     
                 static const std::unordered_set<std::string> expandedOps = {
                     "text_empty","text_is_number","text_is_integer","text_is_alpha","text_is_alphanumeric","text_is_digits","text_is_lowercase","text_is_uppercase","text_has_whitespace","text_first","text_last","text_before","text_after","text_slice","text_pad_left","text_pad_right","text_repeat","text_count","text_remove","text_replace_first","text_trim_left","text_trim_right","text_collapse_spaces","text_line_count","text_get_line","text_split_count","text_first_word","text_last_word","text_remove_prefix","text_remove_suffix","number_abs","number_round","number_floor","number_ceil","number_sqrt","number_log","number_log10","number_sin","number_cos","number_tan","number_min","number_max","number_clamp","number_lerp","number_map","number_percent","number_sign","number_even","number_odd","number_is_finite","path_normalize","path_stem","path_parent","path_is_absolute","path_is_file","path_is_directory","path_exists","path_size","path_depth","path_with_extension","path_join","path_relative","path_extension_is","path_filename_no_ext","path_is_within_project","list_count","list_first","list_last","list_contains","list_index","list_item","list_reverse","list_sort","list_unique","list_join","list_split","list_append","list_prepend","list_remove","list_sum","hex_encode","hex_decode","url_encode","url_decode","html_escape","html_unescape","json_escape","csv_escape","slugify","uri_valid","text_capitalize","text_title_case","text_reverse_words","text_keep_digits","text_remove_digits","number_clamp01","number_approach","number_distance","number_in_range","list_frequency"
+                    "list_take",
+                    "list_drop",
+                    "list_slice",
+                    "list_insert",
+                    "list_remove_at",
+                    "list_count_unique",
+                    "list_contains_all",
+                    "list_intersection",
+                    "list_difference",
+                    "list_sort_numeric",
                 };
                 if(expandedOps.count(op)) {
                     auto splitValues=[&](const std::string& value,const std::string& delimiter){
@@ -7594,6 +7609,92 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                             else if(op=="path_depth"){std::size_t n=0;for(auto it=path.begin();it!=path.end();++it)++n;writeNum(static_cast<double>(n));}
                             else if(op=="path_extension_is")writeBool(lower(path.extension().u8string())==lower(stringArg(2)));
                             else if(op=="path_filename_no_ext")writeWord(path.stem().u8string());
+                        }
+                        continue;
+                    }
+                    if (op=="list_take" || op=="list_drop" || op=="list_slice" ||
+                        op=="list_insert" || op=="list_remove_at" || op=="list_count_unique" ||
+                        op=="list_contains_all" || op=="list_intersection" ||
+                        op=="list_difference" || op=="list_sort_numeric") {
+                        auto encodeItems=[&](const std::vector<std::string>& items,const std::string& delimiter) {
+                            std::string output;
+                            for (std::size_t n=0;n<items.size();++n) { if (n) output+=delimiter; output+=items[n]; }
+                            return output;
+                        };
+                        auto readIndex=[&](std::size_t tokenIndex,std::size_t minimum,std::size_t maximum,std::size_t& result) {
+                            double parsed=0;
+                            if (!numberArg(tokenIndex,parsed) || parsed<static_cast<double>(minimum) ||
+                                parsed>static_cast<double>(maximum) || std::floor(parsed)!=parsed) return false;
+                            result=static_cast<std::size_t>(parsed); return true;
+                        };
+                        const std::string delimiter=stringArg(2);
+                        if (delimiter.empty()) { reportError(i+1,"list delimiter cannot be empty"); continue; }
+                        auto items=splitValues(value,delimiter);
+                        if (items.size()>100000) { reportError(i+1,"list exceeds the 100000-item limit"); continue; }
+                        if (op=="list_take" || op=="list_drop") {
+                            std::size_t count=0;
+                            if (tokens.size()!=5 || !readIndex(3,0,100000,count)) {
+                                reportError(i+1,"use "+cmd+" ITEMS DELIMITER COUNT RESULT (COUNT is a whole number from 0 to 100000)"); continue;
+                            }
+                            count=std::min(count,items.size());
+                            if (op=="list_take") items.resize(count);
+                            else items.erase(items.begin(),items.begin()+static_cast<std::ptrdiff_t>(count));
+                            writeWord(encodeItems(items,delimiter));
+                        } else if (op=="list_slice") {
+                            std::size_t start=0,count=0;
+                            if (tokens.size()!=6 || !readIndex(3,1,100001,start) || !readIndex(4,0,100000,count)) {
+                                reportError(i+1,"use "+cmd+" ITEMS DELIMITER START COUNT RESULT (START is 1-based)"); continue;
+                            }
+                            const std::size_t offset=std::min(start-1,items.size());
+                            const std::size_t finish=std::min(items.size(),offset+count);
+                            std::vector<std::string> selected(items.begin()+static_cast<std::ptrdiff_t>(offset),items.begin()+static_cast<std::ptrdiff_t>(finish));
+                            writeWord(encodeItems(selected,delimiter));
+                        } else if (op=="list_insert") {
+                            std::size_t index=0;
+                            if (tokens.size()!=6 || !readIndex(3,1,items.size()+1,index)) {
+                                reportError(i+1,"use "+cmd+" ITEMS DELIMITER INDEX VALUE RESULT (INDEX is 1-based)"); continue;
+                            }
+                            items.insert(items.begin()+static_cast<std::ptrdiff_t>(index-1),stringArg(4));
+                            writeWord(encodeItems(items,delimiter));
+                        } else if (op=="list_remove_at") {
+                            std::size_t index=0;
+                            if (tokens.size()!=5 || !readIndex(3,1,items.size(),index)) {
+                                reportError(i+1,"use "+cmd+" ITEMS DELIMITER INDEX RESULT (INDEX is 1-based)"); continue;
+                            }
+                            items.erase(items.begin()+static_cast<std::ptrdiff_t>(index-1));
+                            writeWord(encodeItems(items,delimiter));
+                        } else if (op=="list_count_unique") {
+                            if (tokens.size()!=4) { reportError(i+1,"use "+cmd+" ITEMS DELIMITER RESULT"); continue; }
+                            std::unordered_set<std::string> unique(items.begin(),items.end());
+                            writeNum(static_cast<double>(unique.size()));
+                        } else if (op=="list_sort_numeric") {
+                            if (tokens.size()!=4) { reportError(i+1,"use "+cmd+" ITEMS DELIMITER RESULT"); continue; }
+                            std::vector<std::pair<double,std::string>> sorted;
+                            sorted.reserve(items.size());
+                            bool valid=true;
+                            for (const auto& item:items) { double n=0; if(!parseNumber(item,n)){valid=false;break;} sorted.emplace_back(n,item); }
+                            if (!valid) { reportError(i+1,"list_sort_numeric requires every item to be numeric"); continue; }
+                            std::stable_sort(sorted.begin(),sorted.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+                            items.clear(); for (const auto& entry:sorted) items.push_back(entry.second);
+                            writeWord(encodeItems(items,delimiter));
+                        } else {
+                            if (tokens.size()!=5) { reportError(i+1,"use "+cmd+" ITEMS DELIMITER OTHER_ITEMS RESULT"); continue; }
+                            const auto other=splitValues(stringArg(3),delimiter);
+                            if (other.size()>100000) { reportError(i+1,"second list exceeds the 100000-item limit"); continue; }
+                            const std::unordered_set<std::string> otherSet(other.begin(),other.end());
+                            if (op=="list_contains_all") {
+                                const std::unordered_set<std::string> own(items.begin(),items.end());
+                                writeBool(std::all_of(other.begin(),other.end(),[&](const std::string& item){return own.count(item)!=0;}));
+                            } else {
+                                std::vector<std::string> result;
+                                std::unordered_set<std::string> emitted;
+                                if (op=="list_intersection") {
+                                    for (const auto& item:items) if(otherSet.count(item)&&emitted.insert(item).second) result.push_back(item);
+                                } else {
+                                    for (const auto& item:items) if(!otherSet.count(item)&&emitted.insert(item).second) result.push_back(item);
+                                }
+                                writeWord(encodeItems(result,delimiter));
+                            }
                         }
                         continue;
                     }
