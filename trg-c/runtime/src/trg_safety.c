@@ -68,6 +68,15 @@ bool trg_safety_check(const char *source,const trg_token *tokens,size_t token_co
             if(depth){depth--;while(symbol_count&&symbols[symbol_count-1].depth>depth)symbol_count--;}
             i=end+1;continue;
         }
+        if(eq(source,&tokens[i],"define")||eq(source,&tokens[i],"lambda")){
+            for(size_t p=i+1;p+1<end;p++){
+                int parameter_type=declared_type(source,&tokens[p]);
+                if(parameter_type!=SAFE_UNKNOWN&&tokens[p+1].kind==TRG_TOKEN_IDENTIFIER){
+                    if(!add_symbol(source,symbols,&symbol_count,&tokens[p+1],parameter_type,depth+1,source_name,d))return false;
+                    p++;
+                }
+            }
+        }
         int type=declared_type(source,&tokens[i]);
         if(type!=SAFE_UNKNOWN&&i+1<end&&tokens[i+1].kind==TRG_TOKEN_IDENTIFIER){
             const trg_token *name=&tokens[i+1];
