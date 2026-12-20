@@ -8,7 +8,7 @@ if errorlevel 1 (
     exit /b 1
 )
 if not exist build\trg-c-runtime mkdir build\trg-c-runtime
-set SOURCES=trg-c\runtime\src\trg_memory.c trg-c\runtime\src\trg_string.c trg-c\runtime\src\trg_value.c trg-c\runtime\src\trg_diagnostic.c trg-c\runtime\src\trg_platform.c trg-c\runtime\src\trg_lexer.c trg-c\runtime\src\trg_parser.c trg-c\runtime\src\trg_vm.c trg-c\runtime\src\trg_regex.c trg-c\runtime\src\trg_database.c trg-c\runtime\src\trg_network.c
+set SOURCES=trg-c\runtime\src\trg_memory.c trg-c\runtime\src\trg_string.c trg-c\runtime\src\trg_value.c trg-c\runtime\src\trg_diagnostic.c trg-c\runtime\src\trg_platform.c trg-c\runtime\src\trg_lexer.c trg-c\runtime\src\trg_parser.c trg-c\runtime\src\trg_safety.c trg-c\runtime\src\trg_vm.c trg-c\runtime\src\trg_regex.c trg-c\runtime\src\trg_database.c trg-c\runtime\src\trg_network.c
 
 gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% trg-c\runtime\tests\runtime_smoke.c -lm -o build\trg-c-runtime\runtime-smoke.exe
 if errorlevel 1 ( echo C runtime build failed. & popd & exit /b 1 )
@@ -24,6 +24,11 @@ gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% 
 if errorlevel 1 ( echo Parser test build failed. & popd & exit /b 1 )
 build\trg-c-runtime\parser-smoke.exe
 if errorlevel 1 ( echo Parser tests failed. & popd & exit /b 1 )
+
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% trg-c\runtime\tests\safety_smoke.c -lm -o build\trg-c-runtime\safety-smoke.exe
+if errorlevel 1 ( echo Safety test build failed. & popd & exit /b 1 )
+build\trg-c-runtime\safety-smoke.exe
+if errorlevel 1 ( echo Safety tests failed. & popd & exit /b 1 )
 
 gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Itrg-c\runtime\include %SOURCES% trg-c\runtime\tests\vm_smoke.c -lm -o build\trg-c-runtime\vm-smoke.exe
 if errorlevel 1 ( echo VM test build failed. & popd & exit /b 1 )
