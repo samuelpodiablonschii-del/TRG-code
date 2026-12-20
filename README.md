@@ -721,46 +721,62 @@ ai llm generate tiny_text hello 8 generated_text
 
 ## Web, media, and low-level libraries
 
-TRG Web is a responsive page builder with a modern dark theme, mobile-friendly spacing, accessible focus states, reduced-motion support, cards, badges, links, inputs and per-selector styling. It displays through Android's WebView or the Windows default browser.
+TRG Web is a simple, responsive website builder. Use short commands such as `page`, `text`, `row`, `card`, and `button`; the library supplies the layout, styling, mobile sizing, focus states, and reduced-motion behaviour automatically. The older `web_*` commands remain available.
+
+**Simple syntax**
 
 ```text
 add (web)
 
-web_page "TRG Studio"
-web_theme dark
-web_badge "NEW"
-web_heading "Build something better"
-web_text "Create polished pages directly from TRG."
-web_grid 2
-web_card "Fast" "A clean responsive layout with no HTML required."
-web_card "Flexible" "Change the theme and style individual elements."
-web_grid_end
-web_link "TRG website" "https://TRG-official.vercel.app"
-web_input "username" "Enter a username"
-web_button "Continue" "Button clicked"
-web_divider
-web_spacer 18
-web_style h1 color "#C4A7FF"
-web_show
+page "TRG Studio"
+theme dark
+description "A website built with TRG."
+
+navbar "TRG" "https://TRG-official.vercel.app"
+badge "NEW"
+hero "Build something better"
+text "Create polished websites with very little code."
+
+row
+  card "Fast" "Quick development."
+  card "Simple" "Easy syntax."
+
+button "Get started"
+link "Visit TRG" "https://TRG-official.vercel.app"
+input "username" "Enter your username"
+
+note "Your project is ready."
+quote "Make useful things."
+bullet "Responsive layouts"
+progress 75
+accent "#A855F7"
+divider
+footer "Built with TRG."
+show
 ```
 
-**Web commands**
-- `web_page TITLE`: start a page and set its title.
-- `web_theme dark|light`: switch the page colour palette.
-- `web_heading TEXT` and `web_text TEXT`: add headings and paragraphs.
-- `web_grid COLUMNS` and `web_grid_end`: group cards into a responsive 1–4 column grid.
-- `web_card TITLE [TEXT]`: add a responsive content card.
-- `web_badge TEXT`: add a compact badge.
-- `web_link LABEL URL`: add a safe HTTP(S), mailto, anchor, or local link.
-- `web_input NAME PLACEHOLDER`: add a labelled text field.
-- `web_button LABEL [MESSAGE]`: add a styled button that displays its message.
-- `web_image PROJECT_FILE`: embed a project image.
-- `web_divider` and `web_spacer HEIGHT`: control visual separation.
-- `web_color COLOR`: change the page background.
-- `web_style SELECTOR PROPERTY VALUE`: add a rule for a supported CSS property. Selectors and values are validated; external resource URLs and CSS injection are rejected.
-- `web_show`: open the finished page.
+Rows close automatically when another row starts or when `show` runs. The default row has two columns and becomes a single column on small screens. No HTML, CSS, or JavaScript is needed for ordinary pages.
 
-Android's WebView and current Windows browsers can also load self-contained WebAssembly modules from the project folder with `run_wasm FILE`.
+**Simple commands**
+- `page TITLE`: create a page.
+- `title TEXT` / `heading TEXT`: add a heading.
+- `text TEXT` / `paragraph TEXT`: add paragraph text.
+- `theme dark|light`: choose a built-in theme.
+- `row [1-4]`: start an automatically closed responsive row.
+- `card TITLE [TEXT]`: add a card.
+- `hero TEXT`, `section TITLE`, `footer TEXT`: add page sections.
+- `navbar LABEL URL`, `link LABEL URL`: add navigation links.
+- `button LABEL [MESSAGE]`, `input NAME PLACEHOLDER`: add controls.
+- `badge TEXT`, `note TEXT`, `quote TEXT`, `bullet TEXT`: add content components.
+- `progress 0-100`: show a progress bar.
+- `accent COLOR`, `background COLOR`: change colours.
+- `description TEXT`: set the page description metadata.
+- `image PROJECT_FILE`, `video PROJECT_FILE`: embed local project media.
+- `divider`, `spacer HEIGHT`: add spacing.
+- `style SELECTOR PROPERTY VALUE`: apply a validated CSS rule.
+- `show`: open the page.
+
+The original `web_page`, `web_text`, `web_heading`, `web_button`, `web_image`, `web_color`, and extended `web_*` commands remain supported for compatibility.
 
 `play_audio FILE`, `show_image FILE`, and `play_video FILE` open supported media from the project folder.
 
