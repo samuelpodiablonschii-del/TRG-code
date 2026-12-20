@@ -648,6 +648,7 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     if (pressed) androidActivePointerIds.insert(pointerId);
     else androidActivePointerIds.erase(pointerId);
     androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
+    androidMobileInputs["mouse_left"] = androidActivePointerIds.empty() ? "released" : "press";
     androidMobileInputs["mobile_touch_count"] = std::to_string(androidActivePointerIds.size());
 
     for (UiJoystick& joystick : uiJoysticks) {
