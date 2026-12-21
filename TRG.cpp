@@ -4546,10 +4546,10 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second == "global" || second == "(global)" || second == "connect" || second == "(connect)") continue;
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
-        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
+        static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
         if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
-            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"});
+            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"});
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
@@ -5392,6 +5392,69 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             // Domain-specific utilities for the ten additional standard libraries.
             auto domainNumber=[&](std::size_t index,double& result){return index<tokens.size()&&parseNumber(valueFor(tokens[index],variables),result);};
             auto domainString=[&](std::size_t index){return index<tokens.size()?valueFor(tokens[index],variables):std::string();};
+            if (cmd=="secrets_visualization") {
+                if(!need("secrets_visualization")) continue;
+                if(tokens.size()<4){reportError(i+1,"use secrets_visualization OPERATION VALUE RESULT");continue;}
+                const std::string operation=lower(tokens[1]);
+                const std::string secret=domainString(2);
+                const std::string resultName=tokens.back();
+                if(!validName(resultName)){reportError(i+1,"invalid result variable",resultName);continue;}
+                std::size_t lowerCount=0,upperCount=0,digitCount=0,symbolCount=0;
+                std::unordered_set<unsigned char> uniqueChars;
+                double entropy=0.0;
+                std::array<double,256> frequencies{};
+                for(unsigned char ch:secret){
+                    uniqueChars.insert(ch);frequencies[ch]++;
+                    if(std::islower(ch))++lowerCount;else if(std::isupper(ch))++upperCount;
+                    else if(std::isdigit(ch))++digitCount;else ++symbolCount;
+                }
+                if(!secret.empty()){
+                    for(double frequency:frequencies)if(frequency>0){const double probability=frequency/static_cast<double>(secret.size());entropy-=probability*std::log2(probability);}
+                    entropy*=static_cast<double>(secret.size());
+                }
+                const int strength=static_cast<int>(std::clamp(
+                    (secret.size()>=16?35:secret.size()>=12?25:secret.size()>=8?15:0)+
+                    (lowerCount?10:0)+(upperCount?10:0)+(digitCount?15:0)+(symbolCount?20:0)+
+                    (uniqueChars.size()>=10?10:uniqueChars.size()>=6?5:0),0,100));
+                auto classifySecret=[&](){
+                    if(secret.find('@')!=std::string::npos&&secret.find('.')!=std::string::npos)return std::string("possible_email");
+                    if(secret.size()>=24&&std::all_of(secret.begin(),secret.end(),[](unsigned char ch){return std::isxdigit(ch)!=0;}))return std::string("possible_hex_token");
+                    if(secret.size()>=20&&upperCount&&lowerCount&&digitCount)return std::string("possible_api_token");
+                    if(secret.empty())return std::string("empty");
+                    return std::string("password_or_unknown");
+                };
+                if(operation=="entropy") outNum(resultName,entropy);
+                else if(operation=="strength") outNum(resultName,strength);
+                else if(operation=="mask"){
+                    if(secret.empty())outWord(resultName,"");
+                    else if(secret.size()<=4)outWord(resultName,std::string(secret.size(),'*'));
+                    else outWord(resultName,secret.substr(0,2)+std::string(secret.size()-4,'*')+secret.substr(secret.size()-2));
+                }
+                else if(operation=="classify") outWord(resultName,classifySecret());
+                else if(operation=="validate"){
+                    const bool valid=secret.size()>=12&&lowerCount&&upperCount&&digitCount&&symbolCount;
+                    outBool(resultName,valid);
+                }
+                else if(operation=="analyze"||operation=="report"||operation=="audit"){
+                    const std::string grade=strength>=80?"strong":strength>=55?"moderate":strength>=30?"weak":"very_weak";
+                    outWord(resultName,"grade="+grade+";score="+std::to_string(strength)+";entropy_bits="+std::to_string(static_cast<int>(std::round(entropy)))+";type="+classifySecret());
+                }
+                else if(operation=="statistics"){
+                    outWord(resultName,"length="+std::to_string(secret.size())+";unique_characters="+std::to_string(uniqueChars.size())+";character_classes="+std::to_string((lowerCount>0)+(upperCount>0)+(digitCount>0)+(symbolCount>0)));
+                }
+                else if(operation=="compare"){
+                    if(tokens.size()!=5){reportError(i+1,"use secrets_visualization compare FIRST SECOND RESULT");continue;}
+                    const std::string other=valueFor(tokens[3],variables);
+                    auto scoreOf=[](const std::string& value){
+                        bool lo=false,up=false,dig=false,sym=false;std::unordered_set<unsigned char> unique;
+                        for(unsigned char ch:value){unique.insert(ch);lo|=std::islower(ch)!=0;up|=std::isupper(ch)!=0;dig|=std::isdigit(ch)!=0;sym|=!std::isalnum(ch);}
+                        return (value.size()>=16?35:value.size()>=12?25:value.size()>=8?15:0)+(lo?10:0)+(up?10:0)+(dig?15:0)+(sym?20:0)+(unique.size()>=10?10:unique.size()>=6?5:0);
+                    };
+                    outWord(resultName,scoreOf(secret)>scoreOf(other)?"first_stronger":scoreOf(secret)<scoreOf(other)?"second_stronger":"equal_strength");
+                }
+                else {reportError(i+1,"unknown secrets_visualization operation: use analyze, strength, entropy, mask, classify, validate, report, compare, audit, or statistics",tokens[1]);continue;}
+                continue;
+            }
             if (cmd=="datetime_is_leap_year") {
                 if(!need("datetime")) continue;
                 double yearValue=0;
@@ -7737,7 +7800,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 {"archive_json_escape","archive:json_escape"},
                 {"archive_csv_escape","archive:csv_escape"},
                 {"archive_slugify","archive:slugify"},
-                {"archive_uri_valid","archive:uri_valid"}
+                {"archive_uri_valid","archive:uri_valid"},
+                {"secrets_visualization_analyze","secrets_visualization:analyze"},
+                {"secrets_visualization_strength","secrets_visualization:strength"},
+                {"secrets_visualization_entropy","secrets_visualization:entropy"},
+                {"secrets_visualization_mask","secrets_visualization:mask"},
+                {"secrets_visualization_classify","secrets_visualization:classify"},
+                {"secrets_visualization_validate","secrets_visualization:validate"},
+                {"secrets_visualization_report","secrets_visualization:report"},
+                {"secrets_visualization_compare","secrets_visualization:compare"},
+                {"secrets_visualization_audit","secrets_visualization:audit"},
+                {"secrets_visualization_statistics","secrets_visualization:statistics"}
             };
             static const char* baseLibraries[] = {"datetime","geometry","color","validation","encoding","hashing","randomx","collections","vector3","formatting"};
             static const char* baseOperations[] = {"text_length","text_words","text_upper","text_lower","text_trim","text_reverse","text_contains","text_starts_with","text_ends_with","text_replace","path_safe","path_name","path_extension"};
@@ -7745,7 +7818,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const char* operation : baseOperations)
                     extensionHelpers.emplace(std::string(library)+"_"+operation,
                         std::string(library)+":"+operation);
-            static const char* extraLibraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
+            static const char* extraLibraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
             static const char* extraOperations[] = {"text_capitalize","text_title_case","text_reverse_words","text_keep_digits","text_remove_digits","number_clamp01","number_approach","number_distance","number_in_range","list_frequency"};
             for (const char* library : extraLibraries)
                 for (const char* operation : extraOperations)
@@ -7757,7 +7830,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
             }
             static const bool deepExtensionHelpersRegistered = [&]() {
-                const char* libraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
+                const char* libraries[] = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
                 const char* operations[] = {"text_normalize","text_initials","text_truncate","text_is_email","text_extract_numbers","number_smoothstep","number_wrap","number_gcd","number_factorial","list_rotate","text_between","text_mask","text_word_at","text_reverse_lines","text_pad_center","number_lcm","number_round_to","number_is_prime","number_modulo","number_power"};
                 for (const char* library : libraries)
                     for (const char* operation : operations)
@@ -7765,7 +7838,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 return true;
             }();
             (void)deepExtensionHelpersRegistered;
-            static const char* newLibraries[] = {"semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
+            static const char* newLibraries[] = {"semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
             static const char* baseOperations[] = {"text_length","text_words","text_upper","text_lower","text_trim","text_reverse","text_contains","text_starts_with","text_ends_with","text_replace","path_safe","path_name","path_extension"};
             for (const char* library : newLibraries)
                 for (const char* operation : baseOperations)
@@ -10137,7 +10210,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() == 2 && tokens[1].size() >= 3 &&
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
-                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
+                static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
                 if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\r\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
@@ -10182,7 +10255,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
 #endif
                 if (library == "(all)") {
-                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"});
+                    extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","pdf2","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"});
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     cryptoEnabled = loggingEnabled = profilerEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
