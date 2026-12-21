@@ -125,7 +125,6 @@ int main() {
     const std::string compiler = std::getenv("CXX") ? std::getenv("CXX") : "g++";
 #endif
     const std::string root_q = shell_quote(root.string());
-    const std::string build_q = shell_quote(build_dir.string());
 
     const std::string interpreter_build = shell_quote(compiler) +
         " -std=c++17 -O2 -DTRG_TEST_CONSOLE " + root_q + "/TRG.cpp -o " + executable;
