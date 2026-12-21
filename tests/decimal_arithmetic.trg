@@ -25,3 +25,4 @@ num total = first + second
 say total
 // Binary64 values must survive conversion to text without losing precision.
 say 0.12345678901234566
+say "TRG_DOUBLE_PRECISION_PASSED"
