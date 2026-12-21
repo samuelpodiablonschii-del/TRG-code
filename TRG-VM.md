@@ -8,7 +8,7 @@ TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and v
 - Linux / SteamOS: run `bash build-portable-vm.sh` to build `./trgvm` and execute the same regression suite.
 - The portable build requires both a C++17 compiler (`g++`) and a C compiler (`gcc`) because the suite verifies that the public embedding header is valid C11.
 - Android: the Android NDK CMake target compiles the same source into libtrg.so. The JNI bridge exposes nativeCompileBytecode(sourcePath, bytecodePath) and nativeRunBytecode(bytecodePath) for app-side integration.
-- The runtime uses only the C++ standard library. No Qt, Python, or external VM is required. Java is only the Android host bridge.
+- The runtime uses only the C++ standard library. No Qt or external VM is required. Java is only the Android host bridge.
 
 ## Use
 
