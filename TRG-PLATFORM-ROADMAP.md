@@ -6,7 +6,7 @@ This plan extends the existing C++ interpreter without changing TRG's beginner-f
 
 - Keep existing TRG programs working; new syntax is additive.
 - Keep the C++ interpreter as the runtime source of truth.
-- Do not require Python, Qt, Node.js, or an external runtime for TRG itself.
+- Do not require Qt, Node.js, or an external runtime for TRG itself.
 - Preserve the purple default UI theme and never autocorrect source code.
 - Every interactive UI control must have a stable name and visible label.
 - Keep shared state and event semantics across Windows and Android.
