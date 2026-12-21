@@ -248,7 +248,7 @@ struct VariableValue {
     operator std::string() const {
         if (const auto* text = std::get_if<std::string>(&value)) return *text;
         if (const auto* number = std::get_if<float>(&value)) { std::ostringstream out; out << std::setprecision(std::numeric_limits<float>::max_digits10) << *number; return out.str(); }
-        if (const auto* number = std::get_if<double>(&value)) { std::ostringstream out; out << std::setprecision(15) << *number; return out.str(); }
+        if (const auto* number = std::get_if<double>(&value)) { std::ostringstream out; out << std::setprecision(std::numeric_limits<double>::max_digits10) << *number; return out.str(); }
         if (const auto* flag = std::get_if<bool>(&value)) return *flag ? "true" : "false";
         if (const auto* numbers = std::get_if<std::vector<double>>(&value)) { std::string joined; for (double item : *numbers) { if (!joined.empty()) joined += ", "; std::ostringstream out; out << std::setprecision(15) << item; joined += out.str(); } return joined; }
         if (const auto* items = std::get_if<std::vector<std::string>>(&value)) {
