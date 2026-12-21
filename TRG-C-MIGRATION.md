@@ -113,7 +113,7 @@ A checked box records implementation in the repository, not a claim that the cod
 
 - Keep TRG language spelling and semantics (`word`, `num`, `say`, `ask`, and `add`) intact.
 - Use explicit ownership rules. Strings and string values own their buffers; arena allocations live until reset/destroy.
-- Keep the runtime independent of SDL, Qt, Python, Java, and platform UI frameworks.
+- Keep the runtime independent of SDL, Qt, Java, and platform UI frameworks.
 - Keep OS-specific services behind platform interfaces.
 - Never remove the existing interpreter until C feature parity is demonstrated by automated differential tests.
 - Work directly on main; do not create migration branches.
