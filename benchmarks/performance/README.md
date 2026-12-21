@@ -19,6 +19,6 @@ The runner compiles the reference implementations, runs each available runtime f
 
 - This is an initial arithmetic/loop microbenchmark, not a general language ranking.
 - Process startup is included for every runtime. Java's JVM startup is explicitly included, so this is not a warmed-up steady-state JVM benchmark.
-- The benchmark does not establish that TRG is faster than Python, Java, or C++ overall. Add string, function-call, collection, allocation, and I/O workloads before making broad claims.
+- The benchmark does not establish that TRG is faster than other language runtimes overall. Add string, function-call, collection, allocation, and I/O workloads before making broad claims.
 - Run release builds, close background workloads, use the same machine and power mode, and compare medians across multiple sessions.
 - Do not use benchmark results from a debug build to claim release performance.
