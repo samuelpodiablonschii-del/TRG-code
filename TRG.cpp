@@ -7839,9 +7839,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }();
             (void)deepExtensionHelpersRegistered;
             static const char* newLibraries[] = {"semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
-            static const char* baseOperations[] = {"text_length","text_words","text_upper","text_lower","text_trim","text_reverse","text_contains","text_starts_with","text_ends_with","text_replace","path_safe","path_name","path_extension"};
+            static const char* newLibraryBaseOperations[] = {"text_length","text_words","text_upper","text_lower","text_trim","text_reverse","text_contains","text_starts_with","text_ends_with","text_replace","path_safe","path_name","path_extension"};
             for (const char* library : newLibraries)
-                for (const char* operation : baseOperations)
+                for (const char* operation : newLibraryBaseOperations)
                     extensionHelpers.emplace(std::string(library) + "_" + operation,
                         std::string(library) + ":" + operation);
             const auto extensionHelper = extensionHelpers.find(cmd);
