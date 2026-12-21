@@ -23,3 +23,5 @@ num first = 0.1
 num second = 0.2
 num total = first + second
 say total
+// Binary64 values must survive conversion to text without losing precision.
+say 0.12345678901234566
