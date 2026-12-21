@@ -30,6 +30,8 @@ TESTS = [
     ("dictionary.trg", "TRG_DICTIONARY_PASSED"),
     ("collections_strings.trg", "TRG_FEATURE_TESTS_PASSED"),
     ("advanced_libraries.trg", "TRG_ADVANCED_LIBRARIES_PASSED"),
+    ("pdf2_library.trg", "TRG_PDF2_LIBRARY_PASSED"),
+    ("secrets_visualization.trg", "TRG_SECRETS_VISUALIZATION_PASSED"),
     ("expanded_library_additions.trg", "TRG_200_EXPANDED_LIBRARY_COMMANDS_PASSED"),
     ("math_library.trg", "TRG_MATH_TESTS_PASSED"),
     ("locale_formatting.trg", "TRG_LOCALE_FORMATTING_PASSED"),

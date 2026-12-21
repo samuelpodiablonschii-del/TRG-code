@@ -20,3 +20,4 @@ say "Statistics:" / stats
 
 secrets_visualization compare "Correct-Horse-42!" "password" comparison
 say "Comparison:" / comparison
+say "TRG_SECRETS_VISUALIZATION_PASSED"

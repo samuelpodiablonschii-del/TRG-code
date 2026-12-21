@@ -38,3 +38,4 @@ assert_equal pdf2_wrapped 9
 pdf_list_rotate_2 "a,b,c,d" "," 1 pdf2_rotated
 assert_equal pdf2_rotated "d,a,b,c"
 say "PDF2 regression checks completed"
+say "TRG_PDF2_LIBRARY_PASSED"
