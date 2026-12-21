@@ -111,7 +111,7 @@ The status returned by `http_result` is `pending`, `complete`, `error`, or `unkn
 
 ## TRGVM portable bytecode runtime
 
-TRG includes a separate C++17 bytecode compiler and virtual machine. Build on Windows with `build-portable-vm.bat` or on Linux/SteamOS with `bash build-portable-vm.sh`; each script builds the console runtime and runs the regression suite. Both the VM implementation and its public C11/C++ embedding header are independent of SDL, Win32, Qt, and Python. Compile source with `TRGVM compile program.trg -o program.trgb`, then run the architecture-neutral `.trgb` file with `TRGVM run program.trgb`. The VM executes compiled instructions rather than tokenizing source lines during execution. Bytecode v5 supports declarations, expressions (including exponentiation and square root), output, assignment, conditionals, while/loop and repeat loops, break/continue, and input. The public `TRG-VM.h` API provides C-linkage compile/run functions plus input and output callbacks for embedding from C or C++. User-defined functions, return values, and platform libraries remain to be migrated. Android Studio exposes Compile Bytecode and Run Bytecode actions, with `ask` routed through the same inline terminal input row as interpreted programs. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, embedding API, and build/test instructions.
+TRG includes a separate C++17 bytecode compiler and virtual machine. Build on Windows with `build-portable-vm.bat` or on Linux/SteamOS with `bash build-portable-vm.sh`; each script builds the console runtime and runs the regression suite. Both the VM implementation and its public C11/C++ embedding header are independent of SDL, Win32, and Qt. Compile source with `TRGVM compile program.trg -o program.trgb`, then run the architecture-neutral `.trgb` file with `TRGVM run program.trgb`. The VM executes compiled instructions rather than tokenizing source lines during execution. Bytecode v5 supports declarations, expressions (including exponentiation and square root), output, assignment, conditionals, while/loop and repeat loops, break/continue, and input. The public `TRG-VM.h` API provides C-linkage compile/run functions plus input and output callbacks for embedding from C or C++. User-defined functions, return values, and platform libraries remain to be migrated. Android Studio exposes Compile Bytecode and Run Bytecode actions, with `ask` routed through the same inline terminal input row as interpreted programs. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, embedding API, and build/test instructions.
 
 ## Android app
 
@@ -1187,10 +1187,10 @@ Generated Windows executables, DLLs, object/resource files, Android Gradle cache
 Run the language regression suite from the repository root:
 
 ```sh
-python3 tests/run-tests.py
+g++ -std=c++17 -O2 tests/run-tests.cpp -o trg-tests && ./trg-tests
 ```
 
-The runner builds a separate console-mode test executable from `TRG.cpp`, runs each marked regression script, checks for its expected pass marker, and fails the process if a script reports an interpreter error. It is also run automatically by the **TRG language regression tests** GitHub Actions workflow on changes to the interpreter or tests. The test executable is kept in `.test-build/` and is not the desktop application.
+The native C++17 runner builds a separate console-mode test executable from `TRG.cpp`, runs each marked regression script, checks its expected output markers, and fails if a script reports an interpreter error. It also builds and runs the standalone C++ contract tests. It is also run automatically by the **TRG language regression tests** GitHub Actions workflow on changes to the interpreter or tests. The test executable is kept in `.test-build/` and is not the desktop application.
 
 
 ## Android library
