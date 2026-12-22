@@ -2729,7 +2729,7 @@ std::filesystem::path projectExistingFile(const std::string& name, bool& valid) 
 
 std::string numberString(double value) {
     std::ostringstream output;
-    output << std::setprecision(15) << value;
+    output << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
     return output.str();
 }
 
