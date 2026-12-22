@@ -122,7 +122,8 @@ public:
     }
     bool setGroupVisible(const std::string& name,bool visible){
         Art*r=find(name);if(!r||r->kind!=Kind::Group)return false;r->visible=visible;
-        for(auto&i:items_)if(descendantOf(i,name))i.visible=visible;return true;
+        for(auto&i:items_){if(descendantOf(i,name))i.visible=visible;}
+        return true;
     }
     void animateTo(const std::string& name,double x,double y,double seconds,bool loop=false){
         Art*a=find(name);if(!a||!finite(x)||!finite(y)||!finite(seconds)||seconds<=0)return;
@@ -261,7 +262,8 @@ struct Emitter {
     double x=0,y=0,rate=24,spread=0,speed=40,lifetime=1,size=3,accumulator=0;
     std::size_t maxParticles=512;std::string color="#FFFFFFFF";std::vector<Particle> particles;
     void update(double dt){
-        if(!std::isfinite(dt)||dt<=0)return;accumulator+=dt*std::max(0.0,rate);
+        if(!std::isfinite(dt)||dt<=0)return;
+        accumulator+=dt*std::max(0.0,rate);
         std::size_t available=particles.size()>=maxParticles?0:maxParticles-particles.size();
         std::size_t count=std::min<std::size_t>(static_cast<std::size_t>(accumulator),available);accumulator-=count;
         for(std::size_t i=0;i<count;++i){double a=i*2.399963229728653+spread*.017453292519943295;
@@ -293,7 +295,8 @@ inline std::string number(double v){std::ostringstream s;s<<std::setprecision(12
 // as references rather than silently embedded or executed.
 inline std::string toSvg(const Scene& scene){
     std::ostringstream o;o<<"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""<<number(scene.width)<<"\" height=\""<<number(scene.height)<<"\" viewBox=\"";
-    for(double v:scene.viewBox)o<<number(v)<<' ';o<<"\" version=\"1.1\">";
+    for(double v:scene.viewBox)o<<number(v)<<' ';
+    o<<"\" version=\"1.1\">";
     if(!scene.title.empty())o<<"<title>"<<escapeXml(scene.title)<<"</title>";
     if(!scene.description.empty())o<<"<desc>"<<escapeXml(scene.description)<<"</desc>";
     if(!scene.definitions.empty()){
@@ -306,7 +309,8 @@ inline std::string toSvg(const Scene& scene){
         }o<<"</defs>";
     }
     for(const auto&a:scene.items()){
-        if(!a.visible)continue;const char*tag=kindTag(a.kind);o<<'<'<<tag;
+        if(!a.visible)continue;
+        const char*tag=kindTag(a.kind);o<<'<'<<tag;
         if(!a.id.empty())o<<" id=\""<<escapeXml(a.id)<<"\"";else o<<" id=\""<<escapeXml(a.name)<<"\"";
         if(a.kind==Kind::Rectangle)o<<" x=\""<<number(a.x)<<"\" y=\""<<number(a.y)<<"\" width=\""<<number(a.width)<<"\" height=\""<<number(a.height)<<"\" rx=\""<<number(a.rx?a.rx:a.radius)<<"\" ry=\""<<number(a.ry?a.ry:a.radius)<<"\"";
         else if(a.kind==Kind::Circle)o<<" cx=\""<<number(a.x)<<"\" cy=\""<<number(a.y)<<"\" r=\""<<number(a.radius)<<"\"";
