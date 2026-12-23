@@ -11,7 +11,7 @@
         android:pathData="M68,8 H220 L8,220 V68 C8,35 35,8 68,8 Z" />
     <path
         android:fillColor="#26005F"
-        android:pathData="M512,332 V444 C512,477 477,512 444,512 H340 Z" />
+        android:pathData="M504,340 V444 C504,477 477,504 444,504 H340 Z" />
     <path
         android:fillColor="#7D2DFF"
         android:pathData="M128,150 H390 L350,205 H275 L220,400 H155 L210,205 H95 Z" />
