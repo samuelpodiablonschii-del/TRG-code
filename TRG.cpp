@@ -4549,7 +4549,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"};
         if (extensionNames.count(name)) extendedLibrariesEnabled.insert(name);
         if (name == "all") {
-            extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2","secrets_visualization"});
+            extendedLibrariesEnabled.insert(extensionNames.begin(), extensionNames.end());
             libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
             libraries.crypto = libraries.logging = libraries.profiler = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
@@ -4559,7 +4559,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
             libraries.system = true;
             libraries.linuxPlatform = true;
-            libraries.stats = libraries.units = true;
+            libraries.stats = libraries.units = libraries.time = libraries.convert = true;
             libraries.data = true;
             libraries.physics = true;
             libraries.style = true;
