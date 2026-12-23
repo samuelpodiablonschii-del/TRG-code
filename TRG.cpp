@@ -699,6 +699,8 @@ struct UiBlock {
     bool noClip = false;
     bool isFlipped = false;
     bool visible = true;
+    bool anchorLeft = false, anchorRight = false, anchorTop = false, anchorBottom = false;
+    double anchorLeftOffset = 0, anchorRightOffset = 0, anchorTopOffset = 0, anchorBottomOffset = 0;
     double visualScaleX = 1.0;
     double visualScaleY = 1.0;
 };
@@ -800,6 +802,8 @@ struct UiButton {
     bool textBold = true;
     bool visible = true;
     bool noClip = false;
+    bool anchorLeft = false, anchorRight = false, anchorTop = false, anchorBottom = false;
+    double anchorLeftOffset = 0, anchorRightOffset = 0, anchorTopOffset = 0, anchorBottomOffset = 0;
     bool manualMode = false;
     std::vector<std::string> body;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
@@ -1210,6 +1214,10 @@ trg::ui::WidgetTree buildSharedUiTree() {
         trg::ui::Widget w; w.name=item.name; w.label=item.label.empty()?item.name:item.label;
         w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.anchorLeft=item.anchorLeft; w.anchorRight=item.anchorRight;
+        w.anchorTop=item.anchorTop; w.anchorBottom=item.anchorBottom;
+        w.anchorLeftOffset=item.anchorLeftOffset; w.anchorRightOffset=item.anchorRightOffset;
+        w.anchorTopOffset=item.anchorTopOffset; w.anchorBottomOffset=item.anchorBottomOffset;
         w.radius=item.cornerRadius; w.opacity=item.opacity;
         w.zIndex=std::clamp(item.z,-50000,50000); w.noClip=item.noClip || item.shape == "curve";
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
@@ -1265,6 +1273,10 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.type=trg::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
+        w.anchorLeft=item.anchorLeft; w.anchorRight=item.anchorRight;
+        w.anchorTop=item.anchorTop; w.anchorBottom=item.anchorBottom;
+        w.anchorLeftOffset=item.anchorLeftOffset; w.anchorRightOffset=item.anchorRightOffset;
+        w.anchorTopOffset=item.anchorTopOffset; w.anchorBottomOffset=item.anchorBottomOffset;
         w.radius=item.cornerRadius; w.opacity=item.opacity; w.fontSize=item.textSize;
         w.bold=item.textBold; w.zIndex=400000; w.focusable=true; w.noClip=item.noClip;
         w.focused=valueFor("focused_widget", uiVariables)==item.name;
@@ -16115,6 +16127,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     else if (mode == "horizontal" || mode == "row") spec.mode = trg::ui::LayoutMode::Horizontal;
                     else if (mode == "vertical" || mode == "column") spec.mode = trg::ui::LayoutMode::Vertical;
                     else if (mode == "grid") spec.mode = trg::ui::LayoutMode::Grid;
+                    else if (mode == "responsive" || mode == "responsive_grid") spec.mode = trg::ui::LayoutMode::ResponsiveGrid;
                     else validLayout = false;
                     hasMode = true;
                 } else if (key == "gap" || key == "padding" || key == "padding_left" ||
@@ -16127,10 +16140,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     else if (key == "padding_right") spec.paddingRight = number;
                     else if (key == "padding_top") spec.paddingTop = number;
                     else spec.paddingBottom = number;
-                } else if (key == "columns") {
+                } else if (key == "columns" || key == "max_columns") {
                     if (!parseNumber(value, number) || number < 1 || number > 64 ||
                         std::floor(number) != number) validLayout = false;
-                    else spec.columns = static_cast<unsigned>(number);
+                    else if (key == "columns") spec.columns = static_cast<unsigned>(number);
+                    else spec.maxColumns = static_cast<unsigned>(number);
+                } else if (key == "min_column_width") {
+                    if (!parseUiMeasurement(value, 0, number) || number <= 0) validLayout = false;
+                    else spec.minColumnWidth = number;
                 } else if (key == "align" || key == "align_x" || key == "align_y") {
                     const std::string align = lower(value);
                     trg::ui::LayoutAlign parsed;
@@ -16632,6 +16649,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (k == "text_bold") k = "bold";
                 double number = 0;
                 if (k == "parent") button.parent = property;
+                else if (k == "anchor_left" || k == "anchor_right" || k == "anchor_top" || k == "anchor_bottom") {
+                    if (!parseUiMeasurement(property, (k == "anchor_left" || k == "anchor_right") ? 0 : 1, number) || number < 0) validButton = false;
+                    else if (k == "anchor_left") { button.anchorLeft = true; button.anchorLeftOffset = number; }
+                    else if (k == "anchor_right") { button.anchorRight = true; button.anchorRightOffset = number; }
+                    else if (k == "anchor_top") { button.anchorTop = true; button.anchorTopOffset = number; }
+                    else { button.anchorBottom = true; button.anchorBottomOffset = number; }
+                }
                 else if (k == "name") button.name = property;
                 else if (k == "label") button.label = property;
                 else if (k == "noclip" || k == "no_clip") {
@@ -17118,6 +17142,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     block.noClip = flag == "true" || flag == "1";
                 }
                 else if (key == "parent") block.parent = value;
+                else if (key == "anchor_left" || key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom") {
+                    if (!parseUiMeasurement(value, (key == "anchor_left" || key == "anchor_right") ? 0 : 1, number) || number < 0) { reportError(i + 1, "anchor offsets must be non-negative screen measurements", value); validBlock = false; break; }
+                    if (key == "anchor_left") { block.anchorLeft = true; block.anchorLeftOffset = number; }
+                    else if (key == "anchor_right") { block.anchorRight = true; block.anchorRightOffset = number; }
+                    else if (key == "anchor_top") { block.anchorTop = true; block.anchorTopOffset = number; }
+                    else { block.anchorBottom = true; block.anchorBottomOffset = number; }
+                }
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
