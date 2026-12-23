@@ -1,9 +1,43 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:fillColor="#5B34AA" android:pathData="M0,0h48v48h-48z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M8,10h32v6h-13v23h-6v-23h-13z" />
-    <path android:fillColor="#C8B2FF" android:pathData="M34,26l7,13h-7l-6,-12z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#090611"
+        android:pathData="M68,8 H444 C477,8 504,35 504,68 V444 C504,477 477,504 444,504 H68 C35,504 8,477 8,444 V68 C8,35 35,8 68,8 Z" />
+    <path
+        android:fillColor="#300080"
+        android:pathData="M68,8 H220 L8,220 V68 C8,35 35,8 68,8 Z" />
+    <path
+        android:fillColor="#26005F"
+        android:pathData="M512,332 V444 C512,477 477,512 444,512 H340 Z" />
+    <path
+        android:fillColor="#7D2DFF"
+        android:pathData="M128,150 H390 L350,205 H275 L220,400 H155 L210,205 H95 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B35FF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M330,282 L300,306 L330,330" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B35FF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:pathData="M365,334 L389,278" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B35FF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M420,282 L450,306 L420,330" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B35FF"
+        android:strokeWidth="5"
+        android:pathData="M68,8 H444 C477,8 504,35 504,68 V444 C504,477 477,504 444,504 H68 C35,504 8,477 8,444 V68 C8,35 35,8 68,8 Z" />
 </vector>
