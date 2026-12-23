@@ -5,6 +5,7 @@
 #include "../TRG-Art.h"
 #include <fstream>
 #include <iostream>
+#include <stdexcept>
 
 using trg::art::Art;
 using trg::art::Kind;
@@ -53,7 +54,7 @@ int main(int argc, char** argv) {
     addPath(scene, "corner_top_left",
         "M68 8 H220 L8 220 V68 C8 35 35 8 68 8 Z", "#300080");
     addPath(scene, "corner_bottom_right",
-        "M512 332 V444 C512 477 477 512 444 512 H340 Z", "#26005F");
+        "M504 340 V444 C504 477 477 504 444 504 H340 Z", "#26005F");
     addPath(scene, "trg_t",
         "M128 150 H390 L350 205 H275 L220 400 H155 L210 205 H95 Z", "#7D2DFF");
     addPath(scene, "code_left",
