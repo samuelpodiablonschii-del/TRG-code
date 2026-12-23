@@ -74,6 +74,12 @@ if or_result = true (
     if zero_result = false (
         say "TRG_AI_NETWORK_PASSED"
 
+        if restored_or_result = true (
+            say "TRG_AI_NETWORK_PERSISTENCE_PASSED"
+        )
+    )
+)
+
 // add (all) must enable core libraries that are easy to miss.
 add (all)
 time unix all_time
@@ -81,9 +87,3 @@ convert number 42 all_number
 assert all_time >= 0
 assert_equal all_number 42
 say "TRG_ADD_ALL_REGRESSION_PASSED"
-
-        if restored_or_result = true (
-            say "TRG_AI_NETWORK_PERSISTENCE_PASSED"
-        )
-    )
-)
