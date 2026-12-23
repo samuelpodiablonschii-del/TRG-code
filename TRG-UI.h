@@ -32,8 +32,8 @@ enum class WidgetType : std::uint8_t {
 };
 
 enum class EventType : std::uint8_t {
-    Click, Change, Submit, Focus, Blur, Select, Open, Close, DragStart, Drag,
-    DragEnd, KeyDown, KeyUp
+    Click, Change, Submit, Focus, Blur, Select, Open, Close, HoverEnter, HoverLeave,
+    Press, Release, DragStart, Drag, DragEnd, KeyDown, KeyUp
 };
 
 struct Widget {
@@ -50,15 +50,20 @@ struct Widget {
     std::string align = "left";
     std::string role;
     std::string accessibleLabel;
+    std::string tooltip;
     double x = 0.0, y = 0.0, width = 20.0, height = 10.0;
     double minWidth = 0.0, minHeight = 0.0;
     double maxWidth = 100.0, maxHeight = 100.0;
+    bool anchorLeft = false, anchorRight = false, anchorTop = false, anchorBottom = false;
+    double anchorLeftOffset = 0.0, anchorRightOffset = 0.0;
+    double anchorTopOffset = 0.0, anchorBottomOffset = 0.0;
     double radius = 0.0, opacity = 1.0, fontSize = 1.0, padding = 0.0;
     double minimum = 0.0, maximum = 100.0, step = 1.0;
     double joystickX = 0.0, joystickY = 0.0, joystickRadius = 48.0;
     bool joystickActive = false;
     int zIndex = 0, tabIndex = 0;
     bool visible = true, enabled = true, bold = false, focusable = false, focused = false, noClip = false;
+    bool hovered = false, pressed = false, selected = false;
     std::vector<std::string> options;
 
     bool valid(std::string* reason = nullptr) const {
@@ -73,10 +78,14 @@ struct Widget {
         if (!std::isfinite(x) || !std::isfinite(y) ||
             !std::isfinite(width) || !std::isfinite(height) ||
             !std::isfinite(minWidth) || !std::isfinite(minHeight) ||
-            !std::isfinite(maxWidth) || !std::isfinite(maxHeight))
+            !std::isfinite(maxWidth) || !std::isfinite(maxHeight) ||
+            !std::isfinite(anchorLeftOffset) || !std::isfinite(anchorRightOffset) ||
+            !std::isfinite(anchorTopOffset) || !std::isfinite(anchorBottomOffset))
             return fail("widget geometry and constraints must be finite");
         if (width < 0 || height < 0 || minWidth < 0 || minHeight < 0 ||
-            maxWidth < minWidth || maxHeight < minHeight)
+            maxWidth < minWidth || maxHeight < minHeight ||
+            anchorLeftOffset < 0 || anchorRightOffset < 0 ||
+            anchorTopOffset < 0 || anchorBottomOffset < 0)
             return fail("widget dimensions or constraints are invalid");
 
         if (!std::isfinite(radius) || radius < 0 ||
@@ -364,6 +373,10 @@ public:
         }
         if (acceptedType == EventType::Focus) tree.setFocused(acceptedName);
         else if (acceptedType == EventType::Blur) tree.clearFocus(acceptedName);
+        else if (acceptedType == EventType::HoverEnter) widget->hovered = true;
+        else if (acceptedType == EventType::HoverLeave) widget->hovered = false;
+        else if (acceptedType == EventType::Press) widget->pressed = true;
+        else if (acceptedType == EventType::Release) widget->pressed = false;
         return true;
     }
 
@@ -465,6 +478,11 @@ private:
                     widget.type == WidgetType::ListItem;
             case EventType::Focus: case EventType::Blur:
                 return widget.focusable || widget.tabIndex > 0;
+            case EventType::HoverEnter: case EventType::HoverLeave:
+                return true;
+            case EventType::Press: case EventType::Release:
+                return widget.focusable || widget.type == WidgetType::Button ||
+                    widget.type == WidgetType::Checkbox || widget.type == WidgetType::Switch;
             case EventType::Open: case EventType::Close:
                 return widget.type == WidgetType::Menu ||
                     widget.type == WidgetType::ContextMenu ||
@@ -493,7 +511,7 @@ private:
     EventQueue queue_;
 };
 
-enum class LayoutMode : std::uint8_t { Absolute, Horizontal, Vertical, Grid };
+enum class LayoutMode : std::uint8_t { Absolute, Horizontal, Vertical, Grid, ResponsiveGrid };
 enum class LayoutAlign : std::uint8_t { Start, Center, End, Stretch };
 
 struct LayoutSpec {
@@ -503,6 +521,8 @@ struct LayoutSpec {
     double paddingRight = 0.0, paddingBottom = 0.0;
     double gap = 0.0;
     unsigned columns = 1;
+    double minColumnWidth = 24.0;
+    unsigned maxColumns = 6;
     LayoutAlign horizontal = LayoutAlign::Stretch;
     LayoutAlign vertical = LayoutAlign::Stretch;
 };
@@ -539,6 +559,9 @@ public:
                 return {false, "layout spacing must be finite and non-negative", 0};
             if (spec.mode == LayoutMode::Grid && spec.columns == 0)
                 return {false, "grid layout requires at least one column", 0};
+            if (spec.mode == LayoutMode::ResponsiveGrid &&
+                (!std::isfinite(spec.minColumnWidth) || spec.minColumnWidth <= 0 || spec.maxColumns == 0))
+                return {false, "responsive grid requires a positive minimum column width and maximum columns", 0};
             if (!byParent.emplace(spec.parent, &spec).second)
                 return {false, "duplicate layout specification for parent", 0};
         }
@@ -582,7 +605,28 @@ public:
         for (const auto& entry : ordered) {
             const Widget& parent = output.at(entry.first);
             const LayoutSpec& spec = *entry.second;
-            if (spec.mode == LayoutMode::Absolute) continue;
+            if (spec.mode == LayoutMode::Absolute) {
+                for (const Widget& source : tree.all()) {
+                    if (source.parent != parent.name) continue;
+                    Widget& child = output.at(source.name);
+                    const double originalW = child.width, originalH = child.height;
+                    if (child.anchorLeft && child.anchorRight)
+                        child.width = std::clamp(parent.width-child.anchorLeftOffset-child.anchorRightOffset,
+                            child.minWidth, child.maxWidth);
+                    else if (child.anchorLeft) child.x = parent.x+child.anchorLeftOffset;
+                    else if (child.anchorRight) child.x = parent.x+parent.width-child.anchorRightOffset-child.width;
+                    if (child.anchorTop && child.anchorBottom)
+                        child.height = std::clamp(parent.height-child.anchorTopOffset-child.anchorBottomOffset,
+                            child.minHeight, child.maxHeight);
+                    else if (child.anchorTop) child.y = parent.y+parent.height-child.anchorTopOffset-child.height;
+                    else if (child.anchorBottom) child.y = parent.y+child.anchorBottomOffset;
+                    if (child.anchorLeft && child.anchorRight) child.x = parent.x+child.anchorLeftOffset;
+                    if (child.anchorTop && child.anchorBottom) child.y = parent.y+child.anchorBottomOffset;
+                    if (child.width != originalW || child.height != originalH ||
+                        child.x != source.x || child.y != source.y) ++placed;
+                }
+                continue;
+            }
             std::vector<Widget*> children;
             for (const Widget& source : tree.all()) {
                 auto found = output.find(source.name);
@@ -598,8 +642,11 @@ public:
             const std::size_t count = children.size();
             const std::size_t columns = spec.mode == LayoutMode::Grid
                 ? std::min<std::size_t>(spec.columns, count)
-                : (spec.mode == LayoutMode::Vertical ? 1 : count);
-            const std::size_t rows = spec.mode == LayoutMode::Grid
+                : (spec.mode == LayoutMode::ResponsiveGrid
+                    ? std::min<std::size_t>({spec.maxColumns, count,
+                        std::max<std::size_t>(1, static_cast<std::size_t>(std::floor((innerW+spec.gap)/(spec.minColumnWidth+spec.gap))))})
+                    : (spec.mode == LayoutMode::Vertical ? 1 : count));
+            const std::size_t rows = (spec.mode == LayoutMode::Grid || spec.mode == LayoutMode::ResponsiveGrid)
                 ? (count+columns-1)/columns : (spec.mode == LayoutMode::Vertical ? count : 1);
             const double gapX = spec.mode == LayoutMode::Vertical ? 0.0 : spec.gap;
             const double gapY = spec.mode == LayoutMode::Horizontal ? 0.0 : spec.gap;
