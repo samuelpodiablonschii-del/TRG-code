@@ -70,7 +70,7 @@ int main() {
     LayoutSpec responsive;
     responsive.parent="root";
     responsive.mode=LayoutMode::ResponsiveGrid;
-    responsive.minColumnWidth=30;
+    responsive.minColumnWidth=45;
     responsive.maxColumns=4;
     responsive.gap=2;
     result=LayoutEngine::apply(tree,{responsive},geometry);
