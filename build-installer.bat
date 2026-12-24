@@ -31,7 +31,7 @@ for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe") do if 
     echo ERROR: %%~nxF is empty.
     goto :failed
 )
-for %%F in ("TRG-Example.trg" "2DEditor.trg" "3DEditor.trg" "trg.ico" "README.md" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
+for %%F in ("TRG-Example.trg" "2DEditor.trg" "3DEditor.trg" "trg.ico" "README.md" "checker.txt" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
     echo ERROR: Required installer file is missing: %%~F
     goto :failed
 )
@@ -87,7 +87,7 @@ if not exist "TRG-Installer.exe" (
 echo.
 echo BUILD SUCCESSFUL
 echo Output: TRG-Installer.exe
-echo Embedded files: Checker.exe, UI-app.exe, Console-app.exe, TRG-build.exe
+echo Embedded files: Checker.exe, checker.txt, UI-app.exe, Console-app.exe, TRG-build.exe
 goto :finish_success
 
 :failed
