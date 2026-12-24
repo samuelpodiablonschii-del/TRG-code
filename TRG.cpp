@@ -16200,6 +16200,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     text.name = valueFor(tokens[1], variables);
                 }
                 text.value.clear();
+                if (!text.name.empty()) {
+                    const auto existingValue = variables.find(text.name);
+                    if (existingValue != variables.end())
+                        text.value = static_cast<std::string>(existingValue->second);
+                }
                 if (text.name.empty()) {
                     do { text.name = "input_" + std::to_string(uiAutoNameCounter++); }
                     while (std::any_of(uiTexts.begin(), uiTexts.end(),
