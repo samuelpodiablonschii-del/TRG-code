@@ -703,7 +703,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string raw = valueFor(tokens[2], variables);
             if (text != uiTexts.end() && (property == "text" || property == "value")) { text->value = raw; continue; }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
-            if (property == "visible" || property == "show") {
+            if (property == "visible") {
                 const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
                 if (block != uiBlocks.end()) block->visible = visible;
                 else if (sprite != uiSprites.end()) sprite->visible = visible;
@@ -1255,6 +1255,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             filesEnabled = filesEnabled || runLibraries.files;
             jsonEnabled = jsonEnabled || runLibraries.json;
             databaseEnabled = databaseEnabled || runLibraries.database;
+            printerEnabled = printerEnabled || runLibraries.printer;
             webEnabled = webEnabled || runLibraries.web;
             collisionEnabled = collisionEnabled || runLibraries.collision;
             if (runLibraries.controls) initializeControls(variables, types);
@@ -1308,6 +1309,25 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 pclose(pipe);
                 if (!found) appendOutput("No CUPS printers found.\r\n");
+#endif
+                continue;
+            }
+            if (action == "document" && tokens.size() == 3) {
+                bool validPath = false;
+                const auto documentPath = projectFilePath(valueFor(tokens[2], variables), validPath);
+                if (!validPath || !std::filesystem::is_regular_file(documentPath)) {
+                    reportError(i + 1, "printer document needs an existing file inside the project folder", tokens[2]); continue;
+                }
+#ifdef _WIN32
+                const auto result = reinterpret_cast<std::intptr_t>(ShellExecuteA(nullptr, "print", documentPath.string().c_str(), nullptr, nullptr, SW_HIDE));
+                if (result <= 32) reportError(i + 1, "Windows could not open the document's print handler");
+                else appendOutput("Document sent to the Windows print handler.\r\n");
+#elif defined(__ANDROID__)
+                reportError(i + 1, "open the document with Android's system print service");
+#else
+                const int result = std::system(("lp " + shellQuote(documentPath.string()) + " >/dev/null 2>&1").c_str());
+                if (result != 0) reportError(i + 1, "CUPS document print failed; check the default printer");
+                else appendOutput("Document submitted to the system print queue.\r\n");
 #endif
                 continue;
             }
@@ -1365,7 +1385,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 #endif
                 continue;
             }
-            reportError(i + 1, "use printer list, printer default, or printer text MESSAGE");
+            reportError(i + 1, "use printer list, printer default, printer text MESSAGE, or printer document FILE");
             continue;
         }
 
