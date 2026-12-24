@@ -25,18 +25,17 @@ style studio-danger-action (
     bold true
 )
 
-// Top row: exactly 45vw per button, with clear outer and middle spacing.
-button style studio-action name menu label "MENU" x 2 y 8 w 45 h 84
-button style studio-primary-action name run label "RUN" x 51 y 8 w 45 h 84
-
-// Bottom row: these ten controls occupy a separate 220vw horizontal surface.
-button style studio-action name new label "NEW" x 1 y 8 w 8.5 h 84
-button style studio-action name undo label "UNDO" x 11 y 8 w 8.5 h 84
-button style studio-action name redo label "REDO" x 21 y 8 w 8.5 h 84
-button style studio-action name open label "OPEN" x 31 y 8 w 8.5 h 84
-button style studio-action name save label "SAVE" x 41 y 8 w 8.5 h 84
-button style studio-action name project label "PROJECT" x 51 y 8 w 8.5 h 84
-button style studio-danger-action name delete label "DELETE" x 61 y 8 w 8.5 h 84
-button style studio-action name organize label "ORGANIZE" x 71 y 8 w 8.5 h 84
-button style studio-action name theme label "THEME" x 81 y 8 w 8.5 h 84
-button style studio-action name debug label "DEBUG" x 91 y 8 w 8.5 h 84
+// One continuous toolbar strip. The Android editor gives this canvas a
+// 220vw virtual width, so 12 evenly spaced controls fit on one scroll row.
+button style studio-action name menu label "MENU" x 1 y 8 w 7.5 h 84
+button style studio-primary-action name run label "RUN" x 9.2 y 8 w 7.5 h 84
+button style studio-action name new label "NEW" x 17.4 y 8 w 7.5 h 84
+button style studio-action name undo label "UNDO" x 25.6 y 8 w 7.5 h 84
+button style studio-action name redo label "REDO" x 33.8 y 8 w 7.5 h 84
+button style studio-action name open label "OPEN" x 42 y 8 w 7.5 h 84
+button style studio-action name save label "SAVE" x 50.2 y 8 w 7.5 h 84
+button style studio-action name project label "PROJECT" x 58.4 y 8 w 7.5 h 84
+button style studio-danger-action name delete label "DELETE" x 66.6 y 8 w 7.5 h 84
+button style studio-action name organize label "ORGANIZE" x 74.8 y 8 w 7.5 h 84
+button style studio-action name theme label "THEME" x 83 y 8 w 7.5 h 84
+button style studio-action name debug label "DEBUG" x 91.2 y 8 w 7.5 h 84
