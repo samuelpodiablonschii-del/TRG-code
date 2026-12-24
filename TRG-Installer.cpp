@@ -25,6 +25,7 @@ constexpr UINT editorResourceId = 201;
 constexpr UINT uiAppResourceId = 207;
 constexpr UINT consoleAppResourceId = 208;
 constexpr UINT checkerResourceId = 209;
+constexpr UINT rulesResourceId = 210;
 constexpr UINT exampleResourceId = 202;
 constexpr UINT readmeResourceId = 203;
 constexpr UINT iconResourceId = 204;
@@ -286,6 +287,7 @@ void installPackage() {
         writeEmbeddedFile(uiAppResourceId, uiAppPath, L"UI-app.exe");
         writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
         writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
+        writeEmbeddedFile(rulesResourceId, installDirectory / L"checker.txt", L"checker.txt");
         std::error_code legacyRuntimeError;
         std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
         writeEmbeddedFile(readmeResourceId, installDirectory / L"README.md", L"README.md");
@@ -341,7 +343,7 @@ LRESULT CALLBACK installerWindowProc(HWND window, UINT message, WPARAM wParam, L
     if (message == WM_CREATE) {
         installerWindow = window;
         CreateWindowExW(0, L"STATIC",
-            L"TRG includes Checker.exe, UI-app.exe, Console-app.exe, the purple icon, README, and an interactive example. "
+            L"TRG includes Checker.exe, UI-app.exe, Console-app.exe, the purple icon, checker.txt rules, README, and an interactive example. "
             L"The installer does not include C++ source code or require an internet connection.",
             WS_CHILD | WS_VISIBLE | SS_LEFT, 24, 88, 532, 54, window, nullptr,
             GetModuleHandleW(nullptr), nullptr);
@@ -466,7 +468,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     }
     try {
         requiredStorage = embeddedSize(editorResourceId) + embeddedSize(uiAppResourceId) +
-            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) +
+            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(rulesResourceId) +
             embeddedSize(readmeResourceId) + embeddedSize(iconResourceId) +
             embeddedSize(exampleResourceId) + embeddedSize(editor2DResourceId) +
             embeddedSize(editor3DResourceId) + 4096;
