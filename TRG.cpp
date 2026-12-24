@@ -14675,11 +14675,6 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i + 1, "code block is missing its closing ')'", name);
                     continue;
                 }
-                std::string source;
-                for (const std::string& bodyLine : body) {
-                    if (!source.empty()) source += '\n';
-                    source += bodyLine;
-                }
                 // A code variable is an executable, zero-argument function.
                 // Register it through the same call path used by define-functions
                 // so expressions, say, UI commands, and normal statements execute
