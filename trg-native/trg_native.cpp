@@ -38,6 +38,29 @@ std::string numberText(double v) {
     return o.str();
 }
 
+std::string decodeQuoted(const std::string& token) {
+    if(token.size()<2 || (token.front()!='"' && token.front()!='\\'') ||
+       token.back()!=token.front())
+        throw std::runtime_error("expected a quoted text value");
+    std::string out;
+    for(size_t i=1;i+1<token.size();++i) {
+        char c=token[i];
+        if(c!='\\\\') { out.push_back(c); continue; }
+        if(++i+1>=token.size()) throw std::runtime_error("incomplete escape sequence");
+        switch(token[i]) {
+            case 'n': out.push_back('\\n'); break;
+            case 'r': out.push_back('\\r'); break;
+            case 't': out.push_back('\\t'); break;
+            case '0': out.push_back('\\0'); break;
+            case '\\\\': out.push_back('\\\\'); break;
+            case '"': out.push_back('"'); break;
+            case '\\'': out.push_back('\\''); break;
+            default: throw std::runtime_error(std::string("unsupported escape sequence: \\\\")+token[i]);
+        }
+    }
+    return out;
+}
+
 class Expr {
     const std::string& s; size_t p=0; const std::map<std::string,Value>& vars;
     void ws(){while(p<s.size()&&(s[p]==' '||s[p]=='\t'))++p;}
@@ -171,13 +194,13 @@ class Compiler {
             std::string rhs=eq==std::string::npos?"0":trim(s.substr(eq+1));
             if(starts(s,"word ")) {
                 if(rhs.size()<2||(rhs.front()!='"'&&rhs.front()!='\'')||rhs.back()!=rhs.front())throw std::runtime_error("line "+std::to_string(ln.number)+": native word initializer must be quoted");
-                vars[name]=rhs.substr(1,rhs.size()-2);
+                vars[name]=decodeQuoted(rhs);
             } else vars[name]=Expr(rhs,vars).run();
             return;
         }
         if(starts(s,"say ")) {
             std::string v=trim(s.substr(4));
-            if(v.size()>=2&&(v.front()=='"'||v.front()=='\'')&&v.back()==v.front()) output.push_back(v.substr(1,v.size()-2));
+            if(v.size()>=2&&(v.front()=='"'||v.front()=='\'')&&v.back()==v.front()) output.push_back(decodeQuoted(v));
             else {
                 auto it=vars.find(v);
                 if(it!=vars.end()&&std::holds_alternative<std::string>(it->second)) output.push_back(std::get<std::string>(it->second));
@@ -192,7 +215,7 @@ class Compiler {
             std::string rhs=trim(s.substr(eq+1));
             if(std::holds_alternative<std::string>(it->second)) {
                 if(rhs.size()<2||(rhs.front()!='"'&&rhs.front()!='\'')||rhs.back()!=rhs.front())throw std::runtime_error("line "+std::to_string(ln.number)+": text assignment must be quoted");
-                it->second=rhs.substr(1,rhs.size()-2);
+                it->second=decodeQuoted(rhs);
             } else it->second=Expr(rhs,vars).run();
             return;
         }
