@@ -1827,7 +1827,7 @@ public final class MainActivity extends Activity {
                 // canvas after execution, rather than leaving the user on the
                 // console-only output screen. Keep ordinary console programs
                 // on the existing output screen.
-                if (sourceDeclaresUi(source) && hasRenderableOutput(lastRunState)) {
+                if (sourceDeclaresUi(source)) {
                     showProgramPreviewDialog();
                 }
             });
@@ -4551,7 +4551,7 @@ public final class MainActivity extends Activity {
                 runtimeOutputPreview.setState(state);
                 // A previous Studio/menu screen must never leak into a plain
                 // console program. Only show the canvas when this source imports UI.
-                boolean visual = sourceDeclaresUi(sourceText) && hasRenderableOutput(state);
+                boolean visual = sourceDeclaresUi(editor != null ? editor.getText().toString() : sourceText);
                 runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
                 if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
             }
