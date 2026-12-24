@@ -1474,31 +1474,19 @@ public final class MainActivity extends Activity {
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.rgb(11, 9, 20));
 
-        // Both toolbar rows are rendered from StudioChrome.trg. Each row has
-        // its own horizontal scroll container, so gestures never move the other.
+        // All Studio controls share one horizontally scrollable toolbar row.
         studioChromeTopScroller = new HorizontalScrollView(this);
         studioChromeTopScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeTopScroller.setFillViewport(true);
+        studioChromeTopScroller.setFillViewport(false);
         studioChromeTopScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         studioChromeTopScroller.setBackgroundColor(Color.rgb(16, 12, 25));
         studioChromeTopView = new PreviewView(true);
-        studioChromeTopScroller.addView(studioChromeTopView,
-                new HorizontalScrollView.LayoutParams(-1, -1));
-        editorScreen.addView(studioChromeTopScroller,
-                new LinearLayout.LayoutParams(-1, dp(40)));
-
-        studioChromeBottomScroller = new HorizontalScrollView(this);
-        studioChromeBottomScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeBottomScroller.setFillViewport(false);
-        studioChromeBottomScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        studioChromeBottomScroller.setBackgroundColor(Color.rgb(16, 12, 25));
-        studioChromeBottomView = new PreviewView(true);
         int chromeContentWidth = Math.round(
                 getResources().getDisplayMetrics().widthPixels * 2.2f);
-        studioChromeBottomScroller.addView(studioChromeBottomView,
+        studioChromeTopScroller.addView(studioChromeTopView,
                 new HorizontalScrollView.LayoutParams(chromeContentWidth, -1));
-        editorScreen.addView(studioChromeBottomScroller,
-                new LinearLayout.LayoutParams(-1, dp(38)));
+        editorScreen.addView(studioChromeTopScroller,
+                new LinearLayout.LayoutParams(-1, dp(42)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2646,36 +2634,18 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            final JSONObject primaryState;
-            final JSONObject toolsState;
-            try {
-                primaryState = buildStudioChromeRowState(sourceState, true);
-                toolsState = buildStudioChromeRowState(sourceState, false);
-                if (primaryState.optJSONArray("buttons").length() != 2
-                        || toolsState.optJSONArray("buttons").length() != 10) {
-                    throw new IllegalStateException("Toolbar rows were not split correctly.");
-                }
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    studioChromeLoadPending = false;
-                    if (status != null) status.setText("Toolbar layout invalid. Retrying…");
-                    android.util.Log.e("TRGStudio", "Could not split StudioChrome.trg rows", exception);
-                    scheduleStudioChromeRetry();
-                });
-                return;
-            }
+            final JSONObject toolbarState = sourceState;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     studioChromeLoadPending = false;
                     return;
                 }
-                if (studioChromeTopView == null || studioChromeBottomView == null) {
+                if (studioChromeTopView == null) {
                     studioChromeLoadPending = false;
                     scheduleStudioChromeRetry();
                     return;
                 }
-                studioChromeTopView.setState(primaryState);
-                studioChromeBottomView.setState(toolsState);
+                studioChromeTopView.setState(toolbarState);
                 studioChromeLoaded = true;
                 studioChromeLoadPending = false;
                 status.setText("Ready  |  TRG Studio toolbar loaded");
