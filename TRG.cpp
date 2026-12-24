@@ -16176,7 +16176,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "text" || cmd == "input") {
             const bool isInput = cmd == "input";
             if (!uiMode || tokens.size() < (isInput ? 2u : 2u)) {
-                reportError(i + 1, "use text [NAME] VALUE [x X] [y Y] [size SIZE] [z LAYER] [color COLOR] [parent PANEL] [font sans|serif|mono] [align left|center|right]");
+                reportError(i + 1, "use input set VARIABLE [label TEXT] [placeholder TEXT] [value TEXT] [x X] [y Y] [w W] [h H], or text [NAME] VALUE [x X] [y Y] [size SIZE]");
                 continue;
             }
             UiText text;
@@ -16186,10 +16186,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::size_t firstProperty = 2;
             if (isInput) {
                 const std::string first = lower(tokens[1]);
-                if (first == "name" && tokens.size() >= 3) {
+                if ((first == "set" || first == "name") && tokens.size() >= 3) {
                     text.name = valueFor(tokens[2], variables);
                     firstProperty = 3;
-                } else if (first == "label" || first == "placeholder" || first == "value" ||
+                } else if (first == "set" || first == "name" ||
+                           first == "label" || first == "placeholder" || first == "value" ||
                            first == "text" || first == "x" || first == "y" || first == "w" ||
                            first == "h" ||
                            first == "size" || first == "color" || first == "background" ||
@@ -16236,7 +16237,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (key == "text_align" || key == "text-align") key = "align";
                 if (key == "text_bold" || key == "text-bold") key = "bold";
                 const std::string value = valueFor(tokens[part + 1], variables);
-                if (key == "name") text.name = value;
+                if (key == "name" || (key == "set" && isInput)) text.name = value;
                 else if (key == "parent") text.parent = value;
                 else if (key == "label" && isInput) text.label = value;
                 else if (key == "placeholder" && isInput) text.placeholder = value;
