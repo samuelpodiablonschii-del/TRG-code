@@ -14703,7 +14703,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 // which preserves the caller's variables and evaluates body
                 // statements exactly like ordinary source lines.
                 std::string executableSource;
-                for (const std::string& bodyLine : body) {
+                for (const std::string& bodyLine : function.body) {
                     if (!executableSource.empty()) executableSource += '\n';
                     executableSource += bodyLine;
                 }
