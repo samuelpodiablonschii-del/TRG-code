@@ -2622,9 +2622,8 @@ public final class MainActivity extends Activity {
                             "StudioChrome.trg reported an interpreter error."));
                 }
                 JSONArray sourceButtons = sourceState.optJSONArray("buttons");
-                if (sourceButtons == null || sourceButtons.length() != 12) {
-                    throw new IllegalStateException("Expected 12 toolbar buttons, received "
-                            + (sourceButtons == null ? 0 : sourceButtons.length()));
+                if (sourceButtons == null) {
+                    throw new IllegalStateException("StudioChrome.trg did not create a buttons array.");
                 }
                 java.util.HashSet<String> names = new java.util.HashSet<>();
                 for (int i = 0; i < sourceButtons.length(); i++) {
@@ -2697,11 +2696,13 @@ public final class MainActivity extends Activity {
         JSONArray sourceButtons = source.optJSONArray("buttons");
         JSONArray buttons = new JSONArray();
         JSONArray order = new JSONArray();
+        java.util.HashSet<String> includedNames = new java.util.HashSet<>();
         if (sourceButtons != null) {
             for (int i = 0; i < sourceButtons.length(); i++) {
                 JSONObject sourceButton = sourceButtons.optJSONObject(i);
                 if (sourceButton == null) continue;
                 String name = sourceButton.optString("name", "");
+                if (name.isEmpty() || !includedNames.add(name)) continue;
                 boolean isPrimary = "menu".equals(name) || "run".equals(name);
                 if (isPrimary != primary) continue;
                 JSONObject button = new JSONObject(sourceButton.toString());
