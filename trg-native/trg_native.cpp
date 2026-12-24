@@ -11,6 +11,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -95,6 +96,70 @@ class Compiler {
     std::map<std::string,Value> vars;
     OptimizationConfig optimizations;
     std::vector<std::string> output;
+
+    static std::set<std::string> identifiers(const std::string& text) {
+        std::set<std::string> found;
+        bool quoted=false; char quote=0; bool escaped=false;
+        for(size_t i=0;i<text.size();) {
+            const char c=text[i];
+            if(quoted) {
+                if(escaped) escaped=false;
+                else if(c=='\\\\') escaped=true;
+                else if(c==quote) quoted=false;
+                ++i; continue;
+            }
+            if(c=='"'||c=='\\'') { quoted=true; quote=c; ++i; continue; }
+            if(std::isalpha((unsigned char)c)||c=='_') {
+                size_t j=i+1;
+                while(j<text.size()&&(std::isalnum((unsigned char)text[j])||text[j]=='_')) ++j;
+                const std::string id=text.substr(i,j-i);
+                if(id!="num"&&id!="word"&&id!="say"&&id!="sqrt") found.insert(id);
+                i=j; continue;
+            }
+            ++i;
+        }
+        return found;
+    }
+
+    std::vector<Line> eliminateDeadAssignments(const std::vector<Line>& source) const {
+        std::set<std::string> live;
+        std::vector<bool> keep(source.size(),true);
+        for(size_t n=source.size();n>0;--n) {
+            const std::string s=trim(source[n-1].text);
+            if(s.empty()||starts(s,"//")) continue;
+            if(starts(s,"say ")) {
+                auto refs=identifiers(s.substr(4));
+                live.insert(refs.begin(),refs.end());
+                continue;
+            }
+            if(starts(s,"num ")||starts(s,"word ")) {
+                const size_t sp=s.find(' '),eq=s.find('=');
+                const std::string name=trim(s.substr(sp+1,eq==std::string::npos?std::string::npos:eq-sp-1));
+                if(!live.count(name)) { keep[n-1]=false; continue; }
+                live.erase(name);
+                if(eq!=std::string::npos) {
+                    auto refs=identifiers(s.substr(eq+1));
+                    live.insert(refs.begin(),refs.end());
+                }
+                continue;
+            }
+            const size_t eq=s.find('=');
+            if(eq!=std::string::npos) {
+                const std::string name=trim(s.substr(0,eq));
+                if(name.find_first_of(" +-*/%!<>")==std::string::npos &&
+                   !name.empty()&&(std::isalpha((unsigned char)name[0])||name[0]=='_')) {
+                    if(!live.count(name)) { keep[n-1]=false; continue; }
+                    live.erase(name);
+                    auto refs=identifiers(s.substr(eq+1));
+                    live.insert(refs.begin(),refs.end());
+                }
+            }
+        }
+        std::vector<Line> result;
+        result.reserve(source.size());
+        for(size_t i=0;i<source.size();++i) if(keep[i]) result.push_back(source[i]);
+        return result;
+    }
     void statement(const Line& ln) {
         std::string s=trim(ln.text); if(s.empty()||starts(s,"//"))return;
         if(starts(s,"num ")||starts(s,"word ")) {
@@ -137,12 +202,16 @@ public:
     explicit Compiler(OptimizationConfig config) : optimizations(config) {}
     bool compile(const std::string& input,const std::string& outputPath,bool arm64) {
         std::ifstream in(input); if(!in)throw std::runtime_error("cannot open input file");
-        std::string line;int n=0;while(std::getline(in,line))statement({line,++n});
-        // The current accepted TRG subset is compile-time evaluable: expression
-        // folding happens while parsing. Function and loop passes are enabled in
-        // O2/O3 and become effective when those constructs exist in the IR; this
-        // backend currently rejects function/loop syntax rather than miscompiling it.
-        (void)optimizations;
+        std::string line; int n=0; std::vector<Line> lines;
+        while(std::getline(in,line)) lines.push_back({line,++n});
+        if(optimizations.deadCodeElimination) lines=eliminateDeadAssignments(lines);
+        // Constant folding is performed by Expr during compilation. The current
+        // native frontend has no function or loop syntax, so those two passes
+        // have no eligible IR nodes and unsupported constructs remain diagnostics.
+        for(const auto& item:lines) statement(item);
+        (void)optimizations.constantFolding;
+        (void)optimizations.functionInlining;
+        (void)optimizations.loopOptimizations;
         std::vector<uint8_t> code;
         std::vector<std::string> data=output;
         if (arm64) {
