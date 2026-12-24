@@ -14680,8 +14680,28 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (!source.empty()) source += '\n';
                     source += bodyLine;
                 }
-                variables[name] = std::move(source);
-                types[name] = "code";
+                // A code variable is an executable, zero-argument function.
+                // Register it through the same call path used by define-functions
+                // so expressions, say, UI commands, and normal statements execute
+                // with the interpreter's standard scope and safety checks.
+                UserFunction function;
+                function.name = name;
+                function.body = std::move(body);
+                function.sourceLine = i + 1;
+                function.blockIndex = std::make_shared<ProgramBlockIndex>(function.body);
+                for (std::size_t bodyLine = 0; bodyLine < function.body.size(); ++bodyLine) {
+                    const auto& declaration = function.blockIndex->tokens(bodyLine);
+                    if (declaration.size() >= 2 &&
+                        (lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
+                         lower(declaration[0]) == "toggle" || lower(declaration[0]) == "color" ||
+                         lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
+                        function.declaredLocals.insert(declaration[1]);
+                    } else if (declaration.size() >= 5 && lower(declaration[0]) == "for" &&
+                               lower(declaration[1]) == "each" && validName(declaration[2])) {
+                        function.declaredLocals.insert(declaration[2]);
+                    }
+                }
+                userFunctions[lower(name)] = std::move(function);
                 i = closeLine;
                 continue;
             }
