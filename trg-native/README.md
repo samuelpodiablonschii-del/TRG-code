@@ -23,18 +23,22 @@ bash build-native.sh
 
 Set `CXX` to choose the host compiler used to build the tool. For Termux, install/use the native `clang++` or `g++` package if available; this is only a build-time dependency for the C++ tool.
 
+## Optimisation levels
+
+The compiler accepts `-O0`, `-O1`, `-O2`, and `-O3`; the default is `-O2`. Constant expressions are folded by the expression evaluator. `-O1` and above also run backward dead-assignment elimination before compilation. `-O2` and `-O3` enable the function-inlining and loop-optimisation policy switches, but those passes cannot transform code yet: this frontend currently has no function or loop representation and rejects those statements. They are not advertised as implemented optimisations until the corresponding language constructs and IR passes exist.
+
 ## Compile TRG
 
 Linux x86-64:
 ```sh
-./trg-native --target x86_64-linux tests/basic.trg program.elf
+./trg-native -O2 --target x86_64-linux tests/basic.trg program.elf
 chmod +x program.elf
 ./program.elf
 ```
 
 Android ARM64 (run from Termux's private home directory, not shared storage if it is mounted no-exec):
 ```sh
-./trg-native --target arm64-android tests/basic.trg program-arm64
+./trg-native -O2 --target arm64-android tests/basic.trg program-arm64
 chmod +x program-arm64
 ./program-arm64
 ```
