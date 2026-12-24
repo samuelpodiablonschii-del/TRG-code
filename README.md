@@ -874,7 +874,7 @@ say counter
 
 Windows UI blocks use percentages of the TRG window's canvas for position and size. The output panel remains available below the canvas.
 
-Native UI text inputs can assign their entered text directly to a TRG variable with the `set` property. The variable is populated when the user submits the input:
+Native UI text inputs can assign their entered text directly to a TRG variable with the `set` property. The variable is populated when the user submits the input: If the variable already has a value, that value is used as the input's initial text unless an explicit `value` property overrides it.
 
 ```trg
 add (ui)
