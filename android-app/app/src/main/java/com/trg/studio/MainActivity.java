@@ -577,7 +577,7 @@ public final class MainActivity extends Activity {
     private LinearLayout settingsScreen;
     private HorizontalScrollView studioChromeTopScroller;
     private HorizontalScrollView studioChromeBottomScroller;
-    private PreviewView studioChromeTopView;
+    private LinearLayout studioChromeTopView;
     private PreviewView studioChromeBottomView;
     private String studioChromeSource;
     private LinearLayout outputScreen;
@@ -1474,19 +1474,21 @@ public final class MainActivity extends Activity {
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.rgb(11, 9, 20));
 
-        // All Studio controls share one horizontally scrollable toolbar row.
+        // Native toolbar strip: independent of the TRG preview renderer so the
+        // editor controls remain visible even if a toolbar .trg asset fails.
         studioChromeTopScroller = new HorizontalScrollView(this);
         studioChromeTopScroller.setHorizontalScrollBarEnabled(false);
         studioChromeTopScroller.setFillViewport(false);
         studioChromeTopScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         studioChromeTopScroller.setBackgroundColor(Color.rgb(16, 12, 25));
-        studioChromeTopView = new PreviewView(true);
-        int chromeContentWidth = Math.round(
-                getResources().getDisplayMetrics().widthPixels * 2.2f);
+        studioChromeTopView = new LinearLayout(this);
+        studioChromeTopView.setOrientation(LinearLayout.HORIZONTAL);
+        studioChromeTopView.setGravity(Gravity.CENTER_VERTICAL);
+        studioChromeTopView.setPadding(dp(6), dp(3), dp(6), dp(3));
         studioChromeTopScroller.addView(studioChromeTopView,
-                new HorizontalScrollView.LayoutParams(chromeContentWidth, -1));
+                new HorizontalScrollView.LayoutParams(-2, -1));
         editorScreen.addView(studioChromeTopScroller,
-                new LinearLayout.LayoutParams(-1, dp(42)));
+                new LinearLayout.LayoutParams(-1, dp(46)));
         if (isDemoBuild()) {
             TextView demoBadge = new TextView(this);
             demoBadge.setText("  TEST BUILD  •  SAMPLE PROJECT ONLY  •  VISUAL EFFECTS");
@@ -2593,64 +2595,48 @@ public final class MainActivity extends Activity {
     }
 
     private void loadStudioChrome() {
-        if (studioChromeLoaded || studioChromeLoadPending) return;
-        if (studioChromeSource == null || studioChromeSource.trim().isEmpty()) {
-            if (status != null) status.setText("StudioChrome.trg is empty or missing.");
-            scheduleStudioChromeRetry();
-            return;
+        if (studioChromeLoaded || studioChromeTopView == null) return;
+        final String[] names = {"menu", "run", "new", "undo", "redo", "open",
+                "save", "project", "delete", "organize", "theme", "debug"};
+        final String[] labels = {"MENU", "RUN", "NEW", "UNDO", "REDO", "OPEN",
+                "SAVE", "PROJECT", "DELETE", "ORGANIZE", "THEME", "DEBUG"};
+        studioChromeTopView.removeAllViews();
+        for (int i = 0; i < names.length; i++) {
+            final String action = names[i];
+            TextView control = new TextView(this);
+            control.setText(labels[i]);
+            control.setTextColor(Color.rgb(245, 239, 255));
+            control.setTextSize(11);
+            control.setTypeface(fixedUiFontBold);
+            control.setGravity(Gravity.CENTER);
+            control.setSingleLine(true);
+            control.setIncludeFontPadding(false);
+            int minWidth = ("project".equals(action) || "organize".equals(action))
+                    ? dp(94) : dp(72);
+            control.setMinWidth(minWidth);
+            control.setPadding(dp(10), 0, dp(10), 0);
+            int fill = "run".equals(action) ? Color.rgb(112, 72, 184)
+                    : "delete".equals(action) ? Color.rgb(113, 54, 79)
+                    : Color.rgb(45, 34, 62);
+            android.graphics.drawable.GradientDrawable shape =
+                    new android.graphics.drawable.GradientDrawable();
+            shape.setColor(fill);
+            shape.setCornerRadius(dp(8));
+            shape.setStroke(dp(1), Color.rgb(91, 72, 116));
+            control.setBackground(shape);
+            control.setClickable(true);
+            control.setFocusable(true);
+            control.setContentDescription(labels[i]);
+            control.setOnClickListener(view -> onTrgStudioAction(action));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    minWidth, -1);
+            params.setMargins(dp(3), 0, dp(3), 0);
+            studioChromeTopView.addView(control, params);
         }
-        studioChromeLoadPending = true;
-        final int attempt = ++studioChromeLoadAttempts;
-        executor.execute(() -> {
-            final JSONObject sourceState;
-            try {
-                sourceState = new JSONObject(nativeRun(studioChromeSource));
-                if (sourceState.optInt("errors") > 0) {
-                    throw new IllegalStateException(sourceState.optString("output",
-                            "StudioChrome.trg reported an interpreter error."));
-                }
-                JSONArray sourceButtons = sourceState.optJSONArray("buttons");
-                if (sourceButtons == null) {
-                    throw new IllegalStateException("StudioChrome.trg did not create a buttons array.");
-                }
-                java.util.HashSet<String> names = new java.util.HashSet<>();
-                for (int i = 0; i < sourceButtons.length(); i++) {
-                    JSONObject button = sourceButtons.optJSONObject(i);
-                    if (button != null) names.add(button.optString("name", ""));
-                }
-                String[] required = {"menu", "run", "new", "undo", "redo", "open", "save",
-                        "project", "delete", "organize", "theme", "debug"};
-                for (String name : required) {
-                    if (!names.contains(name))
-                        throw new IllegalStateException("Toolbar button missing: " + name);
-                }
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    studioChromeLoadPending = false;
-                    if (!isFinishing() && status != null)
-                        status.setText("Toolbar loading failed (attempt " + attempt + "/5): " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage()));
-                    android.util.Log.e("TRGStudio", "Could not render StudioChrome.trg", exception);
-                    scheduleStudioChromeRetry();
-                });
-                return;
-            }
-            final JSONObject toolbarState = sourceState;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    studioChromeLoadPending = false;
-                    return;
-                }
-                if (studioChromeTopView == null) {
-                    studioChromeLoadPending = false;
-                    scheduleStudioChromeRetry();
-                    return;
-                }
-                studioChromeTopView.setState(toolbarState);
-                studioChromeLoaded = true;
-                studioChromeLoadPending = false;
-                status.setText("Ready  |  TRG Studio toolbar loaded");
-            });
-        });
+        studioChromeLoaded = true;
+        studioChromeLoadPending = false;
+        studioChromeTopScroller.setVisibility(View.VISIBLE);
+        status.setText("Ready  |  TRG Studio toolbar loaded");
     }
 
     private void scheduleStudioChromeRetry() {
