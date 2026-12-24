@@ -104,11 +104,11 @@ class Compiler {
             const char c=text[i];
             if(quoted) {
                 if(escaped) escaped=false;
-                else if(c=='\\\\') escaped=true;
+                else if(c=='\\') escaped=true;
                 else if(c==quote) quoted=false;
                 ++i; continue;
             }
-            if(c=='"'||c=='\\'') { quoted=true; quote=c; ++i; continue; }
+            if(c=='"'||c=='\'') { quoted=true; quote=c; ++i; continue; }
             if(std::isalpha((unsigned char)c)||c=='_') {
                 size_t j=i+1;
                 while(j<text.size()&&(std::isalnum((unsigned char)text[j])||text[j]=='_')) ++j;
