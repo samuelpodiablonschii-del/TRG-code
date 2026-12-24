@@ -39,23 +39,23 @@ std::string numberText(double v) {
 }
 
 std::string decodeQuoted(const std::string& token) {
-    if(token.size()<2 || (token.front()!='"' && token.front()!='\\'') ||
+    if(token.size()<2 || (token.front()!='"' && token.front()!='\'') ||
        token.back()!=token.front())
         throw std::runtime_error("expected a quoted text value");
     std::string out;
     for(size_t i=1;i+1<token.size();++i) {
         char c=token[i];
-        if(c!='\\\\') { out.push_back(c); continue; }
+        if(c!='\\') { out.push_back(c); continue; }
         if(++i+1>=token.size()) throw std::runtime_error("incomplete escape sequence");
         switch(token[i]) {
-            case 'n': out.push_back('\\n'); break;
-            case 'r': out.push_back('\\r'); break;
-            case 't': out.push_back('\\t'); break;
-            case '0': out.push_back('\\0'); break;
-            case '\\\\': out.push_back('\\\\'); break;
+            case 'n': out.push_back('\n'); break;
+            case 'r': out.push_back('\r'); break;
+            case 't': out.push_back('\t'); break;
+            case '0': out.push_back('\0'); break;
+            case '\\': out.push_back('\\'); break;
             case '"': out.push_back('"'); break;
-            case '\\'': out.push_back('\\''); break;
-            default: throw std::runtime_error(std::string("unsupported escape sequence: \\\\")+token[i]);
+            case '\'': out.push_back('\''); break;
+            default: throw std::runtime_error(std::string("unsupported escape sequence: \\")+token[i]);
         }
     }
     return out;
