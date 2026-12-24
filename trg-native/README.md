@@ -1,56 +1,72 @@
-# TRG Native Compiler (direct ELF backend)
+# TRG Native Compiler
 
-This directory contains an experimental compiler that emits a Linux x86-64 ELF executable itself. It writes the ELF header, load segment, x86-64 instruction bytes, RIP-relative string references, and Linux system-call sequences. The generated program does not contain or invoke TRGVM, the TRG interpreter, a C/C++ runtime, GCC, Clang, an assembler, or a linker.
+TRG Native is a direct machine-code backend written in C++. It reads a deliberately supported TRG source subset, evaluates constant expressions, emits native instructions itself, and writes a real ELF64 executable. It does **not** generate C/C++, bytecode, or invoke GCC, Clang, an assembler, a linker, or TRGVM when compiling a TRG program.
 
-## Build the compiler
+## Targets
 
-The compiler executable is built from C++17 source. A host C++ compiler is currently needed to build the compiler tool itself:
+- `x86_64-linux`: Linux x86-64 ELF64 executable.
+- `arm64-android`: AArch64 ELF64 executable using the Linux/Android syscall ABI (`write` and `exit`). This target is suitable for ARM64 Android/Termux environments. Android app packaging as a JNI `.so` is a separate output format and is not claimed by this executable backend.
 
-- Windows: run `build-native.bat` (MinGW-w64 g++).
-- Linux: run `bash build-native.sh` (g++).
+## Build the compiler tool
 
-This host compiler is not used to compile TRG programs. The TRG-to-ELF stage is implemented by the code in `trg_native.cpp`.
+The compiler implementation is C++17. A C++ compiler is needed once to build the compiler tool itself; it is **not** used to compile TRG source programs.
 
-## Run the local regression test
+Windows:
+```bat
+build-native.bat
+```
 
+Linux / Termux:
 ```sh
-bash test-native.sh
+bash build-native.sh
 ```
 
-This builds the compiler in a temporary directory, emits the test ELF, executes it, and compares its output with `tests/basic.expected`.
+Set `CXX` to choose the host compiler used to build the tool. For Termux, install/use the native `clang++` or `g++` package if available; this is only a build-time dependency for the C++ tool.
 
-## Compile a program
+## Compile TRG
 
+Linux x86-64:
 ```sh
-./trg-native tests/basic.trg output.elf
-chmod +x output.elf
-./output.elf
+./trg-native --target x86_64-linux tests/basic.trg program.elf
+chmod +x program.elf
+./program.elf
 ```
 
-Expected output:
-
-```text
-TRG native ELF works
-42
-54
+Android ARM64 (run from Termux's private home directory, not shared storage if it is mounted no-exec):
+```sh
+./trg-native --target arm64-android tests/basic.trg program-arm64
+chmod +x program-arm64
+./program-arm64
 ```
 
-The generated file is a real ELF64 executable for Linux x86-64. It is not a .trgb bytecode package and does not need the TRG VM.
+The ARM64 file is AArch64 machine code in an ELF64 executable container. It does not contain a VM or interpreter. Its current output calls Linux-compatible syscalls directly.
 
-## Supported subset (initial backend)
+## Supported TRG subset
 
 - `num` declarations with compile-time constant initializers.
 - `word` declarations with quoted text initializers.
-- Numeric assignments and constant-folded expressions using parentheses, unary minus, `+`, `-`, `*`, `/`, and `%`.
+- Numeric assignments and constant-folded expressions: parentheses, unary minus, `+`, `-`, `*`, `/`, `%`, `^`, `sqrt(...)`, and the existing precision suffixes.
 - `say` of quoted text, text variables, numeric variables, and numeric expressions.
-- Division-by-zero, unknown-variable, invalid-expression, and unsupported-statement diagnostics.
+- Diagnostics for unsupported statements, unknown variables, invalid expressions, division by zero, and non-finite results.
 
-All values are resolved at compile time. This first backend does not yet support runtime input, dynamic variables, branches, loops, functions, modules, UI, or the standard libraries. It intentionally reports unsupported syntax rather than falling back to an interpreter.
+All values are currently resolved at compile time. The emitted program contains native write/exit instruction sequences and literal data; it does not evaluate variables at runtime yet. Runtime input, mutable runtime values, branches, loops, functions, modules, UI, and standard-library calls are not implemented in this backend. Unsupported syntax fails explicitly instead of silently falling back to the VM.
 
-## Target formats and next stages
+## Regression tests
 
-The current backend emits **Linux x86-64 ELF64** only. Windows PE/COFF (.exe/.dll), Linux shared objects (.so), and ARM64 ELF are not implemented by this backend yet. A shared-object entry/ABI and platform-specific syscall/runtime interfaces require separate output backends.
+```sh
+bash test-native.sh
+bash test-arm64.sh
+```
 
-The next compiler milestones are dynamic register/stack-based expression code generation, control flow and loops, function calls, relocations and symbol tables, then PE/COFF and ELF shared-object output. The long-term goal is to bootstrap the compiler so the compiler can build itself without a third-party host compiler.
+The x86-64 test executes the generated program and compares exact output. The ARM64 test validates the generated ELF class, endianness, executable type, and AArch64 machine ID. Execute the ARM64 output on an ARM64 Android/Linux device to validate its syscall behavior.
 
-This is an early, deliberately small machine-code backend—not yet a complete TRG compiler.
+## Next compiler stages
+
+1. Runtime stack/register-based values and arithmetic.
+2. Comparisons, conditional branches, and loops.
+3. Function ABI, calls, and relocations.
+4. ARM64 Android shared-library output with JNI entry points.
+5. Windows PE/COFF output.
+6. TRG self-hosting: port the compiler frontend/backend to TRG and compile that source to a standalone native compiler.
+
+This is an early native backend, not yet a complete or self-hosting TRG compiler.
