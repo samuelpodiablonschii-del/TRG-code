@@ -1769,8 +1769,13 @@ public final class MainActivity extends Activity {
 
     private void runSource() {
         cancelEverySchedules();
-        if (editor != null) sourceText = editor.getText().toString();
+        if (editor != null) {
+            sourceText = editor.getText().toString();
+            openDocuments.put(currentDocumentName, sourceText);
+        }
         String source = sourceText;
+        // Keep every execution path synchronized with the exact current editor buffer.
+        activePreviewSource = source;
         String immediateSyntaxError = findImmediateSyntaxError(source);
         if (!immediateSyntaxError.isEmpty()) {
             lastRunError = immediateSyntaxError;
@@ -4098,12 +4103,18 @@ public final class MainActivity extends Activity {
     }
 
     private void runPreviewProgram() {
-        String source = activePreviewSource;
-        if (source == null || source.isEmpty()) {
-            source = editor != null ? editor.getText().toString() : sourceText;
-            activePreviewSource = source;
+        // Never replay a cached preview snapshot after the user edits the source.
+        // The editor buffer is the source of truth for every Run action.
+        final String program;
+        if (editor != null) {
+            program = editor.getText().toString();
+            sourceText = program;
+            activePreviewSource = program;
+            openDocuments.put(currentDocumentName, program);
+        } else {
+            program = sourceText == null ? "" : sourceText;
+            activePreviewSource = program;
         }
-        final String program = source;
         cancelEverySchedules();
         showingOutput = true;
         status.setText("Running preview  |  " + currentDocumentName);
