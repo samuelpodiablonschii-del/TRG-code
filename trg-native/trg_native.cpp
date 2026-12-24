@@ -149,7 +149,7 @@ public:
             put32(file,64,1);put32(file,68,5);put64(file,72,0);put64(file,80,base);
             put64(file,88,base);put64(file,96,total);put64(file,104,total);put64(file,112,0x1000);
             std::copy(code.begin(),code.end(),file.begin()+codeOff);
-            size_t pos=size_t(dataOff);for(const auto& msg:data){std::copy(msg.begin(),msg.end(),file.begin()+pos);pos+=msg.size();file[pos++]='\\n';}
+            size_t pos=size_t(dataOff);for(const auto& msg:data){std::copy(msg.begin(),msg.end(),file.begin()+pos);pos+=msg.size();file[pos++]='\n';}
             std::ofstream out(outputPath,std::ios::binary);if(!out)throw std::runtime_error("cannot create output file");
             out.write(reinterpret_cast<const char*>(file.data()),std::streamsize(file.size()));if(!out)throw std::runtime_error("failed writing ARM64 ELF output");
             return true;
@@ -192,13 +192,13 @@ public:
 int main(int argc,char** argv) {
     bool arm64=false; int first=1;
     if(argc>1 && std::string(argv[1])=="--target") {
-        if(argc<5){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\\n";return 2;}
+        if(argc<5){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\n";return 2;}
         const std::string target=argv[2];
         if(target=="arm64-android") arm64=true;
-        else if(target!="x86_64-linux"){std::cerr<<"Unsupported target: "<<target<<"\\n";return 2;}
+        else if(target!="x86_64-linux"){std::cerr<<"Unsupported target: "<<target<<"\n";return 2;}
         first=3;
     }
-    if(argc-first!=2){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\\n";return 2;}
-    try {Compiler c;c.compile(argv[first],argv[first+1],arm64);std::cout<<(arm64?"Native Android ARM64 ELF generated: ":"Native x86-64 ELF generated: ")<<argv[first+1]<<"\\n";return 0;}
-    catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\\n";return 1;}
+    if(argc-first!=2){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\n";return 2;}
+    try {Compiler c;c.compile(argv[first],argv[first+1],arm64);std::cout<<(arm64?"Native Android ARM64 ELF generated: ":"Native x86-64 ELF generated: ")<<argv[first+1]<<"\n";return 0;}
+    catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\n";return 1;}
 }
