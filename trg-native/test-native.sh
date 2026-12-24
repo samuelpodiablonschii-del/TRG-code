@@ -10,3 +10,18 @@ chmod +x "$TMP/basic.elf"
 "$TMP/basic.elf" > "$TMP/actual.txt"
 diff -u tests/basic.expected "$TMP/actual.txt"
 printf 'TRG native ELF compiler tests passed.\n'
+# Optimisation regression: an unused declaration with an invalid expression is
+# eliminated at -O2, while -O0 keeps it and correctly reports division by zero.
+cat > "$TMP/optimise.trg" <<'TRG'
+num dead = 1 / 0
+num live = 6 * 7
+say live
+TRG
+"$TMP/trg-native" -O2 "$TMP/optimise.trg" "$TMP/optimise.elf"
+chmod +x "$TMP/optimise.elf"
+[ "$("$TMP/optimise.elf")" = "42" ]
+if "$TMP/trg-native" -O0 "$TMP/optimise.trg" "$TMP/no-opt.elf" >/dev/null 2>&1; then
+  echo "Expected -O0 to retain the unused invalid declaration." >&2
+  exit 1
+fi
+printf 'TRG native optimisation tests passed.\\n'
