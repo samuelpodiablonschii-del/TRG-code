@@ -38,7 +38,9 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <winspool.h>
+#include <shellapi.h>
 #pragma comment(lib, "winspool.lib")
+#pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "winhttp.lib")
 #endif
 
