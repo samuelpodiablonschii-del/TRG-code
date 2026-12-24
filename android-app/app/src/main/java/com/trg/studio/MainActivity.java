@@ -2641,7 +2641,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     studioChromeLoadPending = false;
                     if (!isFinishing() && status != null)
-                        status.setText("Toolbar loading failed (attempt " + attempt + "/5). Retrying…");
+                        status.setText("Toolbar loading failed (attempt " + attempt + "/5): " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage()));
                     android.util.Log.e("TRGStudio", "Could not render StudioChrome.trg", exception);
                     scheduleStudioChromeRetry();
                 });
@@ -4550,7 +4550,7 @@ public final class MainActivity extends Activity {
                 runtimeOutputPreview.setState(state);
                 // A previous Studio/menu screen must never leak into a plain
                 // console program. Only show the canvas when this source imports UI.
-                boolean visual = hasRenderableOutput(state);
+                boolean visual = sourceDeclaresUi(sourceText) && hasRenderableOutput(state);
                 runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
                 if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
             }
