@@ -1688,6 +1688,7 @@ add (printer)
 printer list
 printer default
 printer text "Hello from TRG!"
+printer document "report.pdf"
 ```
 
-The initial backend uses the configured default printer for text jobs. Vendor-specific languages and direct USB/Bluetooth transports are not yet implemented; printers that require proprietary drivers still need their platform driver.
+The initial backend uses the configured default printer for text jobs; document jobs use the platform print handler or CUPS queue. Vendor-specific languages and direct USB/Bluetooth transports are not yet implemented; printers that require proprietary drivers still need their platform driver.
