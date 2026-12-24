@@ -1678,3 +1678,16 @@ Each library is enabled by one top-level `add (...)` directive. These commands a
 
 Each library is enabled with one top-level add (...) directive. These commands are included in Studio autocomplete and the deep extension regression fixture.
 
+
+## Printer library
+
+Enable the printer interface with `add (printer)`. The first native backend supports Windows print queues through the Windows spooler and CUPS queues on Linux. It deliberately sends plain text as a raw job so receipt/thermal printers that understand ESC/POS-style text do not need a large vendor-specific TRG driver bundle. Printer discovery is provided by the platform print queue. Android currently directs programs to the Android system print service rather than claiming unsupported direct hardware access.
+
+```trg
+add (printer)
+printer list
+printer default
+printer text "Hello from TRG!"
+```
+
+The initial backend uses the configured default printer for text jobs. Vendor-specific languages and direct USB/Bluetooth transports are not yet implemented; printers that require proprietary drivers still need their platform driver.
