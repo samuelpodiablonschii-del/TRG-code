@@ -14701,8 +14701,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 // empty and makes calls to the code variable silently do nothing.
                 std::string executableSource;
                 for (const std::string& bodyLine : function.body) {
+                    const std::string executableLine = trim(bodyLine);
                     if (!executableSource.empty()) executableSource += '\n';
-                    executableSource += bodyLine;
+                    executableSource += executableLine;
                 }
                 userFunctions[lower(name)] = std::move(function);
                 variables[name] = executableSource;
