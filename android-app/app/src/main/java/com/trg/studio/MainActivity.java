@@ -759,7 +759,7 @@ public final class MainActivity extends Activity {
         LineNumberGutter() {
             super(MainActivity.this);
             setBackgroundColor(Color.rgb(25, 18, 39));
-            setPadding(dp(10), dp(12), dp(9), dp(10));
+            setPadding(dp(4), 0, dp(4), 0);
             setIncludeFontPadding(false);
             setWillNotDraw(false);
             numberPaint.setColor(Color.rgb(133, 115, 163));
@@ -1480,7 +1480,7 @@ public final class MainActivity extends Activity {
         studioChromeTopScroller.setHorizontalScrollBarEnabled(false);
         studioChromeTopScroller.setFillViewport(false);
         studioChromeTopScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        studioChromeTopScroller.setBackgroundColor(Color.rgb(16, 12, 25));
+        studioChromeTopScroller.setBackgroundColor(Color.rgb(14, 12, 23));
         studioChromeTopView = new LinearLayout(this);
         studioChromeTopView.setOrientation(LinearLayout.HORIZONTAL);
         studioChromeTopView.setGravity(Gravity.CENTER_VERTICAL);
@@ -1514,7 +1514,7 @@ public final class MainActivity extends Activity {
         LinearLayout codePane = new LinearLayout(this);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
         codePane.setBackgroundColor(Color.rgb(14, 12, 23));
-        codePane.setPadding(0, dp(5), 0, dp(5));
+        codePane.setPadding(0, 0, 0, 0);
         lineNumbers = new LineNumberGutter();
         lineNumbers.setBackgroundColor(Color.rgb(19, 16, 30));
         lineNumbers.setTextColor(Color.rgb(133, 115, 163));
@@ -1547,7 +1547,7 @@ public final class MainActivity extends Activity {
         // Keep the EditText padding small. The separate footer view below is
         // measured as part of the ScrollView document, so its height cannot be
         // lost when Android measures the text editor or resizes for the keyboard.
-        editor.setPadding(dp(14), dp(14), dp(12), dp(12));
+        editor.setPadding(dp(6), 0, dp(12), dp(12));
         editor.setBackgroundColor(Color.rgb(14, 12, 23));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
