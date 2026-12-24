@@ -9,23 +9,20 @@ color studio_danger = #71364F
 style studio-action (
     color studio_panel
     text_color #F0E9FF
-    text_size 0.38
+    size 0.38
     bold true
-    edges square
 )
 style studio-primary-action (
     color studio_primary
     text_color #FFFFFF
-    text_size 0.42
+    size 0.42
     bold true
-    edges square
 )
 style studio-danger-action (
     color studio_danger
     text_color #FFEAF1
-    text_size 0.36
+    size 0.36
     bold true
-    edges square
 )
 
 // Top row: exactly 45vw per button, with clear outer and middle spacing.
