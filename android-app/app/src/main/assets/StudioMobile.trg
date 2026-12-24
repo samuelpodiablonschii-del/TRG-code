@@ -5,15 +5,13 @@ add (style)
 style mobile-menu (
     color #30243F
     text_color #F4ECFF
-    text_size 0.34
-    edges round
+    size 0.34
 )
 style mobile-run (
     color #6B46A8
     text_color #FFFFFF
-    text_size 0.38
+    size 0.38
     bold true
-    edges round
 )
 
 block z 0 x 0 y 0 w 100 h 100 color #100C19 name MOBILE_BACKGROUND
