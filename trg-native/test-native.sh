@@ -24,4 +24,4 @@ if "$TMP/trg-native" -O0 "$TMP/optimise.trg" "$TMP/no-opt.elf" >/dev/null 2>&1; 
   echo "Expected -O0 to retain the unused invalid declaration." >&2
   exit 1
 fi
-printf 'TRG native optimisation tests passed.\\n'
+printf 'TRG native optimisation tests passed.\n'
