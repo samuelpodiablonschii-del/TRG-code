@@ -110,6 +110,7 @@ struct LibraryState {
     bool files = false;
     bool json = false;
     bool database = false;
+    bool printer = false;
     bool web = false;
     bool collision = false;
     bool manual = false;
@@ -220,7 +221,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         if (second.size() < 3 || second.front() != '(' || second.back() != ')') continue;
         const std::string name = lower(second.substr(1, second.size() - 2));
         if (name == "all") {
-            libraries.files = libraries.json = libraries.database = libraries.web = libraries.collision = true;
+            libraries.files = libraries.json = libraries.database = libraries.printer = libraries.web = libraries.collision = true;
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.binary = libraries.regex = libraries.compression = true;
             libraries.powershell = libraries.raspberry = libraries.accessibility = true;
@@ -230,6 +231,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         } else if (name == "files") libraries.files = true;
         else if (name == "json") libraries.json = true;
         else if (name == "database" || name == "db") libraries.database = true;
+        else if (name == "printer" || name == "printers") libraries.printer = true;
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
@@ -537,7 +539,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         const std::vector<std::string> tokens = tokenize(line);
         if (tokens.empty()) continue;
         std::string cmd = lower(tokens[0]);
-        if (cmd == "print" || cmd == "show") cmd = "say";
+        if (cmd == "print" || cmd == "show") { reportError(i + 1, "command removed; use say for output or add (printer) for printing", cmd); continue; }
 
 
         
@@ -843,8 +845,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if ((cmd == "show" || cmd == "hide") && tokens.size() == 2) {
-            const bool visible = cmd == "show";
+        if (cmd == "hide" && tokens.size() == 2) {
+            const bool visible = false;
             auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == tokens[1]; });
             if (group != uiGroups.end()) { group->visible = visible; continue; }
             bool found = false;
@@ -1134,6 +1136,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     filesEnabled = filesEnabled || moduleLibraries.files;
                     jsonEnabled = jsonEnabled || moduleLibraries.json;
                     databaseEnabled = databaseEnabled || moduleLibraries.database;
+                    printerEnabled = printerEnabled || moduleLibraries.printer;
                     webEnabled = webEnabled || moduleLibraries.web;
                     collisionEnabled = collisionEnabled || moduleLibraries.collision;
                     physicsEnabled = physicsEnabled || moduleLibraries.physics;
@@ -1165,6 +1168,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() == 2 && tokens[1].size() >= 3 &&
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
+                if (library == "(printer)" || library == "(printers)") { printerEnabled = true; appendOutput("TRG native printer library enabled.\r\n"); continue; }
                 if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
                 if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
                 if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
@@ -1188,7 +1192,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
                 if (library == "(all)") {
-                    filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = mathEnabled = true;
+                    filesEnabled = jsonEnabled = databaseEnabled = printerEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = mathEnabled = true;
                     binaryEnabled = regexEnabled = compressionEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     statsEnabled = unitsEnabled = true;
@@ -1267,6 +1271,104 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         
+        if (cmd == "printer") {
+            if (!printerEnabled) { reportError(i + 1, "printer commands need add (printer)"); continue; }
+            const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
+            auto shellQuote = [](const std::string& value) {
+                std::string quoted = "'";
+                for (char ch : value) {
+                    if (ch == '\'') quoted += "'\\''";
+                    else quoted += ch;
+                }
+                return quoted + "'";
+            };
+            if (action == "list" && tokens.size() == 2) {
+#ifdef _WIN32
+                DWORD needed = 0, returned = 0;
+                EnumPrintersA(PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS, nullptr, 2, nullptr, 0, &needed, &returned);
+                if (!needed) { appendOutput("No printers found.\r\n"); continue; }
+                std::vector<BYTE> buffer(needed);
+                if (!EnumPrintersA(PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS, nullptr, 2, buffer.data(), needed, &needed, &returned)) {
+                    reportError(i + 1, "could not enumerate Windows printers"); continue;
+                }
+                auto* items = reinterpret_cast<PRINTER_INFO_2A*>(buffer.data());
+                for (DWORD n = 0; n < returned; ++n) appendOutput(std::string(items[n].pPrinterName ? items[n].pPrinterName : "") + "\r\n");
+#elif defined(__ANDROID__)
+                reportError(i + 1, "printer discovery is not available in this Android runtime; use the Android system print service");
+#else
+                FILE* pipe = popen("lpstat -a 2>/dev/null", "r");
+                if (!pipe) { reportError(i + 1, "could not query CUPS printers"); continue; }
+                char lineBuffer[512];
+                bool found = false;
+                while (fgets(lineBuffer, sizeof(lineBuffer), pipe)) {
+                    std::string row(lineBuffer);
+                    const std::size_t split = row.find(' ');
+                    appendOutput(row.substr(0, split) + "\r\n");
+                    found = true;
+                }
+                pclose(pipe);
+                if (!found) appendOutput("No CUPS printers found.\r\n");
+#endif
+                continue;
+            }
+            if (action == "text" && tokens.size() >= 3) {
+                std::string message;
+                for (std::size_t n = 2; n < tokens.size(); ++n) {
+                    if (n > 2) message += ' ';
+                    message += valueFor(tokens[n], variables);
+                }
+                message += "\r\n";
+#ifdef _WIN32
+                DWORD nameLength = 0;
+                GetDefaultPrinterA(nullptr, &nameLength);
+                if (!nameLength) { reportError(i + 1, "no default printer is configured"); continue; }
+                std::vector<char> printerName(nameLength);
+                if (!GetDefaultPrinterA(printerName.data(), &nameLength)) { reportError(i + 1, "could not read default printer"); continue; }
+                HANDLE printerHandle = nullptr;
+                if (!OpenPrinterA(printerName.data(), &printerHandle, nullptr)) { reportError(i + 1, "could not open default printer"); continue; }
+                DOC_INFO_1A document{const_cast<char*>("TRG print job"), nullptr, const_cast<char*>("RAW")};
+                const DWORD job = StartDocPrinterA(printerHandle, 1, reinterpret_cast<LPBYTE>(&document));
+                DWORD written = 0;
+                const bool ok = job && StartPagePrinter(printerHandle) &&
+                    WritePrinter(printerHandle, message.data(), static_cast<DWORD>(message.size()), &written) &&
+                    EndPagePrinter(printerHandle);
+                if (job) EndDocPrinter(printerHandle);
+                ClosePrinter(printerHandle);
+                if (!ok || written != message.size()) reportError(i + 1, "Windows printer rejected the raw text job");
+                else appendOutput("Print job sent to " + std::string(printerName.data()) + ".\r\n");
+#elif defined(__ANDROID__)
+                reportError(i + 1, "use the Android system print service on this platform");
+#else
+                const auto temp = std::filesystem::temp_directory_path() / ("trg-print-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".txt");
+                { std::ofstream file(temp, std::ios::binary); if (!file || !(file << message)) { reportError(i + 1, "could not create print spool file"); continue; } }
+                const int result = std::system(("lp -o raw " + shellQuote(temp.string()) + " >/dev/null 2>&1").c_str());
+                std::error_code removeError; std::filesystem::remove(temp, removeError);
+                if (result != 0) reportError(i + 1, "CUPS print job failed; check that a default printer is configured");
+                else appendOutput("Print job submitted to the system print queue.\r\n");
+#endif
+                continue;
+            }
+            if (action == "default" && tokens.size() == 2) {
+#ifdef _WIN32
+                DWORD size = 0; GetDefaultPrinterA(nullptr, &size);
+                std::vector<char> name(size ? size : 1);
+                if (size && GetDefaultPrinterA(name.data(), &size)) appendOutput("Default printer: " + std::string(name.data()) + "\r\n");
+                else appendOutput("No default printer is configured.\r\n");
+#elif defined(__ANDROID__)
+                reportError(i + 1, "select the default printer in Android system settings");
+#else
+                FILE* pipe = popen("lpstat -d 2>/dev/null", "r");
+                if (!pipe) { reportError(i + 1, "could not query the default printer"); continue; }
+                char lineBuffer[512]; bool found = false;
+                while (fgets(lineBuffer, sizeof(lineBuffer), pipe)) { appendOutput(lineBuffer); found = true; }
+                pclose(pipe); if (!found) appendOutput("No default printer is configured.\r\n");
+#endif
+                continue;
+            }
+            reportError(i + 1, "use printer list, printer default, or printer text MESSAGE");
+            continue;
+        }
+
         if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" || cmd == "query" || cmd == "sql") {
             if (!databaseEnabled) { reportError(i + 1, "database commands need add (database)"); continue; }
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
