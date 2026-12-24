@@ -13,3 +13,6 @@ say 2 ^ 3 ^ 2
 say sqrt(81)
 word escaped = "first line\nsecond line\t\"quoted\"\\path"
 say escaped
+word quote = 'it\'s valid'
+quote = 'it\'s updated'
+say quote
