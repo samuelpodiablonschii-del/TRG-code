@@ -1,0 +1,9 @@
+# TRG Rule Checker configuration
+# This file is authoritative for checks implemented by Checker.exe.
+# Unknown or malformed rules cause a FAIL-CLOSED result.
+VERSION=1
+REQUIRE_SOURCE_READABLE=true
+CHECK_BALANCED_DELIMITERS=true
+CHECK_QUOTED_STRINGS=true
+REJECT_CURLY_BRACES=true
+FORBID_COMMAND=
