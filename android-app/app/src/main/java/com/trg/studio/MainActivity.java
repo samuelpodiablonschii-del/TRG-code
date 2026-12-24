@@ -587,6 +587,9 @@ public final class MainActivity extends Activity {
     private String studioMenuSource;
     private JSONObject lastRunState = new JSONObject();
     private boolean toolbarInitialized;
+    private boolean studioChromeLoaded;
+    private boolean studioChromeLoadPending;
+    private int studioChromeLoadAttempts;
     private boolean showingOutput;
     private View editorRoot;
     private ScrollView editorScrollView;
@@ -1422,6 +1425,9 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (trgInputManager != null) refreshTrgControllerPresence();
         if (trgMonetization != null) trgMonetization.onResume();
+        if (!studioChromeLoaded && !studioChromeLoadPending && studioChromeLoadAttempts < 5) {
+            new Handler(Looper.getMainLooper()).postDelayed(this::loadStudioChrome, 180L);
+        }
     }
 
     @Override
@@ -2599,10 +2605,14 @@ public final class MainActivity extends Activity {
     }
 
     private void loadStudioChrome() {
+        if (studioChromeLoaded || studioChromeLoadPending) return;
         if (studioChromeSource == null || studioChromeSource.trim().isEmpty()) {
-            status.setText("StudioChrome.trg is empty or missing.");
+            if (status != null) status.setText("StudioChrome.trg is empty or missing.");
+            scheduleStudioChromeRetry();
             return;
         }
+        studioChromeLoadPending = true;
+        final int attempt = ++studioChromeLoadAttempts;
         executor.execute(() -> {
             final JSONObject sourceState;
             try {
@@ -2611,11 +2621,29 @@ public final class MainActivity extends Activity {
                     throw new IllegalStateException(sourceState.optString("output",
                             "StudioChrome.trg reported an interpreter error."));
                 }
+                JSONArray sourceButtons = sourceState.optJSONArray("buttons");
+                if (sourceButtons == null || sourceButtons.length() != 12) {
+                    throw new IllegalStateException("Expected 12 toolbar buttons, received "
+                            + (sourceButtons == null ? 0 : sourceButtons.length()));
+                }
+                java.util.HashSet<String> names = new java.util.HashSet<>();
+                for (int i = 0; i < sourceButtons.length(); i++) {
+                    JSONObject button = sourceButtons.optJSONObject(i);
+                    if (button != null) names.add(button.optString("name", ""));
+                }
+                String[] required = {"menu", "run", "new", "undo", "redo", "open", "save",
+                        "project", "delete", "organize", "theme", "debug"};
+                for (String name : required) {
+                    if (!names.contains(name))
+                        throw new IllegalStateException("Toolbar button missing: " + name);
+                }
             } catch (Exception exception) {
                 runOnUiThread(() -> {
+                    studioChromeLoadPending = false;
                     if (!isFinishing() && status != null)
-                        status.setText("Toolbar TRG error: " + exception.getMessage());
+                        status.setText("Toolbar loading failed (attempt " + attempt + "/5). Retrying…");
                     android.util.Log.e("TRGStudio", "Could not render StudioChrome.trg", exception);
+                    scheduleStudioChromeRetry();
                 });
                 return;
             }
@@ -2624,18 +2652,43 @@ public final class MainActivity extends Activity {
             try {
                 primaryState = buildStudioChromeRowState(sourceState, true);
                 toolsState = buildStudioChromeRowState(sourceState, false);
-            } catch (JSONException exception) {
-                runOnUiThread(() -> status.setText("Could not split StudioChrome.trg rows."));
+                if (primaryState.optJSONArray("buttons").length() != 2
+                        || toolsState.optJSONArray("buttons").length() != 10) {
+                    throw new IllegalStateException("Toolbar rows were not split correctly.");
+                }
+            } catch (Exception exception) {
+                runOnUiThread(() -> {
+                    studioChromeLoadPending = false;
+                    if (status != null) status.setText("Toolbar layout invalid. Retrying…");
+                    android.util.Log.e("TRGStudio", "Could not split StudioChrome.trg rows", exception);
+                    scheduleStudioChromeRetry();
+                });
                 return;
             }
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()
-                        || studioChromeTopView == null || studioChromeBottomView == null) return;
+                if (isFinishing() || isDestroyed()) {
+                    studioChromeLoadPending = false;
+                    return;
+                }
+                if (studioChromeTopView == null || studioChromeBottomView == null) {
+                    studioChromeLoadPending = false;
+                    scheduleStudioChromeRetry();
+                    return;
+                }
                 studioChromeTopView.setState(primaryState);
                 studioChromeBottomView.setState(toolsState);
+                studioChromeLoaded = true;
+                studioChromeLoadPending = false;
                 status.setText("Ready  |  TRG Studio toolbar loaded");
             });
         });
+    }
+
+    private void scheduleStudioChromeRetry() {
+        if (studioChromeLoaded || studioChromeLoadPending || studioChromeLoadAttempts >= 5
+                || isFinishing() || isDestroyed()) return;
+        long delay = Math.min(1500L, 250L * (studioChromeLoadAttempts + 1));
+        new Handler(Looper.getMainLooper()).postDelayed(this::loadStudioChrome, delay);
     }
 
     private JSONObject buildStudioChromeRowState(JSONObject source, boolean primary)
