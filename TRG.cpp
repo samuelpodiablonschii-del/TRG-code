@@ -14697,6 +14697,18 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     }
                 }
                 userFunctions[lower(name)] = std::move(function);
+
+                // Also expose the block through the normal code-variable path.
+                // executeBlock expands code variables before command dispatch,
+                // which preserves the caller's variables and evaluates body
+                // statements exactly like ordinary source lines.
+                std::string executableSource;
+                for (const std::string& bodyLine : body) {
+                    if (!executableSource.empty()) executableSource += '\n';
+                    executableSource += bodyLine;
+                }
+                variables[name] = executableSource;
+                types[name] = "code";
                 i = closeLine;
                 continue;
             }
