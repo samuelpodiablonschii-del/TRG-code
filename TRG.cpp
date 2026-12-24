@@ -14696,17 +14696,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         function.declaredLocals.insert(declaration[2]);
                     }
                 }
-                userFunctions[lower(name)] = std::move(function);
-
-                // Also expose the block through the normal code-variable path.
-                // executeBlock expands code variables before command dispatch,
-                // which preserves the caller's variables and evaluates body
-                // statements exactly like ordinary source lines.
+                // Copy the executable source before moving the function body
+                // into the function registry. Moving first leaves function.body
+                // empty and makes calls to the code variable silently do nothing.
                 std::string executableSource;
                 for (const std::string& bodyLine : function.body) {
                     if (!executableSource.empty()) executableSource += '\n';
                     executableSource += bodyLine;
                 }
+                userFunctions[lower(name)] = std::move(function);
                 variables[name] = executableSource;
                 types[name] = "code";
                 i = closeLine;
