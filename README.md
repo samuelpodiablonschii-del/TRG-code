@@ -874,6 +874,16 @@ say counter
 
 Windows UI blocks use percentages of the TRG window's canvas for position and size. The output panel remains available below the canvas.
 
+Native UI text inputs can assign their entered text directly to a TRG variable with the `set` property. The variable is populated when the user submits the input:
+
+```trg
+add (ui)
+input set your_name label "Your name" placeholder "Enter your name" x 40 y 90 w 20 h 8
+button label "Show name" x 40 y 78 w 20 h 7 (
+    say your_name
+)
+```
+
 ```text
 add (ui)
 
