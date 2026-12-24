@@ -2603,34 +2603,35 @@ public final class MainActivity extends Activity {
         studioChromeTopView.removeAllViews();
         for (int i = 0; i < names.length; i++) {
             final String action = names[i];
-            TextView control = new TextView(this);
-            control.setText(labels[i]);
-            control.setTextColor(Color.rgb(245, 239, 255));
-            control.setTextSize(11);
-            control.setTypeface(fixedUiFontBold);
-            control.setGravity(Gravity.CENTER);
+            boolean primary = "menu".equals(action) || "run".equals(action);
+            TextView control = settingsButton(labels[i], primary);
             control.setSingleLine(true);
             control.setIncludeFontPadding(false);
-            int minWidth = ("project".equals(action) || "organize".equals(action))
-                    ? dp(94) : dp(72);
-            control.setMinWidth(minWidth);
-            control.setPadding(dp(10), 0, dp(10), 0);
-            int fill = "run".equals(action) ? Color.rgb(112, 72, 184)
-                    : "delete".equals(action) ? Color.rgb(113, 54, 79)
-                    : Color.rgb(45, 34, 62);
-            android.graphics.drawable.GradientDrawable shape =
-                    new android.graphics.drawable.GradientDrawable();
-            shape.setColor(fill);
-            shape.setCornerRadius(dp(8));
-            shape.setStroke(dp(1), Color.rgb(91, 72, 116));
-            control.setBackground(shape);
+            control.setTextSize(11);
+            control.setMinHeight(dp(38));
+            control.setMinWidth(("project".equals(action) || "organize".equals(action))
+                    ? dp(94) : dp(72));
+            control.setPadding(dp(11), dp(7), dp(11), dp(7));
+            control.setElevation(dp(1));
+            if ("delete".equals(action)) {
+                android.graphics.drawable.GradientDrawable danger = new android.graphics.drawable.GradientDrawable();
+                danger.setColor(Color.rgb(76, 35, 54));
+                danger.setCornerRadius(dp(10));
+                danger.setStroke(dp(1), Color.rgb(132, 66, 91));
+                control.setBackground(danger);
+            }
             control.setClickable(true);
             control.setFocusable(true);
             control.setContentDescription(labels[i]);
+            if (Build.VERSION.SDK_INT >= 21) {
+                control.setForeground(new android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(Color.argb(42, 220, 195, 255)),
+                        null, null));
+            }
             control.setOnClickListener(view -> onTrgStudioAction(action));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    minWidth, -1);
-            params.setMargins(dp(3), 0, dp(3), 0);
+                    control.getMinWidth(), -1);
+            params.setMargins(dp(3), dp(2), dp(3), dp(2));
             studioChromeTopView.addView(control, params);
         }
         studioChromeLoaded = true;
