@@ -2623,7 +2623,7 @@ public final class MainActivity extends Activity {
             control.setClickable(true);
             control.setFocusable(true);
             control.setContentDescription(labels[i]);
-            if (Build.VERSION.SDK_INT >= 21) {
+            if (Build.VERSION.SDK_INT >= 23) {
                 control.setForeground(new android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(Color.argb(42, 220, 195, 255)),
                         null, null));
