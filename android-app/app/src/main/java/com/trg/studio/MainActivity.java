@@ -2603,21 +2603,30 @@ public final class MainActivity extends Activity {
         studioChromeTopView.removeAllViews();
         for (int i = 0; i < names.length; i++) {
             final String action = names[i];
-            boolean primary = "menu".equals(action) || "run".equals(action);
+            // Use the same native Java button component and tile treatment as
+            // the editor's Settings and action panels. RUN is the single primary
+            // action; MENU and the remaining tools retain the standard surface.
+            boolean primary = "run".equals(action);
             TextView control = settingsButton(labels[i], primary);
             control.setSingleLine(true);
             control.setIncludeFontPadding(false);
-            control.setTextSize(11);
-            control.setMinHeight(dp(38));
+            control.setTextSize(12);
+            control.setMinHeight(dp(42));
             control.setMinWidth(("project".equals(action) || "organize".equals(action))
-                    ? dp(94) : dp(72));
-            control.setPadding(dp(11), dp(7), dp(11), dp(7));
-            control.setElevation(dp(1));
-            if ("delete".equals(action)) {
+                    ? dp(98) : dp(76));
+            control.setPadding(dp(12), dp(8), dp(12), dp(8));
+            control.setElevation(dp(2));
+            if ("menu".equals(action)) {
+                android.graphics.drawable.GradientDrawable menuTile = new android.graphics.drawable.GradientDrawable();
+                menuTile.setColor(Color.rgb(50, 37, 70));
+                menuTile.setCornerRadius(dp(10));
+                menuTile.setStroke(dp(1), Color.rgb(119, 91, 151));
+                control.setBackground(menuTile);
+            } else if ("delete".equals(action)) {
                 android.graphics.drawable.GradientDrawable danger = new android.graphics.drawable.GradientDrawable();
-                danger.setColor(Color.rgb(76, 35, 54));
+                danger.setColor(Color.rgb(82, 35, 56));
                 danger.setCornerRadius(dp(10));
-                danger.setStroke(dp(1), Color.rgb(132, 66, 91));
+                danger.setStroke(dp(1), Color.rgb(158, 75, 105));
                 control.setBackground(danger);
             }
             control.setClickable(true);
