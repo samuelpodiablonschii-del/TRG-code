@@ -37,6 +37,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <winhttp.h>
+#include <winspool.h>
+#pragma comment(lib, "winspool.lib")
 #pragma comment(lib, "winhttp.lib")
 #endif
 
@@ -324,6 +326,7 @@ struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::vec
 std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
 std::filesystem::path trgDatabasePath;
 bool databaseEnabled = false;
+bool printerEnabled = false;
 std::vector<std::string> groupStack;
 std::vector<std::unordered_set<std::string>> groupSnapshots;
 std::unordered_map<std::string, std::vector<std::string>> variableGroups;
