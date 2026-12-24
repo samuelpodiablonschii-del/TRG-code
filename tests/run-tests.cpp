@@ -91,7 +91,7 @@ static std::vector<TestCase> make_tests() {
         {"web_library.trg", {"TRG_WEB_LIBRARY_PASSED"}},
         {"block_label.trg", {"TRG_BLOCK_LABEL_PASSED"}},
         {"curve.trg", {"TRG_CURVE_PASSED"}},
-        {"input_widget.trg", {"TRG_INPUT_WIDGET_PASSED"}},
+        {"input_widget.trg", {"TRG_INPUT_WIDGET_PASSED", "Pre-filled"}},
         {"art_groups.trg", {"TRG_ART_GROUPS_PASSED"}},
         {"button_validation.trg", {"TRG_BUTTON_VALIDATION_PASSED"}, true},
         {"error_count.trg", {"TRG_ERROR_COUNT_UNCAUGHT_PASSED", "TRG_ERROR_COUNT_CAUGHT_PASSED"}, true},
