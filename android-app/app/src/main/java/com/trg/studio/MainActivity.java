@@ -2703,87 +2703,18 @@ public final class MainActivity extends Activity {
     }
 
     private void showStudioMenu(View anchor) {
-        if (studioMenuDialog != null || studioMenuOpening) return;
-        if (studioMenuSource == null || studioMenuSource.trim().isEmpty()) {
-            menuReturnShowingOutput = showingOutput || programPreviewDialog != null;
-            showNativeStudioMenuFallback();
-            return;
+        // The menu is core editor navigation. Render it directly with native
+        // Android controls instead of executing a TRG asset on the shared
+        // interpreter thread. This avoids menu lockups after long editor sessions,
+        // scheduled callbacks, or an earlier native execution.
+        if (studioMenuDialog != null) {
+            if (studioMenuDialog.isShowing()) return;
+            studioMenuDialog = null;
+            studioMenuPreview = null;
         }
-        if (editor != null && !showingOutput) {
-            sourceText = editor.getText().toString();
-            openDocuments.put(currentDocumentName, sourceText);
-        }
+        studioMenuOpening = false;
         menuReturnShowingOutput = showingOutput || programPreviewDialog != null;
-        studioMenuOpening = true;
-        cancelEverySchedules();
-        nativeStop();
-        status.setText("Opening TRG Studio menu...");
-        try {
-            executor.execute(() -> {
-                final String rawState;
-                try {
-                    rawState = nativeRun(studioMenuSource);
-                } catch (RuntimeException exception) {
-                    runOnUiThread(() -> {
-                        studioMenuOpening = false;
-                        status.setText("Using the built-in Studio menu.");
-                        showNativeStudioMenuFallback();
-                    });
-                    return;
-                }
-                runOnUiThread(() -> {
-                    studioMenuOpening = false;
-                    if (isFinishing() || isDestroyed()) return;
-                    try {
-                        JSONObject menuState = new JSONObject(rawState);
-                        JSONArray menuButtons = menuState.optJSONArray("buttons");
-                        if (menuButtons == null || menuButtons.length() == 0) {
-                            status.setText("Using the built-in Studio menu.");
-                            showNativeStudioMenuFallback();
-                            return;
-                        }
-                        PreviewView menuView = new PreviewView(true);
-                        menuView.setState(menuState);
-                        Dialog dialog = new Dialog(this);
-                        studioMenuDialog = dialog;
-                        studioMenuPreview = menuView;
-                        FrameLayout surface = new FrameLayout(this);
-                        surface.setBackgroundColor(Color.rgb(15, 11, 26));
-                        surface.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
-                        dialog.setCancelable(true);
-                        dialog.setOnCancelListener(ignored -> {
-                            if (studioMenuDialog == dialog) closeStudioMenu(null);
-                        });
-                        dialog.setOnDismissListener(ignored -> {
-                            if (studioMenuDialog == dialog) {
-                                studioMenuDialog = null;
-                                studioMenuPreview = null;
-                                studioMenuOpening = false;
-                            }
-                        });
-                        dialog.setContentView(surface);
-                        dialog.show();
-                        if (dialog.getWindow() != null) {
-                            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(15, 11, 26)));
-                            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
-                            dialog.getWindow().setGravity(Gravity.CENTER);
-                        }
-                        makeImmersive(dialog);
-                        installStudioMenuHitTargets(surface, menuState, dialog);
-                    } catch (JSONException | RuntimeException exception) {
-                        studioMenuDialog = null;
-                        studioMenuPreview = null;
-                        studioMenuOpening = false;
-                        status.setText("Using the built-in Studio menu.");
-                        showNativeStudioMenuFallback();
-                    }
-                });
-            });
-        } catch (RuntimeException exception) {
-            studioMenuOpening = false;
-            status.setText("Menu could not start. Tap MENU to retry.");
-            showError("Could not start TRG Studio menu", exception);
-        }
+        showNativeStudioMenuFallback();
     }
 
     private void showNativeStudioMenuFallback() {
