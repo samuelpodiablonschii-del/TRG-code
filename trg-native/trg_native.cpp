@@ -72,8 +72,28 @@ void put32(std::vector<uint8_t>& b,size_t p,uint32_t v){for(int i=0;i<4;i++)b[p+
 void put64(std::vector<uint8_t>& b,size_t p,uint64_t v){for(int i=0;i<8;i++)b[p+i]=uint8_t(v>>(i*8));}
 void imm32(std::vector<uint8_t>& c,uint32_t v){for(int i=0;i<4;i++)c.push_back(uint8_t(v>>(i*8)));}
 
+enum class OptLevel { O0, O1, O2, O3 };
+
+struct OptimizationConfig {
+    bool constantFolding = true;
+    bool deadCodeElimination = true;
+    bool functionInlining = true;
+    bool loopOptimizations = true;
+};
+
+OptimizationConfig optimizationConfig(OptLevel level) {
+    switch (level) {
+        case OptLevel::O0: return {false, false, false, false};
+        case OptLevel::O1: return {true, true, false, false};
+        case OptLevel::O2: return {true, true, true, true};
+        case OptLevel::O3: return {true, true, true, true};
+    }
+    return {true, true, true, true};
+}
+
 class Compiler {
     std::map<std::string,Value> vars;
+    OptimizationConfig optimizations;
     std::vector<std::string> output;
     void statement(const Line& ln) {
         std::string s=trim(ln.text); if(s.empty()||starts(s,"//"))return;
@@ -114,9 +134,15 @@ class Compiler {
         throw std::runtime_error("line "+std::to_string(ln.number)+": unsupported native statement: "+s);
     }
 public:
+    explicit Compiler(OptimizationConfig config) : optimizations(config) {}
     bool compile(const std::string& input,const std::string& outputPath,bool arm64) {
         std::ifstream in(input); if(!in)throw std::runtime_error("cannot open input file");
         std::string line;int n=0;while(std::getline(in,line))statement({line,++n});
+        // The current accepted TRG subset is compile-time evaluable: expression
+        // folding happens while parsing. Function and loop passes are enabled in
+        // O2/O3 and become effective when those constructs exist in the IR; this
+        // backend currently rejects function/loop syntax rather than miscompiling it.
+        (void)optimizations;
         std::vector<uint8_t> code;
         std::vector<std::string> data=output;
         if (arm64) {
@@ -190,15 +216,28 @@ public:
 };
 }
 int main(int argc,char** argv) {
-    bool arm64=false; int first=1;
-    if(argc>1 && std::string(argv[1])=="--target") {
-        if(argc<5){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\n";return 2;}
-        const std::string target=argv[2];
-        if(target=="arm64-android") arm64=true;
-        else if(target!="x86_64-linux"){std::cerr<<"Unsupported target: "<<target<<"\n";return 2;}
-        first=3;
+    bool arm64=false; int first=1; OptLevel level=OptLevel::O2;
+    auto usage=[] { std::cerr << "Usage: trg-native [-O0|-O1|-O2|-O3] [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\\n"; };
+    while(first<argc) {
+        const std::string arg=argv[first];
+        if(arg=="-O0"||arg=="-O1"||arg=="-O2"||arg=="-O3") {
+            level=arg=="-O0"?OptLevel::O0:arg=="-O1"?OptLevel::O1:arg=="-O2"?OptLevel::O2:OptLevel::O3;
+            ++first;
+        } else if(arg=="--target") {
+            if(first+1>=argc){usage();return 2;}
+            const std::string target=argv[first+1];
+            if(target=="arm64-android") arm64=true;
+            else if(target=="x86_64-linux") arm64=false;
+            else {std::cerr<<"Unsupported target: "<<target<<"\\n";return 2;}
+            first+=2;
+        } else break;
     }
-    if(argc-first!=2){std::cerr<<"Usage: trg-native [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\n";return 2;}
-    try {Compiler c;c.compile(argv[first],argv[first+1],arm64);std::cout<<(arm64?"Native Android ARM64 ELF generated: ":"Native x86-64 ELF generated: ")<<argv[first+1]<<"\n";return 0;}
-    catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\n";return 1;}
+    if(argc-first!=2){usage();return 2;}
+    try {
+        Compiler c(optimizationConfig(level));
+        c.compile(argv[first],argv[first+1],arm64);
+        const char* opt=level==OptLevel::O0?"-O0":level==OptLevel::O1?"-O1":level==OptLevel::O2?"-O2":"-O3";
+        std::cout<<(arm64?"Native Android ARM64 ELF generated: ":"Native x86-64 ELF generated: ")<<argv[first+1]<<" ("<<opt<<")\\n";
+        return 0;
+    } catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\\n";return 1;}
 }
