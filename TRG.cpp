@@ -13779,7 +13779,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "push" || cmd == "get" || cmd == "remove") {
             if (tokens.size() != (cmd == "get" ? 4u : 3u) || !variables.count(tokens[1]) || types[tokens[1]] != "list") {
-                reportError(i + 1, cmd == "push" ? "use push LIST VALUE" : (cmd == "get" ? "use get LIST INDEX VARIABLE" : "use remove LIST INDEX"));
+                reportError(i + 1, cmd == "push" ? "use add LIST VALUE" : (cmd == "get" ? "use get LIST INDEX VARIABLE" : "use remove LIST INDEX"));
                 continue;
             }
             auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
