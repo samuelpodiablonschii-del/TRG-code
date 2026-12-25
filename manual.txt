@@ -3528,7 +3528,7 @@ void showDesktopDictionary(HWND owner) {
         L"  substring TEXT START COUNT RESULT\r\n"
         L"  starts_with TEXT PREFIX RESULT | ends_with TEXT SUFFIX RESULT\r\n\r\n"
         L"FILES AND PROJECTS  (add (files))\r\n"
-        L"  read_file PATH VARIABLE\r\n"
+        L\"  rename all EXTENSION to EXPRESSION  file_name is the current filename\\r\\n\"\n        L"  read_file PATH VARIABLE\r\n"
         L"  write_file PATH TEXT... | append_file PATH TEXT...\r\n"
         L"  file_exists PATH VARIABLE | delete_file PATH\r\n"
         L"  add (plugin.trg) | run (file.trg)\r\n"
