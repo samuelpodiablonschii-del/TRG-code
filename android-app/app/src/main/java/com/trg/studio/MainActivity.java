@@ -120,7 +120,7 @@ public final class MainActivity extends Activity {
             "sqrt_number", "log2", "exp2", "average_of", "add_numbers", "subtract_numbers", "multiply_numbers", "divide_numbers", "larger_number", "smaller_number", "difference", "sum_to", "product_to", "percentage_change", "ratio", "fraction_to_percent", "percent_to_fraction", "is_between", "is_multiple", "is_divisible", "is_close", "is_integer", "is_not_zero", "is_nonnegative", "is_nonpositive", "is_power_of_two", "next_even", "next_odd", "previous_even", "previous_odd", "hypotenuse", "distance_2d", "circle_area", "circle_circumference", "sphere_volume", "rectangle_area", "rectangle_perimeter", "triangle_area", "fahrenheit_to_celsius", "celsius_to_fahrenheit", "km_to_miles", "miles_to_km", "hours_to_minutes", "minutes_to_seconds", "seconds_to_minutes", "lowercase", "uppercase", "swap_case", "count_letters", "count_digits", "count_spaces", "count_punctuation", "contains_text", "contains_word", "replace_all", "remove_first", "remove_last", "take_left", "take_right", "drop_left", "drop_right", "substring", "insert_text", "remove_at", "trim_start", "trim_end", "first_char", "last_char", "remove_first_char", "remove_last_char", "pad_center", "remove_newlines", "add_line_break", "remove_duplicate_spaces", "clean_text", "mask_text", "remove_vowels", "keep_vowels", "reverse_lines", "sort_words", "unique_words", "is_email", "is_url", "is_alpha", "is_digits", "is_alphanumeric", "count_sentences", "sentence_at", "remove_word", "replace_word", "is_even", "is_odd", "is_prime", "is_whole", "sign", "reciprocal", "radians", "degrees", "logarithm", "log10", "exponential", "sine", "cosine", "tangent", "asin", "acos", "atan", "sinh", "cosh", "tanh", "cube_root", "round_down", "round_up", "round_nearest", "absolute", "percentage", "percent_of", "power", "remainder", "midpoint", "distance_3d", "clamp_number", "round_to", "minimum", "maximum", "is_positive", "is_negative", "is_zero", "is_finite", "to_binary", "to_octal", "to_hex", "capitalize", "title_case", "reverse_text", "trim_text", "starts_with", "ends_with", "count_words", "count_lines", "first_word", "last_word", "remove_spaces", "count_chars", "is_empty", "is_number", "is_uppercase", "is_lowercase", "repeat_text", "pad_left", "pad_right", "char_at", "word_at", "find_text", "before_text", "after_text", "remove_text", "replace_first", "reverse_words", "normalize_spaces", "add_prefix", "add_suffix", "strip_quotes", "remove_digits", "remove_letters", "keep_digits", "keep_letters", "remove_punctuation", "slugify", "snake_case", "camel_case", "kebab_case", "initials", "count_vowels", "count_consonants", "is_palindrome", "duplicate_text", "say", "ask", "word", "var", "encrypt", "decrypt", "num", "toggle", "color", "code", "record", "if", "else", "loop", "while", "group",
             "try", "catch", "throw", "switch", "case", "default", "choose", "otherwise", "enum", "lambda", "and", "or", "not",
             "wait", "every", "random", "into", "collides", "touching", "watch_collision", "move_ui",
-            "record", "class", "struct", "new", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
+            "record", "class", "struct", "new", "alloc", "resize", "free", "pointer", "offset", "read", "write", "memory_size", "memory_address", "image", "sprite", "gif", "json", "create", "run", "pixel_buffer",
             "define", "stop", "exit", "break", "continue", "repeat", "add", "use", "global", "connect",
             "register_add", "row", "text", "button", "block", "background", "art", "joystick", "animate",
             "ui", "3d", "studio", "set_text", "set_color", "dupe", "center",
@@ -2082,7 +2082,7 @@ public final class MainActivity extends Activity {
             }
             String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
-                    "(monetization)", "(ads)", "(purchase)", "(network)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
+                    "(monetization)", "(ads)", "(purchase)", "(network)", "(memory)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
@@ -2090,6 +2090,16 @@ public final class MainActivity extends Activity {
                 candidates.addAll(Arrays.asList(libraries));
             }
             return candidates;
+        }
+
+        if (command.equals("read") || command.equals("write")) {
+            if ((tokens.size() == 2 && trailingSpace) || (tokens.size() == 3 && !trailingSpace)) {
+                String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+                String[] types = {"u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64"};
+                for (String type : types)
+                    if (type.startsWith(prefix) && !type.equals(prefix)) candidates.add(type);
+                return candidates;
+            }
         }
 
         if (command.equals("if") || command.equals("while") || command.equals("choose")) {
