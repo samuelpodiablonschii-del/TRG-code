@@ -104,6 +104,8 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_PACKAGE = 3;
     private static final int REQUEST_INSTALL_APK = 4;
     private static final int REQUEST_POST_NOTIFICATIONS = 5;
+    private static final int REQUEST_BACKGROUND_IMAGE = 6;
+    private static final int REQUEST_BACKGROUND_VIDEO = 7;
     private static final int MENU_RUN = 1;
     private static final int MENU_CODE = 2;
     private static final int MENU_EXAMPLE = 3;
@@ -595,6 +597,13 @@ public final class MainActivity extends Activity {
     private int studioChromeLoadAttempts;
     private boolean showingOutput;
     private View editorRoot;
+    private FrameLayout editorSurface;
+    private ImageView editorBackgroundImage;
+    private VideoView editorBackgroundVideo;
+    private View editorBackgroundShade;
+    private int editorBackgroundColor = Color.rgb(16, 12, 27);
+    private float editorBackgroundBlur = 0f, editorBackgroundDarkness = 35f, editorBackgroundOpacity = 100f;
+    private String editorBackgroundUri = "", editorBackgroundType = "color";
     private ScrollView editorScrollView;
     private String lastRunError = "";
     private float editorFontSize = 14;
@@ -1475,7 +1484,7 @@ public final class MainActivity extends Activity {
 
         editorScreen = new LinearLayout(this);
         editorScreen.setOrientation(LinearLayout.VERTICAL);
-        editorScreen.setBackgroundColor(Color.rgb(11, 9, 20));
+        editorScreen.setBackgroundColor(Color.TRANSPARENT);
 
         // Two-row native toolbar matching the compact Studio layout. Keeping
         // these controls native prevents the editor chrome disappearing when
@@ -1588,10 +1597,10 @@ public final class MainActivity extends Activity {
         // of the extra space in its scroll range.
         LinearLayout editorDocument = new LinearLayout(this);
         editorDocument.setOrientation(LinearLayout.VERTICAL);
-        editorDocument.setBackgroundColor(Color.rgb(14, 12, 23));
+        editorDocument.setBackgroundColor(Color.argb(150, 14, 12, 23));
         editorDocument.addView(codePane, new LinearLayout.LayoutParams(-1, -2));
         View editorBottomSpace = new View(this);
-        editorBottomSpace.setBackgroundColor(Color.rgb(14, 12, 23));
+        editorBottomSpace.setBackgroundColor(Color.argb(150, 14, 12, 23));
         LinearLayout.LayoutParams bottomSpaceParams =
                 new LinearLayout.LayoutParams(-1, dp(200));
         editorDocument.addView(editorBottomSpace, bottomSpaceParams);
@@ -1611,7 +1620,20 @@ public final class MainActivity extends Activity {
             if (lineNumbers != null) lineNumbers.invalidate();
         });
         editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(editorScreen, new LinearLayout.LayoutParams(-1, 0, 1));
+        editorSurface = new FrameLayout(this);
+        editorBackgroundImage = new ImageView(this);
+        editorBackgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        editorBackgroundVideo = new VideoView(this);
+        editorBackgroundVideo.setOnPreparedListener(mp -> {
+            mp.setLooping(true); mp.setVolume(0f, 0f); editorBackgroundVideo.start();
+        });
+        editorBackgroundShade = new View(this);
+        editorSurface.addView(editorBackgroundImage, new FrameLayout.LayoutParams(-1, -1));
+        editorSurface.addView(editorBackgroundVideo, new FrameLayout.LayoutParams(-1, -1));
+        editorSurface.addView(editorBackgroundShade, new FrameLayout.LayoutParams(-1, -1));
+        editorSurface.addView(editorScreen, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
+        loadEditorBackground();
 
         outputScreen = new LinearLayout(this);
         outputScreen.setOrientation(LinearLayout.VERTICAL);
@@ -1879,11 +1901,11 @@ public final class MainActivity extends Activity {
         int editorBg = editorThemeIndex == 1 ? Color.rgb(250,248,253) : editorThemeIndex == 2 ? Color.rgb(7,22,30) : Color.rgb(16,12,27);
         int gutterBg = editorThemeIndex == 1 ? Color.rgb(235,230,243) : editorThemeIndex == 2 ? Color.rgb(13,35,45) : Color.rgb(25,18,39);
         int foreground = editorThemeIndex == 1 ? Color.rgb(45,37,57) : Color.rgb(240,234,251);
-        editor.setBackgroundColor(editorBg);
+        editor.setBackgroundColor(Color.argb(150, Color.red(editorBg), Color.green(editorBg), Color.blue(editorBg)));
         editor.setTextColor(foreground);
         lineNumbers.setBackgroundColor(gutterBg);
         lineNumbers.setTextColor(editorThemeIndex == 1 ? Color.rgb(94,76,119) : Color.rgb(150,132,180));
-        if (editorScreen != null) editorScreen.setBackgroundColor(editorBg);
+        if (editorScreen != null) editorScreen.setBackgroundColor(Color.TRANSPARENT);
     }
 
     private void toggleEditorBreakpoint() {
@@ -3088,6 +3110,28 @@ public final class MainActivity extends Activity {
         settingsScreen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         if (page.equals("EDITOR SETTINGS")) {
+            settingsSection(content, "CUSTOM EDITOR BACKGROUND");
+            content.addView(settingsText("Replace the purple editor backdrop with a colour, image or looping video."));
+            TextView chooseImage = settingsButton("CHOOSE IMAGE", true);
+            chooseImage.setOnClickListener(v -> chooseEditorBackground(REQUEST_BACKGROUND_IMAGE, "image/*"));
+            content.addView(chooseImage, new LinearLayout.LayoutParams(-1, dp(48)));
+            TextView chooseVideo = settingsButton("CHOOSE VIDEO", false);
+            chooseVideo.setOnClickListener(v -> chooseEditorBackground(REQUEST_BACKGROUND_VIDEO, "video/*"));
+            content.addView(chooseVideo, new LinearLayout.LayoutParams(-1, dp(48)));
+            TextView chooseColor = settingsButton("CHOOSE SOLID COLOUR", false);
+            chooseColor.setOnClickListener(v -> showEditorBackgroundColorPicker());
+            content.addView(chooseColor, new LinearLayout.LayoutParams(-1, dp(48)));
+            content.addView(settingsText("Current background: " + editorBackgroundType.toUpperCase(Locale.ROOT)));
+            addEditorBackgroundSlider(content, "BLUR", 100, Math.round(editorBackgroundBlur), value -> editorBackgroundBlur = value);
+            addEditorBackgroundSlider(content, "DARKNESS", 100, Math.round(editorBackgroundDarkness), value -> editorBackgroundDarkness = value);
+            addEditorBackgroundSlider(content, "OPACITY", 100, Math.round(editorBackgroundOpacity), value -> editorBackgroundOpacity = value);
+            TextView resetBackground = settingsButton("RESET TO TRG PURPLE", false);
+            resetBackground.setOnClickListener(v -> {
+                editorBackgroundType = "color"; editorBackgroundUri = ""; editorBackgroundColor = Color.rgb(16, 12, 27);
+                editorBackgroundBlur = 0; editorBackgroundDarkness = 35; editorBackgroundOpacity = 100;
+                persistEditorBackground(); applyEditorBackground(); showEditorSettings();
+            });
+            content.addView(resetBackground, new LinearLayout.LayoutParams(-1, dp(48)));
             settingsSection(content, "FONT SIZE");
             TextView fontValue = settingsText("Editor font: " + Math.round(editorFontSize) + " sp");
             content.addView(fontValue);
@@ -3213,6 +3257,86 @@ public final class MainActivity extends Activity {
             });
             content.addView(copy, new LinearLayout.LayoutParams(-1, dp(52)));
         }
+    }
+
+    private interface BackgroundValueSetter { void set(float value); }
+
+    private void addEditorBackgroundSlider(LinearLayout parent, String label, int max, int progress, BackgroundValueSetter setter) {
+        TextView value = settingsText(label + ": " + progress + "%"); parent.addView(value);
+        SeekBar slider = new SeekBar(this); slider.setMax(max); slider.setProgress(progress);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int p, boolean fromUser) {
+                value.setText(label + ": " + p + "%");
+                if (fromUser) { setter.set(p); persistEditorBackground(); applyEditorBackground(); }
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        parent.addView(slider);
+    }
+
+    private void chooseEditorBackground(int request, String mime) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType(mime);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, request);
+    }
+
+    private void showEditorBackgroundColorPicker() {
+        final int[] color = {editorBackgroundColor};
+        LinearLayout panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
+        SeekBar[] bars = new SeekBar[3]; String[] names = {"RED", "GREEN", "BLUE"};
+        for (int i=0;i<3;i++) {
+            panel.addView(settingsText(names[i])); bars[i] = new SeekBar(this); bars[i].setMax(255);
+            bars[i].setProgress(i==0?Color.red(color[0]):i==1?Color.green(color[0]):Color.blue(color[0])); panel.addView(bars[i]);
+        }
+        View swatch = new View(this); panel.addView(swatch,new LinearLayout.LayoutParams(-1,dp(48)));
+        Runnable update = () -> { color[0]=Color.rgb(bars[0].getProgress(),bars[1].getProgress(),bars[2].getProgress()); swatch.setBackgroundColor(color[0]); };
+        for (SeekBar bar:bars) bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b,int p,boolean u){update.run();}
+            public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){}
+        });
+        update.run();
+        new AlertDialog.Builder(this).setTitle("Editor background colour").setView(panel).setNegativeButton("Cancel",null)
+            .setPositiveButton("Apply",(d,w)->{ editorBackgroundColor=color[0]; editorBackgroundType="color"; editorBackgroundUri="";
+                persistEditorBackground(); applyEditorBackground(); Toast.makeText(this,"Editor colour updated",Toast.LENGTH_SHORT).show(); }).show();
+    }
+
+    private void persistEditorBackground() {
+        getPreferences(MODE_PRIVATE).edit().putString("editor_bg_type",editorBackgroundType).putString("editor_bg_uri",editorBackgroundUri)
+            .putInt("editor_bg_color",editorBackgroundColor).putFloat("editor_bg_blur",editorBackgroundBlur)
+            .putFloat("editor_bg_darkness",editorBackgroundDarkness).putFloat("editor_bg_opacity",editorBackgroundOpacity).apply();
+    }
+
+    private void loadEditorBackground() {
+        android.content.SharedPreferences p=getPreferences(MODE_PRIVATE);
+        editorBackgroundType=p.getString("editor_bg_type","color"); editorBackgroundUri=p.getString("editor_bg_uri","");
+        editorBackgroundColor=p.getInt("editor_bg_color",Color.rgb(16,12,27)); editorBackgroundBlur=p.getFloat("editor_bg_blur",0);
+        editorBackgroundDarkness=p.getFloat("editor_bg_darkness",35); editorBackgroundOpacity=p.getFloat("editor_bg_opacity",100);
+        applyEditorBackground();
+    }
+
+    private void applyEditorBackground() {
+        if (editorSurface==null) return;
+        editorBackgroundImage.setVisibility(View.GONE); editorBackgroundVideo.setVisibility(View.GONE);
+        editorBackgroundVideo.stopPlayback(); editorBackgroundImage.setImageDrawable(null);
+        editorSurface.setBackgroundColor(editorBackgroundColor);
+        if (!editorBackgroundUri.isEmpty()) try {
+            Uri uri=Uri.parse(editorBackgroundUri);
+            if ("video".equals(editorBackgroundType)) {
+                editorBackgroundVideo.setVideoURI(uri); editorBackgroundVideo.setVisibility(View.VISIBLE);
+            } else {
+                editorBackgroundImage.setImageURI(uri);
+                editorBackgroundImage.setAlpha(Math.max(0f,Math.min(1f,editorBackgroundOpacity/100f)));
+                editorBackgroundImage.setVisibility(View.VISIBLE);
+                if (Build.VERSION.SDK_INT>=31) {
+                    float radius=editorBackgroundBlur*0.25f;
+                    editorBackgroundImage.setRenderEffect(radius>0?android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP):null);
+                }
+            }
+        } catch(Exception e) { Toast.makeText(this,"Could not load background: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+        int shade=Math.round(255f*Math.max(0f,Math.min(1f,editorBackgroundDarkness/100f)));
+        editorBackgroundShade.setBackgroundColor(Color.argb(shade,0,0,0));
     }
 
     private SeekBar settingsSlider(LinearLayout parent, String label, int max, int progress) {
@@ -4911,6 +5035,11 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (requestCode == REQUEST_BACKGROUND_IMAGE || requestCode == REQUEST_BACKGROUND_VIDEO) {
+            try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
+            editorBackgroundUri=uri.toString(); editorBackgroundType=requestCode==REQUEST_BACKGROUND_VIDEO?"video":"image";
+            persistEditorBackground(); applyEditorBackground(); status.setText("Editor "+editorBackgroundType+" background applied"); return;
+        }
         if (requestCode == REQUEST_IMPORT) importDocument(uri);
         else if (requestCode == REQUEST_EXPORT) saveSource(uri);
         else if (requestCode == REQUEST_PACKAGE) savePackage(uri);
