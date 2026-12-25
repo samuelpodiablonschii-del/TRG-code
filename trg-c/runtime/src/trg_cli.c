@@ -133,7 +133,7 @@ static const char *report_suggestion(const char *word) {
         unsigned d=report_distance(word,words[i]);
         if(d<score){score=d;best=words[i];}
     }
-    return best&&score<=2?best:NULL;
+    return best&&score>0&&score<=2?best:NULL;
 }
 static const char *report_category(trg_error_code code) {
     switch(code){
@@ -152,9 +152,10 @@ static int report(const trg_diagnostic *diagnostic) {
     char token[96]={0};
     size_t n=report_token(diagnostic,token,sizeof(token));
     const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED||diagnostic->code==TRG_ERROR_RUNTIME)&&n?report_suggestion(token):NULL;
+    const char *category=suggestion&&diagnostic->code==TRG_ERROR_RUNTIME?"syntax":report_category(diagnostic->code);
     fprintf(stderr,"%s | %s error | line %zu | column %zu",
             diagnostic->source[0]&&strcmp(diagnostic->source,"TRGVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.trg"),
-            report_category(diagnostic->code),diagnostic->line,diagnostic->column);
+            category,diagnostic->line,diagnostic->column);
     if(n)fprintf(stderr," | \"%s\"",token);
     if(suggestion)fprintf(stderr," | try %s",suggestion);
     else if(diagnostic->message[0])fprintf(stderr," | %s",diagnostic->message);
