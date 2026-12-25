@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <stdint.h>
 #include <limits.h>
 #ifdef _WIN32
@@ -72,12 +73,46 @@ static void cli_set_project_directory(const char *program_path) {
     free(directory);
 }
 
+static const char *report_source;
+static size_t report_source_length;
+
+static size_t report_token(const trg_diagnostic *d, char *out, size_t cap) {
+    if (!report_source || !cap || !d->line) return 0;
+    size_t pos=0,line=1;
+    while(pos<report_source_length && line<d->line) if(report_source[pos++]=='\\n') line++;
+    while(pos<report_source_length && (report_source[pos]==' '||report_source[pos]=='\\t')) pos++;
+    size_t n=0;
+    while(pos<report_source_length && n+1<cap) {
+        unsigned char ch=(unsigned char)report_source[pos];
+        if(!(isalnum(ch)||ch=='_'||ch>=0x80)) break;
+        out[n++]=(char)ch;pos++;
+    }
+    out[n]=0;return n;
+}
+static unsigned report_distance(const char *a,const char *b) {
+    size_t n=strlen(a),m=strlen(b); if(n>48||m>48)return 99;
+    unsigned row[50],next[50];for(size_t j=0;j<=m;j++)row[j]=(unsigned)j;
+    for(size_t i=1;i<=n;i++){next[0]=(unsigned)i;for(size_t j=1;j<=m;j++){unsigned cost=(tolower((unsigned char)a[i-1])==tolower((unsigned char)b[j-1]))?0:1;unsigned x=row[j]+1,y=next[j-1]+1,z=row[j-1]+cost;next[j]=x<y?(x<z?x:z):(y<z?y:z);}memcpy(row,next,(m+1)*sizeof(unsigned));}
+    return row[m];
+}
+static const char *report_suggestion(const char *word) {
+    static const char *const words[]={"say","ask","word","num","if","else","while","for","repeat","return","add","import","try","catch","define","lambda","style","increase","decrease","assert","test"};
+    const char *best=NULL;unsigned score=99;
+    for(size_t i=0;i<sizeof(words)/sizeof(words[0]);i++){unsigned d=report_distance(word,words[i]);if(d<score){score=d;best=words[i];}}
+    return best && score<=2 && score<strlen(word) ? best : NULL;
+}
 static int report(const trg_diagnostic *diagnostic) {
-    fprintf(stderr, "%s:%zu:%zu: %s: %s\n",
-            diagnostic->source[0] ? diagnostic->source : "TRG",
-            diagnostic->line, diagnostic->column,
-            trg_error_code_name(diagnostic->code),
-            diagnostic->message[0] ? diagnostic->message : "operation failed");
+    char token[96]={0};
+    size_t n=report_token(diagnostic,token,sizeof(token));
+    const char *suggestion=n?report_suggestion(token):NULL;
+    const char *kind=trg_error_code_name(diagnostic->code);
+    fprintf(stderr,"%s | %s error | line %zu",diagnostic->source[0]?diagnostic->source:"program.trg",
+            strcmp(kind,"syntax")==0||strcmp(kind,"unsupported")==0?"syntax":kind,
+            diagnostic->line);
+    if(n) fprintf(stderr," | \"%s\"",token);
+    if(suggestion) fprintf(stderr," | try %s",suggestion);
+    else if(diagnostic->message[0]) fprintf(stderr," | %s",diagnostic->message);
+    fputc('\\n',stderr);
     return 1;
 }
 
@@ -125,7 +160,7 @@ static bool cli_build_executable(const char *self,const char *source_path,const 
 #endif
     trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
     if(source.length>64u*1024u*1024u){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
-    cli_set_project_directory(source_path);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
+    cli_set_project_directory(source_path);report_source=source.data;report_source_length=source.length;trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
     FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
     FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
@@ -193,6 +228,7 @@ int main(int argc, char **argv) {
         trg_string source;
         if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
         cli_set_project_directory(path);
+        report_source=source.data;report_source_length=source.length;
         bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
