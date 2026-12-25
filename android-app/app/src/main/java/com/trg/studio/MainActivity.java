@@ -1535,10 +1535,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout codePane = new LinearLayout(this);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
-        codePane.setBackgroundColor(Color.rgb(14, 12, 23));
+        codePane.setBackgroundColor(Color.argb(145, 14, 12, 23));
         codePane.setPadding(0, 0, 0, 0);
         lineNumbers = new LineNumberGutter();
-        lineNumbers.setBackgroundColor(Color.rgb(19, 16, 30));
+        lineNumbers.setBackgroundColor(Color.argb(185, 19, 16, 30));
         lineNumbers.setTextColor(Color.rgb(133, 115, 163));
         lineNumbers.setTextSize(editorFontSize);
         lineNumbers.setTypeface(fixedUiFont);
@@ -1570,7 +1570,7 @@ public final class MainActivity extends Activity {
         // measured as part of the ScrollView document, so its height cannot be
         // lost when Android measures the text editor or resizes for the keyboard.
         editor.setPadding(dp(6), 0, dp(12), dp(12));
-        editor.setBackgroundColor(Color.rgb(14, 12, 23));
+        editor.setBackgroundColor(Color.argb(145, 14, 12, 23));
         editor.setVerticalScrollBarEnabled(true);
         editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
         // A single ScrollView owns vertical movement for both the code and gutter.
@@ -1903,7 +1903,7 @@ public final class MainActivity extends Activity {
         int foreground = editorThemeIndex == 1 ? Color.rgb(45,37,57) : Color.rgb(240,234,251);
         editor.setBackgroundColor(Color.argb(150, Color.red(editorBg), Color.green(editorBg), Color.blue(editorBg)));
         editor.setTextColor(foreground);
-        lineNumbers.setBackgroundColor(gutterBg);
+        lineNumbers.setBackgroundColor(Color.argb(185, Color.red(gutterBg), Color.green(gutterBg), Color.blue(gutterBg)));
         lineNumbers.setTextColor(editorThemeIndex == 1 ? Color.rgb(94,76,119) : Color.rgb(150,132,180));
         if (editorScreen != null) editorScreen.setBackgroundColor(Color.TRANSPARENT);
     }
