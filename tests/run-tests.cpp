@@ -112,6 +112,7 @@ static std::vector<TestCase> make_tests() {
         {"for_each.trg", {"TRG_FOR_EACH_PASSED"}},
         {"dictionary.trg", {"TRG_DICTIONARY_PASSED"}},
         {"collections_strings.trg", {"TRG_FEATURE_TESTS_PASSED"}},
+        {"list_shorthand.trg", {"alex", "sam, alex, bob, joe", "TRG_LIST_SHORTHAND_PASSED"}},
         {"advanced_libraries.trg", {"TRG_ADVANCED_LIBRARIES_PASSED"}},
         {"expanded_library_additions.trg", {"TRG_200_EXPANDED_LIBRARY_COMMANDS_PASSED"}},
         {"math_library.trg", {"TRG_MATH_TESTS_PASSED"}},
