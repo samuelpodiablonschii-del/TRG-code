@@ -89,7 +89,7 @@ static const trg_token *cur(compiler *c){ return c->at<c->token_count?&c->tokens
 static bool match(compiler *c,trg_token_kind k){ if(cur(c)&&cur(c)->kind==k){c->at++;return true;}return false; }
 static bool isword(compiler *c,const char *s){return cur(c)&&cur(c)->kind==TRG_TOKEN_IDENTIFIER&&trg_token_text_equals(c->source,cur(c),s);}
 static void skip_nl(compiler *c){while(match(c,TRG_TOKEN_NEWLINE)){} }
-static bool fail(compiler *c,const char *message){const trg_token *t=cur(c);trg_diagnostic_set(c->diag,TRG_ERROR_SYNTAX,c->source_name,t?t->line:1,t?t->column:1,message);return false;}
+static bool fail(compiler *c,const char *message){const trg_token *t=cur(c);trg_error_code code=TRG_ERROR_SYNTAX;if(message&&(strstr(message,"out of memory")||strstr(message,"unable to allocate")))code=TRG_ERROR_OUT_OF_MEMORY;else if(message&&(strstr(message,"duplicate")||strstr(message,"variable used before declaration")||strstr(message,"requires a declared")||strstr(message,"unknown struct type")||strstr(message,"argument count")||strstr(message,"requires a struct type")))code=TRG_ERROR_TYPE;trg_diagnostic_set(c->diag,code,c->source_name,t?t->line:1,t?t->column:1,message);return false;}
 static char *slice(const char *s,size_t n){char *p=(char*)malloc(n+1);if(!p)return NULL;memcpy(p,s,n);p[n]=0;return p;}
 
 #ifndef PATH_MAX
