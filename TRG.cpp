@@ -42,6 +42,7 @@
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
+#include "TRG-Memory.h"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -1088,6 +1089,7 @@ bool profilerEnabled = false;
 std::unordered_map<std::string, std::chrono::steady_clock::time_point> trgProfileStarts;
 bool mathEnabled = false;
 bool binaryEnabled = false;
+bool memoryEnabled = false;
 bool regexEnabled = false;
 bool compressionEnabled = false;
 bool timeEnabled = false;
@@ -2071,6 +2073,10 @@ void showDesktopDictionary(HWND owner) {
         L"  bit and|or|xor A B RESULT | bit not A RESULT\r\n"
         L"  bit shift_left|shift_right VALUE AMOUNT RESULT\r\n"
         L"  checksum crc32|fnv1a TEXT RESULT\r\n\r\n"
+        L"LOW-LEVEL MEMORY\r\n"
+        L"  add (memory): alloc SIZE -> RESULT | free HANDLE | pointer HANDLE -> RESULT\r\n"
+        L"  offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT | write HANDLE TYPE VALUE\r\n"
+        L"  copy SOURCE DEST SIZE | memory_size HANDLE -> RESULT | memory_address HANDLE -> RESULT\r\n\r\n"
         L"TEXT PATTERNS AND COMPRESSION\r\n"
         L"  add (regex): regex match|search TEXT PATTERN RESULT\r\n"
         L"  regex replace TEXT PATTERN REPLACEMENT RESULT\r\n"
@@ -4445,6 +4451,7 @@ struct LibraryState {
     bool batch = false;
     bool math = false;
     bool binary = false;
+    bool memory = false;
     bool regex = false;
     bool compression = false;
     bool powershell = false;
@@ -4569,7 +4576,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.manual = libraries.ui = libraries.controls = libraries.network = libraries.ai = libraries.math = true;
             libraries.data = true;
             libraries.git = libraries.batch = true;
-            libraries.binary = libraries.regex = libraries.compression = true;
+            libraries.binary = libraries.regex = libraries.compression = libraries.memory = true;
             libraries.powershell = libraries.windows = libraries.raspberry = libraries.accessibility = true;
             libraries.system = true;
             libraries.linuxPlatform = true;
@@ -4606,6 +4613,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "batch" || name == "process" || name == "build") libraries.batch = true;
         else if (name == "math") libraries.math = true;
         else if (name == "binary") libraries.binary = true;
+        else if (name == "memory") libraries.memory = true;
         else if (name == "regex") libraries.regex = true;
         else if (name == "compression") libraries.compression = true;
         else if (name == "powershell") libraries.powershell = true;
@@ -10070,6 +10078,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 batchEnabled = batchEnabled || connectedLibraries.batch;
                 mathEnabled = mathEnabled || connectedLibraries.math;
             binaryEnabled = binaryEnabled || connectedLibraries.binary;
+                memoryEnabled = memoryEnabled || connectedLibraries.memory;
             regexEnabled = regexEnabled || connectedLibraries.regex;
             compressionEnabled = compressionEnabled || connectedLibraries.compression;
                 powershellEnabled = powershellEnabled || connectedLibraries.powershell;
@@ -10121,6 +10130,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     batchEnabled = batchEnabled || moduleLibraries.batch;
                     mathEnabled = mathEnabled || moduleLibraries.math;
                     binaryEnabled = binaryEnabled || moduleLibraries.binary;
+            memoryEnabled = memoryEnabled || moduleLibraries.memory;
+                    memoryEnabled = memoryEnabled || moduleLibraries.memory;
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
                     powershellEnabled = powershellEnabled || moduleLibraries.powershell;
@@ -10171,6 +10182,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(batch)" || library == "(process)" || library == "(build)") { batchEnabled = true; appendOutput("TRG Batch and process library enabled.\r\n"); continue; }
                 if (library == "(math)") { mathEnabled = true; appendOutput("TRG math library enabled.\r\n"); continue; }
                 if (library == "(binary)") { binaryEnabled = true; appendOutput("TRG binary library enabled.\r\n"); continue; }
+                if (library == "(memory)") { memoryEnabled = true; appendOutput("TRG memory library enabled.\r\n"); continue; }
                 if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
                 if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
                 if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
@@ -10197,7 +10209,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     extendedLibrariesEnabled.insert({"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"});
                     filesEnabled = jsonEnabled = databaseEnabled = webEnabled = collisionEnabled = physicsEnabled = networkEnabled = aiEnabled = dataEnabled = mathEnabled = true;
                     cryptoEnabled = loggingEnabled = profilerEnabled = true;
-                    binaryEnabled = regexEnabled = compressionEnabled = true;
+                    binaryEnabled = regexEnabled = compressionEnabled = memoryEnabled = true;
                     powershellEnabled = raspberryEnabled = accessibilityEnabled = true;
                     systemEnabled = true;
                     linuxEnabled = true;
@@ -10408,6 +10420,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             databaseEnabled = databaseEnabled || runLibraries.database;
             webEnabled = webEnabled || runLibraries.web;
             collisionEnabled = collisionEnabled || runLibraries.collision;
+            memoryEnabled = memoryEnabled || runLibraries.memory;
             if (runLibraries.controls) initializeControls(variables, types);
             registerFunctions(runProgram, false);
             ++runDepth;
@@ -12414,6 +12427,91 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (!std::isfinite(result)) { reportError(i + 1, "the answer is outside the supported number range"); continue; }
             variables[tokens.back()] = result; types[tokens.back()] = "num";
             continue;
+        }
+
+        if (cmd == "alloc" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
+            cmd == "read" || cmd == "write" || cmd == "copy" ||
+            cmd == "memory_size" || cmd == "memory_address") {
+            if (!memoryEnabled) { reportError(i + 1, "memory commands need add (memory)"); continue; }
+            auto resultName = [&](std::size_t plainIndex, std::size_t arrowIndex, std::string& out) {
+                if (tokens.size() == plainIndex && validName(tokens[plainIndex - 1])) { out = tokens[plainIndex - 1]; return true; }
+                if (tokens.size() == arrowIndex && tokens[arrowIndex - 2] == "->" && validName(tokens[arrowIndex - 1])) { out = tokens[arrowIndex - 1]; return true; }
+                return false;
+            };
+            std::string result;
+            std::string error;
+            if (cmd == "alloc") {
+                if (tokens.size() != 3 && !(tokens.size() == 4 && tokens[2] == "->")) { reportError(i + 1, "use alloc SIZE -> RESULT"); continue; }
+                const std::string name = tokens.back();
+                double amount = 0;
+                if (!validName(name) || !parseNumber(valueFor(tokens[1], variables), amount) ||
+                    amount < 1 || amount > 67108864.0 || std::floor(amount) != amount) {
+                    reportError(i + 1, "alloc needs a whole size from 1 to 67108864 bytes and a result name"); continue;
+                }
+                std::string handle;
+                if (!trg::memory::allocate(static_cast<std::size_t>(amount), handle, error)) { reportError(i + 1, error); continue; }
+                variables[name] = handle; types[name] = "word"; continue;
+            }
+            if (cmd == "free") {
+                if (tokens.size() != 2 || !trg::memory::release(valueFor(tokens[1], variables), error)) {
+                    reportError(i + 1, error.empty() ? "use free HANDLE" : error); continue;
+                }
+                continue;
+            }
+            if (cmd == "pointer") {
+                if (!resultName(3, 4, result)) { reportError(i + 1, "use pointer HANDLE -> RESULT"); continue; }
+                std::string normalized;
+                if (!trg::memory::offset(valueFor(tokens[1], variables), 0, normalized, error)) { reportError(i + 1, error); continue; }
+                variables[result] = normalized; types[result] = "word"; continue;
+            }
+            if (cmd == "offset") {
+                if (!resultName(4, 5, result)) { reportError(i + 1, "use offset HANDLE BYTES -> RESULT"); continue; }
+                double amount = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), amount) || !std::isfinite(amount) ||
+                    std::floor(amount) != amount || amount < 0 || amount > 67108864.0) {
+                    reportError(i + 1, "pointer offset must be a whole non-negative byte count"); continue;
+                }
+                std::string shifted;
+                if (!trg::memory::offset(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), shifted, error)) { reportError(i + 1, error); continue; }
+                variables[result] = shifted; types[result] = "word"; continue;
+            }
+            if (cmd == "read") {
+                if (!resultName(4, 5, result)) { reportError(i + 1, "use read HANDLE TYPE -> RESULT"); continue; }
+                double value = 0;
+                if (!trg::memory::read(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) { reportError(i + 1, error); continue; }
+                variables[result] = value; types[result] = "num"; continue;
+            }
+            if (cmd == "write") {
+                double value = 0;
+                if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), value) ||
+                    !trg::memory::write(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) {
+                    reportError(i + 1, error.empty() ? "use write HANDLE TYPE VALUE" : error); continue;
+                }
+                continue;
+            }
+            if (cmd == "copy") {
+                double amount = 0;
+                if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), amount) ||
+                    amount < 0 || amount > 67108864.0 || std::floor(amount) != amount ||
+                    !trg::memory::copy(valueFor(tokens[1], variables), valueFor(tokens[2], variables),
+                                       static_cast<std::size_t>(amount), error)) {
+                    reportError(i + 1, error.empty() ? "use copy SOURCE DEST SIZE" : error); continue;
+                }
+                continue;
+            }
+            if (cmd == "memory_size" || cmd == "memory_address") {
+                if (!resultName(3, 4, result)) { reportError(i + 1, cmd + " HANDLE -> RESULT"); continue; }
+                if (cmd == "memory_size") {
+                    std::size_t size = 0;
+                    if (!trg::memory::remaining(valueFor(tokens[1], variables), size, error)) { reportError(i + 1, error); continue; }
+                    variables[result] = static_cast<double>(size); types[result] = "num";
+                } else {
+                    std::uintptr_t address = 0;
+                    if (!trg::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
+                    variables[result] = std::to_string(static_cast<unsigned long long>(address)); types[result] = "word";
+                }
+                continue;
+            }
         }
 
         if (cmd == "binary") {
