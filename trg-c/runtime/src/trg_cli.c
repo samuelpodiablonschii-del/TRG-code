@@ -75,11 +75,13 @@ static void cli_set_project_directory(const char *program_path) {
 
 static char *report_source;
 static size_t report_source_length;
-static void report_set_source(const char *source,size_t length) {
+static char report_filename[256];
+static void report_set_source(const char *source,size_t length,const char *filename) {
     char *copy=(char*)malloc(length+1);
     if(!copy)return;
     memcpy(copy,source,length);copy[length]=0;
     free(report_source);report_source=copy;report_source_length=length;
+    snprintf(report_filename,sizeof(report_filename),"%s",filename&&*filename?filename:"program.trg");
 }
 static size_t report_token(const trg_diagnostic *d,char *out,size_t cap) {
     if(!report_source||!cap||!d->line)return 0;
@@ -143,9 +145,9 @@ static const char *report_category(trg_error_code code) {
 static int report(const trg_diagnostic *diagnostic) {
     char token[96]={0};
     size_t n=report_token(diagnostic,token,sizeof(token));
-    const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED)&&n?report_suggestion(token):NULL;
+    const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED||diagnostic->code==TRG_ERROR_RUNTIME)&&n?report_suggestion(token):NULL;
     fprintf(stderr,"%s | %s error | line %zu | column %zu",
-            diagnostic->source[0]?diagnostic->source:"program.trg",
+            diagnostic->source[0]&&strcmp(diagnostic->source,"TRGVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.trg"),
             report_category(diagnostic->code),diagnostic->line,diagnostic->column);
     if(n)fprintf(stderr," | \"%s\"",token);
     if(suggestion)fprintf(stderr," | try %s",suggestion);
@@ -198,7 +200,7 @@ static bool cli_build_executable(const char *self,const char *source_path,const 
 #endif
     trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
     if(source.length>64u*1024u*1024u){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
-    cli_set_project_directory(source_path);report_set_source(source.data,source.length);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
+    cli_set_project_directory(source_path);report_set_source(source.data,source.length,source_path);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
     FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
     FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
@@ -218,7 +220,7 @@ static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic 
     uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG source offset");return report(diagnostic);}
     char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return report(diagnostic);}
     bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return report(diagnostic);}source[length]=0;
-    report_set_source(source,(size_t)length);trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
+    report_set_source(source,(size_t)length,self);trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
     cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);return ok?0:report(diagnostic);
 }
 int main(int argc, char **argv) {
@@ -244,7 +246,7 @@ int main(int argc, char **argv) {
         if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
         char *output_path=cli_absolute_path(argv[4]);if(!output_path){trg_string_destroy(&source);trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[4],1,1,"cannot resolve bytecode output path");return report(&diagnostic);}
         cli_set_project_directory(argv[2]);
-        report_set_source(source.data,source.length);
+        report_set_source(source.data,source.length,argv[2]);
         bool compiled = trg_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled){free(output_path);return report(&diagnostic);}
@@ -267,7 +269,7 @@ int main(int argc, char **argv) {
         trg_string source;
         if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
         cli_set_project_directory(path);
-        report_set_source(source.data,source.length);
+        report_set_source(source.data,source.length,path);
         bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
