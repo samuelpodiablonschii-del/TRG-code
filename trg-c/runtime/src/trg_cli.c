@@ -73,8 +73,14 @@ static void cli_set_project_directory(const char *program_path) {
     free(directory);
 }
 
-static const char *report_source;
+static char *report_source;
 static size_t report_source_length;
+static void report_set_source(const char *source,size_t length) {
+    char *copy=(char*)malloc(length+1);
+    if(!copy)return;
+    memcpy(copy,source,length);copy[length]=0;
+    free(report_source);report_source=copy;report_source_length=length;
+}
 
 static size_t report_token(const trg_diagnostic *d, char *out, size_t cap) {
     if (!report_source || !cap || !d->line) return 0;
@@ -160,7 +166,7 @@ static bool cli_build_executable(const char *self,const char *source_path,const 
 #endif
     trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
     if(source.length>64u*1024u*1024u){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
-    cli_set_project_directory(source_path);report_source=source.data;report_source_length=source.length;trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
+    cli_set_project_directory(source_path);report_set_source(source.data,source.length);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
     FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
     FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
