@@ -10130,7 +10130,6 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     batchEnabled = batchEnabled || moduleLibraries.batch;
                     mathEnabled = mathEnabled || moduleLibraries.math;
                     binaryEnabled = binaryEnabled || moduleLibraries.binary;
-            memoryEnabled = memoryEnabled || moduleLibraries.memory;
                     memoryEnabled = memoryEnabled || moduleLibraries.memory;
                     regexEnabled = regexEnabled || moduleLibraries.regex;
                     compressionEnabled = compressionEnabled || moduleLibraries.compression;
@@ -10297,6 +10296,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             dataEnabled = dataEnabled || moduleLibraries.data;
             mathEnabled = mathEnabled || moduleLibraries.math;
             binaryEnabled = binaryEnabled || moduleLibraries.binary;
+            memoryEnabled = memoryEnabled || moduleLibraries.memory;
             regexEnabled = regexEnabled || moduleLibraries.regex;
             compressionEnabled = compressionEnabled || moduleLibraries.compression;
             powershellEnabled = powershellEnabled || moduleLibraries.powershell;
