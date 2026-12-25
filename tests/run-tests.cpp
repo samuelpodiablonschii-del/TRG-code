@@ -52,13 +52,18 @@ static std::string shell_quote(const std::string& value) {
 }
 
 static bool test_windows_quote() {
-    return windows_quote("plain") == "\"plain\"" &&
-        windows_quote("two words") == "\"two words\"" &&
-        windows_quote("say\\\"hello") == "\"say\\\\\\\"hello\"" &&
-        windows_quote("trailing\\\\") == "\"trailing\\\\\\\\\"" &&
-        windows_quote("mix\\\\\\\"tail\\\\") == "\"mix\\\\\\\\\\\\\\\"tail\\\\\\\\\\\\\\\\\"";
+    const std::string quote = "\"";
+    const std::string slash(1, '\\');
+    std::string quoted_before_quote = quote + "say" + std::string(3, '\\') + "\"hello" + quote;
+    std::string quoted_trailing_slashes = quote + "trailing" + std::string(4, '\\') + quote;
+    std::string quoted_mixed = quote + "mix" + std::string(7, '\\') + "\"tail" +
+        std::string(4, '\\') + quote;
+    return windows_quote("plain") == quote + "plain" + quote &&
+        windows_quote("two words") == quote + "two words" + quote &&
+        windows_quote("say" + slash + "\"hello") == quoted_before_quote &&
+        windows_quote("trailing" + slash + slash) == quoted_trailing_slashes &&
+        windows_quote("mix" + slash + slash + slash + "\"tail" + slash + slash) == quoted_mixed;
 }
-
 static int run_build(const std::string& command) {
     std::cout << "+ " << command << std::endl;
     return std::system(command.c_str());
