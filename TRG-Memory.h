@@ -20,8 +20,8 @@ inline std::unordered_map<std::uint64_t, Block> blocks;
 inline std::uint64_t nextId = 1;
 
 inline bool parse(const std::string& handle, std::uint64_t& id, std::size_t& offset) {
-    if (handle.rfind("mem#", 0) != 0) return false;
-    const auto split = handle.find('@', 4);
+    if (handle.rfind("mem_", 0) != 0) return false;
+    const auto split = handle.find('_', 4);
     if (split == std::string::npos) return false;
     try {
         std::size_t usedId = 0, usedOffset = 0;
@@ -34,7 +34,7 @@ inline bool parse(const std::string& handle, std::uint64_t& id, std::size_t& off
     } catch (...) { return false; }
 }
 inline std::string make(std::uint64_t id, std::size_t offset) {
-    return "mem#" + std::to_string(id) + "@" + std::to_string(offset);
+    return "mem_" + std::to_string(id) + "_" + std::to_string(offset);
 }
 inline bool locate(const std::string& handle, Block*& block, std::size_t& offset, std::string& error) {
     std::uint64_t id = 0;
