@@ -81,44 +81,76 @@ static void report_set_source(const char *source,size_t length) {
     memcpy(copy,source,length);copy[length]=0;
     free(report_source);report_source=copy;report_source_length=length;
 }
-
-static size_t report_token(const trg_diagnostic *d, char *out, size_t cap) {
-    if (!report_source || !cap || !d->line) return 0;
+static size_t report_token(const trg_diagnostic *d,char *out,size_t cap) {
+    if(!report_source||!cap||!d->line)return 0;
     size_t pos=0,line=1;
-    while(pos<report_source_length && line<d->line) if(report_source[pos++]=='\\n') line++;
-    while(pos<report_source_length && (report_source[pos]==' '||report_source[pos]=='\\t')) pos++;
+    while(pos<report_source_length&&line<d->line){if(report_source[pos++]=='\n')line++;}
+    size_t column=1;
+    while(pos<report_source_length&&column<d->column&&report_source[pos]!='\n'){pos++;column++;}
+    while(pos<report_source_length&&(report_source[pos]==' '||report_source[pos]=='\t'))pos++;
     size_t n=0;
-    while(pos<report_source_length && n+1<cap) {
+    while(pos<report_source_length&&n+1<cap){
         unsigned char ch=(unsigned char)report_source[pos];
-        if(!(isalnum(ch)||ch=='_'||ch>=0x80)) break;
+        if(!(isalnum(ch)||ch=='_'||ch>=0x80))break;
         out[n++]=(char)ch;pos++;
     }
     out[n]=0;return n;
 }
 static unsigned report_distance(const char *a,const char *b) {
-    size_t n=strlen(a),m=strlen(b); if(n>48||m>48)return 99;
+    size_t n=strlen(a),m=strlen(b);if(n>48||m>48)return 99;
     unsigned row[50],next[50];for(size_t j=0;j<=m;j++)row[j]=(unsigned)j;
-    for(size_t i=1;i<=n;i++){next[0]=(unsigned)i;for(size_t j=1;j<=m;j++){unsigned cost=(tolower((unsigned char)a[i-1])==tolower((unsigned char)b[j-1]))?0:1;unsigned x=row[j]+1,y=next[j-1]+1,z=row[j-1]+cost;next[j]=x<y?(x<z?x:z):(y<z?y:z);}memcpy(row,next,(m+1)*sizeof(unsigned));}
+    for(size_t i=1;i<=n;i++){
+        next[0]=(unsigned)i;
+        for(size_t j=1;j<=m;j++){
+            unsigned cost=tolower((unsigned char)a[i-1])==tolower((unsigned char)b[j-1])?0u:1u;
+            unsigned x=row[j]+1,y=next[j-1]+1,z=row[j-1]+cost;
+            next[j]=x<y?(x<z?x:z):(y<z?y:z);
+        }
+        memcpy(row,next,(m+1)*sizeof(unsigned));
+    }
     return row[m];
 }
 static const char *report_suggestion(const char *word) {
-    static const char *const words[]={"say","ask","word","num","if","else","while","for","repeat","return","add","import","try","catch","define","lambda","style","increase","decrease","assert","test"};
-    const char *best=NULL;unsigned score=99;
-    for(size_t i=0;i<sizeof(words)/sizeof(words[0]);i++){unsigned d=report_distance(word,words[i]);if(d<score){score=d;best=words[i];}}
-    return best && score<=2 && score<strlen(word) ? best : NULL;
+    static const char *const words[]={
+        "say","ask","word","num","bool","toggle","color","list","dict","set",
+        "if","else","while","loop","for","each","repeat","break","continue",
+        "return","define","lambda","new","struct","import","add","use","try",
+        "catch","throw","assert","test","increase","decrease","wait","stop",
+        "file","data","math","string","binary","bit","checksum","compress",
+        "ai","ui","audio","art","web","print","pixel_buffer","safety","strict"
+    };
+    const char *best=NULL;unsigned score=99;size_t length=strlen(word);
+    if(length<2||length>32)return NULL;
+    for(size_t i=0;i<sizeof(words)/sizeof(words[0]);i++){
+        unsigned d=report_distance(word,words[i]);
+        if(d<score){score=d;best=words[i];}
+    }
+    return best&&score<=2?best:NULL;
+}
+static const char *report_category(trg_error_code code) {
+    switch(code){
+        case TRG_ERROR_SYNTAX:return "syntax";
+        case TRG_ERROR_TYPE:return "type";
+        case TRG_ERROR_RUNTIME:return "runtime";
+        case TRG_ERROR_IO:return "io";
+        case TRG_ERROR_OUT_OF_MEMORY:return "memory";
+        case TRG_ERROR_OVERFLOW:return "overflow";
+        case TRG_ERROR_INVALID_ARGUMENT:return "argument";
+        case TRG_ERROR_UNSUPPORTED:return "unsupported";
+        default:return "error";
+    }
 }
 static int report(const trg_diagnostic *diagnostic) {
     char token[96]={0};
     size_t n=report_token(diagnostic,token,sizeof(token));
-    const char *suggestion=n?report_suggestion(token):NULL;
-    const char *kind=trg_error_code_name(diagnostic->code);
-    fprintf(stderr,"%s | %s error | line %zu",diagnostic->source[0]?diagnostic->source:"program.trg",
-            strcmp(kind,"syntax")==0||strcmp(kind,"unsupported")==0?"syntax":kind,
-            diagnostic->line);
-    if(n) fprintf(stderr," | \"%s\"",token);
-    if(suggestion) fprintf(stderr," | try %s",suggestion);
-    else if(diagnostic->message[0]) fprintf(stderr," | %s",diagnostic->message);
-    fputc('\\n',stderr);
+    const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED)&&n?report_suggestion(token):NULL;
+    fprintf(stderr,"%s | %s error | line %zu | column %zu",
+            diagnostic->source[0]?diagnostic->source:"program.trg",
+            report_category(diagnostic->code),diagnostic->line,diagnostic->column);
+    if(n)fprintf(stderr," | \"%s\"",token);
+    if(suggestion)fprintf(stderr," | try %s",suggestion);
+    else if(diagnostic->message[0])fprintf(stderr," | %s",diagnostic->message);
+    fputc('\n',stderr);
     return 1;
 }
 
@@ -235,7 +267,7 @@ int main(int argc, char **argv) {
         trg_string source;
         if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
         cli_set_project_directory(path);
-        report_source=source.data;report_source_length=source.length;
+        report_set_source(source.data,source.length);
         bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
