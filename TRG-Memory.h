@@ -18,6 +18,8 @@ namespace trg::memory {
 struct Block { std::vector<std::uint8_t> bytes; };
 inline std::unordered_map<std::uint64_t, Block> blocks;
 inline std::uint64_t nextId = 1;
+inline std::size_t totalBytes = 0;
+inline constexpr std::size_t maxTotalBytes = 268435456u;
 
 inline bool parse(const std::string& handle, std::uint64_t& id, std::size_t& offset) {
     if (handle.rfind("mem_", 0) != 0) return false;
@@ -46,20 +48,40 @@ inline bool locate(const std::string& handle, Block*& block, std::size_t& offset
     return true;
 }
 inline bool allocate(std::size_t size, std::string& handle, std::string& error) {
-    if (!size || size > 67108864u) { error = "allocation size must be 1 to 67108864 bytes"; return false; }
+    if (!size || size > 67108864u || size > maxTotalBytes - totalBytes) { error = "allocation exceeds the 64 MiB per-block or 256 MiB total memory limit"; return false; }
     if (!nextId) { error = "memory allocation handle space exhausted"; return false; }
     try {
         const auto id = nextId++;
         Block block; block.bytes.assign(size, 0);
         blocks.emplace(id, std::move(block));
+        totalBytes += size;
         handle = make(id, 0); return true;
     } catch (...) { error = "memory allocation failed"; return false; }
 }
 inline bool release(const std::string& handle, std::string& error) {
     std::uint64_t id = 0; std::size_t offset = 0;
     if (!parse(handle, id, offset) || offset != 0) { error = "free requires the original allocation handle"; return false; }
-    if (!blocks.erase(id)) { error = "memory handle is already freed or invalid"; return false; }
+    auto it = blocks.find(id);
+    if (it == blocks.end()) { error = "memory handle is already freed or invalid"; return false; }
+    totalBytes -= it->second.bytes.size();
+    blocks.erase(it);
     return true;
+}
+inline bool resize(const std::string& handle, std::size_t size, std::string& result, std::string& error) {
+    std::uint64_t id = 0; std::size_t offset = 0;
+    if (!parse(handle, id, offset) || offset != 0) { error = "resize requires the original allocation handle"; return false; }
+    auto it = blocks.find(id);
+    if (it == blocks.end()) { error = "memory handle is freed or invalid"; return false; }
+    if (!size || size > 67108864u || size > maxTotalBytes - (totalBytes - it->second.bytes.size())) {
+        error = "resize exceeds the 64 MiB per-block or 256 MiB total memory limit"; return false;
+    }
+    try {
+        const std::size_t previous = it->second.bytes.size();
+        it->second.bytes.resize(size, 0);
+        totalBytes = totalBytes - previous + size;
+        result = make(id, 0);
+        return true;
+    } catch (...) { error = "memory resize failed"; return false; }
 }
 inline bool offset(const std::string& handle, std::size_t amount, std::string& result, std::string& error) {
     Block* block = nullptr; std::size_t position = 0;
