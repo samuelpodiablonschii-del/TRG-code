@@ -971,7 +971,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
         }
     }
     if(t->kind==TRG_TOKEN_IDENTIFIER){size_t begin=t->offset,scan=c->at,end=begin;while(scan<c->token_count&&c->tokens[scan].kind!=TRG_TOKEN_NEWLINE&&c->tokens[scan].kind!=TRG_TOKEN_EOF&&c->tokens[scan].kind!=TRG_TOKEN_RIGHT_PAREN){end=c->tokens[scan].offset+c->tokens[scan].length;scan++;}if(end<=begin)return fail(c,"empty extension command");int command=add_string(c,c->source+begin,end-begin);if(command<0||!emit(c,BC_HOST_COMMAND,command,0,NULL))return fail(c,"unable to compile extension command");c->at=scan;return true;}
-    return fail(c,"statement is not yet supported by the C VM");
+    trg_diagnostic_set(c->diag,TRG_ERROR_UNSUPPORTED,c->source_name,t?t->line:1,t?t->column:1,"statement is not yet supported by the C VM");return false;
 }
 static bool block(compiler *c){skip_nl(c);while(cur(c)&&cur(c)->kind!=TRG_TOKEN_RIGHT_PAREN&&cur(c)->kind!=TRG_TOKEN_EOF){size_t before=c->at;if(!statement(c))return false;if(c->at==before)return fail(c,"compiler made no progress");skip_nl(c);}return expect(c,TRG_TOKEN_RIGHT_PAREN,"expected ')' to close block");}
 
