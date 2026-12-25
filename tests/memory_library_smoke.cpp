@@ -12,7 +12,10 @@ int main() {
     assert(trg::memory::read(block, "u32", value, error));
     assert(value == 305419896.0);
 
+    std::size_t remaining = 0;
     assert(trg::memory::resize(block, 32, block, error));
+    assert(trg::memory::remaining(block, remaining, error));
+    assert(remaining == 32);
 
     assert(trg::memory::offset(block, 4, shifted, error));
     assert(trg::memory::write(shifted, "u8", 255.0, error));
@@ -24,7 +27,6 @@ int main() {
     assert(trg::memory::read(duplicate, "u8", value, error));
     assert(value == 255.0);
 
-    std::size_t remaining = 0;
     assert(trg::memory::remaining(shifted, remaining, error));
     assert(remaining == 12);
     std::uintptr_t address = 0;
