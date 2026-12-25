@@ -119,7 +119,13 @@ static const char *report_suggestion(const char *word) {
         "return","define","lambda","new","struct","import","add","use","try",
         "catch","throw","assert","test","increase","decrease","wait","stop",
         "file","data","math","string","binary","bit","checksum","compress",
-        "ai","ui","audio","art","web","print","pixel_buffer","safety","strict"
+        "ai","ui","audio","art","web","print","pixel_buffer","safety","strict",
+        "export","from","as","is","in","not","and","or","true","false","sqrt",
+        "length","append","remove","sort","reverse","unique","contains","replace",
+        "split","join","trim","starts_with","ends_with","substring","index_of",
+        "count","head","filter","group","pivot","save","load","write","read",
+        "exists","copy","move","delete","mkdir","rmdir","size","rename","set",
+        "show","print_text","println","format","type_of","assert_equal","throw"
     };
     const char *best=NULL;unsigned score=99;size_t length=strlen(word);
     if(length<2||length>32)return NULL;
