@@ -1,0 +1,139 @@
+#ifndef TRG_MEMORY_H
+#define TRG_MEMORY_H
+
+// TRG memory library: bounded, explicitly managed native byte allocations.
+// Handles are opaque capabilities; offsets and every access are bounds-checked.
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace trg::memory {
+struct Block { std::vector<std::uint8_t> bytes; };
+inline std::unordered_map<std::uint64_t, Block> blocks;
+inline std::uint64_t nextId = 1;
+
+inline bool parse(const std::string& handle, std::uint64_t& id, std::size_t& offset) {
+    if (handle.rfind("mem#", 0) != 0) return false;
+    const auto split = handle.find('@', 4);
+    if (split == std::string::npos) return false;
+    try {
+        std::size_t usedId = 0, usedOffset = 0;
+        const auto parsedId = std::stoull(handle.substr(4, split - 4), &usedId);
+        const auto parsedOffset = std::stoull(handle.substr(split + 1), &usedOffset);
+        if (usedId != split - 4 || usedOffset != handle.size() - split - 1 ||
+            parsedOffset > std::numeric_limits<std::size_t>::max()) return false;
+        id = parsedId; offset = static_cast<std::size_t>(parsedOffset);
+        return true;
+    } catch (...) { return false; }
+}
+inline std::string make(std::uint64_t id, std::size_t offset) {
+    return "mem#" + std::to_string(id) + "@" + std::to_string(offset);
+}
+inline bool locate(const std::string& handle, Block*& block, std::size_t& offset, std::string& error) {
+    std::uint64_t id = 0;
+    if (!parse(handle, id, offset)) { error = "invalid memory handle"; return false; }
+    auto it = blocks.find(id);
+    if (it == blocks.end()) { error = "memory handle is freed or no longer valid"; return false; }
+    if (offset > it->second.bytes.size()) { error = "memory offset is outside the allocation"; return false; }
+    block = &it->second;
+    return true;
+}
+inline bool allocate(std::size_t size, std::string& handle, std::string& error) {
+    if (!size || size > 67108864u) { error = "allocation size must be 1 to 67108864 bytes"; return false; }
+    if (!nextId) { error = "memory allocation handle space exhausted"; return false; }
+    try {
+        const auto id = nextId++;
+        Block block; block.bytes.assign(size, 0);
+        blocks.emplace(id, std::move(block));
+        handle = make(id, 0); return true;
+    } catch (...) { error = "memory allocation failed"; return false; }
+}
+inline bool release(const std::string& handle, std::string& error) {
+    std::uint64_t id = 0; std::size_t offset = 0;
+    if (!parse(handle, id, offset) || offset != 0) { error = "free requires the original allocation handle"; return false; }
+    if (!blocks.erase(id)) { error = "memory handle is already freed or invalid"; return false; }
+    return true;
+}
+inline bool offset(const std::string& handle, std::size_t amount, std::string& result, std::string& error) {
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    if (amount > block->bytes.size() - position) { error = "pointer arithmetic exceeds the allocation"; return false; }
+    std::uint64_t id = 0; std::size_t ignored = 0; parse(handle, id, ignored);
+    result = make(id, position + amount); return true;
+}
+inline bool remaining(const std::string& handle, std::size_t& size, std::string& error) {
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    size = block->bytes.size() - position; return true;
+}
+inline bool address(const std::string& handle, std::uintptr_t& value, std::string& error) {
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    value = reinterpret_cast<std::uintptr_t>(block->bytes.data() + position); return true;
+}
+inline std::size_t width(const std::string& type) {
+    if (type == "u8" || type == "i8") return 1;
+    if (type == "u16" || type == "i16") return 2;
+    if (type == "u32" || type == "i32" || type == "f32") return 4;
+    if (type == "u64" || type == "i64" || type == "f64") return 8;
+    return 0;
+}
+inline bool read(const std::string& handle, const std::string& type, double& value, std::string& error) {
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    const auto size = width(type);
+    if (!size) { error = "memory type must be u8/u16/u32/u64, i8/i16/i32/i64, f32 or f64"; return false; }
+    if (size > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
+    const auto* p = block->bytes.data() + position;
+    if (type == "u8") { std::uint8_t v; std::memcpy(&v,p,1); value=v; }
+    else if (type == "i8") { std::int8_t v; std::memcpy(&v,p,1); value=v; }
+    else if (type == "u16") { std::uint16_t v; std::memcpy(&v,p,2); value=v; }
+    else if (type == "i16") { std::int16_t v; std::memcpy(&v,p,2); value=v; }
+    else if (type == "u32") { std::uint32_t v; std::memcpy(&v,p,4); value=v; }
+    else if (type == "i32") { std::int32_t v; std::memcpy(&v,p,4); value=v; }
+    else if (type == "u64") { std::uint64_t v; std::memcpy(&v,p,8); value=static_cast<double>(v); }
+    else if (type == "i64") { std::int64_t v; std::memcpy(&v,p,8); value=static_cast<double>(v); }
+    else if (type == "f32") { float v; std::memcpy(&v,p,4); value=v; }
+    else { double v; std::memcpy(&v,p,8); value=v; }
+    if (!std::isfinite(value)) { error = "memory value is not a finite number"; return false; }
+    return true;
+}
+inline bool write(const std::string& handle, const std::string& type, double value, std::string& error) {
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    const auto size = width(type);
+    if (!size) { error = "memory type must be u8/u16/u32/u64, i8/i16/i32/i64, f32 or f64"; return false; }
+    if (size > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
+    if (!std::isfinite(value)) { error = "memory write requires a finite number"; return false; }
+    auto* p = block->bytes.data() + position;
+    if (type == "u8" || type == "u16" || type == "u32" || type == "u64" ||
+        type == "i8" || type == "i16" || type == "i32" || type == "i64") {
+        if (std::floor(value) != value) { error = "integer memory types require whole numbers"; return false; }
+        if (type == "u8") { if(value<0||value>UINT8_MAX) goto range; std::uint8_t v=static_cast<std::uint8_t>(value); std::memcpy(p,&v,1); }
+        else if (type == "u16") { if(value<0||value>UINT16_MAX) goto range; std::uint16_t v=static_cast<std::uint16_t>(value); std::memcpy(p,&v,2); }
+        else if (type == "u32") { if(value<0||value>UINT32_MAX) goto range; std::uint32_t v=static_cast<std::uint32_t>(value); std::memcpy(p,&v,4); }
+        else if (type == "u64") { if(value<0||static_cast<long double>(value)>static_cast<long double>(UINT64_MAX)) goto range; std::uint64_t v=static_cast<std::uint64_t>(value); std::memcpy(p,&v,8); }
+        else if (type == "i8") { if(value<INT8_MIN||value>INT8_MAX) goto range; std::int8_t v=static_cast<std::int8_t>(value); std::memcpy(p,&v,1); }
+        else if (type == "i16") { if(value<INT16_MIN||value>INT16_MAX) goto range; std::int16_t v=static_cast<std::int16_t>(value); std::memcpy(p,&v,2); }
+        else if (type == "i32") { if(value<INT32_MIN||value>INT32_MAX) goto range; std::int32_t v=static_cast<std::int32_t>(value); std::memcpy(p,&v,4); }
+        else { if(static_cast<long double>(value)<static_cast<long double>(INT64_MIN)||static_cast<long double>(value)>static_cast<long double>(INT64_MAX)) goto range; std::int64_t v=static_cast<std::int64_t>(value); std::memcpy(p,&v,8); }
+    } else if (type == "f32") { if(std::abs(value)>std::numeric_limits<float>::max()) goto range; float v=static_cast<float>(value); std::memcpy(p,&v,4); }
+    else { double v=value; std::memcpy(p,&v,8); }
+    return true;
+range:
+    error = "value is outside the selected memory type's range"; return false;
+}
+inline bool copy(const std::string& source, const std::string& destination, std::size_t size, std::string& error) {
+    Block *src=nullptr,*dst=nullptr; std::size_t so=0,doff=0;
+    if (!locate(source,src,so,error)||!locate(destination,dst,doff,error)) return false;
+    if (size > src->bytes.size()-so || size > dst->bytes.size()-doff) { error="memory copy exceeds allocation bounds"; return false; }
+    std::memmove(dst->bytes.data()+doff,src->bytes.data()+so,size); return true;
+}
+} // namespace trg::memory
+#endif
