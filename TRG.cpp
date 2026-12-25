@@ -9472,6 +9472,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                    std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
             const std::string sayArguments = trim(line.substr(argumentStart));
 
+            // List count shorthand: say count names prints the number of items.
+            if (tokens.size() == 3 && lower(tokens[1]) == "count" &&
+                variables.count(tokens[2]) && types.count(tokens[2]) &&
+                types[tokens[2]] == "list") {
+                const auto* listItems = std::get_if<VariableList>(&variables[tokens[2]].value);
+                if (!listItems) {
+                    reportError(i + 1, "count needs a valid list", tokens[2]);
+                    continue;
+                }
+                appendOutput(std::to_string(listItems->size()) + "\r\n");
+                continue;
+            }
+
             // List indexing shorthand: say names 1 prints the zero-based item.
             if (tokens.size() == 3 && variables.count(tokens[1]) &&
                 types.count(tokens[1]) && types[tokens[1]] == "list") {
