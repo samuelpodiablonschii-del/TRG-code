@@ -13958,6 +13958,57 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "rename" && tokens.size() >= 6 && lower(tokens[1]) == "all" && lower(tokens[3]) == "to") {
+            if (!filesEnabled) { reportError(i + 1, "enable file commands with add (files)"); continue; }
+            const std::string extension = valueFor(tokens[2], variables);
+            if (extension.empty() || extension.find('/') != std::string::npos || extension.find('\\\\') != std::string::npos) {
+                reportError(i + 1, "rename all needs a file extension such as .txt", tokens[2]); continue;
+            }
+            const auto root = std::filesystem::absolute(projectRoot).lexically_normal();
+            std::vector<std::filesystem::path> renameTargets;
+            try {
+                for (const auto& entry : std::filesystem::directory_iterator(root)) {
+                    if (entry.is_regular_file() && entry.path().extension().u8string() == extension)
+                        renameTargets.push_back(entry.path());
+                }
+                std::sort(renameTargets.begin(), renameTargets.end());
+                auto previousFileName = variables.find("file_name");
+                const bool hadFileName = previousFileName != variables.end();
+                VariableValue savedFileName;
+                if (hadFileName) savedFileName = previousFileName->second;
+                auto previousFileType = types.find("file_name");
+                const bool hadFileType = previousFileType != types.end();
+                const std::string savedFileType = hadFileType ? previousFileType->second : "";
+                for (const auto& sourcePath : renameTargets) {
+                    const std::string currentName = sourcePath.filename().u8string();
+                    variables["file_name"] = currentName;
+                    types["file_name"] = "word";
+                    std::string newName;
+                    for (std::size_t part = 4; part < tokens.size(); ++part) {
+                        if (tokens[part] == "+") continue;
+                        newName += valueFor(tokens[part], variables);
+                    }
+                    if (newName.empty() || newName == "." || newName == ".." ||
+                        newName.find('/') != std::string::npos || newName.find('\\\\') != std::string::npos) {
+                        reportError(i + 1, "rename expression must produce a simple file name", newName);
+                        continue;
+                    }
+                    const auto destination = sourcePath.parent_path() / std::filesystem::u8path(newName);
+                    if (destination == sourcePath) continue;
+                    if (std::filesystem::exists(destination)) {
+                        reportError(i + 1, "rename destination already exists", newName);
+                        continue;
+                    }
+                    std::filesystem::rename(sourcePath, destination);
+                }
+                if (hadFileName) variables["file_name"] = savedFileName; else variables.erase("file_name");
+                if (hadFileType) types["file_name"] = savedFileType; else types.erase("file_name");
+            } catch (const std::exception& error) {
+                reportError(i + 1, error.what(), "rename all");
+            }
+            continue;
+        }
+
         if (cmd == "create_directory" || cmd == "make_directory" || cmd == "copy_file" ||
             cmd == "move_file" || cmd == "rename_file" || cmd == "list_files" || cmd == "file_size") {
             if (!filesEnabled) { reportError(i + 1, "enable file commands with add (files)"); continue; }
