@@ -33,6 +33,10 @@ sound play clubBeat
 
 Use \`audio play\` to play the current sequence immediately, or \`audio render beat.wav\` when you explicitly want a WAV export. Playback uses Android AudioTrack, Windows waveOut, or SDL queued audio on Linux. See [the complete beat example](examples/audio-beats.trg) and [the command manual](manual.txt).
 
+## Low-level memory library
+
+The C++ interpreter includes `add (memory)` for explicit byte allocations, pointer-style handles, offsets, typed reads/writes, copying, allocation-size inspection, and native-address reporting. Allocations are bounded and access is checked; handles do not permit arbitrary process-memory dereferencing. See [TRG-MEMORY-GUIDE.md](TRG-MEMORY-GUIDE.md). The C VM and native AOT backend do not yet implement this library.
+
 ## Experimental TRG-C migration
 
 The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its C11 runtime foundation, lexer, parser, bytecode compiler/VM, and experimental command-line runner are under `trg-c/runtime`. The C VM currently supports a limited core subset (typed declarations, expressions, short-circuit logic, output/input callbacks, conditionals, and loops); it is not yet a replacement for the production C++ interpreter or the more complete C++ TRGVM.
@@ -584,7 +588,7 @@ say machine account
 The \`windows open\` and \`windows run\` actions launch a named application or executable with optional arguments. \`open_file\` opens a project file in its registered application; \`open_folder\` opens a project folder in Explorer; \`open_url\` opens a web address; and \`info\` reads one of the listed environment values. The library reports an unsupported-platform error on Android and other non-Windows runtimes.
 
 
-`add (all)` enables every built-in library, including `json`, `math`, `ai`, `binary`, `regex`, `compression`, `time`, `convert`, `stats`, `units`, `style`, and `3d`. Everyday text and number commands such as `find`, `replace_text`, `add_numbers`, and `square_root` work without adding a library.
+`add (all)` enables every built-in library, including `json`, `math`, `ai`, `binary`, `memory`, `regex`, `compression`, `time`, `convert`, `stats`, `units`, `style`, and `3d`. Everyday text and number commands such as `find`, `replace_text`, `add_numbers`, and `square_root` work without adding a library.
 
 The PowerShell, Raspberry, and accessibility libraries are also registered:
 
