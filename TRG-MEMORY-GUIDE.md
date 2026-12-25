@@ -36,6 +36,7 @@ free block
 | Command | Purpose |
 |---|---|
 | `alloc SIZE -> RESULT` | Allocate zero-initialized bytes (1–67,108,864). |
+| `resize HANDLE SIZE -> RESULT` | Resize an allocation while preserving existing bytes; new bytes are zeroed. |
 | `free HANDLE` | Release the original allocation handle. |
 | `pointer HANDLE -> RESULT` | Copy and validate a pointer handle. |
 | `offset HANDLE BYTES -> RESULT` | Create a bounded offset handle. |
