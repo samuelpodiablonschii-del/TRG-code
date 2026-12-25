@@ -128,7 +128,8 @@
 //   case
 //   default
 //   if
-//   loop
+//   while — preferred condition-controlled loop keyword
+//   loop — compatibility spelling for condition-controlled loops
 //   every
 //   for
 //   break
@@ -258,6 +259,23 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   windows
 //   linux
 //   accessibility
+// LOW-LEVEL MEMORY
+//   add (memory)
+//   alloc SIZE -> RESULT          Allocate zero-initialized memory; 1..64 MiB per block
+//   resize HANDLE SIZE -> RESULT  Resize the original allocation; preserves existing bytes
+//   free HANDLE                   Release the original allocation handle
+//   pointer HANDLE -> RESULT      Copy and validate an opaque memory handle
+//   offset HANDLE BYTES -> RESULT Create a bounds-checked offset handle
+//   read HANDLE TYPE -> RESULT    Read a typed value from memory
+//   write HANDLE TYPE VALUE       Write a typed value to memory
+//   copy SOURCE DEST SIZE         Copy bytes between allocations
+//   memory_size HANDLE -> RESULT  Bytes remaining from this handle's offset
+//   memory_address HANDLE -> RESULT  Informational native address, returned as text
+// Types: u8/u16/u32/u64, i8/i16/i32/i64, f32, f64. Accesses are bounds-checked.
+// A handle is not an arbitrary process pointer; free and resize require the original handle.
+// Per-block limit: 64 MiB. Total live allocation limit: 256 MiB.
+// See TRG-MEMORY-GUIDE.md for the full example and safety limits.
+//
 // UI, GRAPHICS, ANIMATION AND PHYSICS
 //   ui
 //   art
@@ -410,25 +428,24 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // present in the categorized command dictionary. Some are internal subcommands
 // and are not valid as standalone first words.
 // != 3d < <= = == >= abs activate address auth average back base64_decode base64_encode begin body bool bounce box branch c_to_f camera ceil clamp classify clear click clone close columns commit copy cos count crc32 cwd day decode delete diff distance drag drag_launch drop duplicate encode env equal evaluate f_to_c fetch fill floor fnv1a focused freeze from_bin from_hex ft_to_m gravity head home hour identity info init input key_press kg_to_lb km_to_mi lb_to_kg line load log m_to_ft match max maximize mean median mi_to_km milliseconds min minimize minute month mouse_click mouse_move network notifications number open open_file open_folder open_url plane position pr predict present process_exists process_list process_terminate pull quick_settings range read registry_read remote rename reset resize restore rotate round rows save scale search second settings shape shift_left shift_right sin solid spawn sphere sqrt status std step sum summary tables tan temp texture to_bin to_hex train trigger unfreeze unix update user value velocity window window_list write xor year
-// TRGVM PORTABLE BYTECODE RUNTIME
-// Build Windows: build-trgvm.bat (creates TRGVM.exe).
-// Build Linux/SteamOS: bash build-trgvm.sh (creates ./trgvm).
-// Android NDK: the same TRG-VM.cpp is compiled into libtrg.so; Java JNI exposes
-// nativeCompileBytecode(sourcePath, bytecodePath) and nativeRunBytecode(bytecodePath).
-// Compile source: TRGVM compile program.trg [-o program.trgb]
-// Run bytecode:   TRGVM run program.trgb
-// Bytecode files use the versioned TRGBYTE1 format and do not contain native pointers.
-// Bytecode v3+ compiles variables to fixed integer slots, so runtime loads/stores
-// avoid hashing or comparing variable-name strings. v1-v2 files remain readable.
-// Bytecode v4 adds short-circuit AND/OR jumps; older bytecode versions remain readable.
-// Bytecode v5 stores control-flow destinations as integer offsets, avoiding
-// decimal-string parsing during hot loops. v1-v4 bytecode remains readable.
-// Implemented in bytecode v4: typed word/num declarations, say, set, increase/decrease, arithmetic,
-// comparisons, exponentiation, sqrt, boolean expressions, if/else-if/else,
-// while/repeat, break/continue, ask (CLI or host callback), stop, and exit.
-// Unsupported commands fail compilation instead of falling back to line execution.
-// The legacy interpreter remains the compatibility path for libraries and UI commands.
-// Full coverage and migration status: see TRG-VM.md.
+// TRGVM PORTABLE BYTECODE COMPILER AND RUNTIME
+// Build Windows: build-portable-vm.bat (creates TRGVM.exe and runs regression tests).
+// Build Linux/SteamOS: bash build-portable-vm.sh (creates ./trgvm and runs the same tests).
+// Android NDK builds the same TRG-VM.cpp into libtrg.so; JNI exposes compile/run entry points.
+// Compile: TRGVM compile program.trg [-o program.trgb]
+// Run:     TRGVM run program.trgb
+// The compiler emits architecture-neutral, versioned TRGBYTE1 bytecode (.trgb).
+// This is compiled bytecode for TRGVM, not a native .exe, ELF, .so, or .dll.
+// Bytecode v12 supports typed declarations, expressions, short-circuit logic, conditions,
+// while/loop/repeat, break/continue, functions/recursion/return, lists, dictionaries,
+// sets, stacks, queues, text operations, ask callbacks, diagnostics, and bounded execution.
+// Variables use fixed integer slots; control-flow targets are integer offsets.
+// The loader reads bytecode versions 1 through 12. Unsupported commands fail compilation
+// with a source-line diagnostic; they are not silently run by the interpreter.
+// The C++ interpreter remains the compatibility runtime for the wider library/UI surface.
+// The separate experimental C11 runtime/VM is a limited migration project, not a replacement.
+// Native machine-code/AOT output is not claimed by this bytecode compiler.
+// See TRG-VM.md and TRG-C-MIGRATION.md for exact coverage and migration status.
 //
 // ============================================================================
 // TRG ART VECTOR GRAPHICS
@@ -450,8 +467,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // The vector scene model is platform-neutral in TRG-Art.h.
  
 // TRG LANGUAGE MANUAL
-// This document is a learning guide followed by the current C++ interpreter source.
-// Keep the embedded source synchronized with TRG.cpp when updating the manual.
+// This document is a learning guide followed by the complete C++ interpreter source.
+// The source section below is copied byte-for-byte from TRG.cpp; keep it synchronized.
 // ============================================================================
 //
 // LEARNING ORDER
@@ -471,6 +488,8 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // 14. Data science, CSV datasets, and machine learning
 // 15. Platform libraries (Windows and Android)
 // 16. Error handling, tests, and advanced runtime features
+// 17. Explicit low-level memory handles and checked byte access
+// 18. Portable bytecode compilation and runtime limits
 //
 // DATA AND AI TEACHING NOTES
 // - Teach add (data) using a small CSV first; explain headers, rows, columns, and missing cells.
@@ -484,6 +503,10 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // - ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
 // - ask PROMPT_WORDS... DESTINATION_VARIABLE: every word after ask except the final word is the prompt; the final word receives the response. Example: ask variable / variable1 test.
 // - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
+// - Teach add (memory) as bounded byte storage with opaque handles, not unrestricted raw pointers.
+// - Explain that pointer/offset handles are checked; memory_address is informational and does not enable arbitrary dereferencing.
+// - Teach TRGVM as a separate architecture-neutral bytecode compiler/runtime; do not call .trgb native machine code.
+// - Check TRG-VM.md before claiming bytecode support for a library or platform feature.
 //
 // AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
 // PURPOSE
