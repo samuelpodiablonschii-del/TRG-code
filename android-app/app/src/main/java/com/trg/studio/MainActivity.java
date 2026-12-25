@@ -3324,6 +3324,11 @@ public final class MainActivity extends Activity {
         if (!editorBackgroundUri.isEmpty()) try {
             Uri uri=Uri.parse(editorBackgroundUri);
             if ("video".equals(editorBackgroundType)) {
+                editorBackgroundVideo.setAlpha(Math.max(0f,Math.min(1f,editorBackgroundOpacity/100f)));
+                if (Build.VERSION.SDK_INT>=31) {
+                    float radius=editorBackgroundBlur*0.25f;
+                    editorBackgroundVideo.setRenderEffect(radius>0?android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP):null);
+                }
                 editorBackgroundVideo.setVideoURI(uri); editorBackgroundVideo.setVisibility(View.VISIBLE);
             } else {
                 editorBackgroundImage.setImageURI(uri);
