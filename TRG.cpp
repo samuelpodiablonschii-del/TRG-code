@@ -13961,7 +13961,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "rename" && tokens.size() >= 6 && lower(tokens[1]) == "all" && lower(tokens[3]) == "to") {
             if (!filesEnabled) { reportError(i + 1, "enable file commands with add (files)"); continue; }
             const std::string extension = valueFor(tokens[2], variables);
-            if (extension.empty() || extension.find('/') != std::string::npos || extension.find('\\\\') != std::string::npos) {
+            if (extension.empty() || extension.find('/') != std::string::npos || extension.find('\\') != std::string::npos) {
                 reportError(i + 1, "rename all needs a file extension such as .txt", tokens[2]); continue;
             }
             const auto root = std::filesystem::absolute(projectRoot).lexically_normal();
@@ -13989,7 +13989,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         newName += valueFor(tokens[part], variables);
                     }
                     if (newName.empty() || newName == "." || newName == ".." ||
-                        newName.find('/') != std::string::npos || newName.find('\\\\') != std::string::npos) {
+                        newName.find('/') != std::string::npos || newName.find('\\') != std::string::npos) {
                         reportError(i + 1, "rename expression must produce a simple file name", newName);
                         continue;
                     }
