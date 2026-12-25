@@ -186,7 +186,7 @@ static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic 
     uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG source offset");return report(diagnostic);}
     char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return report(diagnostic);}
     bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return report(diagnostic);}source[length]=0;
-    trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
+    report_set_source(source,(size_t)length);trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
     cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);return ok?0:report(diagnostic);
 }
 int main(int argc, char **argv) {
@@ -212,6 +212,7 @@ int main(int argc, char **argv) {
         if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
         char *output_path=cli_absolute_path(argv[4]);if(!output_path){trg_string_destroy(&source);trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[4],1,1,"cannot resolve bytecode output path");return report(&diagnostic);}
         cli_set_project_directory(argv[2]);
+        report_set_source(source.data,source.length);
         bool compiled = trg_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
         trg_string_destroy(&source);
         if (!compiled){free(output_path);return report(&diagnostic);}
