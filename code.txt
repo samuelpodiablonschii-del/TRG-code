@@ -1906,7 +1906,7 @@ void showDesktopDictionary(HWND owner) {
         L"  toggle NAME = true|false  Boolean\r\n"
         L"  color NAME = #RRGGBB      Color value (default #FFFFFFFF)\r\n"
         L"  error_count               Number of interpreter errors, including caught errors\r\n"
-        L"  list NAME                 Create a list\r\n"
+        L"  list NAME = VALUE, ...    Create a list with initial items\r\n"
         L"  NAME = EXPRESSION         Assign/update an existing variable\r\n"
         L"  x, y = y, x               Multiple assignment; safely swap values\r\n"
         L"  set NAME VALUE            Explicit alternative for updating a variable\r\n"
@@ -1944,9 +1944,10 @@ void showDesktopDictionary(HWND owner) {
         L"  num_array_push NAME VALUE | num_array_get NAME INDEX RESULT\r\n"
         L"  num_array_set NAME INDEX VALUE | num_array_length NAME RESULT\r\n"
         L"  num_array_sum NAME RESULT  Sum all numeric array elements\r\n"
-        L"  push LIST VALUE          Append an item\r\n"
+        L"  add LIST VALUE           Append an item to a list\r\n"
+        L"  say LIST INDEX           Print one item (zero-based index)\r\n"
         L"  insert LIST INDEX VALUE  Insert an item (zero-based index)\r\n"
-        L"  get LIST INDEX RESULT    Read an item\r\n"
+        L"  get LIST INDEX RESULT    Read an item into a variable\r\n"
         L"  set LIST INDEX VALUE     Replace an item\r\n"
         L"  remove LIST INDEX        Remove an item\r\n"
         L"  pop LIST RESULT          Remove the final item\r\n"
@@ -5305,7 +5306,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         // Plain-English collection forms normalize to the established runtime
         // operations. This keeps one implementation for lists, stacks, queues,
         // and dictionaries while allowing readable source syntax.
-        if (activeTokenSource->size() == 4 && cmd == "add" &&
+        if (activeTokenSource->size() == 3 && cmd == "add" &&
+            types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "list") {
+            // Canonical list append form: add LIST VALUE.
+            rewrittenTokens = {"push", (*activeTokenSource)[1], (*activeTokenSource)[2]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "push";
+        } else if (activeTokenSource->size() == 4 && cmd == "add" &&
             lower((*activeTokenSource)[2]) == "to") {
             const std::string collection = (*activeTokenSource)[3];
             const auto type = types.find(collection);
@@ -9464,6 +9471,27 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             while (argumentStart < line.size() &&
                    std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
             const std::string sayArguments = trim(line.substr(argumentStart));
+
+            // List indexing shorthand: say names 1 prints the zero-based item.
+            if (tokens.size() == 3 && variables.count(tokens[1]) &&
+                types.count(tokens[1]) && types[tokens[1]] == "list") {
+                double indexValue = 0;
+                auto* listItems = std::get_if<VariableList>(&variables[tokens[1]].value);
+                if (!listItems || !evaluateExpression(tokens[2], variables, indexValue) ||
+                    !std::isfinite(indexValue) || std::floor(indexValue) != indexValue ||
+                    indexValue < 0 || indexValue >= static_cast<double>(listItems->size())) {
+                    reportError(i + 1, "list index must be a whole number within the list", tokens[2]);
+                    continue;
+                }
+                const auto& selected = (*listItems)[static_cast<std::size_t>(indexValue)];
+                if (!selected) {
+                    reportError(i + 1, "list item is invalid", tokens[2]);
+                    continue;
+                }
+                appendOutput(static_cast<std::string>(*selected) + "\r\n");
+                continue;
+            }
+
             if (sayArguments.find(',') == std::string::npos &&
                 sayArguments.find('"') == std::string::npos &&
                 sayArguments.find('\'') == std::string::npos) {
