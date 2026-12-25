@@ -3615,7 +3615,8 @@ void showDesktopDictionary(HWND owner) {
         L"  bit shift_left|shift_right VALUE AMOUNT RESULT\r\n"
         L"  checksum crc32|fnv1a TEXT RESULT\r\n\r\n"
         L"LOW-LEVEL MEMORY\r\n"
-        L"  add (memory): alloc SIZE -> RESULT | free HANDLE | pointer HANDLE -> RESULT\r\n"
+        L"  add (memory): alloc SIZE -> RESULT | resize HANDLE SIZE -> RESULT | free HANDLE\r\n"
+        L"  pointer HANDLE -> RESULT | offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT\r\n"
         L"  offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT | write HANDLE TYPE VALUE\r\n"
         L"  copy SOURCE DEST SIZE | memory_size HANDLE -> RESULT | memory_address HANDLE -> RESULT\r\n\r\n"
         L"TEXT PATTERNS AND COMPRESSION\r\n"
@@ -13970,7 +13971,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
-        if (cmd == "alloc" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
+        if (cmd == "alloc" || cmd == "resize" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
             cmd == "read" || cmd == "write" || cmd == "copy" ||
             cmd == "memory_size" || cmd == "memory_address") {
             if (!memoryEnabled) { reportError(i + 1, "memory commands need add (memory)"); continue; }
@@ -13992,6 +13993,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::string handle;
                 if (!trg::memory::allocate(static_cast<std::size_t>(amount), handle, error)) { reportError(i + 1, error); continue; }
                 variables[name] = handle; types[name] = "word"; continue;
+            }
+            if (cmd == "resize") {
+                if (!resultName(4, 5, result)) { reportError(i + 1, "use resize HANDLE SIZE -> RESULT"); continue; }
+                double amount = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), amount) || amount < 1 ||
+                    amount > 67108864.0 || std::floor(amount) != amount) {
+                    reportError(i + 1, "resize needs a whole size from 1 to 67108864 bytes"); continue;
+                }
+                std::string resized;
+                if (!trg::memory::resize(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), resized, error)) {
+                    reportError(i + 1, error); continue;
+                }
+                variables[result] = resized; types[result] = "word"; continue;
             }
             if (cmd == "free") {
                 if (tokens.size() != 2 || !trg::memory::release(valueFor(tokens[1], variables), error)) {
