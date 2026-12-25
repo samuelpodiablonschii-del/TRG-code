@@ -20,19 +20,19 @@ static std::string windows_quote(const std::string& value) {
     std::string out = "\"";
     std::size_t slashes = 0;
     for (char c : value) {
-        if (c == '\\\\') {
+        if (c == '\\') {
             ++slashes;
         } else if (c == '\"') {
-            out.append(slashes * 2 + 1, '\\\\');
+            out.append(slashes * 2 + 1, '\\');
             out += '\"';
             slashes = 0;
         } else {
-            out.append(slashes, '\\\\');
+            out.append(slashes, '\\');
             slashes = 0;
             out += c;
         }
     }
-    out.append(slashes * 2, '\\\\');
+    out.append(slashes * 2, '\\');
     out += '\"';
     return out;
 }
