@@ -14,15 +14,32 @@ struct TestCase {
     bool expect_error = false;
 };
 
+// Quote one argument using the Windows CRT CommandLineToArgvW rules.
+// Kept platform-independent so the exact escaping can be regression-tested on Linux too.
+static std::string windows_quote(const std::string& value) {
+    std::string out = "\"";
+    std::size_t slashes = 0;
+    for (char c : value) {
+        if (c == '\\\\') {
+            ++slashes;
+        } else if (c == '\"') {
+            out.append(slashes * 2 + 1, '\\\\');
+            out += '\"';
+            slashes = 0;
+        } else {
+            out.append(slashes, '\\\\');
+            slashes = 0;
+            out += c;
+        }
+    }
+    out.append(slashes * 2, '\\\\');
+    out += '\"';
+    return out;
+}
+
 static std::string shell_quote(const std::string& value) {
 #ifdef _WIN32
-    std::string out = "\"";
-    for (char c : value) {
-        if (c == '\"') out += "\\\"";
-        else out += c;
-    }
-    out += "\"";
-    return out;
+    return windows_quote(value);
 #else
     std::string out = "'";
     for (char c : value) {
@@ -32,6 +49,14 @@ static std::string shell_quote(const std::string& value) {
     out += "'";
     return out;
 #endif
+}
+
+static bool test_windows_quote() {
+    return windows_quote("plain") == "\"plain\"" &&
+        windows_quote("two words") == "\"two words\"" &&
+        windows_quote("say\\\"hello") == "\"say\\\\\\\"hello\"" &&
+        windows_quote("trailing\\\\") == "\"trailing\\\\\\\\\"" &&
+        windows_quote("mix\\\\\\\"tail\\\\") == "\"mix\\\\\\\\\\\\\\\"tail\\\\\\\\\\\\\\\\\"";
 }
 
 static int run_build(const std::string& command) {
@@ -107,6 +132,10 @@ static std::vector<TestCase> make_tests() {
 }
 
 int main() {
+    if (!test_windows_quote()) {
+        std::cerr << "Windows argument quoting regression test failed" << std::endl;
+        return 1;
+    }
     const fs::path root = fs::current_path();
     const fs::path build_dir = root / ".test-build";
     std::error_code ec;
