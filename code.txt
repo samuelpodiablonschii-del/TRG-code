@@ -9537,6 +9537,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
                     quote = ch;
+                } else if (ch == '+') {
+                    // Plus joins adjacent say values, including quoted text and variables.
+                    flushSayItem();
                 } else if (ch == ',') {
                     flushSayItem();
                     message += ' ';
@@ -16838,8 +16841,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const std::size_t buttonHeaderEnd =
                 !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
                     ? tokens.size() - 1 : tokens.size();
+            // Short form: button "Visible label" ( ... ). A single header
+            // argument is the label; named properties keep their key/value form.
+            std::size_t propertyStart = 1;
+            if (buttonHeaderEnd == 2) {
+                button.label = valueFor(tokens[1], variables);
+                propertyStart = 2;
+            }
             std::string referencedStyle;
-            for (std::size_t a = 1; a + 1 < buttonHeaderEnd; ++a)
+            for (std::size_t a = propertyStart; a + 1 < buttonHeaderEnd; ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
@@ -16869,7 +16879,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (style.hasBold) button.textBold = style.bold;
                 }
             }
-            for (std::size_t a = 1; validButton && a < buttonHeaderEnd;) {
+            for (std::size_t a = propertyStart; validButton && a < buttonHeaderEnd;) {
                 const std::string key = lower(tokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
