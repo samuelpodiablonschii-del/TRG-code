@@ -12,6 +12,8 @@ int main() {
     assert(trg::memory::read(block, "u32", value, error));
     assert(value == 305419896.0);
 
+    assert(trg::memory::resize(block, 32, block, error));
+
     assert(trg::memory::offset(block, 4, shifted, error));
     assert(trg::memory::write(shifted, "u8", 255.0, error));
     assert(trg::memory::read(shifted, "u8", value, error));
