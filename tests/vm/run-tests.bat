@@ -14,6 +14,12 @@ TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\memory.trg -o .trgvm-test\memory.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\memory.trgb > .trgvm-test\memory.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\memory.expected .trgvm-test\memory.actual.txt
+if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unknown-identifiers.trg -o .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.compile.out 2> .trgvm-test\unknown-identifiers.compile.err
 if errorlevel 1 goto :failed
 findstr /c:wsup .trgvm-test\unknown-identifiers.compile.err >nul
