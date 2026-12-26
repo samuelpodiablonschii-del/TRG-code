@@ -13416,6 +13416,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 PhysicsBody body;
                 body.name=tokens[2]; body.dynamic=true; body.solid=true; body.dragLaunch=true;
                 body.launchSpeedLimit=speed; body.launched=false; body.dragLaunching=false;
+                for (const UiBlock& item : uiBlocks)
+                    if (item.name == body.name) body.isCircle = lower(item.shape) == "circle";
                 physicsBodies[body.name]=body;
                 continue;
             }
