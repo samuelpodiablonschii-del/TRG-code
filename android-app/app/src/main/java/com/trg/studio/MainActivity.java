@@ -2668,8 +2668,12 @@ public final class MainActivity extends Activity {
                 openDocument();
                 break;
             case "save":
-                if (externalDocumentUri != null) saveSource(externalDocumentUri);
-                else createDocument(currentDocumentName, REQUEST_EXPORT);
+                if (externalDocumentUri != null
+                        && new File(currentDocumentName).getName().equals(getDocumentName(externalDocumentUri))) {
+                    saveSource(externalDocumentUri);
+                } else {
+                    createDocument(currentDocumentName, REQUEST_EXPORT);
+                }
                 break;
             case "project":
                 showProjectFolders();
@@ -5047,6 +5051,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openDocument() {
+        externalDocumentUri = null;
         if (isDemoBuild()) {
             status.setText("File import is disabled in this sample-only demo.");
             return;
