@@ -536,6 +536,7 @@ public final class MainActivity extends Activity {
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private interface GitTask { String run() throws Exception; }
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
     private android.widget.PopupWindow completionPopup;
@@ -2678,6 +2679,9 @@ public final class MainActivity extends Activity {
             case "project":
                 showProjectFolders();
                 break;
+            case "git":
+                showGitWorkspace();
+                break;
             case "delete":
                 showProjectDeletePicker();
                 break;
@@ -2886,12 +2890,12 @@ public final class MainActivity extends Activity {
         final String[] labels = {
                 "RUN PROGRAM", "BACK TO CODE", "LOAD EXAMPLE", "IMPORT FILE",
                 "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
-                "COMMAND DICTIONARY", "EDITOR SETTINGS", "DEBUG CODE",
+                "COMMAND DICTIONARY", "EDITOR SETTINGS", "GIT WORKSPACE", "DEBUG CODE",
                 "COMPILE BYTECODE", "RUN BYTECODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
-                "preview", "dictionary", "settings", "debug", "vm_compile", "vm_run"
+                "preview", "dictionary", "settings", "git", "debug", "vm_compile", "vm_run"
         };
         Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
@@ -3122,6 +3126,21 @@ public final class MainActivity extends Activity {
         settingsScreen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         if (page.equals("EDITOR SETTINGS")) {
+            settingsSection(content, "WORKSPACE MODE");
+            Switch workspaceMode = new Switch(this);
+            workspaceMode.setText("Enable Workspace Mode (projects + Git tools)");
+            workspaceMode.setTextColor(Color.rgb(240, 234, 251));
+            workspaceMode.setChecked(getPreferences(MODE_PRIVATE).getBoolean("workspace_mode_enabled", false));
+            workspaceMode.setPadding(dp(4), dp(8), dp(4), dp(8));
+            workspaceMode.setOnCheckedChangeListener((button, checked) -> {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("workspace_mode_enabled", checked).apply();
+                status.setText("Workspace Mode " + (checked ? "enabled" : "disabled"));
+                loadStudioChrome();
+            });
+            content.addView(workspaceMode);
+            TextView gitOpen = settingsButton("OPEN GIT WORKSPACE  →", true);
+            gitOpen.setOnClickListener(v -> showGitWorkspace());
+            content.addView(gitOpen, new LinearLayout.LayoutParams(-1, dp(50)));
             settingsSection(content, "CUSTOM EDITOR BACKGROUND");
             content.addView(settingsText("Replace the purple editor backdrop with a colour, image or looping video."));
             TextView chooseImage = settingsButton("CHOOSE IMAGE", true);
@@ -3425,6 +3444,130 @@ public final class MainActivity extends Activity {
         else body = red + blue + green;
         if (use0x) return "0x" + body;
         return (format.startsWith("##") ? "##" : "#") + body;
+    }
+
+    private void showGitWorkspace() {
+        ensureProjectFolders();
+        String[] labels = {"INITIALIZE LOCAL REPOSITORY", "STATUS / CHANGES", "STAGE + COMMIT", "COMMIT HISTORY",
+                "BRANCHES", "SET GITHUB REMOTE", "PULL FROM GITHUB", "PUSH TO GITHUB", "CLONE REPOSITORY"};
+        String[] actions = {"init", "status", "commit", "history", "branches", "remote", "pull", "push", "clone"};
+        new AlertDialog.Builder(this).setTitle("GIT WORKSPACE")
+                .setItems(labels, (dialog, which) -> {
+                    String action = actions[which];
+                    if ("commit".equals(action)) promptGitCommit();
+                    else if ("remote".equals(action)) promptGitRemote();
+                    else if ("pull".equals(action) || "push".equals(action)) promptGitToken(action);
+                    else if ("clone".equals(action)) promptGitClone();
+                    else if ("branches".equals(action)) showGitBranches();
+                    else if ("init".equals(action)) runGitTask("Initialize Git", () -> {
+                        GitWorkspace.initialize(projectRootDirectory());
+                        return "Local Git repository initialized in projects/default.";
+                    });
+                    else if ("status".equals(action)) runGitTask("Git status", () -> GitWorkspace.status(projectRootDirectory()));
+                    else if ("history".equals(action)) runGitTask("Commit history", () -> GitWorkspace.history(projectRootDirectory(), 40));
+                }).setNegativeButton("CLOSE", null).show();
+    }
+
+    private void runGitTask(String title, GitTask task) {
+        status.setText(title + "…");
+        executor.execute(() -> {
+            String result;
+            try { result = task.run(); }
+            catch (Exception error) { result = "Git operation failed: " + error.getMessage(); }
+            final String outputText = result;
+            runOnUiThread(() -> {
+                status.setText(title + " finished.");
+                new AlertDialog.Builder(this).setTitle(title).setMessage(outputText)
+                        .setPositiveButton("OK", null).show();
+            });
+        });
+    }
+
+    private void promptGitCommit() {
+        EditText message = new EditText(this);
+        message.setSingleLine(true);
+        message.setHint("Describe this change");
+        new AlertDialog.Builder(this).setTitle("Commit project changes")
+                .setView(message).setNegativeButton("CANCEL", null)
+                .setPositiveButton("COMMIT", (d, w) -> runGitTask("Commit", () -> {
+                    GitWorkspace.commit(projectRootDirectory(), message.getText().toString(), "TRG Studio", "studio@trg.local");
+                    return "Changes committed.";
+                })).show();
+    }
+
+    private void promptGitRemote() {
+        EditText url = new EditText(this);
+        url.setSingleLine(true);
+        url.setHint("https://github.com/owner/repository.git");
+        try {
+            String current = GitWorkspace.isRepository(projectRootDirectory()) ? GitWorkspace.remote(projectRootDirectory()) : null;
+            if (current != null) url.setText(current);
+        } catch (Exception ignored) { }
+        new AlertDialog.Builder(this).setTitle("Set GitHub origin URL").setView(url)
+                .setNegativeButton("CANCEL", null).setPositiveButton("SAVE", (d, w) -> {
+                    String value = url.getText().toString().trim();
+                    runGitTask("Set remote", () -> {
+                        if (!GitWorkspace.isRepository(projectRootDirectory()))
+                            throw new IOException("Initialize the local repository first.");
+                        if (value.isEmpty()) throw new IOException("Remote URL cannot be empty.");
+                        GitWorkspace.setRemote(projectRootDirectory(), "origin", value);
+                        return "GitHub remote saved: " + value;
+                    });
+                }).show();
+    }
+
+    private void promptGitToken(String operation) {
+        EditText token = new EditText(this);
+        token.setSingleLine(true);
+        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setHint("GitHub token (not saved)");
+        new AlertDialog.Builder(this).setTitle("GitHub authentication")
+                .setMessage("Enter a GitHub token with repository access. Studio uses it only for this operation and does not store it.")
+                .setView(token).setNegativeButton("CANCEL", null)
+                .setPositiveButton("CONTINUE", (d, w) -> {
+                    String secret = token.getText().toString();
+                    runGitTask("Git " + operation, () -> {
+                        if (!GitWorkspace.isRepository(projectRootDirectory()))
+                            throw new IOException("Initialize or clone a repository first.");
+                        if ("pull".equals(operation)) GitWorkspace.pull(projectRootDirectory(), secret);
+                        else GitWorkspace.push(projectRootDirectory(), secret);
+                        return "Git " + operation + " completed.";
+                    });
+                }).show();
+    }
+
+    private void showGitBranches() {
+        runGitTask("Branches", () -> {
+            java.util.List<String> branches = GitWorkspace.branches(projectRootDirectory());
+            return branches.isEmpty() ? "No branches found." : android.text.TextUtils.join("\n", branches);
+        });
+    }
+
+    private void promptGitClone() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(12), dp(4), dp(12), dp(4));
+        EditText url = new EditText(this);
+        url.setSingleLine(true);
+        url.setHint("HTTPS repository URL");
+        EditText folder = new EditText(this);
+        folder.setSingleLine(true);
+        folder.setHint("Folder name inside projects/");
+        form.addView(url);
+        form.addView(folder);
+        new AlertDialog.Builder(this).setTitle("Clone GitHub repository").setView(form)
+                .setNegativeButton("CANCEL", null).setPositiveButton("CLONE", (d, w) -> {
+                    String remoteUrl = url.getText().toString().trim();
+                    String folderName = folder.getText().toString().trim();
+                    runGitTask("Clone repository", () -> {
+                        if (folderName.isEmpty() || folderName.contains("/") || folderName.contains("\\")
+                                || folderName.equals(".") || folderName.equals(".."))
+                            throw new IOException("Enter a simple folder name.");
+                        File destination = new File(new File(getFilesDir(), "projects"), folderName);
+                        GitWorkspace.cloneRepository(remoteUrl, destination, "");
+                        return "Repository cloned to projects/" + folderName + ".";
+                    });
+                }).show();
     }
 
     private File projectRootDirectory() {
