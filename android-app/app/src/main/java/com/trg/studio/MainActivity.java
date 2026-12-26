@@ -1997,12 +1997,7 @@ public final class MainActivity extends Activity {
     }
 
     private String readLanguageDictionary() {
-        try (InputStream input = getAssets().open("dictionary.txt")) {
-            return readText(input);
-        } catch (IOException exception) {
-            android.util.Log.e("TRGEditor", "Could not load dictionary.txt", exception);
-            return "TRG language dictionary is unavailable. Reinstall the current TRG Studio assets.";
-        }
+        return loadDictionaryAsset();
     }
 
     private void loadEditorVocabularyFromAssets() {
@@ -3003,7 +2998,7 @@ public final class MainActivity extends Activity {
     private String loadDictionaryAsset() {
         try (InputStream input = getAssets().open("dictionary.txt")) {
             return readText(input);
-        } catch (IOException exception) {
+        } catch (Exception exception) {
             android.util.Log.e("TRGEditor", "Could not read the bundled TRG dictionary", exception);
             return "TRG LANGUAGE DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
         }
