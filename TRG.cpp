@@ -43,6 +43,7 @@
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
 #include "TRG-Memory.h"
+#include "TRG-PixelBuffer.h"
 #include "trg-game-engine/include/trg_game_engine.h"
 #include "trg-game-engine/src/trg_game_engine.cpp"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
@@ -16754,7 +16755,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (tokens.size() < 3) {
-                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|address|row|present|show|hide|remove");
+                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|copy|address|row|present|show|hide|remove");
                 continue;
             }
             const std::string action = lower(tokens[1]);
@@ -16802,7 +16803,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     item.group = currentUiGroup;
                     item.width = width;
                     item.height = height;
-                    item.pixels.assign(count, initial);
+                    item.pixels.resize(count);
+                    trg::pixel_buffer::fill(item.pixels.data(), item.pixels.size(), initial);
                     item.dirty = true;
                     uiPixelBuffers.push_back(std::move(item));
                 } catch (const std::exception&) {
@@ -16811,6 +16813,38 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
 
+            if (action == "copy") {
+                if (tokens.size() != 10) {
+                    reportError(i + 1, "use pixel_buffer copy DEST SOURCE SRC_X SRC_Y WIDTH HEIGHT DEST_X DEST_Y");
+                    continue;
+                }
+                auto destination = findPixelBuffer(tokens[2]);
+                auto source = findPixelBuffer(tokens[3]);
+                if (destination == uiPixelBuffers.end() || source == uiPixelBuffers.end()) {
+                    reportError(i + 1, "pixel_buffer copy needs existing destination and source buffers");
+                    continue;
+                }
+                int sourceX = 0, sourceY = 0, copyWidth = 0, copyHeight = 0;
+                int destinationX = 0, destinationY = 0;
+                if (!readInteger(4, 0, source->width - 1, sourceX) ||
+                    !readInteger(5, 0, source->height - 1, sourceY) ||
+                    !readInteger(6, 1, MaximumPixelBufferDimension, copyWidth) ||
+                    !readInteger(7, 1, MaximumPixelBufferDimension, copyHeight) ||
+                    !readInteger(8, 0, destination->width - 1, destinationX) ||
+                    !readInteger(9, 0, destination->height - 1, destinationY)) {
+                    reportError(i + 1, "pixel_buffer copy coordinates and dimensions must be valid integers");
+                    continue;
+                }
+                if (!trg::pixel_buffer::copy_rect(
+                        destination->pixels.data(), destination->width, destination->height,
+                        source->pixels.data(), source->width, source->height,
+                        sourceX, sourceY, copyWidth, copyHeight, destinationX, destinationY)) {
+                    reportError(i + 1, "pixel_buffer copy rectangle exceeds a source or destination buffer");
+                    continue;
+                }
+                destination->dirty = true;
+                continue;
+            }
             auto buffer = findPixelBuffer(tokens[2]);
             if (action == "remove") {
                 if (tokens.size() != 3 || buffer == uiPixelBuffers.end()) {
@@ -16831,7 +16865,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i + 1, "use pixel_buffer clear NAME ARGB32");
                     continue;
                 }
-                std::fill(buffer->pixels.begin(), buffer->pixels.end(), color);
+                trg::pixel_buffer::fill(buffer->pixels.data(), buffer->pixels.size(), color);
                 buffer->dirty = true;
                 continue;
             }
@@ -16949,11 +16983,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
                 const int right = std::min(buffer->width, x + fillWidth);
                 const int bottom = std::min(buffer->height, y + fillHeight);
-                for (int row = y; row < bottom; ++row) {
-                    std::uint32_t* pixels = buffer->pixels.data() +
-                        static_cast<std::size_t>(row) * static_cast<std::size_t>(buffer->width);
-                    std::fill(pixels + x, pixels + right, color);
-                }
+                trg::pixel_buffer::fill_rect(buffer->pixels.data(), buffer->width, buffer->height,
+                    x, y, right - x, bottom - y, color);
                 buffer->dirty = true;
                 continue;
             }
