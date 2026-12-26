@@ -12,7 +12,7 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/memory.trg -o "$TMP/memory.trgb"
 "$BIN" run "$TMP/memory.trgb" > "$TMP/memory.actual.txt"
 diff -u tests/vm/memory.expected "$TMP/memory.actual.txt"
-# Covers exact u64/i64 extrema, rejected overflow, and ordinary integer literal overloads.
+# Covers exact u64/i64 extrema, rejected overflow, ordinary integer literals, and one-past-end bounds.
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/memory_library_smoke.cpp -o "$TMP/memory-library-smoke"
 "$TMP/memory-library-smoke"
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
