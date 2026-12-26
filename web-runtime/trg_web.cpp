@@ -8,7 +8,7 @@
 #include <string>
 
 // The browser runtime compiles the current main-branch interpreter directly.
-// The workflow smoke-tests UI rendering, terminal input, and add (easy) syntax.
+// Publish only after UI, terminal-input, and canonical add (easy) smoke tests pass.
 #define TRG_TEST_CONSOLE 1
 #define main trg_console_main
 #include "../TRG.cpp"
