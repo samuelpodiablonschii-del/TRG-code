@@ -64,7 +64,7 @@ int main() {
     assert(address != 0);
 
     std::string one_past;
-    assert(trg::memory::offset(block, 16, one_past, error));
+    assert(trg::memory::offset(block, 32, one_past, error));
     assert(!trg::memory::read(one_past, "u8", value, error));
     assert(!trg::memory::write(block, "u32", -1, error));
     assert(trg::memory::release(duplicate, error));
