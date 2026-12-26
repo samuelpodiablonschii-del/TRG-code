@@ -4236,6 +4236,9 @@ public final class MainActivity extends Activity {
         // The program owns every pixel in fullscreen preview: no Studio chrome or controls.
         FrameLayout fullScreen = new FrameLayout(this);
         fullScreen.setBackgroundColor(Color.rgb(15, 11, 26));
+        // The preview owns the entire display, including the former status-bar inset.
+        fullScreen.setFitsSystemWindows(false);
+        programPreview.setFitsSystemWindows(false);
         fullScreen.addView(programPreview, new FrameLayout.LayoutParams(-1, -1));
         dialog.setContentView(fullScreen);
         dialog.show();
@@ -4421,7 +4424,19 @@ public final class MainActivity extends Activity {
         window.setLayout(-1, -1);
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
                 Color.rgb(15, 11, 26)));
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        // Remove any inherited translucent-bar treatment and lay content behind
+        // the system-bar regions instead of reserving a blank inset at the top.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        window.getDecorView().setFitsSystemWindows(false);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
         // Do not let Android add a contrast-protection scrim over the top of
