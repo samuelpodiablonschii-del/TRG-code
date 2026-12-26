@@ -13301,7 +13301,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (action == "create") {
                 trg_engine_config config = trg_engine_default_config();
                 if (tokens.size() == 5) {
-                    if (!parseNumber(valueFor(tokens[2], variables), config.gravity.x) || !parseNumber(valueFor(tokens[3], variables), config.gravity.y) || !parseNumber(valueFor(tokens[4], variables), config.gravity.z)) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                    double gx=0,gy=0,gz=0;
+                    if (!parseNumber(valueFor(tokens[2], variables), gx) || !parseNumber(valueFor(tokens[3], variables), gy) || !parseNumber(valueFor(tokens[4], variables), gz)) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                    config.gravity={static_cast<float>(gx),static_cast<float>(gy),static_cast<float>(gz)};
                 } else if (tokens.size() != 2) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
                 if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
                 nativeTrgEngine = trg_engine_create(&config); nativeTrgBodies.clear();
@@ -13315,7 +13317,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (action == "box" || action == "sphere") {
                 const bool box = action == "box"; const std::size_t expected = box ? 10 : 8;
                 if (!nativeTrgEngine || tokens.size() != expected || !validName(tokens[2]) || nativeTrgBodies.count(tokens[2])) { reportError(i + 1, box ? "use engine box NAME X Y Z WIDTH HEIGHT DEPTH MASS" : "use engine sphere NAME X Y Z RADIUS MASS"); continue; }
-                double v[7]{}; bool valid = true; const std::size_t count = box ? 7 : 6;
+                double v[7]{}; bool valid = true; const std::size_t count = box ? 7 : 5;
                 for (std::size_t n=0; n<count; ++n) valid = valid && parseNumber(valueFor(tokens[n+3], variables), v[n]);
                 const double mass = v[count-1];
                 if (!valid || mass < 0 || (box && (v[3] <= 0 || v[4] <= 0 || v[5] <= 0)) || (!box && v[3] <= 0)) { reportError(i + 1, "engine body dimensions and mass are invalid"); continue; }
