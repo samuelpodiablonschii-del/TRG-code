@@ -1006,6 +1006,7 @@ bool controlsEnabled = false;
 bool webEnabled = false;
 bool collisionEnabled = false;
 bool physicsEnabled = false;
+bool gameEnabled = false;
 bool engineEnabled = false;
 trg_engine* nativeTrgEngine = nullptr;
 std::unordered_map<std::string, uint32_t> nativeTrgBodies;
@@ -4505,6 +4506,7 @@ struct LibraryState {
     bool style = false;
     bool art = false;
     bool physics = false;
+    bool game = false;
     bool threeD = false;
     bool android = false;
     bool audio = false;
@@ -4635,6 +4637,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
+        else if (name == "game") { libraries.game = true; libraries.ui = true; libraries.physics = true; }
         else if (name == "3d") libraries.threeD = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
@@ -5318,6 +5321,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "end" || cmd == "endif" || cmd == "endloop" || cmd == "endwhile") {
             reportError(i + 1, "TRG blocks close with ) on its own line; end commands are not used");
             continue;
+        }
+        if (cmd == "show" && uiMode && activeTokenSource->size() == 2) {
+            const std::string groupName = valueFor((*activeTokenSource)[1], variables);
+            auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == groupName; });
+            if (group != uiGroups.end()) { group->visible = true; continue; }
         }
         if (cmd == "show" && webEnabled && !webPageHtml.empty()) cmd = "web_show";
         else if (cmd == "print" || cmd == "show") cmd = "say";
@@ -13346,6 +13354,65 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             reportError(i + 1, "unknown engine command", action); continue;
         }
 
+        if (cmd == "game") {
+            if (!gameEnabled) { reportError(i + 1, "game commands need add (game)"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use game walls | game player NAME drag [MAX_SPEED]"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "walls") {
+                if (tokens.size() != 2) { reportError(i + 1, "use game walls"); continue; }
+                struct Edge { const char* name; double x,y,w,h; };
+                static const Edge edges[] = {
+                    {"trg_game_wall_left",0,0,1,100},
+                    {"trg_game_wall_right",99,0,1,100},
+                    {"trg_game_wall_bottom",0,0,100,1},
+                    {"trg_game_wall_top",0,99,100,1}
+                };
+                bool valid = true;
+                for (const Edge& edge : edges) {
+                    auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == edge.name; });
+                    if (existing != uiBlocks.end()) {
+                        auto body = physicsBodies.find(edge.name);
+                        if (body == physicsBodies.end() || body->second.dynamic || !body->second.solid) { valid = false; break; }
+                        continue;
+                    }
+                    UiBlock wall;
+                    wall.name = edge.name;
+                    wall.group = "default";
+                    wall.x = edge.x; wall.y = edge.y; wall.width = edge.w; wall.height = edge.h;
+                    wall.color = "#00000000"; wall.opacity = 0.0; wall.visible = true; wall.z = -1000;
+                    uiBlocks.push_back(wall);
+                    PhysicsBody body;
+                    body.name = edge.name; body.dynamic = false; body.solid = true; body.trigger = false;
+                    physicsBodies[body.name] = body;
+                }
+                if (!valid) reportError(i + 1, "game wall names are already used by non-wall objects");
+                continue;
+            }
+            if (action == "player") {
+                if ((tokens.size() != 4 && tokens.size() != 5) || !validName(tokens[2]) || lower(tokens[3]) != "drag") {
+                    reportError(i + 1, "use game player NAME drag [MAX_SPEED]");
+                    continue;
+                }
+                double x=0,y=0,w=0,h=0;
+                if (!uiEntityBounds(tokens[2],x,y,w,h)) {
+                    reportError(i + 1, "game player needs an existing visible named UI object", tokens[2]);
+                    continue;
+                }
+                double speed=70.0;
+                if (tokens.size()==5 && (!evaluateExpression(tokens[4],variables,speed) || !std::isfinite(speed) || speed<=0)) {
+                    reportError(i + 1, "player drag speed must be greater than zero");
+                    continue;
+                }
+                PhysicsBody body;
+                body.name=tokens[2]; body.dynamic=true; body.solid=true; body.dragLaunch=true;
+                body.launchSpeedLimit=speed; body.launched=false; body.dragLaunching=false;
+                physicsBodies[body.name]=body;
+                continue;
+            }
+            reportError(i + 1, "unknown game operation", action);
+            continue;
+        }
+
         if (cmd == "physics") {
             if (!physicsEnabled) { reportError(i + 1, "physics commands need add (physics)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
@@ -21033,6 +21100,7 @@ void executeProgram(const std::vector<std::string>& program) {
     batchWorkingDirectory = projectRoot;
     collisionEnabled = false;
     physicsEnabled = false;
+    gameEnabled = false;
     engineEnabled = false;
     if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
     nativeTrgEngine = nullptr;
@@ -21108,6 +21176,7 @@ void executeProgram(const std::vector<std::string>& program) {
     webEnabled = libraries.web;
     collisionEnabled = libraries.collision;
     physicsEnabled = libraries.physics;
+    gameEnabled = libraries.game;
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
     audioEnabled = libraries.audio;
@@ -21142,6 +21211,27 @@ void executeProgram(const std::vector<std::string>& program) {
     } catch (const std::exception& error) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
+    }
+    if (libraries.game && !flow.stopped) {
+        const bool hasDynamicBody = std::any_of(physicsBodies.begin(), physicsBodies.end(),
+            [](const auto& entry) { return entry.second.dynamic; });
+        const bool hasExplicitPhysicsTask = std::any_of(everyTasks.begin(), everyTasks.end(),
+            [](const EveryTask& task) {
+                for (const std::string& line : task.body) {
+                    const std::string command = lower(trim(line));
+                    if (command.rfind("physics step ", 0) == 0 || command.rfind("physics update ", 0) == 0) return true;
+                }
+                return false;
+            });
+        if (hasDynamicBody && !hasExplicitPhysicsTask) {
+            EveryTask task;
+            task.body = {"physics step 0.016"};
+            task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+            task.interval = std::chrono::milliseconds(16);
+            task.nextRun = std::chrono::steady_clock::now() + task.interval;
+            task.uiMode = true;
+            everyTasks.push_back(std::move(task));
+        }
     }
     if (!trgSoundModeUsed && !trgAudioExplicitPlayback && trgAudioProject.hasAudio()) {
         std::string audioError;
