@@ -192,6 +192,7 @@ trg_engine *trg_engine_create(const trg_engine_config *input){
   std::unique_ptr<trg_engine> e(new(std::nothrow) trg_engine());
   if(!e)return nullptr;
   if(!trg_fixed_clock_init(&e->clock,c.fixed_hz>0?c.fixed_hz:60.0,c.max_substeps?c.max_substeps:8))return nullptr;
+  if(!std::isfinite(c.gravity.x)||!std::isfinite(c.gravity.y)||!std::isfinite(c.gravity.z))return nullptr;
   e->gravity=c.gravity;
 #if defined(TRG_ENGINE_HAS_JOLT)
   static std::once_flag jolt_once;
@@ -233,7 +234,7 @@ int trg_engine_has_renderer(const trg_engine *){
 }
 uint32_t trg_engine_add_body(trg_engine *e,trg_engine_shape shape,trg_vec3 p,trg_vec3 d,float mass,int is_static){
 #if defined(TRG_ENGINE_HAS_JOLT)
-  if(!e||!std::isfinite(mass)||mass<0)return 0;
+  if(!e||!std::isfinite(mass)||mass<0||!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||!std::isfinite(d.x)||!std::isfinite(d.y)||!std::isfinite(d.z))return 0;
   JPH::ShapeRefC s;
   if(shape==TRG_ENGINE_BOX){
     if(d.x<=0||d.y<=0||d.z<=0)return 0;
