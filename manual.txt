@@ -3621,7 +3621,7 @@ void showDesktopDictionary(HWND owner) {
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
         L"  add (controls) | add (animation)\r\n"
-        L"  Controls: key_* and controller_* states; mouse_left/right/middle; pointer_x/y/down, pointer_delta_x/y, pointer_moved.\r\n"
+        L"  Controls: key_* and controller_* states; mouse_left/right/middle; pointer_x/y/down, pointer_pressed/released, pointer_delta_x/y, pointer_moved.\r\n"
         L"  move_ui OBJECT x DX y DY\r\n\r\n"
         L"WEB, MEDIA, AND AI\r\n"
         L"NETWORK  (add (network))\r\n"
