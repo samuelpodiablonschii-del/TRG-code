@@ -1896,7 +1896,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Blocks use parentheses: if score > 0 ( ... )\r\n"
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
         L"OUTPUT AND INPUT\r\n"
-        L"  say VALUE...              , = space; . = newline; / = division; adjacent values join\r\n"
+        L"  say VALUE...              quoted text, declared variables and numbers; unknown names warn\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  num NAME = EXPRESSION     Number\r\n"
