@@ -65,7 +65,6 @@ NUMBERS: number_lcm A B RESULT; number_round_to VALUE STEP RESULT;
          number_is_prime VALUE RESULT; number_modulo A B RESULT; number_power BASE EXPONENT RESULT.
 All path inspection commands are restricted to the active project folder.
 
-
 ADDITIONAL SHARED LIST OPERATIONS (all 20 starter extension libraries)
   list_take ITEMS DELIMITER COUNT RESULT
   list_drop ITEMS DELIMITER COUNT RESULT
@@ -120,7 +119,6 @@ VARIABLES AND OUTPUT
   say
   ask
   error_count
-  set
   default
   type_of
   exists
@@ -283,6 +281,11 @@ The same bounded memory commands are supported by TRGVM bytecode v20.
 A handle is not an arbitrary process pointer; free and resize require the original handle.
 Per-block limit: 64 MiB. Total live allocation limit: 256 MiB.
 See TRG-MEMORY-GUIDE.md for the full example and safety limits.
+
+MANUAL PIXEL BUFFER REFERENCE
+Enable both add (manual) and add (ui) to use the native ARGB32 pixel buffer. This is the low-level pixel API; it is not the high-level block/button layout API.
+Commands: pixel_buffer create/clear/write/read/set/get/address/row/fill/line/circle/text/copy/swap/present, plus show/hide/remove.
+Coordinates are pixel coordinates inside the allocated buffer. Index/address operations are bounded by buffer dimensions. Use two equal-sized buffers with swap for manual double buffering.
 
 UI, GRAPHICS, ANIMATION AND PHYSICS
   ui
@@ -730,16 +733,16 @@ Teach the final-token rule clearly for word-based prompts; do not mistake
 the final destination token for part of the prompt.
 
 4. EXPRESSIONS AND ASSIGNMENT
-Use set NAME = EXPRESSION or the shorter NAME = EXPRESSION form.
+Use NAME = EXPRESSION for assignment.
 Arithmetic operators: + - * / % ^ and parentheses.
-Comparisons: =, ==, !=, <, <=, >, >=
-Logical operators: and, or, not (also &&, ||, !).
+Comparisons: =, !=, <, <=, >, >=
+Logical operators: and, or, not.
 Example:
 num base = 12
 num width = 8
 num area = base * width
 num doubled = area * 2
-set area = area + 10
+area = area + 10
 say "Area:", area
 
 5. CONDITIONS
@@ -814,8 +817,7 @@ for each score in scores (
     say score
 )
 
-Assign existing variables directly with NAME = EXPRESSION; `set NAME VALUE`
-remains available as an explicit alternative. Declare variables first with
+Assign existing variables directly with NAME = EXPRESSION. Do not use the legacy set command in new code. Declare variables first with
 `num`, `word`, `toggle`, or another supported type.
 Multiple assignment evaluates all right-hand values before writing any target:
 x, y = y, x safely swaps two values. Both sides must contain the same number
@@ -1280,7 +1282,6 @@ it is not a complete WASI environment and does not promise arbitrary imports.
 Web UI commands include web_page, web_text, web_heading, web_button,
 web_color, web_image, and web_show. The preview implementation varies by OS.
 
-
 POWERSHELL LIBRARY (WINDOWS)
 Enable with add (powershell). The library exposes bounded, read-only queries:
   powershell version RESULT       PowerShell version
@@ -1435,7 +1436,6 @@ trg-interpreter. The target runs .trg programs without opening TRG Studio,
 excludes bundled editor-source assets, and strips unreachable IDE-only
 functions and data during linking.
 
-
 ANDROID ADS AND IN-APP PURCHASES
 
 TRG's Android runtime includes a provider-based advertising API and Google Play Billing integration. Enable both with `add (monetization)`, or enable them separately with `add (ads)` and `add (purchase)`.
@@ -1474,7 +1474,6 @@ ads hide
 **Purchases:** the integration uses Google Play Billing for one-time products (`inapp`) and subscriptions (`subs`). Product IDs must exist in the app's Play Console catalogue. `purchase buy` reports `purchased_unverified` for a completed device-side purchase; this is deliberately not an entitlement grant. Send the returned token from `purchase token PRODUCT_ID RESULT` to a secure backend and verify it with Google Play before unlocking content. Only then acknowledge a non-consumable/subscription purchase with `purchase acknowledge`, or consume a verified consumable with `purchase consume`. `purchase restore` checks currently owned products; it does not prove server-side validity. Test purchases with Play's test environment, not real customer transactions.
 
 The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
-
 
 ## AI library: neural networks, HBL, language models, and tensors
 
@@ -1576,9 +1575,6 @@ Shapes and data are semicolon-separated. The number of values must match the pro
 
 Current limitations: this is not full PyTorch parity. Convolution/recurrent layers, optimizer implementations, dataset pipelines, accelerator backends, distributed training, and compiler/JIT support are not yet implemented. Matrix multiplication currently supports rank-2 tensors.
 
-
-
-
 TEN ADDITIONAL FOCUSED LIBRARIES
 add (easing)       easing_value MODE PROGRESS RESULT
 add (bezier)       bezier_point P0 P1 P2 P3 PROGRESS RESULT
@@ -1597,7 +1593,6 @@ All ten libraries are also enabled by add (all).
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
-
 
 EASY LIBRARY — SHORT-FORM GAME SETUP
 Enable with add (easy). The easy library activates the UI and physics support needed
@@ -1618,7 +1613,6 @@ collisions, and "wall = edges" defines the four screen edges as the boundary.
 Assignment uses "=". "say" string literals must be quoted; comma separates output
 values with one space, period starts a new output line, and "/" remains division.
 
-
 ## Canonical syntax quick reference
 
 Declarations:
@@ -1631,14 +1625,14 @@ Declarations:
 Assignment and expressions:
 - Assignment uses =. Write score = score + 1.
 - Arithmetic: +, -, *, /, and ^ where supported.
-- Comparisons: =, ==, !=, <, <=, >, >=.
+- Comparisons: =, !=, <, <=, >, >=.
 - Logical operators: and, or, not.
 - Parentheses delimit blocks. Curly braces are not TRG block syntax.
 - Comments begin with // outside a quoted string.
 
 Output:
 - say "Hello", name — comma separates output values with one space.
-- say "Score: " , score — quoted text plus a value.
+- say "Score:", score — quoted text plus a value.
 - A period in say output starts a new line.
 - / is division, not text joining. Unquoted words in say must resolve to variables; unknown names should be diagnosed rather than treated as strings.
 
