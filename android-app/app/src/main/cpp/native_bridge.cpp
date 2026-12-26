@@ -554,6 +554,16 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
         if (now < scheduled.nextRun) return toJavaString(env, serializeState());
         scheduled.nextRun = now + scheduled.interval;
         const EveryTask task = scheduled;
+        // Manual pixel-buffer games use pointer input without add (controls).
+        // Publish the native touch state before each repeating script update.
+        {
+            std::lock_guard<std::mutex> lock(androidInputMutex);
+            for (const char* name : {"pointer_x", "pointer_y", "pointer_down",
+                                     "pointer_pressed", "pointer_released"}) {
+                const auto input = androidMobileInputs.find(name);
+                if (input != androidMobileInputs.end()) uiVariables[name] = input->second;
+            }
+        }
         refreshCollisionWatches(uiVariables, uiTypes);
         Flow flow;
         try {
