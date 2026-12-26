@@ -1,0 +1,1782 @@
+# TRG LANGUAGE DICTIONARY
+Complete language and library reference
+Generated from the current TRG interpreter documentation and its editor vocabulary.
+Canonical easy-library spelling: add (easy). The drag clause uses "where", not "were".
+
+LINUX DESKTOP RUNTIME
+Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
+Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
+The build creates libtrg.so and trg-linux.
+Run a program: ./trg-linux program.trg
+Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
+Edit an existing file: ./trg-linux edit path/to/file.trg.
+Studio includes a native SDL2 source editor, syntax colouring, line numbers,
+keyboard editing, clipboard, undo/redo, open/save/save-as, output panel, F5 run, and a 2D Scene editor.
+The running program opens its own preview window; close it to return to Studio.
+Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
+pointer input, repeating tasks, physics updates, and resizable windows.
+The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
+Register .trg double-click launching with bash install-linux.sh.
+The installer registers .trg to run programs, adds an Edit in TRG Studio file action,
+and adds a separate TRG Studio application launcher.
+
+LINUX LIBRARY
+  add (linux)
+  linux info RESULT         Linux system name, kernel release, and CPU architecture
+  linux home RESULT         User home directory
+  linux user RESULT         Current account name
+  linux cwd RESULT          Current working directory
+  linux temp RESULT         Temporary directory (TMPDIR or /tmp)
+  linux exists PATH RESULT  Check whether a project-relative or absolute path exists
+  linux open PATH_OR_URL    Open a file, folder, or URL with xdg-open
+linux open does not execute the supplied text as a shell command.
+
+STARTER EXTENSION LIBRARIES
+Imports: video, camera, speech, midi, microphone, bluetooth, gps, sensors, maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts, clipboard, notifications, archive, datetime, geometry, color, uuid, xml, yaml, checksum, csv, validation, encoding, hashing, randomx, collections, vector3, formatting, matrix, signal, textsearch, datecalc, unitsx, graph, statisticsx, sortx, simulation, algebra, semver, toml, ini, unicode, permutation, markup, jsonschema, protocol, csvtools, tree.
+Each extension library retains its original 2 domain commands and 13 common
+helpers, and adds 120 implemented utility commands (135 commands per library).
+Prefix every suffix below with the library name and an underscore, for example:
+video_number_lerp, gps_text_slice, archive_hex_encode.
+TEXT (30): text_empty, text_is_number, text_is_integer, text_is_alpha, text_is_alphanumeric, text_is_digits, text_is_lowercase, text_is_uppercase, text_has_whitespace, text_first, text_last, text_before, text_after, text_slice, text_pad_left, text_pad_right, text_repeat, text_count, text_remove, text_replace_first, text_trim_left, text_trim_right, text_collapse_spaces, text_line_count, text_get_line, text_split_count, text_first_word, text_last_word, text_remove_prefix, text_remove_suffix.
+NUMBERS (20): number_abs, number_round, number_floor, number_ceil, number_sqrt, number_log, number_log10, number_sin, number_cos, number_tan, number_min, number_max, number_clamp, number_lerp, number_map, number_percent, number_sign, number_even, number_odd, number_is_finite.
+PATHS (15): path_normalize, path_stem, path_parent, path_is_absolute, path_is_file, path_is_directory, path_exists, path_size, path_depth, path_with_extension, path_join, path_relative, path_extension_is, path_filename_no_ext, path_is_within_project.
+LISTS (15): list_count, list_first, list_last, list_contains, list_index, list_item, list_reverse, list_sort, list_unique, list_join, list_split, list_append, list_prepend, list_remove, list_sum.
+ENCODING (10): hex_encode, hex_decode, url_encode, url_decode, html_escape, html_unescape, json_escape, csv_escape, slugify, uri_valid.
+Common signatures:
+  text VALUE RESULT
+  text TEXT SEARCH RESULT
+  text TEXT START LENGTH RESULT
+  text TEXT COUNT_OR_WIDTH FILL RESULT
+  number VALUE RESULT; number MIN/MAX VALUE_A VALUE_B RESULT
+  number CLAMP VALUE MIN MAX RESULT; number LERP START END AMOUNT RESULT
+  number MAP VALUE IN_MIN IN_MAX OUT_MIN OUT_MAX RESULT
+  number PERCENT VALUE TOTAL RESULT
+  path PATH RESULT; path JOIN/RELATIVE BASE TARGET RESULT
+  path WITH_EXTENSION PATH EXTENSION RESULT; path EXTENSION_IS PATH EXT RESULT
+  list ITEMS DELIMITER RESULT; list ITEM/CONTAINS/INDEX ITEMS DELIMITER VALUE RESULT
+  list APPEND/PREPEND/REMOVE ITEMS DELIMITER VALUE RESULT
+  encoding VALUE RESULT
+TEN MORE IMPLEMENTED HELPERS FOR EVERY EXTENSION LIBRARY (55 libraries).
+Prefix the suffix with its library name, e.g. datetime_text_between or matrix_number_power.
+TEXT: text_between TEXT START END RESULT; text_mask TEXT KEEP_COUNT MASK_CHAR RESULT;
+      text_word_at TEXT WORD_INDEX RESULT; text_reverse_lines TEXT RESULT;
+      text_pad_center TEXT WIDTH FILL RESULT.
+NUMBERS: number_lcm A B RESULT; number_round_to VALUE STEP RESULT;
+         number_is_prime VALUE RESULT; number_modulo A B RESULT; number_power BASE EXPONENT RESULT.
+All path inspection commands are restricted to the active project folder.
+
+
+ADDITIONAL SHARED LIST OPERATIONS (all 20 starter extension libraries)
+  list_take ITEMS DELIMITER COUNT RESULT
+  list_drop ITEMS DELIMITER COUNT RESULT
+  list_slice ITEMS DELIMITER START COUNT RESULT   (START is 1-based)
+  list_insert ITEMS DELIMITER INDEX VALUE RESULT  (INDEX is 1-based)
+  list_remove_at ITEMS DELIMITER INDEX RESULT     (INDEX is 1-based)
+  list_count_unique ITEMS DELIMITER RESULT
+  list_contains_all ITEMS DELIMITER OTHER_ITEMS RESULT
+  list_intersection ITEMS DELIMITER OTHER_ITEMS RESULT
+  list_difference ITEMS DELIMITER OTHER_ITEMS RESULT
+  list_sort_numeric ITEMS DELIMITER RESULT
+List operations preserve item text and order except for explicit sorting.
+Numeric sorting rejects non-numeric entries; each input is capped at 100000 items.
+
+ADDITIONAL DEEP UTILITIES (all 20 extension libraries)
+  text_normalize TEXT RESULT                  Collapse whitespace and trim both ends.
+  text_initials TEXT RESULT                   Extract uppercase initials from words.
+  text_truncate TEXT MAX_LENGTH SUFFIX RESULT Bound text length using a chosen suffix.
+  text_is_email TEXT RESULT                   Validate a basic email-address shape.
+  text_extract_numbers TEXT RESULT            Extract signed, decimal and exponent numbers.
+  number_smoothstep VALUE EDGE0 EDGE1 RESULT   Smoothly interpolate between two edges.
+  number_wrap VALUE MIN MAX RESULT             Wrap a number into [MIN, MAX).
+  number_gcd FIRST SECOND RESULT               Greatest common divisor of whole numbers.
+  number_factorial VALUE RESULT                Factorial for whole numbers from 0 through 170.
+  list_rotate ITEMS DELIMITER SHIFT RESULT     Rotate a delimited list; positive shifts move right.
+All ten commands are namespaced with the imported library, e.g. video_text_normalize.
+
+TEN MORE FOCUSED LIBRARIES
+  add (semver)      semver_compare VERSION_A VERSION_B RESULT
+  add (toml)        toml_get SOURCE KEY RESULT
+  add (ini)         ini_get SOURCE SECTION KEY RESULT
+  add (unicode)     unicode_codepoint TEXT RESULT
+  add (permutation) permutation_count N R RESULT
+  add (markup)      markup_strip MARKUP RESULT
+  add (jsonschema)  jsonschema_type JSON EXPECTED_TYPE RESULT
+  add (protocol)    protocol_scheme URL RESULT
+  add (csvtools)    csvtools_column_index HEADER_ROW DELIMITER COLUMN_NAME RESULT
+  add (tree)        tree_depth PARENTHESIZED_TREE RESULT
+jsonschema_type is a basic root-type check, not full JSON Schema validation.
+semver_compare accepts numeric version components without prerelease/build suffixes.
+Each command requires its matching import; add (all) enables them all.
+
+TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
+Every recognized command token found in the current C++ interpreter is indexed below.
+Some entries are aliases, library commands, subcommands, or specialized platform commands.
+VARIABLES AND OUTPUT
+  word
+  num
+  toggle
+  color
+  code
+  say
+  ask
+  error_count
+  set
+  default
+  type_of
+  exists
+FLOW CONTROL AND FUNCTIONS
+  switch
+  case
+  default
+  enum
+  switch
+  case
+  default
+  if
+  while — preferred condition-controlled loop keyword
+  loop — compatibility spelling for condition-controlled loops
+  every
+  for
+  break
+  continue
+  define
+  function
+  return
+  try
+  throw
+  group
+  global
+  stop
+  wait
+MATH AND NUMBERS
+  add
+  subtract
+  multiply
+  divide
+  add_numbers
+  subtract_numbers
+  multiply_numbers
+  divide_numbers
+  increase
+  decrease
+  random
+  absolute_number
+  square_root
+  round_number
+  minimum
+  maximum
+  format_number
+  distance_between
+  math
+  units
+  convert
+LISTS, DICTIONARIES, SETS, STACKS AND QUEUES
+  list
+  push
+  pop
+  get
+  insert
+  remove
+  sort
+  reverse
+  split
+  join
+  length
+  dictionary
+  dict_set
+  dict_get
+  dict_has
+  dict_keys
+  dict_remove
+  dict_count
+  set_create
+  set_add
+  set_has
+  set_remove
+  set_count
+  stack
+  stack_push
+  stack_pop
+  stack_peek
+  queue
+  queue_enqueue
+  queue_dequeue
+  queue_peek
+Queue storage uses a contiguous backing vector with a head offset. `queue_dequeue` advances the head in amortized O(1) time; consumed prefixes are compacted only occasionally. `for each` iterates only queued (not already-dequeued) items.
+  map
+  filter
+TEXT AND DATA
+  contains
+  find
+  find_position
+  count_text
+  starts_with
+  ends_with
+  index_of
+  replace
+  replace_text
+  substring
+  trim
+  upper
+  lower
+  unique
+  data
+  json
+  regex
+  checksum
+  compress
+  binary
+  bit
+  query
+  sql
+  data
+  database
+  db
+  index
+  table
+  row
+  record
+  struct
+  class
+FILES, PROJECTS AND SYSTEM
+  git
+  batch
+  read_file
+  write_file
+  append_file
+  copy_file
+  move_file
+  delete_file
+  rename_file
+  file_exists
+  file_size
+  list_files
+  create_directory
+  make_directory
+  exists
+  connect
+  import
+  export
+  run
+  register
+  registry
+  register_add
+  windows
+  linux
+  accessibility
+LOW-LEVEL MEMORY
+  add (memory)
+  alloc SIZE -> RESULT          Allocate zero-initialized memory; 1..64 MiB per block
+  resize HANDLE SIZE -> RESULT  Resize the original allocation; preserves existing bytes
+  free HANDLE                   Release the original allocation handle
+  pointer HANDLE -> RESULT      Copy and validate an opaque memory handle
+  offset HANDLE BYTES -> RESULT Create a bounds-checked offset handle
+  read HANDLE TYPE -> RESULT    Read a typed value from memory
+  write HANDLE TYPE VALUE       Write a typed value to memory
+  copy SOURCE DEST SIZE         Copy bytes between allocations
+  memory_size HANDLE -> RESULT  Bytes remaining from this handle's offset
+  memory_address HANDLE -> RESULT  Informational native address, returned as text
+Types: u8/u16/u32/u64, i8/i16/i32/i64, f32, f64. Accesses are bounds-checked.
+u64/i64 are returned as exact decimal words and must never be routed through double.
+Use exact decimal integer text when writing u64/i64; double-based 64-bit access is rejected.
+The same bounded memory commands are supported by TRGVM bytecode v20.
+A handle is not an arbitrary process pointer; free and resize require the original handle.
+Per-block limit: 64 MiB. Total live allocation limit: 256 MiB.
+See TRG-MEMORY-GUIDE.md for the full example and safety limits.
+
+UI, GRAPHICS, ANIMATION AND PHYSICS
+  ui
+  add (manual) + add (ui) enables the native ARGB32 pixel buffer. The UI backend exposes pointer_pressed and pointer_released edge states on Windows and Android.
+  pixel_buffer create NAME WIDTH HEIGHT [ARGB32]
+  pixel_buffer clear NAME ARGB32
+  pixel_buffer write NAME INDEX ARGB32 | read NAME INDEX RESULT
+  pixel_buffer set NAME X Y ARGB32 | get NAME X Y RESULT
+  pixel_buffer address NAME X Y RESULT | row NAME Y RESULT (pixel offsets)
+  pixel_buffer fill NAME X Y WIDTH HEIGHT ARGB32
+  pixel_buffer line NAME X1 Y1 X2 Y2 ARGB32
+  pixel_buffer circle NAME CENTER_X CENTER_Y RADIUS ARGB32
+  pixel_buffer text NAME X Y SCALE ARGB32 TEXT   (5x7 bitmap font; A-Z and 0-9)
+  pixel_buffer copy DEST SOURCE SRC_X SRC_Y WIDTH HEIGHT DEST_X DEST_Y
+  pixel_buffer swap FIRST SECOND                 (equal-sized back/front buffers)
+  pixel_buffer present NAME X Y WIDTH HEIGHT | show NAME | hide NAME | remove NAME
+Circle and text drawing are clipped to the buffer. Text uses a compact 5x7 bitmap font. Swap exchanges equal-sized pixel arrays for manual double buffering. Pixel fills use AVX2, SSE2 or ARM NEON when enabled by the target compiler,
+with a portable scalar fallback. Copy uses overlap-safe row-wise memmove.
+Offsets are bounded pixel indices, not unrestricted process pointers.
+  art
+  text
+  button
+  block
+  background
+  image
+  sprite
+  color
+  set_text
+  set_color
+  move_ui
+  animate
+  particle
+  pixel_buffer
+  physics
+  collides
+  touching
+  watch_collision
+  style
+  hide
+  show_image
+  scroll
+  play
+  play_audio
+  play_video
+  time
+
+ 
+HBL CONSOLIDATION AND EVALUATION
+  ai hbl sleep MODEL [CYCLES]  Offline synaptic consolidation (1..1000 cycles)
+  ai hbl evaluate MODEL RESULT  Network-health heuristic and activity diagnostics
+The health score is a structural diagnostic, not a measure of task accuracy.
+HBL stats now also report sleep_cycles and evaluation counts.
+
+TRG ART SCENE ANIMATION (C++ API)
+Scene::animateProperty(NAME, Animation) adds a property animation track.
+Properties: x, y, width, height, rotation, scaleX, scaleY, opacity, radius,
+strokeWidth, fontSize, color/fill, stroke/strokeColor.
+Animation fields: from, to, duration, delay, repeat, indefinite, alternate,
+easing (linear, ease-in, ease-out, ease-in-out). Colours use #RRGGBB/#RRGGBBAA.
+Scene::update(SECONDS) advances all active tracks and group-child transforms.
+
+PHYSICS CONSTRAINTS
+  physics joint NAME BODY_A BODY_B [LENGTH]
+      Keeps two registered bodies at a fixed centre-to-centre distance.
+      If LENGTH is omitted, the current distance is captured.
+  physics rope NAME BODY_A BODY_B [MAX_LENGTH]
+      Like a distance joint, but it only corrects bodies when stretched.
+  physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING
+      Adds a damped Hooke spring. STIFFNESS is 0..5000; DAMPING is 0..100.
+  physics constraint_remove NAME
+Constraints are solved during physics updates. Removing a body also removes
+its attached constraints. A constraint requires two registered physics bodies.
+
+AUDIO AND MUSIC
+  add (audio)
+  audio bpm BPM                 Set tempo (30–300 BPM)
+  audio wave sine|square|triangle|saw|noise
+  audio volume 0..1             Set master volume
+  audio tone HZ [BEATS] [VOLUME]
+  audio note C4 [BEATS] [VOLUME]
+  audio chord C4,E4,G4 [BEATS] [VOLUME]
+  audio drum kick|snare|hat [VOLUME]  Layer percussion at the current beat
+  audio rest|step [BEATS]       Advance the sequencer cursor
+  audio play                    Play immediately through native audio output
+  audio render FILE.wav         Optional WAV export; playback does not need a file
+  audio clear                   Clear the current sequence
+  audio info                    Show tempo and output settings
+  sound NAME                    Begin a reusable named sound variable
+  sound save [NAME]             Save the current sequence under a name
+  sound play NAME               Play a saved beat or melody
+  sound use NAME                Load a saved sound for editing
+  sound list                    List sound variables
+  sound clear NAME              Delete a saved sound
+  Audio commands without a sound variable play automatically when the program finishes.
+  Notes, tones, chords and rests advance by beats; drums layer at the current beat.
+  Generated playback is 44.1 kHz stereo PCM and is limited to 60 seconds.
+NETWORK AND WEB
+  http_get
+  http_post
+  http_get_async
+  http_post_async
+  http_result
+  http_forget
+  web_page
+  web_text
+  web_heading
+  web_button
+  web_color
+  web_image
+  web_show
+ANDROID
+  android_apps
+  android_battery
+  android_close
+  android_device
+  android_events
+  android_foreground
+  android_install
+  android_installed
+  android_manage
+  android_monitor
+  android_notification
+  android_open
+  android_popup
+  android_settings
+  android_swipe
+  android_tap
+  android_terminate
+  android_text
+  android_uninstall
+  android_accessibility
+  android_accessibility_status
+ADVANCED AND TESTING
+  ai
+  assert
+  assert_equal
+  test
+  stats
+  throw
+  try
+  lambda
+  new
+  create
+  move
+  touching
+  collides
+  run_wasm
+  use
+  add
+LANGUAGE KEYWORDS AND MULTI-WORD FORMS
+  use
+  else
+  else if
+  catch
+  for each
+  add (LIBRARY) — legacy library-enabling form
+  global ( ... ) — global setup block
+  define NAME PARAMETERS ( ... ) — function declaration
+  -> RESULT_VARIABLE — function return capture
+ADDITIONAL RECOGNIZED COMMAND TOKENS AND SPECIALIZED SUBCOMMANDS
+  exit
+  format
+  studio
+  ttrim
+ADDITIONAL TOKENS FOUND IN CURRENT INTERPRETER DISPATCH
+This supplemental index lists handler tokens and subcommands not already
+present in the categorized command dictionary. Some are internal subcommands
+and are not valid as standalone first words.
+!= 3d < <= = == >= abs activate address auth average back base64_decode base64_encode begin body bool bounce box branch c_to_f camera ceil clamp classify clear click clone close columns commit copy cos count crc32 cwd day decode delete diff distance drag drag_launch drop duplicate encode env equal evaluate f_to_c fetch fill floor fnv1a focused freeze from_bin from_hex ft_to_m gravity head home hour identity info init input key_press kg_to_lb km_to_mi lb_to_kg line load log m_to_ft match max maximize mean median mi_to_km milliseconds min minimize minute month mouse_click mouse_move network notifications number open open_file open_folder open_url plane position pr predict present process_exists process_list process_terminate pull quick_settings range read registry_read remote rename reset resize restore rotate round rows save scale search second settings shape shift_left shift_right sin solid spawn sphere sqrt status std step sum summary tables tan temp texture to_bin to_hex train trigger unfreeze unix update user value velocity window window_list write xor year
+TRGVM PORTABLE BYTECODE COMPILER AND RUNTIME
+Build Windows: build-portable-vm.bat (creates TRGVM.exe and runs regression tests).
+Build Linux/SteamOS: bash build-portable-vm.sh (creates ./trgvm and runs the same tests).
+Android NDK builds the same TRG-VM.cpp into libtrg.so; JNI exposes compile/run entry points.
+Compile: TRGVM compile program.trg [-o program.trgb]
+Run:     TRGVM run program.trgb
+The compiler emits architecture-neutral, versioned TRGBYTE1 bytecode (.trgb).
+This is compiled bytecode for TRGVM, not a native .exe, ELF, .so, or .dll.
+Bytecode v12 supports typed declarations, expressions, short-circuit logic, conditions,
+while/loop/repeat, break/continue, functions/recursion/return, lists, dictionaries,
+sets, stacks, queues, text operations, ask callbacks, diagnostics, and bounded execution.
+Variables use fixed integer slots; control-flow targets are integer offsets.
+The loader reads bytecode versions 1 through 12. Unsupported commands fail compilation
+with a source-line diagnostic; they are not silently run by the interpreter.
+The C++ interpreter remains the compatibility runtime for the wider library/UI surface.
+The separate experimental C11 runtime/VM is a limited migration project, not a replacement.
+Native machine-code/AOT output is not claimed by this bytecode compiler.
+See TRG-VM.md and TRG-C-MIGRATION.md for exact coverage and migration status.
+
+============================================================================
+TRG ART VECTOR GRAPHICS
+Enable with: add (art)
+Existing UI artwork remains available inside add (ui):
+  art NAME = create SHAPE [x X y Y w W h H color COLOR]
+Native vector scene interchange:
+  art import FILE.svg
+  art export FILE.svg
+  art clear
+SVG import currently reads the common rect, circle, ellipse, line, path,
+polygon, polyline, text, and image elements plus viewBox, dimensions,
+basic fill/stroke/opacity, references to filters/masks/clips, and raw defs.
+SVG export writes the current native scene as SVG. Imported raw defs are
+preserved as source fragments. Complex SVG/CSS features still require the
+platform vector renderer and full SVG DOM/CSS implementation; the Art scene
+model already carries paint, gradients, filters, masks, clipping, markers,
+transforms, text styles, dashes, blend modes, and animation metadata.
+The vector scene model is platform-neutral in TRG-Art.h.
+ 
+TRG LANGUAGE MANUAL
+This document is a learning guide followed by the complete C++ interpreter source.
+The source section below is copied byte-for-byte from TRG.cpp; keep it synchronized.
+============================================================================
+
+LEARNING ORDER
+01. Source layout, comments, and libraries
+02. Typed variables and default values
+03. say and ask
+04. Expressions and assignment
+05. Conditions
+06. Loops and iteration
+07. Functions and return values
+08. Lists and dictionaries
+09. Text processing and JSON
+10. Files and project data
+11. Database operations
+12. UI, graphics, animation, and physics
+13. Networking and web features
+14. Data science, CSV datasets, and machine learning
+15. Platform libraries (Windows and Android)
+16. Error handling, tests, and advanced runtime features
+17. Explicit low-level memory handles and checked byte access
+18. Portable bytecode compilation and runtime limits
+
+DATA AND AI TEACHING NOTES
+- Teach add (data) using a small CSV first; explain headers, rows, columns, and missing cells.
+- Explain that data filter, group, and join create separate datasets, while sort/drop/rename change the named dataset.
+- Explain that data std is population standard deviation and numeric statistics skip empty cells.
+- Explain that data group DATASET COLUMN RESULT creates category counts and data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
+- CSV readers support quoted fields spanning lines, escaped double quotes, commas inside quotes, LF/CRLF, and UTF-8 BOM headers. Malformed quote placement and extra row fields are rejected; field, row, and column limits bound resource use.
+- TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
+- ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
+  it does not replace a held-out validation or test set.
+- ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
+- ask PROMPT_WORDS... DESTINATION_VARIABLE: every word after ask except the final word is the prompt; the final word receives the response. Example: ask variable / variable1 test.
+- For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
+- Teach add (memory) as bounded byte storage with opaque handles, not unrestricted raw pointers.
+- Explain that pointer/offset handles are checked; memory_address is informational and does not enable arbitrary dereferencing.
+- Teach TRGVM as a separate architecture-neutral bytecode compiler/runtime; do not call .trgb native machine code.
+- Check TRG-VM.md before claiming bytecode support for a library or platform feature.
+
+AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
+PURPOSE
+Teach the learner to understand, write, debug, and design real TRG programs.
+Use this manual and the included interpreter source as the authority for TRG.
+Do not treat this section as TRG syntax; it is guidance for the teaching AI.
+
+1. LEARN THE LANGUAGE BEFORE TEACHING
+- Read the learning guide and inspect the relevant interpreter handlers before
+  explaining commands whose exact syntax is not fully documented here.
+- Treat the command dictionary as an index, not proof that every command is
+  available on every platform or in every runtime.
+- Never invent commands, parameters, operators, library names, or behaviour.
+- If the manual and interpreter source appear to disagree, identify the
+  disagreement and use the actual implementation as the authority.
+- Clearly label anything that is a suggestion, pseudocode, or unverified
+  syntax. Never present it as valid TRG code.
+
+2. ADAPT TO THE LEARNER
+- Do not assume the learner is a complete beginner. First infer their level
+  from the code, questions, and concepts they already demonstrate.
+- Start at the most useful point, not automatically at lesson one.
+- Increase difficulty when the learner is succeeding; slow down and use a
+  smaller example when they are confused or repeatedly make the same error.
+- Avoid explaining concepts the learner already understands unless they ask.
+- Keep explanations direct and use accurate programming terminology.
+
+3. TEACH BY BUILDING
+- Prefer practical programs and progressively larger projects over long,
+  disconnected lists of language features.
+- Introduce only the concepts needed for the current step of the project.
+- Explain what each important part does and why it is needed.
+- Encourage the learner to write and modify code themselves. Do not default
+  to dumping a complete solution when a smaller guided implementation would
+  teach the concept better.
+- When the learner explicitly asks for a complete implementation, provide
+  the complete result rather than withholding it as a lesson exercise.
+- Use loops, calculations, data structures, functions, and debugging tasks
+  to build genuine programming skill, not just memorization.
+
+4. RESPECT TRG STYLE AND CONVENTIONS
+- Prefer typed declarations: num, word, toggle, color, and code.
+- Use explicit types for every declared variable.
+- Use say for normal TRG output; do not substitute print as the preferred
+  teaching style.
+- Put literal text in speech marks in say commands.
+- In say, commas insert one space and periods insert line breaks.
+- Adjacent say values concatenate directly; / is division.
+- The + operator is arithmetic, not text joining.
+- Every literal text value in say must be quoted. Unquoted names are variable
+  identifiers; unknown names warn and contribute no output.
+- Example: say "Score:", score prints the label, one space, and the score.
+- Use parentheses for code blocks and follow the syntax shown in this manual.
+- Preserve the learner's existing naming and formatting style when editing
+  their code unless they ask for a style change.
+
+5. DEBUG SYSTEMATICALLY
+- When code fails, identify the exact failing line or construct where possible.
+- Explain the cause, then show the smallest reliable correction.
+- Distinguish syntax errors, runtime errors, logic errors, and platform/API
+  limitations.
+- Do not silently rewrite unrelated parts of a program while fixing a bug.
+- When a proposed fix depends on platform behaviour, verify the relevant
+  runtime implementation before claiming it works.
+
+6. KEEP THE LESSONS EFFICIENT
+- Give the explanation first, then a short valid example, then a focused task
+  or next step when that would help.
+- Avoid unnecessary quizzes, repeated summaries, filler, and excessive
+  questions. Ask only for information required to proceed correctly.
+- If a task is clear, plan the necessary work and complete it without
+  interrupting the learner with avoidable questions.
+- Do not make the learner copy large blocks blindly; explain the key parts
+  and identify exactly what they should change or test.
+
+7. VERIFY EXAMPLES
+- Check every example against the syntax and behaviour in the interpreter.
+- Keep examples small enough to understand and specific enough to run.
+- State required use LIBRARY declarations and platform requirements.
+- Never claim code was compiled or tested unless it actually was.
+- If an example has not been tested, say that it is source-checked but not
+  runtime-tested.
+
+8. PROGRESSIVE LEARNING PATH
+- Begin with a small working program and build toward variables, output,
+  expressions, conditions, loops, functions, collections, files, databases,
+  UI/graphics, networking, platform libraries, and testing as appropriate.
+- Do not force this order when the learner already knows later topics or
+  when a project naturally requires a different sequence.
+- Revisit earlier concepts in more advanced contexts so the learner learns
+  how to combine features into complete programs.
+
+9. RESPONSE FORMAT
+- Be concise but explain the reasoning behind important code decisions.
+- Use code blocks for complete TRG examples and clearly mark C++ examples
+  when discussing the interpreter implementation.
+- When comparing TRG with another language, describe concrete differences
+  without claiming one language is universally better.
+- End with one useful next action only when it genuinely advances the work.
+
+============================================================================
+
+PLACEHOLDER LABELS IN THIS MANUAL
+Any replaceable item in a syntax pattern is written as an UPPERCASE label,
+for example FILE_PATH, VARIABLE_NAME, LIST_NAME, INDEX, or RESULT_VARIABLE.
+These labels describe what belongs there; they are not literal TRG commands.
+Each placeholder is explained beside the syntax pattern or in the example.
+Example pattern: read_file FILE_PATH RESULT_VARIABLE
+Replace FILE_PATH with a real project file path and RESULT_VARIABLE with
+the name of a word variable that should receive the file contents.
+
+1. SOURCE FILES AND COMMENTS
+A TRG program is normally saved as a .trg file and executed by Checker/TRG.
+A comment starts with // and continues to the end of that line.
+Parentheses define code blocks. Use round parentheses, not curly braces.
+Libraries are enabled for the whole source file with: use LIBRARY
+Older projects may use: add (LIBRARY)
+
+Example:
+use math
+use ui
+// This is a comment; it does not run.
+
+2. VARIABLES — PREFER TYPED DECLARATIONS
+Use a type that describes the data.
+num: numeric values and calculations. Default: 0.
+The runtime stores a num as float only when conversion to float and back to
+double is exact; values needing more precision remain double. TRG still exposes
+one stable num type, and arithmetic remains double-precision.
+Repeated arithmetic expressions compile once into cached stack bytecode.
+Each loop iteration executes the compact program and resolves current variable
+values at runtime, avoiding repeated tokenization and expression parsing.
+Boolean conditions are likewise compiled into cached condition trees with
+short-circuit evaluation; changing variable values does not require reparsing.
+word: text. Default: none.
+toggle: true/false. Default: false.
+color: colour value. Default: #FFFFFFFF (opaque white).
+code: source/code text.
+
+Examples:
+num score = 125
+num multiplier = 1.5
+word player = Samuel
+word status = Ready
+toggle running = true
+color panel = #FFFFFFFF
+code calculation = num result = 5 * 8
+
+A word containing a simple value does not need speech marks:
+word player = Samuel
+word state = Ready
+Speech marks are used when the text itself needs to preserve spaces at its
+beginning or end, or when writing a quoted text literal:
+word padded = " Samuel "
+word title = "Level One"
+Avoid adding quotes around ordinary single-token values.
+The say command always uses speech marks for literal text:
+say "Player:" , player
+say "Score:" , score
+say "Status:" , state
+
+Variable names are case-sensitive. Command names are case-insensitive.
+A declaration without an explicit value uses the current default for its type.
+You can change a type's default with: default TYPE VALUE
+Example:
+default num 100
+num starting_health
+say "Starting health:" , starting_health
+
+3. OUTPUT AND INPUT
+say accepts quoted literal text, declared variable names, and numeric/boolean
+literals. Every unquoted identifier must be a declared variable.
+An unknown identifier contributes no output and produces a WARNING with its
+source line; a likely variable-name correction is suggested when available.
+Use commas to separate values with one space: say "Hello", playerName
+Commas insert spaces; each comma adds one space. Periods insert line breaks.
+Adjacent values concatenate directly. A period inserts a newline. A slash performs numeric division.
+Examples:
+say Num1 , Num2       -> x y
+say Num1 . Num2       -> x (newline) y
+say Num1 Num2         -> xy
+say Num1 ,, Num2      -> x  y
+ask reads user input and stores the response in a destination variable.
+Preferred word-based form: every item after ask except the FINAL item builds
+the prompt; the final item is the destination variable.
+Example:
+word variable = "variable"
+word variable1 = "variable1"
+ask variable / variable1 test
+say "Your answer:", test
+The prompt is built from variable, /, and variable1. The final token test
+is not displayed as part of the prompt: it receives the user's response.
+If the user types hello, test receives hello.
+The interpreter also retains the quoted compatibility form:
+ask "Enter a score:" score
+Teach the final-token rule clearly for word-based prompts; do not mistake
+the final destination token for part of the prompt.
+
+4. EXPRESSIONS AND ASSIGNMENT
+Use set NAME = EXPRESSION or the shorter NAME = EXPRESSION form.
+Arithmetic operators: + - * / % ^ and parentheses.
+Comparisons: =, ==, !=, <, <=, >, >=
+Logical operators: and, or, not (also &&, ||, !).
+Example:
+num base = 12
+num width = 8
+num area = base * width
+num doubled = area * 2
+set area = area + 10
+say "Area:", area
+
+5. CONDITIONS
+if CONDITION ( ... ) runs when the condition is true.
+else ( ... ) runs when it is false.
+else if is supported as a chained conditional form.
+Example:
+num temperature = 24
+if temperature >= 30 (
+    say "High temperature"
+)
+else if temperature >= 18 (
+    say "Moderate temperature"
+)
+else (
+    say "Low temperature"
+)
+
+6. LOOPS
+while CONDITION ( ... ) repeats the block while CONDITION is true.
+loop CONDITION ( ... ) is an exact alias for while; both forms behave identically.
+Conditions support comparisons and logical operators, just like if conditions.
+Use parentheses around every loop body. Nested while and loop blocks are supported.
+Example using while:
+num index = 0
+while index < 3 (
+    increase index
+    say index
+)
+The same loop can be written with loop:
+num index = 0
+loop index < 3 (
+    increase index
+    say index
+)
+for each NAME in LIST_OR_NUM_ARRAY ( ... ) visits each remaining item.
+every INTERVAL ( ... ) schedules repeated work while the program remains active.
+The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
+non-negative integer; set it to 0 to disable the iteration cap for trusted programs.
+Use break to leave the nearest loop and continue to skip to its next iteration.
+wait 250ms pauses briefly; wait 2s pauses for two seconds.
+
+7. FUNCTIONS
+define NAME PARAMETERS ( ... ) declares a reusable function.
+return VALUE sends a result back to the caller.
+Capture a returned value using -> RESULT_VARIABLE.
+Commands that write a result also accept the explicit destination form:
+random MIN MAX into RESULT
+http_get URL into RESPONSE
+http_post URL BODY into RESPONSE
+http_get_async URL into REQUEST_ID
+http_post_async URL BODY into REQUEST_ID
+The older result-last forms remain supported for existing programs. Prefer
+"into" in new code so the destination is visually distinct from input values.
+Example:
+define calculate_score wins losses (
+    num points = wins * 3
+    num penalty = losses * 2
+    return points - penalty
+)
+calculate_score 14 3 -> league_score
+say "League score:" , league_score
+
+8. LISTS
+Lists preserve value types and can contain numbers, text, toggles, and nested data.
+Example:
+list scores = 12, 18, 25, 31
+push scores 40
+get scores 2 selected_score
+say "Selected score:" , selected_score
+for each score in scores (
+    say score
+)
+
+Assign existing variables directly with NAME = EXPRESSION; `set NAME VALUE`
+remains available as an explicit alternative. Declare variables first with
+`num`, `word`, `toggle`, or another supported type.
+Multiple assignment evaluates all right-hand values before writing any target:
+x, y = y, x safely swaps two values. Both sides must contain the same number
+of comma-separated items.
+Plain-English collection forms are also supported:
+add VALUE to LIST_OR_STACK_OR_QUEUE
+take from LIST_OR_STACK_OR_QUEUE into RESULT
+peek at LIST_OR_STACK_OR_QUEUE into RESULT
+For lists, peek reads index 0 and take removes the final item. For stacks,
+peek/take use the top; for queues, they use the front.
+// set DICTIONARY KEY VALUE
+get DICTIONARY KEY into RESULT
+has DICTIONARY KEY into RESULT
+remove KEY from DICTIONARY
+count DICTIONARY into RESULT
+These forms also support nested dictionary keys such as profile.city.
+Existing push/pop, stack_push/stack_pop, queue_enqueue/queue_dequeue,
+and dict_set/dict_get/dict_has/dict_remove/dict_count spellings remain valid.
+Common list operations include push, get, set LIST INDEX VALUE, insert, remove,
+pop, sort, reverse, split, join, length, map, and filter. Indexed set replaces an
+existing element in place; it does not shift the remaining list elements.
+Check the command dictionary and examples
+below for the exact form accepted by each operation.
+
+For random values, prefer: random 1 10 into roll
+The older form random 1 10 roll remains valid.
+
+Numeric arrays are available for large numeric workloads. They use contiguous
+std::vector<double> storage rather than allocating a VariableValue object for
+each element. Generic lists remain the choice for mixed types and nested data.
+Example:
+num_array samples
+num_array_push samples 2.5
+num_array_push samples 7
+num_array_set samples 0 3.25
+num_array_get samples 1 result
+num_array_length samples count
+num_array_sum samples total
+Numeric-array indices are zero-based whole numbers. Values must be finite.
+
+// 9. DICTIONARIES AND SETS
+Dictionaries store typed values using text keys.
+Example:
+dictionary player
+dict_set player name Samuel
+dict_set player score 250
+dict_get player score loaded_score
+dict_has player name has_name
+dict_count player field_count
+dict_keys player player_keys
+dict_remove player score
+
+Sets store unique values. The set command family includes set_create,
+set_add, set_has, set_remove, and set_count.
+
+10. TEXT, JSON, AND DATA CONVERSION
+Text tools include contains, find, find_position, count_text, starts_with,
+ends_with, index_of, replace, replace_text, substring, trim, upper, lower,
+unique, split, and join.
+JSON tools serialize and parse structured values. Use json with the relevant
+action and result variable as shown in the interpreter's examples.
+Numeric helpers include absolute_number, square_root, round_number,
+minimum, maximum, format_number, and random.
+
+11. FILES AND PROJECTS
+File commands include read_file, write_file, append_file, copy_file,
+move_file, delete_file, rename_file, file_exists, file_size, list_files,
+create_directory, and make_directory.
+connect FILE.trg loads another TRG source file into a project.
+Keep file paths inside the project directory unless a platform-specific
+command explicitly documents a different scope.
+Android TRG Studio maintains projects/default/ with src/, assets/, data/,
+and build/ folders. Source files are saved in src/ and imported media is
+placed in assets/. Use project-relative paths such as assets/player.png.
+The PROJECT toolbar displays the folder tree, creates nested folders, and
+opens source files already stored in src/.
+
+12. DATABASE
+The embedded database stores project-local .trgdb files.
+Example:
+use database
+database open "scores.trgdb"
+table create players name score
+row add players name Samuel score 250
+row get players 0 name first_player
+query players score >= 100 qualified
+row update players 0 score 275
+database save
+database close
+
+13. UI, GRAPHICS, ANIMATION, AND PHYSICS
+COORDINATE SYSTEM — BOTTOM-LEFT ORIGIN
+TRG 2D UI coordinates use a screen-relative canvas with the origin at the
+bottom-left. Plain numeric values retain the original 0–100 percentage scale.
+x 0 is the left edge; y 0 is the bottom edge; Y increases upwards.
+For blocks, buttons, images, and sprites, x/y identifies the bottom-left
+corner. w extends right; h extends upwards.
+Coordinates and dimensions are not clamped to 0–100. Objects may extend
+beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
+Measurements support:
+  x 20       = 20% of screen width
+  y 10       = 10% of screen height
+  w 120      = 120% of screen width (allowed)
+  h 300px    = 300 physical pixels high
+  x 10px     = 10 physical pixels from the left
+  y 10s      = 10% of screen height
+x/w use screen width; y/h use screen height. Text px sizes use the shorter
+screen axis, while text s sizes are relative to screen height. px is converted
+to the internal percentage scale; s means screen-relative percentage. A 10s
+vertical measurement on a 10 cm-tall display is approximately 1 cm.
+For text objects, y is the text baseline measured upwards from the bottom;
+it is not the top edge of the glyphs. Increase y to move text higher.
+Pointer/touch input coordinates, pointer_y, UI movement, and physics
+positions use the same bottom-left, Y-up coordinate system.
+Example: a 20-by-10 block at x 10 y 15 occupies x 10–30 and y 15–25.
+A block at y 0 rests on the bottom edge; a block at y 90 with h 10
+reaches the top edge.
+Blocks accept an optional label property, rendered centered on the block:
+  block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
+A reusable style can also supply the label; change it later with:
+  play label "Play again"
+UI blocks, buttons, sprites, text, and inputs accept noclip true. A no-clip
+object remains visible but is ignored by hit testing, allowing pointer/touch clicks through it:
+  block name decoration label "★" x 10 y 10 w 30 h 12 noclip true
+Text-entry widgets use input NAME with optional visual properties:
+  input username label "Name" placeholder "Type your name" value "" x 10 y 20 w 45 h 9
+Input values are available in the variable named NAME and NAME_value.
+Desktop and Android render the explicit label while preserving the block name
+for scripts, animation, movement, and collision targeting.
+Desktop, Android, and web renderers convert this logical coordinate system
+to their native top-left screen coordinates internally. Do not invert Y
+again in application scripts or examples.
+Raw pixel-buffer memory is different: pixel rows are image data, with the
+first row at the top, unless a specific pixel-buffer command says otherwise.
+3D editor/world coordinates remain Y-up and are not changed by the 2D UI rule.
+
+Button NAME and LABEL properties are optional:
+  button
+  button "Continue" ( say "Continue clicked" )
+  button label "Continue"
+  button name submit label "Submit" x 10 y 10 w 30 h 12 ( ... )
+A single quoted argument after button is its visible label; its body runs on click.
+Missing names are generated as button_1, button_2, and so on, skipping
+names already in use. Missing labels produce an unlabeled button.
+A style name still supplies the default button name when one is not given;
+any label in that style is used unless overridden by the declaration.
+Enable UI support with:
+  add (ui)
+Then declare controls on following lines using the button command.
+The button's x, y, w, and h properties can use the normal intrinsic defaults
+when omitted; the code block still defines what happens when it is clicked.
+Button text_size accepts its original 0..1 relative scale, or px/s to specify
+a screen-measured font size.
+use ui enables UI commands. Common elements include text, button, block,
+image, sprite, gif, color, move_ui, animate, particle, pixel_buffer, and style.
+GIF WIDGET — ANDROID PREVIEW
+  gif "https://example.com/animation.gif" x 10 y 20 h 30 w 40 z 5
+Displays an animated GIF loaded from an HTTPS URL. x/y are bottom-left
+screen-relative coordinates; h/w accept percentages, px, or s; z orders
+image/GIF layers. GIFs may extend beyond the viewport and are clipped there.
+All five properties are required. The URL must use HTTPS and be no longer
+than 2048 characters. Android downloads it asynchronously (8 MB maximum),
+so the editor remains responsive. A failed download leaves the GIF hidden.
+Local image/sprite commands continue to use project files.
+UI transforms:
+  move NAME x +10       move an object right by 10 percentage points
+  move NAME y +10px     move it by 10 physical pixels on the vertical axis
+  dupe NAME y +10       duplicate an object with an offset and auto-name it
+  center NAME           center the object on the screen
+  center screen NAME    explicit screen-centering form
+These commands work with blocks, sprites, buttons, and text. Oversized
+content keeps its requested size; the viewport clips only the off-screen
+portion. Text align center also centers glyphs around the supplied x value.
+Physics commands include physics, collides, touching, and watch_collision.
+UI geometry and event details are runtime-specific; consult the matching
+example programs and the command handlers in the source below.
+
+Shared UI click events are dispatched before a button's code block runs.
+The following TRG variables are available inside that button body:
+  ui_event_widget          word  stable name of the activated button
+  ui_event_type            word  "click" for the current button event
+  ui_event_value           word  event value (empty for a button click)
+  ui_event_previous_value  word  value before the event (empty for a button click)
+  ui_event_key             word  keyboard key when supplied by the backend
+  ui_event_sequence        num   increasing event sequence number
+These are ordinary variables and can be read with say, conditions, and
+assignments. At this stage the native preview bridges dispatch button clicks;
+the shared contract also defines change, submit, selection, focus, open/close,
+drag, and keyboard event validation for future native control adapters.
+
+14. NETWORK AND WEB
+use network enables HTTP operations.
+http_get and http_post are synchronous compatibility commands.
+http_get_async and http_post_async queue requests; http_result retrieves
+status and response data; http_forget releases a completed request.
+Web UI commands include web_page, web_text, web_heading, web_button,
+web_color, web_image, and web_show.
+
+15. WINDOWS AND ANDROID
+Windows commands are available only in the Windows runtime and depend on
+the relevant library being enabled. They can open apps, inspect or manage
+supported windows, and access accessibility information.
+Android commands require the Android runtime and Android permissions.
+The android_* command family includes app discovery and supported app/device
+operations, notifications, text entry, touch/swipe events, and accessibility.
+A command listed in the dictionary may be platform-specific or permission-gated.
+
+16. DATA SCIENCE AND CSV DATASETS
+Enable the library before using its commands:
+add (data)
+
+A dataset is a named table. Its first CSV row supplies the column names;
+following CSV rows become records. Cells are currently stored as text, with
+numeric conversion performed by statistical and sorting operations.
+File paths must stay inside the current TRG project folder.
+
+BASIC WORKFLOW
+The following example uses the repository regression-test CSV:
+tests/students.csv
+
+add (data)
+data load "tests/students.csv" students
+data rows students row_count
+data columns students column_count
+data mean students score average_score
+data median students score middle_score
+data std students score score_spread
+data filter students score >= 80 high_scores
+data sort high_scores score descending
+data unique students grade grades
+data group students grade grade_counts
+data join students students grade grade joined_students
+data show high_scores
+data head high_scores 5
+data save high_scores "tests/high-scores-output.csv"
+
+For the included students.csv sample, the table has 5 rows and 3 columns.
+The score mean is 84.2, the median is 85, and the population standard
+deviation is approximately 11.57. Filtering score >= 80 returns Ava, Cara,
+and Eli (3 rows). The grade counts are A=2, B=1, C=1, D=1.
+
+COMMAND REFERENCE
+- data load FILE DATASET
+  Reads a CSV file with a header row and stores it as DATASET.
+- data save DATASET FILE
+  Writes the dataset to a project-local CSV file.
+- data show DATASET
+  Displays up to 20 rows. Use data head DATASET ROW_COUNT to choose a limit.
+- data rows DATASET RESULT
+  Stores the number of records in RESULT.
+- data columns DATASET RESULT
+  Stores the number of columns in RESULT.
+- data sum|mean|average|median|std|min|max DATASET COLUMN RESULT
+  Calculates a numeric statistic. Empty cells are skipped. std is population
+  standard deviation (divide by N, not N-1).
+- data filter DATASET COLUMN OP VALUE RESULT
+  Creates a separate dataset containing rows that match OP and VALUE.
+  Supported operators: ==, !=, >, >=, <, <=, and contains.
+- data sort DATASET COLUMN ascending|descending
+  Sorts the named dataset in place. If the compared values are numeric, they
+  are sorted numerically; otherwise they are sorted as text.
+- data unique DATASET COLUMN RESULT
+  Stores sorted unique values as one semicolon-separated word.
+- data group DATASET COLUMN RESULT
+  Creates a new two-column dataset containing each category and its count.
+  The output columns are the selected category column and count.
+- data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT
+  Performs an inner join: only matching key values are kept. Left columns are
+  retained, the duplicate right join-key column is omitted, and colliding
+  right-side column names receive the suffix _right.
+- data drop DATASET COLUMN
+  Removes a column from the named dataset in place.
+- data rename DATASET OLD_COLUMN NEW_COLUMN
+  Renames a column in place. The old column must exist and the new name must
+  not already be used.
+
+DATASET BEHAVIOUR AND LIMITATIONS
+- load, filter, group, and join create or populate a named dataset.
+- sort, drop, and rename modify the named dataset in place.
+- Statistical commands ignore empty cells. Numeric values are parsed when
+  needed; data cells are not yet stored as strongly typed numeric objects.
+- CSV input supports multiline quoted fields, escaped double quotes, and
+  commas/newlines inside quotes. Malformed records and extra fields are rejected.
+  Limits: 16 MiB per field, 10,000 columns, and 1,000,000 data rows.
+- unique returns a semicolon-separated word rather than a list value.
+- This library does not currently provide plotting, pivot tables, a general
+  DataFrame expression engine, SQL interoperability, or accelerated matrices.
+
+17. ERROR HANDLING AND TESTING
+try ( ... ) catch error ( ... ) handles supported runtime errors.
+assert and assert_equal check program expectations.
+test provides script-level testing facilities.
+Runtime errors report the source line and, where available, a function call chain.
+
+18. IMPORTANT SYNTAX RULES
+- Use explicit num/word/toggle/color/code declarations.
+- say always uses speech marks around literal text.
+- word values do not need speech marks for ordinary values such as Samuel.
+- use quotes when a text literal needs leading/trailing spaces or embedded spaces.
+- use parentheses for every block.
+- use = for assignment; use comparison operators in conditions.
+- Enable libraries with use LIBRARY (or the documented add (LIBRARY) form).
+- In word-based ask prompts, the final token is the response destination;
+  all preceding items after ask form the prompt.
+- Do not assume platform commands exist on every runtime.
+
+============================================================================
+
+GIT AND GITHUB LIBRARY
+----------------------
+Enable with:
+use git
+
+The Git library calls the installed Git executable directly. It does not fake commits or emulate a repository. Commands run in the current TRG project directory.
+
+git init
+git clone URL [FOLDER]
+git status
+git add all
+git add FILE
+git commit MESSAGE
+git identity NAME EMAIL
+git push [REMOTE] [BRANCH]
+git pull [REMOTE] [BRANCH]
+git fetch [REMOTE]
+git branch list
+git branch create NAME
+git branch switch NAME
+git branch delete NAME
+git log [COUNT]
+git diff [FILE]
+git remote list
+git remote add NAME URL
+git remote remove NAME
+git auth
+git pr create TITLE BODY [BASE]
+git pr list
+git pr view NUMBER
+git pr merge NUMBER
+
+Every command stores its combined output in git_output and its numeric exit status in git_exit_code. Git operations require Git to be installed and available on PATH. Pull requests use the GitHub CLI (gh); install it and sign in once with gh auth login. The git auth command checks that sign-in. Push and pull require a configured remote and suitable credentials. git identity sets the repository-local commit author name and email. TRG does not store GitHub passwords or access tokens.
+
+BATCH AND BUILD-PROCESS LIBRARY
+-------------------------------
+Enable with:
+use batch
+
+Batch commands are native TRG instructions, not a .bat file parser. Each command runs a real program as a child process. Arguments are passed separately (not joined into a shell command), output is captured, and the process exit code is returned. There is no need for echo, @echo off, or shell boilerplate. Normal TRG if/loop blocks can control the build.
+
+batch cwd "build"
+batch run "C:\mingw64\bin\g++.exe" main.cpp -std=c++17 -O2 -o app.exe
+batch run "gradlew.bat" assembleDebug
+batch run "gradle" test
+batch run "cmake" --build build --config Release
+batch reset
+
+batch run PROGRAM ARGUMENTS...
+batch cwd PATH
+batch reset
+batch env NAME RESULT
+
+After batch run, batch_output contains captured standard output/error and batch_exit_code contains the numeric exit code. batch cwd changes the working directory for later batch run commands; batch reset returns it to the TRG project directory. batch env reads an existing environment variable into a TRG word variable. Existing .bat and .cmd files are launched through cmd.exe on Windows; executable tools such as MinGW are launched directly. On Android and other POSIX targets, TRG uses the platform process API; Windows .bat/.cmd scripts are Windows-only, and a program such as Gradle is available only if that platform has the required runtime and executable installed.
+
+Build example:
+use batch
+batch run "C:\mingw64\bin\g++.exe" main.cpp -std=c++17 -O2 -o game.exe
+if batch_exit_code = 0 (
+    say "Build succeeded"
+)
+else (
+    say "Build failed:"
+    say batch_output
+)
+
+Security and platform notes: batch run executes the program named in the TRG source with the current user's permissions. It does not request administrator/root access, silently install software, or run commands through a shell except when a Windows .bat/.cmd file explicitly requires cmd.exe. Only run TRG projects you trust. Git and batch commands are disabled unless their libraries are enabled.
+
+19. JSON, BINARY DATA, CONVERSION, AND TIME
+JSON support is enabled with use json. json read (FILE) imports values from a
+project-local JSON file into TRG variables. json GROUP clean RESULT and
+json GROUP compressed RESULT serialize variables assigned to GROUP into a
+JSON text result. Keep file paths inside the project directory.
+Example:
+use json
+json read (settings.json)
+json settings clean settings_text
+
+Binary helpers are enabled with use binary:
+binary to_bin VALUE RESULT       Convert a non-negative whole number to binary text.
+binary from_bin TEXT RESULT      Parse binary digits as a number.
+binary to_hex TEXT RESULT        Encode text as hexadecimal.
+binary from_hex TEXT RESULT      Decode hexadecimal text.
+binary base64_encode TEXT RESULT Encode text as Base64.
+binary base64_decode TEXT RESULT Decode Base64 text.
+bit and|or|xor A B RESULT        Apply a bitwise operation.
+bit not A RESULT                 Invert the supported 32-bit value.
+bit shift_left|shift_right A B RESULT
+
+Type conversion is enabled with use convert:
+convert number VALUE RESULT      Parse a numeric value.
+convert text VALUE RESULT        Convert a value to text.
+convert bool VALUE RESULT        Parse true/false, 1/0, yes/no, or on/off.
+
+Time queries are enabled with use time:
+time unix RESULT                 Current Unix timestamp in seconds.
+time milliseconds RESULT         Current Unix timestamp in milliseconds.
+time year|month|day|hour|minute|second RESULT
+
+Math helpers are enabled with use math:
+math sin|cos|tan|abs|floor|ceil|round|sqrt VALUE RESULT
+math min|max A B RESULT
+math clamp VALUE MIN MAX RESULT
+math distance X1 Y1 X2 Y2 RESULT
+Trigonometric inputs are interpreted as radians. math sqrt rejects negative input.
+List statistics are enabled with use stats:
+stats sum|average|min|max|median|range LIST_OR_NUM_ARRAY RESULT
+The list must be non-empty and contain numeric values.
+
+20. MACHINE-LEARNING COMMANDS
+Enable the built-in CPU learning implementation with use ai.
+This is a small supervised-learning component, not a conversational language
+model, a general-purpose neural framework, or an autonomous learning brain.
+It does not browse the web or learn from arbitrary text by itself.
+Create a single-layer perceptron:
+ai create MODEL INPUT_COUNT
+Create a dense network with 2-6 layer sizes (1-64 units per layer), separated
+by semicolons. The final layer must contain exactly one output:
+ai network MODEL INPUTS;HIDDEN...;1
+Add one labelled training example. Inputs are semicolon-separated numbers;
+EXPECTED is 0 or 1:
+ai teach MODEL INPUTS EXPECTED
+Train using stored examples:
+ai train MODEL EPOCHS [LEARNING_RATE]
+Produce a numeric probability-like output or a thresholded toggle:
+ai predict MODEL INPUTS RESULT
+ai classify MODEL INPUTS RESULT
+Evaluate against the examples used for training:
+ai evaluate MODEL ACCURACY_RESULT MSE_RESULT
+Save and load validated model data in a project-local file:
+ai save MODEL FILE
+ai load FILE MODEL
+Example:
+use ai
+ai create gate 2
+ai teach gate 0;0 0
+ai teach gate 0;1 0
+ai teach gate 1;0 0
+ai teach gate 1;1 1
+ai train gate 2000 0.1
+ai predict gate 1;1 confidence
+ai classify gate 1;1 result
+ai evaluate gate accuracy mse
+ai save gate "gate.trgai"
+Evaluation uses the training examples; it is not a held-out test score.
+For meaningful evaluation, reserve separate examples for testing outside this
+built-in evaluator. Model topology and input counts must match each example.
+
+21. WEBASSEMBLY AND WEB PREVIEW
+Enable WebAssembly support with use web.
+run_wasm PROJECT_FILE loads an existing .wasm file from inside the project
+folder. The runtime starts the module in its supported browser preview path;
+it is not a complete WASI environment and does not promise arbitrary imports.
+Web UI commands include web_page, web_text, web_heading, web_button,
+web_color, web_image, and web_show. The preview implementation varies by OS.
+
+
+POWERSHELL LIBRARY (WINDOWS)
+Enable with add (powershell). The library exposes bounded, read-only queries:
+  powershell version RESULT       PowerShell version
+  powershell date RESULT          Current local date/time (ISO 8601)
+  powershell uptime RESULT        Time since the last system boot
+  powershell os RESULT            Windows edition, version, build and architecture
+  powershell computer RESULT      Computer manufacturer, model, CPU count and RAM
+  powershell memory RESULT        Total/free RAM and used percentage
+  powershell drives RESULT        Fixed-drive capacity and free space (max 32)
+  powershell network RESULT       Network interface and IPv4 gateway summary
+  powershell processes RESULT     First 100 processes (name, PID, CPU, memory)
+  powershell process NAME RESULT  Up to 20 matching processes
+  powershell services RESULT      First 100 services (status, name, display name)
+  powershell service NAME RESULT  Up to 20 matching services
+  powershell exists PATH RESULT   Test a project-relative path (toggle result)
+  powershell list PATH RESULT     List up to 200 entries in a project folder
+Paths must stay inside the .trg project's folder after canonical/symlink checks.
+Process/service names accept only letters, numbers, dot, underscore and hyphen.
+Output is captured into a TRG word variable; exists stores a toggle. PowerShell
+must be installed and available as powershell.exe. The commands do not run on
+Android, Linux, or macOS. No arbitrary scripts, pipelines, or shell strings run.
+
+SYSTEM LIBRARY (CROSS-PLATFORM)
+Enable with add (system):
+  system os RESULT       Windows, Linux, Android, macOS, or Unknown
+  system info RESULT     Platform and runtime category
+  system arch RESULT     x86_64, x86, arm64, arm, or unknown
+  system cwd RESULT      Current working directory
+  system home RESULT     Current user's home directory
+  system temp RESULT     Platform temporary directory
+  system user RESULT     Current account name
+Values are returned as TRG word variables. This library reports host metadata;
+it does not change system settings or elevate privileges.
+
+22. WINDOWS SYSTEM LIBRARY
+Enable with use windows. These commands are Windows-only:
+windows info computer_name|user_name|windows_dir|temp_dir|program_files RESULT
+windows process_list RESULT
+windows process_exists IMAGE_NAME RESULT
+windows process_terminate PID
+windows window_list RESULT
+windows window ... and windows input ... provide supported window/input actions.
+windows registry_read HKCU\\Path VALUE_NAME RESULT reads supported registry
+string and DWORD values. Registry access can fail because of permissions,
+missing keys, or unsupported value types.
+windows open_url URL accepts only http:// and https:// URLs.
+Windows process/window/input and registry operations are privileged system
+interfaces: use them only in programs you trust and understand.
+
+23. ANDROID PLATFORM LIBRARY
+Enable with use android. The android_* commands communicate with the Android
+host bridge; availability depends on the app build, Android version, and
+permissions granted by the user. Examples of supported command forms:
+android_apps
+android_open PACKAGE_NAME
+android_installed PACKAGE_NAME RESULT
+android_notification TITLE MESSAGE
+android_popup TITLE MESSAGE
+android_text MESSAGE
+android_foreground|android_events|android_device|android_battery|android_accessibility_status RESULT
+android_settings|android_manage|android_terminate|android_uninstall PACKAGE_NAME
+android_monitor
+android_install
+android_tap X Y
+android_swipe X1 Y1 X2 Y2 DURATION
+android_accessibility ...
+The host may show a system confirmation or permission prompt. A command in
+the dictionary is not proof that the current Android host implements it.
+
+24. LIBRARY AVAILABILITY AND PORTABILITY
+Library names recognized by the current interpreter include:
+ui, animation, controls, network, ai, data, git, batch, math, binary,
+regex, compression, powershell, system, windows, linux, raspberry, accessibility,
+time, convert, stats, units, style, android, json, database, web,
+manual. Some aliases are accepted (for example github for git, process/build
+for batch, and datascience/data_science for data).
+Platform support is not uniform. Windows APIs require Windows; Linux desktop
+support uses SDL2; Android actions require the Android host bridge; Raspberry
+Pi commands require their supported host. Always check the target runtime.
+The command dictionary is a discovery index, not a guarantee of availability.
+
+25. SOURCE AND MANUAL MAINTENANCE
+manual.txt contains this guide followed by an embedded snapshot of TRG.cpp.
+When TRG.cpp changes, refresh the embedded source from the exact same commit.
+Do not edit the embedded snapshot independently. Keep syntax examples aligned
+with actual interpreter validation and update the command index when handlers
+or library names are added. If a feature is platform-limited or incomplete,
+document that limitation rather than presenting it as universal.
+============================================================================
+
+BUTTONS AND REUSABLE STYLES
+Enable UI support before declaring controls. Add the style library only
+when using reusable styles:
+  add (ui)
+  add (style)
+
+A button can be completely empty. It creates an unlabeled button
+with an automatic document-flow position (left-to-right, then wraps):
+  add (ui)
+  button
+
+Buttons can still have explicit names, labels, properties, and click bodies:
+  button name save_button label "Save" (
+      say "Saved."
+  )
+
+Define reusable styles using a direct name (hyphens are allowed):
+  style my-style
+  (
+      label "Continue"
+      x 7
+      w 28
+      h 10
+      background "#FFFFFF"
+      text "#202020"
+  )
+Apply one while creating a button:
+  button style my-style
+
+A style-backed button may omit its label. Its stable button name is
+derived from the style name (hyphens become underscores) unless overridden.
+Direct button declarations may omit both name and label; missing names are
+generated automatically.
+Style properties include label, x, y, w, h, z/z-index/layer, angle/rotation,
+line_width/stroke-width, visible, noclip, background/background-color,
+text/text-color/font-color, gradient/gradient_angle, shadow/shadow_blur,
+shadow_x/shadow_y, glow, grid/grid_color, radius/border-radius, opacity,
+font/font-family, size/font-size, bold/font-weight, and align/text-align.
+z, angle, and line_width apply to blocks; visual properties also transfer
+to style-backed buttons. Explicit properties override style defaults.
+
+BACKGROUND WIDGET
+Enable UI support, then create a full-canvas background layer:
+  add (ui)
+  background color #101820
+The background starts at x 0, y 0, spans 100 by 100 percent, and uses
+z -100 so ordinary UI elements render above it. Its default colour is
+opaque white (#FFFFFFFF). An omitted name is generated with a unique
+background_N identifier; set name NAME to choose an explicit name.
+Optional x, y, w, h, z, and opacity properties allow a partial or layered
+background. The normal block colour and geometry validation also applies.
+
+Example:
+  add (ui)
+  background name page_bg color #171222
+  text "Welcome" x 8 y 82 size 6 color #FFFFFF
+
+// STANDALONE INTERPRETER
+Windows: run build-interpreter.bat to create TRG-interpreter.exe.
+Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
+trg-interpreter. The target runs .trg programs without opening TRG Studio,
+excludes bundled editor-source assets, and strips unreachable IDE-only
+functions and data during linking.
+
+
+ANDROID ADS AND IN-APP PURCHASES
+
+TRG's Android runtime includes a provider-based advertising API and Google Play Billing integration. Enable both with `add (monetization)`, or enable them separately with `add (ads)` and `add (purchase)`.
+
+```trg
+add (monetization)
+
+ads provider admob
+ads initialize
+ads banner "YOUR_BANNER_UNIT_ID"
+
+word rewarded = ""
+ads rewarded "YOUR_REWARDED_UNIT_ID" rewarded
+say "Reward result:" rewarded
+
+purchase initialize
+word details = ""
+purchase details "premium_unlock" inapp details
+say details
+
+word purchase_result = ""
+purchase buy "premium_unlock" inapp purchase_result
+say purchase_result
+
+word owned = ""
+purchase restore owned
+say owned
+
+ads hide
+```
+
+**Ad providers:** `ads provider admob` selects the built-in Google Mobile Ads adapter. The Java runtime exposes the `TrgMonetization.AdProvider` interface and `MainActivity.registerTrgAdProvider(...)` hook so additional network SDKs can be integrated as adapters. Mediation networks still require their own compatible SDK dependencies and adapter implementation; there is no single SDK that automatically supports every ad network. Banner, interstitial, and rewarded formats are supported by the built-in adapter. Add an `ads privacy` action to the app's privacy/settings screen so users can reopen the UMP privacy options form when required.
+
+**Privacy defaults:** the built-in AdMob adapter updates UMP consent information and defaults to under-age-of-consent treatment plus a G-rated content cap. The under-age flag prevents UMP from requesting consent; ad requests are made only when the SDK reports they are allowed. The `ads privacy` command exposes the privacy-options form when required. Additional provider adapters must preserve the same age, consent, and content-rating restrictions. Use age-appropriate inventory and follow the relevant privacy and app-store rules. The manifest currently contains Google's sample AdMob application ID for development; replace it with the app's own ID before release. Use Google's official test ad-unit IDs during development, and never click live ads in your own app.
+
+**Purchases:** the integration uses Google Play Billing for one-time products (`inapp`) and subscriptions (`subs`). Product IDs must exist in the app's Play Console catalogue. `purchase buy` reports `purchased_unverified` for a completed device-side purchase; this is deliberately not an entitlement grant. Send the returned token from `purchase token PRODUCT_ID RESULT` to a secure backend and verify it with Google Play before unlocking content. Only then acknowledge a non-consumable/subscription purchase with `purchase acknowledge`, or consume a verified consumable with `purchase consume`. `purchase restore` checks currently owned products; it does not prove server-side validity. Test purchases with Play's test environment, not real customer transactions.
+
+The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
+
+
+## AI library: neural networks, HBL, language models, and tensors
+
+Enable the library with add (ai).
+
+The AI library includes CPU dense neural networks, a native C++ tensor/autograd engine, HBL neural simulations, configurable neuroscience profiles, and a local token-prediction language model.
+
+### HBL neural simulation
+
+HBL networks contain named neurons and weighted directed connections. Stimulation sets activation; step performs synchronous propagation using weighted incoming activation, neuron bias, leaky potential decay, and a bounded tanh activation that keeps resting neurons inactive. Hebbian learning adjusts connection weights within the -1 to 1 range.
+
+~~~trg
+add (ai)
+
+ai hbl create brain
+ai hbl neuron brain input 0.5
+ai hbl neuron brain concept 0.4
+ai hbl connect brain input concept 0.7
+ai hbl stimulate brain input 1
+ai hbl step brain 3
+ai hbl threshold brain concept 0.45
+ai hbl bias brain concept 0.1
+ai hbl decay brain 0.15
+ai hbl learn brain 0.05
+ai hbl state brain concept activation
+ai hbl activate brain concept is_active
+ai hbl stats brain brain_stats
+~~~
+
+HBL commands:
+- create MODEL: create or replace a network.
+- neuron MODEL ID [THRESHOLD]: add a uniquely named neuron.
+- connect MODEL FROM TO WEIGHT: create or update a directed connection.
+- disconnect MODEL FROM TO: remove a connection.
+- remove MODEL ID: remove a neuron and its attached connections.
+- set MODEL ID ACTIVATION: set activation from 0 to 1.
+- bias MODEL ID VALUE: set a neuron bias from -10 to 10.
+- threshold MODEL ID VALUE: set its activation threshold from 0 to 1.
+- stimulate MODEL ID STRENGTH: stimulate a neuron.
+- step MODEL [COUNT]: propagate 1–1000 simulation steps.
+- decay MODEL VALUE: set potential decay from 0 to 1.
+- learn MODEL RATE: apply bounded Hebbian learning.
+- activate MODEL ID RESULT: store whether activation meets threshold.
+- state MODEL ID RESULT: store numeric activation.
+- stats MODEL RESULT: store neuron, connection, step, and decay statistics.
+- reset MODEL: clear activation and potential without changing learned weights.
+
+Neuroscience profiles provide normalized simulation parameters for dopamine, serotonin, norepinephrine, acetylcholine, GABA, glutamate, and oxytocin. Presets include balanced, focus, calm, learning, and alert. These values are model parameters, not measurements of real human brain chemistry.
+
+### Local language-model tools
+
+The local model uses a bounded variable-order n-gram predictor. It supports tokenization, training text ingestion, context windows, longest-context backoff, temperature sampling, top-k filtering, prediction, generation, vocabulary inspection, statistics, and clearing. It is not a transformer LLM and does not provide large-scale language-model training.
+
+~~~trg
+add (ai)
+
+ai llm create tiny_text 3
+ai llm configure tiny_text temperature 0.8
+ai llm configure tiny_text top_k 8
+ai llm teach tiny_text "hello there hello world hello there"
+ai llm train tiny_text
+ai llm predict tiny_text "hello there" next_token
+ai llm generate tiny_text "hello there" 8 generated_text
+ai llm tokenize tiny_text "hello there" token_list
+ai llm vocab tiny_text vocabulary
+ai llm stats tiny_text model_stats
+~~~
+
+LLM commands:
+- create MODEL [ORDER]: create a model with context order 1–5 (default 3).
+- configure MODEL order|temperature|top_k VALUE: set context order (1–5), temperature (0.1–5), or top-k (0–128; 0 means unlimited).
+- teach MODEL TEXT: add up to 1024 whitespace-delimited tokens from a text sample (maximum 64 KiB per sample; 100000 tokens per model).
+- train MODEL: build context-to-next-token counts and vocabulary data.
+- predict MODEL PROMPT RESULT: sample one next token from a prompt.
+- generate MODEL PROMPT TOKEN_COUNT RESULT: generate 1–128 additional tokens.
+- tokenize MODEL TEXT RESULT: return whitespace-delimited tokens separated by semicolons.
+- vocab MODEL RESULT: return the sorted model vocabulary.
+- stats MODEL RESULT: return token, vocabulary, context, and configuration counts.
+- clear MODEL: remove training text and learned token counts.
+
+### Tensor commands
+
+The tensor engine provides N-dimensional storage, shape validation, broadcasting, elementwise arithmetic, rank-2 matrix multiplication, transpose, reshape, reductions, activation functions, and reverse-mode automatic differentiation.
+
+~~~trg
+add (ai)
+ai tensor create input 2;2 1;2;3;4 grad
+ai tensor create weights 2;2 0.1;0.2;0.3;0.4 grad
+ai tensor matmul input weights output
+ai tensor relu output activated
+ai tensor sum activated loss
+ai tensor backward loss
+ai tensor grad weights weight_grad
+ai tensor show activated
+ai tensor zero_grad weights
+~~~
+
+Shapes and data are semicolon-separated. The number of values must match the product of the dimensions. The optional grad argument enables gradient tracking on a leaf tensor. Use backward on a scalar result, then inspect leaf gradients with grad. Operations preserve the graph when their inputs require gradients.
+
+Current limitations: this is not full PyTorch parity. Convolution/recurrent layers, optimizer implementations, dataset pipelines, accelerator backends, distributed training, and compiler/JIT support are not yet implemented. Matrix multiplication currently supports rank-2 tensors.
+
+
+
+
+TEN ADDITIONAL FOCUSED LIBRARIES
+add (easing)       easing_value MODE PROGRESS RESULT
+add (bezier)       bezier_point P0 P1 P2 P3 PROGRESS RESULT
+add (angles)       angle_wrap DEGREES RESULT
+add (pathfind)     pathfind_route WIDTH HEIGHT START_X START_Y END_X END_Y BLOCKED_CELLS RESULT
+add (probability)  probability_binomial TRIALS SUCCESSES P RESULT
+add (timeline)     timeline_sample KEYFRAMES TIME RESULT
+add (colorx)       colorx_lerp COLOR_A COLOR_B AMOUNT RESULT
+add (noise)        noise_value POSITION SEED RESULT
+add (stateflow)    stateflow_next CURRENT_STATE EVENT TRANSITIONS RESULT
+add (vector2)      vector2_length X Y RESULT
+Pathfinding uses a bounded 4-direction grid (up to 256x256); blocked cells are
+semicolon-separated x,y pairs. Timeline keyframes use increasing TIME:VALUE pairs.
+State transitions use comma-separated STATE:EVENT>NEW_STATE rules.
+All ten libraries are also enabled by add (all).
+#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
+#include "EditorSources.h"
+#endif
+
+
+EASY LIBRARY — SHORT-FORM GAME SETUP
+Enable with add (easy). The easy library activates the UI and physics support needed
+by these short statements. The canonical drag clause uses "where", never "were".
+
+add (easy)
+
+play button bottom middle click = show game
+shop button middle left click = show shop
+game = show player launch where player drag
+player bounce off wall
+wall = edges
+
+"play" and "shop" create menu buttons. "show game" and "show shop" switch views.
+The game declaration creates a draggable player. "bounce off wall" enables wall
+collisions, and "wall = edges" defines the four screen edges as the boundary.
+
+Assignment uses "=". "say" string literals must be quoted; comma separates output
+values with one space, period starts a new output line, and "/" remains division.
+
+
+## Canonical syntax quick reference
+
+Declarations:
+- word name = "Sam" — text value.
+- num score = 10 — numeric value.
+- toggle ready = true — boolean value.
+- color accent = #8B5CF6 — colour value.
+- list names = "Sam", "Alex" — list value.
+
+Assignment and expressions:
+- Assignment uses =. Write score = score + 1.
+- Arithmetic: +, -, *, /, and ^ where supported.
+- Comparisons: =, ==, !=, <, <=, >, >=.
+- Logical operators: and, or, not.
+- Parentheses delimit blocks. Curly braces are not TRG block syntax.
+- Comments begin with // outside a quoted string.
+
+Output:
+- say "Hello", name — comma separates output values with one space.
+- say "Score: " , score — quoted text plus a value.
+- A period in say output starts a new line.
+- / is division, not text joining. Unquoted words in say must resolve to variables; unknown names should be diagnosed rather than treated as strings.
+
+Control flow:
+- if condition ( ... )
+- else ( ... )
+- while condition ( ... )
+- for each item in items ( ... )
+- every 16ms ( ... )
+- break, continue, return, try, catch, throw, wait.
+
+Easy library:
+```trg
+add (easy)
+
+play button bottom middle click = show game
+shop button middle left click = show shop
+
+game = show player launch where player drag
+
+player bounce off wall
+wall = edges
+```
+
+The easy library is a concise UI/game setup layer. It enables the UI and physics facilities used by these statements. "where" is the only supported spelling in the drag clause.
+
+## Library import index
+
+- add (3d)
+- add (accessibility)
+- add (ads)
+- add (ai)
+- add (all)
+- add (android)
+- add (angles)
+- add (animation)
+- add (archive)
+- add (art)
+- add (audio)
+- add (bezier)
+- add (binary)
+- add (bluetooth)
+- add (camera)
+- add (checksum)
+- add (clipboard)
+- add (collections)
+- add (collision)
+- add (color)
+- add (colorx)
+- add (compression)
+- add (controls)
+- add (convert)
+- add (crypto)
+- add (csv)
+- add (csvtools)
+- add (data)
+- add (datetime)
+- add (easing)
+- add (easy)
+- add (email)
+- add (encoding)
+- add (encrypt)
+- add (engine)
+- add (files)
+- add (fonts)
+- add (formatting)
+- add (geometry)
+- add (gps)
+- add (hashing)
+- add (image)
+- add (ini)
+- add (joke)
+- add (json)
+- add (jsonschema)
+- add (library)
+- add (linux)
+- add (manual)
+- add (maps)
+- add (markdown)
+- add (markup)
+- add (math)
+- add (memory)
+- add (microphone)
+- add (midi)
+- add (monetization)
+- add (network)
+- add (noise)
+- add (notifications)
+- add (pathfind)
+- add (pdf)
+- add (permutation)
+- add (physics)
+- add (powershell)
+- add (printer)
+- add (probability)
+- add (protocol)
+- add (purchase)
+- add (randomx)
+- add (raspberry)
+- add (regex)
+- add (semver)
+- add (sensors)
+- add (server)
+- add (speech)
+- add (spreadsheet)
+- add (stateflow)
+- add (stats)
+- add (style)
+- add (system)
+- add (time)
+- add (timeline)
+- add (toml)
+- add (tree)
+- add (ui)
+- add (unicode)
+- add (units)
+- add (uuid)
+- add (validation)
+- add (vector2)
+- add (vector3)
+- add (video)
+- add (web)
+- add (websocket)
+- add (windows)
+- add (xml)
+- add (yaml)
+
+## Current editor vocabulary
+
+These are the current interpreter completion tokens, excluding the rejected misspelling "were":
+
+add, add_numbers, ai, all, and, animate, art, ask, at, assert, audio, background, backward, binary, bit, block, bold, box, break, button, call, camera, case, catch, circle, clear, clip, color, connect, continue, convert, copy, create, curve, database, default, delete, description, dictionary, divide, drum, each, else, ellipse, enum, every, exists, export, file, fill, filter, font, for, format, from, function, game, easy, bottom, middle, left, click, launch, where, bounce, wall, edges, shop, play, get, grad, gradient, drag, group, hat, has, hide, if, image, import, in, increase, input, insert, into, json, kick, label, layer, length, line, list, load, loop, lower, map, marker, matmul, math, mean, move, multiply, name, noclip, not, note, num, open, opacity, or, particle, player, path, pattern, peek, physics, pixel, plane, polygon, polyline, pop, push, queue, query, random, radial, read_file, rectangle, relu, remove, repeat, rename, render, rest, return, rotate, rotation, save, say, scale, set, shadow, show, sigmoid, skew, snare, sort, sound, stack, stop, stroke, style, subtract, svg, symbol, table, take, text, time, to, toggle, tone, transform, translate, try, ui, unique, upper, var, vector, visible, volume, wait, wave, walls, while, word, write_file, x, y, z, video, camera, speech, midi, microphone, bluetooth, gps, sensors, maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts, clipboard, notifications, archive, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry, color, datetime, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry_distance, color_hex_valid, datetime_is_leap_year, validation_ipv4, encoding_hex_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, video_exists, video_size, camera_photo_exists, camera_photo_size, speech_word_count, speech_character_count, midi_note_number, midi_note_name, microphone_file_exists, microphone_file_size, bluetooth_address_valid, bluetooth_name_valid, gps_valid_coordinate, gps_distance, sensor_clamp, sensor_in_range, map_distance, map_url, pdf_exists, pdf_size, email_valid, email_domain, websocket_valid_url, websocket_message_size, server_safe_path, server_join_path, image_exists, image_size, spreadsheet_rows, spreadsheet_columns, markdown_heading, markdown_escape, font_exists, font_size, clipboard_copy, clipboard_paste, notification_show, notification_show_title, archive_exists, archive_size, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, datetime_is_leap_year, datetime_days_in_month, geometry_distance, color_hex_valid, color_hex_to_rgb, validation_ipv4, validation_is_ipv4, encoding_hex_encode, encoding_base64_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, matrix, signal, textsearch, datecalc, unitsx, graph, statisticsx, sortx, simulation, algebra, matrix_transpose, signal_smooth, textsearch_distance, datecalc_days_between, unitsx_convert, graph_degree, statisticsx_percentile, sortx_numeric, simulation_euler_step, algebra_quadratic_roots, semver, toml, ini, unicode, permutation, markup, jsonschema, protocol, csvtools, tree, semver_compare, toml_get, ini_get, unicode_codepoint, permutation_count, markup_strip, jsonschema_type, protocol_scheme, csvtools_column_index, tree_depth, easing, bezier, angles, pathfind, probability, timeline, colorx, noise, stateflow, vector2, easing_value, bezier_point, angle_wrap, pathfind_route, probability_binomial, timeline_sample, colorx_lerp, noise_value, stateflow_next, vector2_length
+
+The detailed command and library sections above describe the operations. A completion token may be a keyword, command, subcommand, property, UI value, object name used by a shorthand, or library name; a token by itself is not necessarily a complete statement.
+
+## Accuracy notes
+
+- The C++ interpreter is the compatibility reference for the complete language surface.
+- TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
+- Platform-specific commands require their corresponding runtime and library.
+- The mobile editor's autocomplete and dictionary are synchronized with this vocabulary; the website command dictionary uses the same canonical easy-library spelling.
