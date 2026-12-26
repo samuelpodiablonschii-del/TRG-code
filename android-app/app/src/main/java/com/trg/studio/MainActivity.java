@@ -3467,7 +3467,7 @@ public final class MainActivity extends Activity {
                     else if ("branches".equals(action)) showGitBranches();
                     else if ("init".equals(action)) runGitTask("Initialize Git", () -> {
                         GitWorkspace.initialize(projectRootDirectory());
-                        return "Local Git repository initialized in projects/default.";
+                        return "Local Git repository initialized in the active project.";
                     });
                     else if ("status".equals(action)) runGitTask("Git status", () -> GitWorkspace.status(projectRootDirectory()));
                     else if ("history".equals(action)) runGitTask("Commit history", () -> GitWorkspace.history(projectRootDirectory(), 40));
@@ -3615,7 +3615,7 @@ public final class MainActivity extends Activity {
 
     private File projectRootDirectory() {
         String active = getPreferences(MODE_PRIVATE).getString("active_project_name", "default");
-        if (active == null || active.trim().isEmpty() || active.contains("/") || active.contains("\\\\")) active = "default";
+        if (active == null || active.trim().isEmpty() || active.contains("/") || active.contains("\\")) active = "default";
         return new File(new File(getFilesDir(), "projects"), active);
     }
 
