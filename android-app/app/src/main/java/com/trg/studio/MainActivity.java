@@ -2011,22 +2011,27 @@ public final class MainActivity extends Activity {
                 "(?s)## Current editor vocabulary\\s*(.*?)\\s*## Accuracy notes")
                 .matcher(guide);
         if (vocabulary.find()) {
-            for (String token : vocabulary.group(1).replace('\n', ' ').split("[,\\s]+")) {
-                String value = token.trim().replaceAll("^[^A-Za-z0-9_]+|[^A-Za-z0-9_]+$", "");
-                if (value.matches("[A-Za-z_][A-Za-z0-9_]*")) BASE_COMMANDS.add(value.toLowerCase(Locale.ROOT));
+            // Only parse the dedicated backtick-wrapped token list. Do not
+            // turn explanatory prose into autocomplete keywords.
+            java.util.regex.Matcher tokenLine = java.util.regex.Pattern.compile(
+                    "(?m)^`([^`\\r\\n]+)`\\s*$").matcher(vocabulary.group(1));
+            while (tokenLine.find()) {
+                for (String token : tokenLine.group(1).split("\\s*,\\s*")) {
+                    String value = token.trim();
+                    if (value.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                        BASE_COMMANDS.add(value.toLowerCase(Locale.ROOT));
+                    }
+                }
             }
         }
+        // Do not suggest deprecated spellings in new programs.
         BASE_COMMANDS.removeAll(Arrays.asList("var", "let", "set", "loop", "were"));
-        BASE_COMMANDS.addAll(Arrays.asList("easy", "where", "play", "shop", "bottom", "middle",
-                "left", "click", "show", "game", "player", "launch", "drag", "bounce", "off",
-                "wall", "edges"));
         LIBRARY_COMPLETIONS.clear();
         java.util.regex.Matcher libraries = java.util.regex.Pattern.compile(
                 "(?m)^- add \\(([a-z0-9_-]+)\\)$").matcher(guide);
         while (libraries.find()) LIBRARY_COMPLETIONS.add("(" + libraries.group(1) + ")");
         LIBRARY_COMPLETIONS.add("(all)");
     }
-
     private boolean addEasyGrammarSuggestions(String command, ArrayList<String> tokens,
             boolean trailingSpace, String current, ArrayList<String> candidates) {
         String[] grammar = null;
