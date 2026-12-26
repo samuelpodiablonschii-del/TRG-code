@@ -41,6 +41,12 @@ int main() {
     assert(!trg::memory::write(block, "u64", std::string("18446744073709551616"), error));
     assert(!trg::memory::write(block, "i64", std::string("9223372036854775808"), error));
     assert(!trg::memory::write(block, "i64", std::string("-9223372036854775809"), error));
+    // Integral literals remain unambiguous for ordinary widths and are range-checked for i64/u64.
+    assert(trg::memory::write(block, "u16", 123, error));
+    assert(trg::memory::read(block, "u16", value, error));
+    assert(value == 123.0);
+    assert(!trg::memory::write(block, "i64", UINT64_MAX, error));
+    assert(!trg::memory::write(block, "u64", INT64_MIN, error));
     assert(!trg::memory::write(block, "u64", 18446744073709551616.0, error));
     assert(!trg::memory::write(block, "i64", 9223372036854775808.0, error));
     assert(!trg::memory::read(block, "u64", value, error));
