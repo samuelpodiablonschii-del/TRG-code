@@ -1,0 +1,301 @@
+#include "trg_game_engine.h"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <new>
+#include <thread>
+#include <unordered_map>
+#if defined(TRG_ENGINE_HAS_JOLT)
+#include <Jolt/Jolt.h>
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
+#include <Jolt/Physics/Collision/ObjectLayer.h>
+#include <Jolt/Physics/Collision/ObjectVsBroadPhaseLayerFilter.h>
+#include <Jolt/Physics/Collision/ObjectLayerPairFilter.h>
+#include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#endif
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+#include <raylib.h>
+#endif
+
+namespace {
+constexpr float kEpsilon=1.0e-8f;
+float quat_dot(trg_quat a,trg_quat b){return a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w;}
+trg_quat quat_normalize(trg_quat q){
+  const float n=std::sqrt(quat_dot(q,q));
+  if(n<=kEpsilon)return {0,0,0,1};
+  return {q.x/n,q.y/n,q.z/n,q.w/n};
+}
+#if defined(TRG_ENGINE_HAS_JOLT)
+namespace Layers {
+static constexpr JPH::ObjectLayer NonMoving=0,Moving=1;
+static constexpr JPH::uint Count=2;
+static constexpr JPH::BroadPhaseLayer NonMovingBroad(0),MovingBroad(1);
+class BroadPhase final:public JPH::BroadPhaseLayerInterface {
+public:
+  JPH::uint GetNumBroadPhaseLayers()const override{return Count;}
+  JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer)const override{
+    return layer==NonMoving?NonMovingBroad:MovingBroad;
+  }
+#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
+  const char *GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer)const override{
+    return layer==NonMovingBroad?"NON_MOVING":"MOVING";
+  }
+#endif
+};
+class ObjectVsBroadPhase final:public JPH::ObjectVsBroadPhaseLayerFilter {
+public:
+  bool ShouldCollide(JPH::ObjectLayer layer,JPH::BroadPhaseLayer broad)const override{
+    return layer==Moving || broad==NonMovingBroad;
+  }
+};
+class ObjectPair final:public JPH::ObjectLayerPairFilter {
+public:
+  bool ShouldCollide(JPH::ObjectLayer a,JPH::ObjectLayer b)const override{
+    return a==Moving || b==Moving;
+  }
+};
+}
+#endif
+}
+struct trg_engine {
+  trg_fixed_clock clock{};
+  trg_vec3 gravity{0,-9.81f,0};
+  uint32_t next_body_id=1;
+#if defined(TRG_ENGINE_HAS_JOLT)
+  JPH::PhysicsSystem physics;
+  std::unique_ptr<JPH::TempAllocatorImpl> temp_allocator;
+  std::unique_ptr<JPH::JobSystemThreadPool> job_system;
+  Layers::BroadPhase broad_phase;
+  Layers::ObjectVsBroadPhase object_vs_broad_phase;
+  Layers::ObjectPair object_pair;
+  std::unordered_map<uint32_t,JPH::BodyID> bodies;
+#endif
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  std::unordered_map<int,Model> models;
+  int next_model_id=1;
+  trg_camera3d camera{{0,5,10},{0,0,0},{0,1,0},45.0f,0};
+  bool window_open=false;
+#endif
+};
+extern "C" {
+trg_vec3 trg_vec3_add(trg_vec3 a,trg_vec3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
+trg_vec3 trg_vec3_sub(trg_vec3 a,trg_vec3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
+trg_vec3 trg_vec3_scale(trg_vec3 v,float s){return {v.x*s,v.y*s,v.z*s};}
+float trg_vec3_dot(trg_vec3 a,trg_vec3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+trg_vec3 trg_vec3_cross(trg_vec3 a,trg_vec3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+float trg_vec3_length(trg_vec3 v){return std::sqrt(trg_vec3_dot(v,v));}
+trg_vec3 trg_vec3_normalize(trg_vec3 v){float n=trg_vec3_length(v);return n>kEpsilon?trg_vec3_scale(v,1.0f/n):trg_vec3{0,0,0};}
+trg_quat trg_quat_identity(void){return {0,0,0,1};}
+trg_quat trg_quat_from_axis_angle(trg_vec3 axis,float radians){
+  axis=trg_vec3_normalize(axis);
+  if(trg_vec3_length(axis)<=kEpsilon)return trg_quat_identity();
+  const float half=radians*0.5f,s=std::sin(half);
+  return quat_normalize({axis.x*s,axis.y*s,axis.z*s,std::cos(half)});
+}
+trg_quat trg_quat_multiply(trg_quat a,trg_quat b){
+  return quat_normalize({
+    a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+    a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+    a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
+    a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
+}
+trg_vec3 trg_quat_rotate_vec3(trg_quat q,trg_vec3 v){
+  q=quat_normalize(q);trg_vec3 u{q.x,q.y,q.z};
+  trg_vec3 uv=trg_vec3_cross(u,v),uuv=trg_vec3_cross(u,uv);
+  return trg_vec3_add(v,trg_vec3_add(trg_vec3_scale(uv,2*q.w),trg_vec3_scale(uuv,2)));
+}
+trg_mat4 trg_mat4_identity(void){
+  trg_mat4 r{};r.m[0]=r.m[5]=r.m[10]=r.m[15]=1;return r;
+}
+trg_mat4 trg_mat4_multiply(trg_mat4 a,trg_mat4 b){
+  trg_mat4 r{};
+  for(int c=0;c<4;++c)for(int row=0;row<4;++row)for(int k=0;k<4;++k)
+    r.m[c*4+row]+=a.m[k*4+row]*b.m[c*4+k];
+  return r;
+}
+trg_vec3 trg_mat4_transform_point(trg_mat4 m,trg_vec3 p){
+  float x=m.m[0]*p.x+m.m[4]*p.y+m.m[8]*p.z+m.m[12];
+  float y=m.m[1]*p.x+m.m[5]*p.y+m.m[9]*p.z+m.m[13];
+  float z=m.m[2]*p.x+m.m[6]*p.y+m.m[10]*p.z+m.m[14];
+  float w=m.m[3]*p.x+m.m[7]*p.y+m.m[11]*p.z+m.m[15];
+  if(std::abs(w)>kEpsilon&&std::abs(w-1)>kEpsilon)return {x/w,y/w,z/w};
+  return {x,y,z};
+}
+int trg_fixed_clock_init(trg_fixed_clock *c,double hz,uint32_t cap){
+  if(!c||!std::isfinite(hz)||hz<=0||hz>1000||cap==0)return 0;
+  c->fixed_delta=1.0/hz;c->accumulator=0;c->max_frame_delta=0.25;c->max_substeps=cap;return 1;
+}
+uint32_t trg_fixed_clock_advance(trg_fixed_clock *c,double dt){
+  if(!c||c->fixed_delta<=0||!std::isfinite(dt)||dt<0)return 0;
+  c->accumulator+=std::min(dt,c->max_frame_delta);
+  const double cap=c->fixed_delta*c->max_substeps;
+  c->accumulator=std::min(c->accumulator,cap);
+  uint32_t steps=0;
+  while(c->accumulator+1e-12>=c->fixed_delta&&steps<c->max_substeps){
+    c->accumulator-=c->fixed_delta;++steps;
+  }
+  return steps;
+}
+double trg_fixed_clock_alpha(const trg_fixed_clock *c){
+  return !c||c->fixed_delta<=0?0:std::clamp(c->accumulator/c->fixed_delta,0.0,1.0);
+}
+trg_engine_config trg_engine_default_config(void){return {{0,-9.81f,0},60.0,8,65536,0};}
+trg_engine *trg_engine_create(const trg_engine_config *input){
+  trg_engine_config c=input?*input:trg_engine_default_config();
+  std::unique_ptr<trg_engine> e(new(std::nothrow) trg_engine());
+  if(!e)return nullptr;
+  if(!trg_fixed_clock_init(&e->clock,c.fixed_hz>0?c.fixed_hz:60.0,c.max_substeps?c.max_substeps:8))return nullptr;
+  e->gravity=c.gravity;
+#if defined(TRG_ENGINE_HAS_JOLT)
+  static bool initialized=false;
+  if(!initialized){
+    JPH::RegisterDefaultAllocator();JPH::Factory::sInstance=new JPH::Factory();JPH::RegisterTypes();initialized=true;
+  }
+  e->temp_allocator.reset(new(std::nothrow) JPH::TempAllocatorImpl(16*1024*1024));
+  const unsigned hw=std::thread::hardware_concurrency();
+  const int workers=static_cast<int>(c.worker_threads?c.worker_threads:(hw>1?hw-1:1));
+  e->job_system.reset(new(std::nothrow) JPH::JobSystemThreadPool(JPH::cMaxPhysicsJobs,JPH::cMaxPhysicsBarriers,workers));
+  if(!e->temp_allocator||!e->job_system)return nullptr;
+  e->physics.Init(std::max<uint32_t>(c.max_bodies,1024),0,65536,65536,
+    e->broad_phase,e->object_vs_broad_phase,e->object_pair);
+  e->physics.SetGravity(JPH::Vec3(c.gravity.x,c.gravity.y,c.gravity.z));
+#endif
+  return e.release();
+}
+void trg_engine_destroy(trg_engine *e){
+  if(!e)return;
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  for(auto &m:e->models)if(IsModelValid(m.second))UnloadModel(m.second);
+  if(e->window_open)CloseWindow();
+#endif
+  delete e;
+}
+int trg_engine_has_physics(const trg_engine *){
+#if defined(TRG_ENGINE_HAS_JOLT)
+  return 1;
+#else
+  return 0;
+#endif
+}
+int trg_engine_has_renderer(const trg_engine *){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  return 1;
+#else
+  return 0;
+#endif
+}
+uint32_t trg_engine_add_body(trg_engine *e,trg_engine_shape shape,trg_vec3 p,trg_vec3 d,float mass,int is_static){
+#if defined(TRG_ENGINE_HAS_JOLT)
+  if(!e||!std::isfinite(mass)||mass<0)return 0;
+  JPH::ShapeRefC s;
+  if(shape==TRG_ENGINE_BOX){
+    if(d.x<=0||d.y<=0||d.z<=0)return 0;
+    s=new JPH::BoxShape(JPH::Vec3(d.x*0.5f,d.y*0.5f,d.z*0.5f));
+  }else if(shape==TRG_ENGINE_SPHERE){
+    if(d.x<=0)return 0;s=new JPH::SphereShape(d.x);
+  }else return 0;
+  const auto layer=is_static?Layers::NonMoving:Layers::Moving;
+  const auto motion=is_static?JPH::EMotionType::Static:JPH::EMotionType::Dynamic;
+  JPH::BodyCreationSettings settings(s,JPH::RVec3(p.x,p.y,p.z),JPH::Quat::sIdentity(),motion,layer);
+  if(!is_static)settings.mOverrideMassProperties=JPH::EOverrideMassProperties::CalculateInertia;
+  auto &bi=e->physics.GetBodyInterface();JPH::Body *body=bi.CreateBody(settings);
+  if(!body)return 0;
+  JPH::BodyID native=body->GetID();
+  bi.AddBody(native,is_static?JPH::EActivation::DontActivate:JPH::EActivation::Activate);
+  const uint32_t id=e->next_body_id++;e->bodies.emplace(id,native);return id;
+#else
+  (void)e;(void)shape;(void)p;(void)d;(void)mass;(void)is_static;return 0;
+#endif
+}
+int trg_engine_set_velocity(trg_engine *e,uint32_t id,trg_vec3 v){
+#if defined(TRG_ENGINE_HAS_JOLT)
+  if(!e)return 0;auto i=e->bodies.find(id);if(i==e->bodies.end())return 0;
+  e->physics.GetBodyInterface().SetLinearVelocity(i->second,JPH::Vec3(v.x,v.y,v.z));return 1;
+#else
+  (void)e;(void)id;(void)v;return 0;
+#endif
+}
+int trg_engine_get_position(const trg_engine *e,uint32_t id,trg_vec3 *p){
+#if defined(TRG_ENGINE_HAS_JOLT)
+  if(!e||!p)return 0;auto i=e->bodies.find(id);if(i==e->bodies.end())return 0;
+  auto v=e->physics.GetBodyInterface().GetPosition(i->second);
+  *p={static_cast<float>(v.GetX()),static_cast<float>(v.GetY()),static_cast<float>(v.GetZ())};return 1;
+#else
+  (void)e;(void)id;(void)p;return 0;
+#endif
+}
+uint32_t trg_engine_step(trg_engine *e,double dt){
+  if(!e)return 0;uint32_t steps=trg_fixed_clock_advance(&e->clock,dt);
+#if defined(TRG_ENGINE_HAS_JOLT)
+  for(uint32_t i=0;i<steps;++i)e->physics.Update(static_cast<float>(e->clock.fixed_delta),1,*e->temp_allocator,*e->job_system);
+#endif
+  return steps;
+}
+int trg_engine_open_window(trg_engine *e,int w,int h,const char *title){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(!e||w<=0||h<=0||e->window_open)return 0;
+  SetConfigFlags(FLAG_MSAA_4X_HINT|FLAG_WINDOW_RESIZABLE);
+  InitWindow(w,h,title&&*title?title:"TRG Game");e->window_open=IsWindowReady();return e->window_open?1:0;
+#else
+  (void)e;(void)w;(void)h;(void)title;return 0;
+#endif
+}
+void trg_engine_set_camera(trg_engine *e,const trg_camera3d *c){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(e&&c)e->camera=*c;
+#else
+  (void)e;(void)c;
+#endif
+}
+int trg_engine_load_model(trg_engine *e,const char *path){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(!e||!e->window_open||!path||!*path)return 0;
+  Model m=LoadModel(path);if(!IsModelValid(m))return 0;
+  int id=e->next_model_id++;e->models.emplace(id,m);return id;
+#else
+  (void)e;(void)path;return 0;
+#endif
+}
+void trg_engine_begin_frame(trg_engine *e){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(!e||!e->window_open)return;
+  BeginDrawing();ClearBackground(RAYWHITE);
+  Camera3D c{};c.position={e->camera.position.x,e->camera.position.y,e->camera.position.z};
+  c.target={e->camera.target.x,e->camera.target.y,e->camera.target.z};
+  c.up={e->camera.up.x,e->camera.up.y,e->camera.up.z};
+  c.fovy=e->camera.vertical_fov_degrees;c.projection=e->camera.orthographic?CAMERA_ORTHOGRAPHIC:CAMERA_PERSPECTIVE;
+  BeginMode3D(c);
+#else
+  (void)e;
+#endif
+}
+void trg_engine_draw_model(trg_engine *e,int id,trg_vec3 p,trg_vec3 axis,float angle,float scale){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(!e||!e->window_open)return;auto i=e->models.find(id);if(i==e->models.end())return;
+  DrawModelEx(i->second,{p.x,p.y,p.z},{axis.x,axis.y,axis.z},angle,{scale,scale,scale},WHITE);
+#else
+  (void)e;(void)id;(void)p;(void)axis;(void)angle;(void)scale;
+#endif
+}
+void trg_engine_end_frame(trg_engine *e){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(e&&e->window_open){EndMode3D();EndDrawing();}
+#else
+  (void)e;
+#endif
+}
+void trg_engine_close_window(trg_engine *e){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(e&&e->window_open){CloseWindow();e->window_open=false;}
+#else
+  (void)e;
+#endif
+}
+}
