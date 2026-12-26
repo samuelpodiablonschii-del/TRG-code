@@ -676,7 +676,11 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // say "Starting health:" , starting_health
 //
 // 3. OUTPUT AND INPUT
-// say prints text and variable values in order. Put literal text in speech marks.
+// say accepts quoted literal text, declared variable names, and numeric/boolean
+// literals. Every unquoted identifier must be a declared variable.
+// An unknown identifier contributes no output and produces a WARNING with its
+// source line; a likely variable-name correction is suggested when available.
+// Use + to concatenate values: say "Hello " + playerName
 // Commas insert spaces; each comma adds one space. Periods insert line breaks.
 // Adjacent values concatenate directly. A slash performs numeric division.
 // Examples:
