@@ -1818,6 +1818,9 @@ These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, 
 - Platform-specific commands require their corresponding runtime and library.
 - The Android editor loads its completion vocabulary and full dictionary from the bundled copy of this file. The website dictionary is kept in sync with this canonical language reference.
 
+## Android Studio integration
+The Android editor bundles this exact file at `android-app/app/src/main/assets/dictionary.txt`. At startup, Studio reads the `## Current editor vocabulary` section for autocomplete tokens and the `- add (library)` index for library suggestions. The Dictionary command opens this same reference, so mobile help and editor completions stay aligned.
+
 // Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
