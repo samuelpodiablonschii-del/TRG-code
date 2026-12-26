@@ -9588,8 +9588,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     itemQuoted = true;
                     quote = ch;
                 } else if (ch == '+') {
-                    // Plus joins adjacent say values, including quoted text and variables.
-                    flushSayItem();
+                    reportError(i + 1, "use comma for a space or period for a new line; + is arithmetic", "+");
+                    continue;
                 } else if (ch == ',') {
                     flushSayItem();
                     message += ' ';
