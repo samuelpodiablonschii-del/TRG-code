@@ -69,13 +69,13 @@ struct trg_engine {
   trg_vec3 gravity{0,-9.81f,0};
   uint32_t next_body_id=1;
 #if defined(TRG_ENGINE_HAS_JOLT)
-  JPH::PhysicsSystem physics;
   std::unique_ptr<JPH::TempAllocatorImpl> temp_allocator;
   std::unique_ptr<JPH::JobSystemThreadPool> job_system;
   Layers::BroadPhase broad_phase;
   Layers::ObjectVsBroadPhase object_vs_broad_phase;
   Layers::ObjectPair object_pair;
   std::unordered_map<uint32_t,JPH::BodyID> bodies;
+  JPH::PhysicsSystem physics;
 #endif
 #if defined(TRG_ENGINE_HAS_RAYLIB)
   std::unordered_map<int,Model> models;
@@ -204,7 +204,11 @@ uint32_t trg_engine_add_body(trg_engine *e,trg_engine_shape shape,trg_vec3 p,trg
   const auto layer=is_static?Layers::NonMoving:Layers::Moving;
   const auto motion=is_static?JPH::EMotionType::Static:JPH::EMotionType::Dynamic;
   JPH::BodyCreationSettings settings(s,JPH::RVec3(p.x,p.y,p.z),JPH::Quat::sIdentity(),motion,layer);
-  if(!is_static){\n    if(mass<=0.0f)return 0;\n    settings.mOverrideMassProperties=JPH::EOverrideMassProperties::CalculateInertia;\n    settings.mMassPropertiesOverride.mMass=mass;\n  }
+  if(!is_static){
+    if(mass<=0.0f)return 0;
+    settings.mOverrideMassProperties=JPH::EOverrideMassProperties::CalculateInertia;
+    settings.mMassPropertiesOverride.mMass=mass;
+  }
   auto &bi=e->physics.GetBodyInterface();JPH::Body *body=bi.CreateBody(settings);
   if(!body)return 0;
   JPH::BodyID native=body->GetID();
