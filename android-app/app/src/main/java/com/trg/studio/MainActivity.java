@@ -588,6 +588,7 @@ public final class MainActivity extends Activity {
     private String studioChromeSource;
     private LinearLayout outputScreen;
     private String sourceText = "";
+    private Uri externalDocumentUri = null;
     private String exampleSource;
     private String studioSource;
     private String studioMenuSource;
@@ -971,8 +972,34 @@ public final class MainActivity extends Activity {
         }
         buildInterface();
         loadStudioChrome();
+        openExternalDocument(getIntent());
         if (isDemoBuild()) startDemoEffects();
         saveWorkspace();
+    }
+
+    @Override
+    protected void onNewIntent(Intent incoming) {
+        super.onNewIntent(incoming);
+        setIntent(incoming);
+        openExternalDocument(incoming);
+    }
+
+    private void openExternalDocument(Intent incoming) {
+        if (incoming == null || !Intent.ACTION_VIEW.equals(incoming.getAction())) return;
+        Uri uri = incoming.getData();
+        if (uri == null) return;
+        String displayName = getDocumentName(uri);
+        if (!displayName.toLowerCase(Locale.ROOT).endsWith(".trg")) return;
+        externalDocumentUri = uri;
+        try {
+            int flags = incoming.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (flags != 0) getContentResolver().takePersistableUriPermission(uri, flags);
+        } catch (Exception ignored) {
+            // Workspace may grant a temporary URI permission instead of a persistable one.
+        }
+        importDocument(uri);
+        status.setText("Editing " + displayName + " from TRG Workspace. Save writes back to the project file.");
     }
 
     private boolean isDemoBuild() {
@@ -2641,7 +2668,8 @@ public final class MainActivity extends Activity {
                 openDocument();
                 break;
             case "save":
-                createDocument(currentDocumentName, REQUEST_EXPORT);
+                if (externalDocumentUri != null) saveSource(externalDocumentUri);
+                else createDocument(currentDocumentName, REQUEST_EXPORT);
                 break;
             case "project":
                 showProjectFolders();
