@@ -8,6 +8,8 @@ int main() {
     using trg::pixel_buffer::copy_rect;
     using trg::pixel_buffer::fill;
     using trg::pixel_buffer::fill_rect;
+    using trg::pixel_buffer::fill_circle;
+    using trg::pixel_buffer::draw_text;
 
     std::vector<std::uint32_t> pixels(37, 0);
     fill(pixels.data(), pixels.size(), 0xFF123456u);
