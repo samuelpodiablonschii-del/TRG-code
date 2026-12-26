@@ -29,15 +29,18 @@ num py = 0
 num launch_x = 0
 num launch_y = 0
 num frame = 0
+num ball_left = 0
+num ball_top = 0
+num ball_diameter = 16
 
 pixel_buffer create frame 320 180 #FF101522
-pixel_buffer present frame 0 0 100 100
+pixel_buffer present frame 0 21.875 100 56.25
 
 // Native pointer coordinates are percentages; convert to buffer pixels.
 // The repeating task is the frame loop. Rendering and hit-testing are manual.
 every 16ms (
     px = pointer_x * 3.2
-    py = (100 - pointer_y) * 1.8
+    py = (78.125 - pointer_y) * 3.2
 
     if page = "menu" (
         pixel_buffer clear frame #FF101522
@@ -144,7 +147,10 @@ every 16ms (
         pixel_buffer fill frame 12 12 48 18 #FF202D46
         pixel_buffer fill frame 22 19 28 3 #FFFFFFFF
         // Player rendered as a pixel-art square, not a UI widget.
-        pixel_buffer fill frame player_x - player_size player_y - player_size player_size * 2 player_size * 2 #FFFFC857
+        ball_left = player_x - player_size
+        ball_top = player_y - player_size
+        ball_diameter = player_size * 2
+        pixel_buffer fill frame ball_left ball_top ball_diameter ball_diameter #FFFFC857
         if dragging = 1 (
             pixel_buffer line frame drag_start_x drag_start_y player_x player_y #FF8A65FF
         )
