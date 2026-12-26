@@ -3553,25 +3553,34 @@ public final class MainActivity extends Activity {
         EditText folder = new EditText(this);
         folder.setSingleLine(true);
         folder.setHint("Folder name inside projects/");
+        EditText token = new EditText(this);
+        token.setSingleLine(true);
+        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setHint("GitHub token (optional; private repos)");
         form.addView(url);
         form.addView(folder);
+        form.addView(token);
         new AlertDialog.Builder(this).setTitle("Clone GitHub repository").setView(form)
                 .setNegativeButton("CANCEL", null).setPositiveButton("CLONE", (d, w) -> {
                     String remoteUrl = url.getText().toString().trim();
                     String folderName = folder.getText().toString().trim();
+                    String cloneToken = token.getText().toString();
                     runGitTask("Clone repository", () -> {
                         if (folderName.isEmpty() || folderName.contains("/") || folderName.contains("\\")
                                 || folderName.equals(".") || folderName.equals(".."))
                             throw new IOException("Enter a simple folder name.");
                         File destination = new File(new File(getFilesDir(), "projects"), folderName);
-                        GitWorkspace.cloneRepository(remoteUrl, destination, "");
-                        return "Repository cloned to projects/" + folderName + ".";
+                        GitWorkspace.cloneRepository(remoteUrl, destination, cloneToken);
+                        getPreferences(MODE_PRIVATE).edit().putString("active_project_name", folderName).apply();
+                        return "Repository cloned to projects/" + folderName + " and selected as the active project.";
                     });
                 }).show();
     }
 
     private File projectRootDirectory() {
-        return new File(new File(getFilesDir(), "projects"), "default");
+        String active = getPreferences(MODE_PRIVATE).getString("active_project_name", "default");
+        if (active == null || active.trim().isEmpty() || active.contains("/") || active.contains("\\\\")) active = "default";
+        return new File(new File(getFilesDir(), "projects"), active);
     }
 
     private void ensureProjectFolders() {
@@ -3610,16 +3619,57 @@ public final class MainActivity extends Activity {
     }
 
     private void showProjectFolders() {
-        ensureProjectFolders();
-        StringBuilder listing = new StringBuilder("projects/default/\n");
-        appendProjectTree(projectRootDirectory(), "", listing, 0);
-        new AlertDialog.Builder(this)
-                .setTitle("TRG project")
-                .setMessage(listing.toString())
-                .setPositiveButton("CREATE FOLDER", (dialog, which) -> promptCreateProjectFolder())
-                .setNeutralButton("OPEN SOURCE", (dialog, which) -> showProjectSourcePicker())
-                .setNegativeButton("IMPORT FILE", (dialog, which) -> openDocument())
-                .show();
+        File projects = new File(getFilesDir(), "projects");
+        if (!projects.exists()) projects.mkdirs();
+        File[] entries = projects.listFiles(File::isDirectory);
+        java.util.ArrayList<File> folders = new java.util.ArrayList<>();
+        if (entries != null) {
+            java.util.Arrays.sort(entries, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+            folders.addAll(java.util.Arrays.asList(entries));
+        }
+        String active = getPreferences(MODE_PRIVATE).getString("active_project_name", "default");
+        String[] labels = new String[folders.size() + 2];
+        for (int i = 0; i < folders.size(); i++)
+            labels[i] = (folders.get(i).getName().equals(active) ? "✓ " : "") + folders.get(i).getName();
+        labels[folders.size()] = "+ CREATE PROJECT";
+        labels[folders.size() + 1] = "OPEN ACTIVE PROJECT FILES";
+        new AlertDialog.Builder(this).setTitle("WORKSPACE PROJECTS  ·  " + active)
+                .setItems(labels, (dialog, which) -> {
+                    if (which == folders.size()) promptCreateWorkspaceProject();
+                    else if (which == folders.size() + 1) showProjectSourcePicker();
+                    else {
+                        String selected = folders.get(which).getName();
+                        getPreferences(MODE_PRIVATE).edit().putString("active_project_name", selected).apply();
+                        ensureProjectFolders();
+                        status.setText("Active project: " + selected);
+                        showProjectFolders();
+                    }
+                }).setPositiveButton("CREATE FOLDER", (dialog, which) -> promptCreateProjectFolder())
+                .setNegativeButton("IMPORT FILE", (dialog, which) -> openDocument()).show();
+    }
+
+    private void promptCreateWorkspaceProject() {
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("Project name");
+        new AlertDialog.Builder(this).setTitle("Create workspace project").setView(name)
+                .setNegativeButton("CANCEL", null).setPositiveButton("CREATE", (d, w) -> {
+                    String value = name.getText().toString().trim();
+                    if (value.isEmpty() || value.contains("/") || value.contains("\\\\")
+                            || value.equals(".") || value.equals("..")) {
+                        showError("Invalid project name", new IOException("Use a simple folder name."));
+                        return;
+                    }
+                    File project = new File(new File(getFilesDir(), "projects"), value);
+                    if (!project.exists() && !project.mkdirs()) {
+                        showError("Project creation failed", new IOException("Could not create project folder."));
+                        return;
+                    }
+                    getPreferences(MODE_PRIVATE).edit().putString("active_project_name", value).apply();
+                    ensureProjectFolders();
+                    status.setText("Created project: " + value);
+                    showProjectFolders();
+                }).show();
     }
 
     private void showProjectDeletePicker() {
