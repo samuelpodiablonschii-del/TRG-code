@@ -68,9 +68,16 @@ public:
 #endif
 }
 struct trg_engine {
+  struct FallbackBody {
+    trg_engine_shape shape=TRG_ENGINE_BOX;
+    trg_vec3 position{},velocity{},half_extent{};
+    float inverse_mass=0.0f;
+    bool is_static=false;
+  };
   trg_fixed_clock clock{};
   trg_vec3 gravity{0,-9.81f,0};
   uint32_t next_body_id=1;
+  std::unordered_map<uint32_t,FallbackBody> fallback_bodies;
 #if defined(TRG_ENGINE_HAS_JOLT)
   std::unique_ptr<JPH::TempAllocatorImpl> temp_allocator;
   std::unique_ptr<JPH::JobSystemThreadPool> job_system;
@@ -248,7 +255,17 @@ uint32_t trg_engine_add_body(trg_engine *e,trg_engine_shape shape,trg_vec3 p,trg
   bi.AddBody(native,is_static?JPH::EActivation::DontActivate:JPH::EActivation::Activate);
   const uint32_t id=e->next_body_id++;e->bodies.emplace(id,native);return id;
 #else
-  (void)e;(void)shape;(void)p;(void)d;(void)mass;(void)is_static;return 0;
+  if(!e||!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||
+     !std::isfinite(d.x)||!std::isfinite(d.y)||!std::isfinite(d.z)||
+     !std::isfinite(mass)||mass<0)return 0;
+  if(shape!=TRG_ENGINE_BOX&&shape!=TRG_ENGINE_SPHERE)return 0;
+  if(d.x<=0||(shape==TRG_ENGINE_BOX&&(d.y<=0||d.z<=0))||(!is_static&&mass<=0))return 0;
+  trg_engine::FallbackBody body{};
+  body.shape=shape;body.position=p;body.half_extent=shape==TRG_ENGINE_BOX?
+    trg_vec3{d.x*.5f,d.y*.5f,d.z*.5f}:trg_vec3{d.x,d.x,d.x};
+  body.inverse_mass=is_static?0.0f:1.0f/mass;body.is_static=is_static;
+  const uint32_t id=e->next_body_id++;
+  e->fallback_bodies.emplace(id,body);return id;
 #endif
 }
 int trg_engine_set_velocity(trg_engine *e,uint32_t id,trg_vec3 v){
@@ -256,7 +273,9 @@ int trg_engine_set_velocity(trg_engine *e,uint32_t id,trg_vec3 v){
   if(!e)return 0;auto i=e->bodies.find(id);if(i==e->bodies.end())return 0;
   e->physics.GetBodyInterface().SetLinearVelocity(i->second,JPH::Vec3(v.x,v.y,v.z));return 1;
 #else
-  (void)e;(void)id;(void)v;return 0;
+  if(!e||!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z))return 0;
+  auto i=e->fallback_bodies.find(id);if(i==e->fallback_bodies.end()||i->second.is_static)return 0;
+  i->second.velocity=v;return 1;
 #endif
 }
 int trg_engine_get_position(const trg_engine *e,uint32_t id,trg_vec3 *p){
@@ -265,13 +284,52 @@ int trg_engine_get_position(const trg_engine *e,uint32_t id,trg_vec3 *p){
   auto v=e->physics.GetBodyInterface().GetPosition(i->second);
   *p={static_cast<float>(v.GetX()),static_cast<float>(v.GetY()),static_cast<float>(v.GetZ())};return 1;
 #else
-  (void)e;(void)id;(void)p;return 0;
+  if(!e||!p)return 0;auto i=e->fallback_bodies.find(id);if(i==e->fallback_bodies.end())return 0;
+  *p=i->second.position;return 1;
 #endif
 }
 uint32_t trg_engine_step(trg_engine *e,double dt){
   if(!e)return 0;uint32_t steps=trg_fixed_clock_advance(&e->clock,dt);
 #if defined(TRG_ENGINE_HAS_JOLT)
   for(uint32_t i=0;i<steps;++i)e->physics.Update(static_cast<float>(e->clock.fixed_delta),1,*e->temp_allocator,*e->job_system);
+#else
+  const float h=static_cast<float>(e->clock.fixed_delta);
+  for(uint32_t step=0;step<steps;++step){
+    for(auto &entry:e->fallback_bodies){
+      auto &b=entry.second;if(b.is_static)continue;
+      b.velocity=trg_vec3_add(b.velocity,trg_vec3_scale(e->gravity,h));
+      b.position=trg_vec3_add(b.position,trg_vec3_scale(b.velocity,h));
+    }
+    // Bounded, deterministic AABB contact fallback. Jolt remains the high-fidelity
+    // option; this path keeps basic rigid-body simulations usable without dependencies.
+    for(auto a=e->fallback_bodies.begin();a!=e->fallback_bodies.end();++a){
+      auto b=a;++b;
+      for(;b!=e->fallback_bodies.end();++b){
+        auto &x=a->second;auto &y=b->second;
+        if(x.inverse_mass+y.inverse_mass<=0)continue;
+        const trg_vec3 delta=trg_vec3_sub(y.position,x.position);
+        const float px=x.half_extent.x+y.half_extent.x-std::abs(delta.x);
+        const float py=x.half_extent.y+y.half_extent.y-std::abs(delta.y);
+        const float pz=x.half_extent.z+y.half_extent.z-std::abs(delta.z);
+        if(px<=0||py<=0||pz<=0)continue;
+        int axis=0;float penetration=px;
+        if(py<penetration){axis=1;penetration=py;}
+        if(pz<penetration){axis=2;penetration=pz;}
+        const float inv=x.inverse_mass+y.inverse_mass;
+        const float sign=(axis==0?delta.x:(axis==1?delta.y:delta.z))>=0?1.0f:-1.0f;
+        trg_vec3 normal{axis==0?sign:0,axis==1?sign:0,axis==2?sign:0};
+        const trg_vec3 correction=trg_vec3_scale(normal,penetration*0.8f/inv);
+        x.position=trg_vec3_sub(x.position,trg_vec3_scale(correction,x.inverse_mass));
+        y.position=trg_vec3_add(y.position,trg_vec3_scale(correction,y.inverse_mass));
+        const float relative=trg_vec3_dot(trg_vec3_sub(y.velocity,x.velocity),normal);
+        if(relative<0){
+          const float impulse=-(1.05f*relative)/inv;
+          x.velocity=trg_vec3_sub(x.velocity,trg_vec3_scale(normal,impulse*x.inverse_mass));
+          y.velocity=trg_vec3_add(y.velocity,trg_vec3_scale(normal,impulse*y.inverse_mass));
+        }
+      }
+    }
+  }
 #endif
   return steps;
 }
