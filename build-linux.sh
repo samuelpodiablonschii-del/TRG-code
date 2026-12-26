@@ -23,6 +23,7 @@ if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_tt
 fi
 
 [[ -f TRG-Linux-Studio.inc ]] || { echo "Missing TRG-Linux-Studio.inc" >&2; exit 1; }
+[[ -f trg-game-engine/include/trg_game_engine.h && -f trg-game-engine/src/trg_game_engine.cpp ]] || { echo "Missing native TRG engine source files" >&2; exit 1; }
 
 echo "[optional] Building libtrg.so and graphical Studio"
 g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)
