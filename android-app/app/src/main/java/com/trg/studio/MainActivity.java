@@ -2781,8 +2781,13 @@ public final class MainActivity extends Activity {
             studioChromeTopView.addView(control, params);
         }
 
-        final String[] actionNames = {"new", "open", "save", "project", "organize"};
-        final String[] actionLabels = {"NEW", "OPEN", "SAVE", "PROJECT", "ORGANIZE"};
+        final boolean workspaceEnabled = getPreferences(MODE_PRIVATE).getBoolean("workspace_mode_enabled", false);
+        final String[] actionNames = workspaceEnabled
+                ? new String[] {"new", "open", "save", "project", "git", "organize"}
+                : new String[] {"new", "open", "save", "project", "organize"};
+        final String[] actionLabels = workspaceEnabled
+                ? new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "GIT", "ORGANIZE"}
+                : new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "ORGANIZE"};
         for (int i = 0; i < actionNames.length; i++) {
             final String action = actionNames[i];
             TextView control = settingsButton(actionLabels[i], false);
@@ -3135,6 +3140,7 @@ public final class MainActivity extends Activity {
             workspaceMode.setOnCheckedChangeListener((button, checked) -> {
                 getPreferences(MODE_PRIVATE).edit().putBoolean("workspace_mode_enabled", checked).apply();
                 status.setText("Workspace Mode " + (checked ? "enabled" : "disabled"));
+                studioChromeLoaded = false;
                 loadStudioChrome();
             });
             content.addView(workspaceMode);
