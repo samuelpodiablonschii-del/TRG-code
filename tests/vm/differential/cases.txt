@@ -1,0 +1,2 @@
+# Deterministic .trg fixtures, paths relative to repository root.
+tests/vm/core.trg
