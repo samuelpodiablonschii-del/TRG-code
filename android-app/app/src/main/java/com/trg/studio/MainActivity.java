@@ -4244,6 +4244,10 @@ public final class MainActivity extends Activity {
             dialog.getWindow().setLayout(-1, -1);
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 dialog.getWindow().setDecorFitsSystemWindows(false);
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    dialog.getWindow().setStatusBarContrastEnforced(false);
+                    dialog.getWindow().setNavigationBarContrastEnforced(false);
+                }
                 android.view.WindowInsetsController controller =
                         dialog.getWindow().getInsetsController();
                 if (controller != null) {
@@ -4420,7 +4424,14 @@ public final class MainActivity extends Activity {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
+        // Do not let Android add a contrast-protection scrim over the top of
+        // fullscreen TRG previews. The preview must own the complete canvas.
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
             android.view.WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
                 controller.hide(android.view.WindowInsets.Type.statusBars()
