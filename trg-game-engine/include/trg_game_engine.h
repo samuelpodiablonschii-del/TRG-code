@@ -48,6 +48,11 @@ TRG_GAME_API trg_quat trg_quat_from_axis_angle(trg_vec3 axis,float radians);
 TRG_GAME_API trg_quat trg_quat_multiply(trg_quat a,trg_quat b);
 TRG_GAME_API trg_vec3 trg_quat_rotate_vec3(trg_quat rotation,trg_vec3 value);
 TRG_GAME_API trg_mat4 trg_mat4_identity(void);
+TRG_GAME_API trg_mat4 trg_mat4_translation(trg_vec3 offset);
+TRG_GAME_API trg_mat4 trg_mat4_scale(trg_vec3 scale);
+TRG_GAME_API trg_mat4 trg_mat4_from_quat(trg_quat rotation);
+TRG_GAME_API trg_mat4 trg_mat4_perspective(float vertical_fov_radians,float aspect,float near_plane,float far_plane);
+TRG_GAME_API trg_mat4 trg_mat4_look_at(trg_vec3 eye,trg_vec3 target,trg_vec3 up);
 TRG_GAME_API trg_mat4 trg_mat4_multiply(trg_mat4 a,trg_mat4 b);
 TRG_GAME_API trg_vec3 trg_mat4_transform_point(trg_mat4 matrix,trg_vec3 point);
 TRG_GAME_API int trg_fixed_clock_init(trg_fixed_clock *clock,double hz,uint32_t max_substeps);
@@ -67,6 +72,7 @@ TRG_GAME_API void trg_engine_set_camera(trg_engine *engine,const trg_camera3d *c
 TRG_GAME_API int trg_engine_load_model(trg_engine *engine,const char *path);
 TRG_GAME_API void trg_engine_begin_frame(trg_engine *engine);
 TRG_GAME_API void trg_engine_draw_model(trg_engine *engine,int model_id,trg_vec3 position,trg_vec3 axis,float angle_degrees,float scale);
+TRG_GAME_API int trg_engine_draw_model_instances(trg_engine *engine,int model_id,const trg_mat4 *transforms,uint32_t instance_count);
 TRG_GAME_API void trg_engine_end_frame(trg_engine *engine);
 TRG_GAME_API void trg_engine_close_window(trg_engine *engine);
 #ifdef __cplusplus
