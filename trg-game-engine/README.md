@@ -12,6 +12,8 @@ Dependencies are fetched by CMake when the corresponding backend option is enabl
 
 ## Build
 
+From the repository root, run `build-game-engine.bat` on Windows or `bash build-game-engine.sh` on Linux/SteamOS to fetch and build both native backends and run the math/API tests.
+
 Math/runtime tests only:
 
 ```sh
