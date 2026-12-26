@@ -379,29 +379,6 @@ void trg_engine_draw_model(trg_engine *e,int id,trg_vec3 p,trg_vec3 axis,float a
   (void)e;(void)id;(void)p;(void)axis;(void)angle;(void)scale;
 #endif
 }
-int trg_engine_draw_model_instances(trg_engine *e,int id,const trg_mat4 *transforms,uint32_t count){
-#if defined(TRG_ENGINE_HAS_RAYLIB)
-  if(!e||!e->window_open||!transforms||count==0||count>static_cast<uint32_t>(std::numeric_limits<int>::max()))return 0;
-  auto found=e->models.find(id);if(found==e->models.end())return 0;
-  std::vector<Matrix> native;native.reserve(count);
-  for(uint32_t i=0;i<count;++i){
-    const float *v=transforms[i].m;Matrix m{};
-    m.m0=v[0];m.m1=v[1];m.m2=v[2];m.m3=v[3];
-    m.m4=v[4];m.m5=v[5];m.m6=v[6];m.m7=v[7];
-    m.m8=v[8];m.m9=v[9];m.m10=v[10];m.m11=v[11];
-    m.m12=v[12];m.m13=v[13];m.m14=v[14];m.m15=v[15];native.push_back(m);
-  }
-  Model &model=found->second;
-  for(int mesh=0;mesh<model.meshCount;++mesh){
-    const int material=model.meshMaterial[mesh];
-    if(material>=0&&material<model.materialCount)
-      DrawMeshInstanced(model.meshes[mesh],model.materials[material],native.data(),static_cast<int>(native.size()));
-  }
-  return 1;
-#else
-  (void)e;(void)id;(void)transforms;(void)count;return 0;
-#endif
-}
 void trg_engine_end_frame(trg_engine *e){
 #if defined(TRG_ENGINE_HAS_RAYLIB)
   if(e&&e->window_open){EndMode3D();EndDrawing();}
