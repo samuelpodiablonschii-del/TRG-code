@@ -114,6 +114,7 @@ inline bool read(const std::string& handle, const std::string& type, double& val
     if (!size) { error = "memory type must be u8/u16/u32/u64, i8/i16/i32/i64, f32 or f64"; return false; }
     if (size > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
     const auto* p = block->bytes.data() + position;
+    if (type == "u64" || type == "i64") { error = "64-bit integer reads require the exact integer overload; do not convert through double"; return false; }
     if (type == "u8") { std::uint8_t v; std::memcpy(&v,p,1); value=v; }
     else if (type == "i8") { std::int8_t v; std::memcpy(&v,p,1); value=v; }
     else if (type == "u16") { std::uint16_t v; std::memcpy(&v,p,2); value=v; }
@@ -135,8 +136,9 @@ inline bool write(const std::string& handle, const std::string& type, double val
     if (size > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
     if (!std::isfinite(value)) { error = "memory write requires a finite number"; return false; }
     auto* p = block->bytes.data() + position;
-    if (type == "u8" || type == "u16" || type == "u32" || type == "u64" ||
-        type == "i8" || type == "i16" || type == "i32" || type == "i64") {
+    if (type == "u64" || type == "i64") { error = "64-bit integer writes require the exact integer overload; do not convert through double"; return false; }
+    if (type == "u8" || type == "u16" || type == "u32" ||
+        type == "i8" || type == "i16" || type == "i32") {
         if (std::floor(value) != value) { error = "integer memory types require whole numbers"; return false; }
         if (type == "u8") { if(value<0||value>UINT8_MAX) goto range; std::uint8_t v=static_cast<std::uint8_t>(value); std::memcpy(p,&v,1); }
         else if (type == "u16") { if(value<0||value>UINT16_MAX) goto range; std::uint16_t v=static_cast<std::uint16_t>(value); std::memcpy(p,&v,2); }
@@ -151,6 +153,64 @@ inline bool write(const std::string& handle, const std::string& type, double val
     return true;
 range:
     error = "value is outside the selected memory type's range"; return false;
+}
+// Exact integer accessors: 64-bit values never pass through floating point.
+inline bool read(const std::string& handle, const std::string& type, std::uint64_t& value, std::string& error) {
+    if (type != "u64") { error = "uint64_t reads require type u64"; return false; }
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    if (sizeof(value) > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
+    std::memcpy(&value, block->bytes.data() + position, sizeof(value));
+    return true;
+}
+inline bool read(const std::string& handle, const std::string& type, std::int64_t& value, std::string& error) {
+    if (type != "i64") { error = "int64_t reads require type i64"; return false; }
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    if (sizeof(value) > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
+    std::memcpy(&value, block->bytes.data() + position, sizeof(value));
+    return true;
+}
+inline bool write(const std::string& handle, const std::string& type, std::uint64_t value, std::string& error) {
+    if (type != "u64") { error = "uint64_t writes require type u64"; return false; }
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    if (sizeof(value) > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
+    std::memcpy(block->bytes.data() + position, &value, sizeof(value));
+    return true;
+}
+inline bool write(const std::string& handle, const std::string& type, std::int64_t value, std::string& error) {
+    if (type != "i64") { error = "int64_t writes require type i64"; return false; }
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    if (sizeof(value) > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
+    std::memcpy(block->bytes.data() + position, &value, sizeof(value));
+    return true;
+}
+// Decimal-string bridge for language runtimes whose general numeric type is binary64.
+inline bool read(const std::string& handle, const std::string& type, std::string& value, std::string& error) {
+    if (type == "u64") { std::uint64_t v=0; if (!read(handle,type,v,error)) return false; value=std::to_string(v); return true; }
+    if (type == "i64") { std::int64_t v=0; if (!read(handle,type,v,error)) return false; value=std::to_string(v); return true; }
+    error = "exact decimal-string reads are available only for u64 and i64";
+    return false;
+}
+inline bool write(const std::string& handle, const std::string& type, const std::string& decimal, std::string& error) {
+    try {
+        std::size_t used=0;
+        if (type == "u64") {
+            if (decimal.empty() || decimal.front()=='-') throw std::invalid_argument("negative unsigned integer");
+            const auto value=std::stoull(decimal,&used,10);
+            if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
+            return write(handle,type,static_cast<std::uint64_t>(value),error);
+        }
+        if (type == "i64") {
+            const auto value=std::stoll(decimal,&used,10);
+            if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
+            return write(handle,type,static_cast<std::int64_t>(value),error);
+        }
+    } catch (...) { error = "value is outside the exact " + type + " integer range or is not a decimal integer"; return false; }
+    error = "exact decimal-string writes are available only for u64 and i64";
+    return false;
 }
 inline bool copy(const std::string& source, const std::string& destination, std::size_t size, std::string& error) {
     Block *src=nullptr,*dst=nullptr; std::size_t so=0,doff=0;
