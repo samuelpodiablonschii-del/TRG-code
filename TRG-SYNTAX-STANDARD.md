@@ -22,12 +22,14 @@ toggle ready = true
 - `var` remains a supported inference-style declaration where the runtime supports it; do not replace it with `let`.
 - Assignment always uses `=`.
 - Arithmetic uses `+`, `-`, `*`, and `/`.
-- Use quotes for text containing leading/trailing whitespace or text that would otherwise be parsed as a value or expression. Ordinary text arguments may use the existing unquoted form where documented.
+- Literal text passed to `say` must be quoted. An unquoted identifier in `say` must resolve to a declared variable; an unknown identifier contributes no output and produces a warning with a line number and a spelling suggestion when available.
+- Numeric and boolean literals remain valid unquoted values in `say`.
+- Use `+` to join output values: `say "Hello " + playerName`. Commas may separate values where the command supports them; unquoted words are never implicit string literals in `say`.
 
 ## 3. Commands
 Use the same order everywhere: command, target (when needed), then named properties or arguments.
 ```trg
-say "Score:" / score
+say "Score: " + score
 move player x 10 y 20
 color player #FF0000
 size player 50
