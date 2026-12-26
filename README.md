@@ -913,6 +913,35 @@ animate style x +10 y +10 fps 60 time 2s
 
 The name declared on a block, button, or sprite is a handle you can use on later lines. For example, `style y +10` moves the named UI item down by 10 percentage points; `style x 25` sets its x position. Use `edges round` or `edges square` on blocks and buttons. A sprite file must be in the project folder; Android users can import the image into TRG Studio first.
 
+### Simple game library
+
+Use `add (game)` for a beginner-friendly combination of UI screens and 2D physics. Named `group` blocks are screens; buttons can switch screens with `hide menu` and `show game`. The library creates a 60 Hz physics update when a player is registered, so a separate `every` loop is not required.
+
+```trg
+add (game)
+game walls
+
+group game visible true (
+    block name player x 46 y 45 w 8 h 8 color #9B5CFF shape circle
+    game player player drag
+)
+hide game
+
+group menu visible true (
+    button name play label "PLAY" x 35 y 5 w 30 h 10 (
+        hide menu
+        show game
+    )
+)
+```
+
+- `game walls` creates invisible solid colliders along all four canvas edges.
+- `game player NAME drag` makes a named UI object draggable; releasing the drag launches it. Optional `MAX_SPEED` limits the launch speed.
+- `show SCREEN` and `hide SCREEN` switch named UI groups while inside a UI/game program.
+- If an explicit `every` task already contains `physics step`, the game library does not add another physics loop.
+
+See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the complete menu/shop/game example](examples/game-menu-drag-launch.trg).
+
 ### Physics
 
 `add (physics)` adds reusable 2D physics bodies to named TRG UI blocks, sprites, and buttons. Physics coordinates use the same percentage-based canvas units as the UI. Gravity, drag, and bounce are configurable per body.
