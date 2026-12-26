@@ -112,7 +112,7 @@ public final class GitWorkspace {
         }
         org.eclipse.jgit.api.CloneCommand command = Git.cloneRepository().setURI(url).setDirectory(destination);
         if (token != null && !token.trim().isEmpty()) {
-            command.setCredentialsProvider(new UsernamePasswordCredentialsProvider(token.trim(), ""));
+            command.setCredentialsProvider(new UsernamePasswordCredentialsProvider("x-access-token", token.trim()));
         }
         try (Git ignored = command.call()) { }
     }
