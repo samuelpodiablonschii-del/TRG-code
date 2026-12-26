@@ -116,6 +116,7 @@ public final class MainActivity extends Activity {
     private static final int MENU_DICTIONARY = 8;
     private static final int MENU_SETTINGS = 9;
     private static final int MENU_DEBUG = 10;
+    private static final HashSet<String> LIBRARY_COMPLETIONS = new HashSet<>();
     private static final HashSet<String> BASE_COMMANDS = new HashSet<>(Arrays.asList(
             "safety", "strict",
             "square", "cube", "factorial",
@@ -925,6 +926,7 @@ public final class MainActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
+        loadEditorVocabularyFromAssets();
         nativeInitialize(this);
         loadDictionaryCompletions();
         trgInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
@@ -1995,6 +1997,63 @@ public final class MainActivity extends Activity {
         return tokens;
     }
 
+    private String readLanguageDictionary() {
+        try (InputStream input = getAssets().open("dictionary.txt")) {
+            return readText(input);
+        } catch (IOException exception) {
+            android.util.Log.e("TRGEditor", "Could not load dictionary.txt", exception);
+            return "TRG language dictionary is unavailable. Reinstall the current TRG Studio assets.";
+        }
+    }
+
+    private void loadEditorVocabularyFromAssets() {
+        String guide = readLanguageDictionary();
+        java.util.regex.Matcher vocabulary = java.util.regex.Pattern.compile(
+                "(?s)## Current editor vocabulary\\s*(.*?)\\s*## Accuracy notes")
+                .matcher(guide);
+        if (vocabulary.find()) {
+            for (String token : vocabulary.group(1).replace('\\n', ' ').split("[,\\s]+")) {
+                String value = token.trim().replaceAll("^[^A-Za-z0-9_]+|[^A-Za-z0-9_]+$", "");
+                if (value.matches("[A-Za-z_][A-Za-z0-9_]*")) BASE_COMMANDS.add(value.toLowerCase(Locale.ROOT));
+            }
+        }
+        BASE_COMMANDS.removeAll(Arrays.asList("var", "let", "set", "loop", "were"));
+        BASE_COMMANDS.addAll(Arrays.asList("easy", "where", "play", "shop", "bottom", "middle",
+                "left", "click", "show", "game", "player", "launch", "drag", "bounce", "off",
+                "wall", "edges"));
+        LIBRARY_COMPLETIONS.clear();
+        java.util.regex.Matcher libraries = java.util.regex.Pattern.compile(
+                "(?m)^- add \\(([a-z0-9_-]+)\\)$").matcher(guide);
+        while (libraries.find()) LIBRARY_COMPLETIONS.add("(" + libraries.group(1) + ")");
+        LIBRARY_COMPLETIONS.add("(all)");
+    }
+
+    private boolean addEasyGrammarSuggestions(String command, ArrayList<String> tokens,
+            boolean trailingSpace, String current, ArrayList<String> candidates) {
+        String[] grammar = null;
+        if (command.equals("play")) {
+            grammar = new String[]{"button", "bottom", "middle", "click", "=", "show", "game"};
+        } else if (command.equals("shop")) {
+            grammar = new String[]{"button", "middle", "left", "click", "=", "show", "shop"};
+        } else if (command.equals("game")) {
+            grammar = new String[]{"=", "show", "player", "launch", "where", "player", "drag"};
+        } else if (command.equals("player")) {
+            grammar = new String[]{"bounce", "off", "wall"};
+        } else if (command.equals("wall")) {
+            grammar = new String[]{"=", "edges"};
+        } else {
+            return false;
+        }
+        if (tokens.size() == 1 && !trailingSpace) return false;
+        int expectedIndex = trailingSpace ? tokens.size() - 1 : tokens.size() - 2;
+        if (expectedIndex < 0 || expectedIndex >= grammar.length) return true;
+        String expected = grammar[expectedIndex];
+        String prefix = trailingSpace ? "" : current.toLowerCase(Locale.ROOT);
+        if (expected.toLowerCase(Locale.ROOT).startsWith(prefix)
+                && !expected.equalsIgnoreCase(prefix)) candidates.add(expected);
+        return true;
+    }
+
     private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
         ArrayList<String> candidates = new ArrayList<>();
         int safeCursor = Math.max(0, Math.min(cursor, source.length()));
@@ -2013,13 +2072,15 @@ public final class MainActivity extends Activity {
         String current = trailingSpace ? "" : tokens.get(tokens.size() - 1);
         boolean currentIsQuoted = current.startsWith("\"") || current.startsWith("'");
 
+        if (!currentIsQuoted && addEasyGrammarSuggestions(command, tokens, trailingSpace, current, candidates)) return candidates;
+
         // Assignment expressions can reference any variable declared above.
         // This also supports completion after a comma in a multi-assignment RHS.
         int assignmentEquals = line.indexOf('=');
         if (assignmentEquals >= 0 && !currentIsQuoted) {
             String prefix = current.toLowerCase(Locale.ROOT);
             java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
-                    "^\\s*(?:var|num|word|toggle|color|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "^\\s*(?:num|word|toggle|color|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     java.util.regex.Pattern.CASE_INSENSITIVE);
             HashSet<String> declaredVariables = new HashSet<>();
             for (String sourceLine : source.split("\\n")) {
@@ -2103,14 +2164,13 @@ public final class MainActivity extends Activity {
                 }
                 return candidates;
             }
-            String[] libraries = {"(all)", "(easy)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
-                    "(audio)", "(animation)", "(controls)", "(style)", "(collision)", "(easy)", "(manual)", "(engine)",
-                    "(monetization)", "(ads)", "(purchase)", "(network)", "(memory)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
+            ArrayList<String> libraries = new ArrayList<>(LIBRARY_COMPLETIONS);
+            java.util.Collections.sort(libraries);
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
                     if (item.startsWith(current.toLowerCase(Locale.ROOT))) candidates.add(item);
             } else if (trailingSpace) {
-                candidates.addAll(Arrays.asList(libraries));
+                candidates.addAll(libraries);
             }
             return candidates;
         }
@@ -2966,9 +3026,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showCommandDictionary() {
-        String guide = loadDictionaryAsset();
-        int completionSection = guide.indexOf("\\n[[AUTOCOMPLETE]]");
-        if (completionSection >= 0) guide = guide.substring(0, completionSection).trim();
+        String guide = readLanguageDictionary();
         TextView text = new TextView(this);
         text.setText(guide);
         text.setTextSize(13);
