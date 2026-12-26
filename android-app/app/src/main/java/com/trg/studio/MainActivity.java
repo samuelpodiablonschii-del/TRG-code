@@ -926,6 +926,7 @@ public final class MainActivity extends Activity {
         editorFontSize = getPreferences(MODE_PRIVATE).getFloat("editor_font_size", 14f);
         ensureProjectFolders();
         nativeInitialize(this);
+        loadDictionaryCompletions();
         trgInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
         if (trgInputManager != null) {
             trgInputManager.registerInputDeviceListener(trgInputDeviceListener, new Handler(Looper.getMainLooper()));
@@ -2103,7 +2104,7 @@ public final class MainActivity extends Activity {
                 return candidates;
             }
             String[] libraries = {"(all)", "(easy)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
-                    "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
+                    "(audio)", "(animation)", "(controls)", "(style)", "(collision)", "(easy)", "(manual)", "(engine)",
                     "(monetization)", "(ads)", "(purchase)", "(network)", "(memory)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
             if (!trailingSpace && current.startsWith("(")) {
                 for (String item : libraries)
@@ -2935,110 +2936,46 @@ public final class MainActivity extends Activity {
         if (afterClose != null) afterClose.run();
     }
 
+    private String loadDictionaryAsset() {
+        try (InputStream input = getAssets().open("dictionary.txt")) {
+            return readText(input);
+        } catch (IOException exception) {
+            android.util.Log.e("TRGEditor", "Could not read the bundled TRG dictionary", exception);
+            return "TRG LANGUAGE DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
+        }
+    }
+
+    private void loadDictionaryCompletions() {
+        String dictionary = loadDictionaryAsset();
+        boolean readingCompletions = false;
+        for (String rawLine : dictionary.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.equals("[[AUTOCOMPLETE]]")) {
+                readingCompletions = true;
+                continue;
+            }
+            if (readingCompletions && !line.isEmpty() && !line.startsWith("#")) {
+                BASE_COMMANDS.add(line);
+            }
+        }
+        // Assignment is the canonical variable-update syntax. Do not suggest
+        // the legacy set command in new code.
+        BASE_COMMANDS.remove("set");
+        BASE_COMMANDS.addAll(Arrays.asList("easy", "where", "play", "shop", "game",
+                "show", "hide", "launch", "drag", "bounce", "wall", "edges"));
+    }
+
     private void showCommandDictionary() {
-        String guide = "TRG COMMAND DICTIONARY\n\n"
-                + "OUTPUT AND INPUT\n"
-                + "say VALUE...  — write text and values to output\n"
-                + "ask PROMPT_WORDS... DESTINATION_VARIABLE  — final word receives the answer\n"
-                + "Example: ask variable / variable1 test\n\n"
-                + "VARIABLES\n"
-                + "word NAME [= VALUE]  — text\nnum NAME [= EXPRESSION]  — number\n"
-                + "toggle NAME [= true|false]  — boolean\ncolor NAME [= COLOR]  — color value\n"
-                + "set NAME VALUE  — update a typed variable in UI callbacks or timers\n"
-                + "increase NUMBER [AMOUNT] | decrease NUMBER [AMOUNT]  — change numeric variables\n"
-                + "list NAME [= VALUE, VALUE]  — list of text values\n"
-                + "push LIST VALUE  — add to end\nget LIST INDEX VARIABLE  — read item (index starts at 0)\n"
-                + "remove LIST INDEX  — remove item\n\n"
-                + "BEGINNER DATA TYPES\n"
-                + "record TYPE (\n    word name\n    num score = 0\n)  — describe a record\n"
-                + "struct TYPE ( ... ) | class TYPE ( ... )  — aliases for record\n"
-                + "new TYPE variable  — create a record; use variable.field to read or set fields\n"
-                + "wait 10s | wait 100ms  — pause for a time\n\n"
-                + "MATH AND TEXT\n"
-                + "Numbers support + - * / % ^ and parentheses; sqrt(VALUE) calculates square root.\n"
-                + "upper VALUE RESULT | lower VALUE RESULT | length VALUE RESULT\n"
-                + "contains VALUE SEARCH RESULT | replace VALUE SEARCH WITH RESULT\n\n"
-                + "GAMES AND TIMING\n"
-                + "random MIN MAX RESULT  — choose an integer when bounds are integers; otherwise choose a decimal\n"
-                + "every 1s ( ... ) | every 100ms ( ... )  — repeat a block on a timer\n"
-                + "add (collision)  — enable game collision and movement helpers\n"
-                + "collides A B RESULT  — check if two named UI items overlap\n"
-                + "watch_collision A B RESULT  — keep a true/false collision value updated each tick\n"
-                + "move_ui OBJECT x DX y DY  — move a block, button, or sprite by x/y amounts\n\n"
-                + "FLOW\n"
-                + "Blocks use ( ) only; curly braces are not supported.\n"
-                + "if CONDITION ( ... ) | else ( ... ) | loop CONDITION ( ... ) | while CONDITION ( ... )\n"
-                + "every 1s ( ... ) | every 100ms ( ... )  — scheduled repeating code\n"
-                + "group NAME [visible true|false] ( ... ) | show NAME | hide NAME\n"
-                + "define NAME PARAMS ( ... )\n"
-                + "break | continue | stop\n\n"
-                + "LIBRARIES AND FILES\n"
-                + "Libraries are file-wide; do not put a block after a library line.\n"
-                + "add (files) | add (json) | add (web) | add (collision)\n"
-                + "add (manual) | add (ui) | add (3d) | add (animation) | add (controls)\n"
-                + "add (style) — define reusable UI styles\n"
-                + "style NAME ( ... ) | older form: style name NAME ( ... )\n"
-                + "button — create a button in automatic flow; omitted names are generated and labels may be empty\n"
-                + "button style NAME — create a button using a reusable style; properties can be overridden\n"
-                + "style apply OBJECT NAME — apply a style to an existing UI object\n"
-                + "Style properties: label, x, y, w, h, z, angle, line_width, visible, noclip, background, text, gradient, shadow, glow, grid, radius, opacity, font, size, bold, align\n"
-                + "CSS aliases: background-color, text-color, border-radius, font-family, font-size, font-weight, z-index, rotation, stroke-width\n"
-                + "error_count — current number of interpreter errors, including caught errors\n"
-                + "add (easy)  — enable short-form game setup and menu navigation\n"
-                + "play button bottom middle click = show game\n"
-                + "shop button middle left click = show shop\n"
-                + "game = show player launch where player drag\n"
-                + "player bounce off wall\nwall = edges\n"
-                + "The drag clause is spelled where. These statements create the menu, screens, draggable player and edge walls.\n"
-                + "add (all)  — enable all built-in libraries (including json and 3d)\n"
-                + "add (plugin.trg)  — load another TRG file from the project folder\n"
-                + "add global ( ... )  — variables and libraries for every .trg in the project\n"
-                + "add connect (file.trg)  — share variables with another project file (transitive)\n"
-                + "run (file.trg)  — run another project file in the current scope\n"
-                + "JSON\n"
-                + "json GROUP clean RESULT | json GROUP compressed RESULT\n"
-                + "create FILE (LOCATION) RESULT  — write JSON text held in RESULT\n"
-                + "json read (LOCATION/FILE)  — load JSON into variables\n"
-                + "read_file PATH VARIABLE | write_file PATH TEXT... | append_file PATH TEXT...\n"
-                + "file_exists PATH VARIABLE | delete_file PATH\n\n"
-                + "MEDIA AND WEB\n"
-                + "play_audio FILE | show_image FILE | play_video FILE  — use files imported into the project folder\n"
-                + "add (web)  — enable the TRG page builder and WebAssembly viewer\n"
-                + "web_page TITLE | web_heading TEXT | web_text TEXT | web_color COLOR\n"
-                + "web_button LABEL [MESSAGE] | web_image FILE | web_show\n"
-                + "run_wasm FILE  — load a self-contained .wasm module in Android WebView\n\n"
-                + "UI (after add (ui))\n"
-                + "text NAME VALUE x X y Y size SIZE color COLOR [font sans|serif|mono] [align left|center|right]\n"
-                + "input NAME [label LABEL] [placeholder TEXT] [value TEXT] [x X y Y w W h H] [size SIZE] [color COLOR] [background COLOR] [noclip true|false]\n"
-                + "button [name NAME] [label LABEL] [x X y Y w WIDTH h HEIGHT] [color COLOR] ( ... )\n"
-                + "button style NAME [name BUTTON_NAME] — style supplies defaults; name and label may be omitted\n"
-                + "background [name NAME] [color COLOR] [x X] [y Y] [w WIDTH] [h HEIGHT] — full-canvas background layer\n"
-                + "block [name NAME] [label LABEL] [z Z] [x X y Y h HEIGHT w WIDTH] [color COLOR]\n"
-                + "sprite NAME FILE x X y Y w WIDTH h HEIGHT  — draw an imported image (image also works)\n"
-                + "gif \"https://.../animation.gif\" x X y Y h H w W z Z  — play a remote animated GIF\n"
-                + "NAME x|y|w|h VALUE  — change a named block, button, or sprite; +VALUE moves it\n"
-                + "Example: style y +10 moves the UI block named style down by 10 percent\n"
-                + "add (controls) | add (animation)\n\n"
-                + "UI OBJECT EDITING (after add (ui))\n"
-                + "ui create block NAME x X y Y w W h H color COLOR [label LABEL] [shape SHAPE] [z LAYER]\n"
-                + "ui duplicate SOURCE NAME | ui rename OLD NEW | ui delete NAME\n"
-                + "ui move NAME DX DY | ui resize NAME DW DH | ui color NAME COLOR | ui shape NAME SHAPE\n\n"
-                + "3D SCENE OBJECTS (after add (3d))\n"
-                + "3d box NAME x X y Y z Z w W h H d D color COLOR\n"
-                + "3d sphere NAME x X y Y z Z size SIZE color COLOR\n"
-                + "3d camera NAME x X y Y z Z w W h H d D color COLOR\n"
-                + "3d spawn NAME x X y Y z Z size SIZE color COLOR\n"
-                + "3d plane NAME x X y Y z Z w W h H d D color COLOR\n"
-                + "3d duplicate SOURCE NAME | 3d move NAME DX DY DZ | 3d rotate NAME RX RY RZ\n"
-                + "3d scale NAME FACTOR | 3d scale NAME X Y Z | 3d color NAME COLOR | 3d texture NAME smooth|grid|metal|wood|stone\n"
-                + "3d rename OLD NEW | 3d delete NAME | 3d save FILE.trgscene | 3d load FILE.trgscene\n"
-                + "Commands ignore letter case. Colors accept #RRGGBB, #RRGGBBAA, or 0xRRGGBB.";
+        String guide = loadDictionaryAsset();
+        int completionSection = guide.indexOf("\\n[[AUTOCOMPLETE]]");
+        if (completionSection >= 0) guide = guide.substring(0, completionSection).trim();
         TextView text = new TextView(this);
         text.setText(guide);
-        text.setTextSize(14);
-        text.setTypeface(android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD));
+        text.setTextSize(13);
+        text.setTypeface(android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL));
         text.setTextColor(Color.WHITE);
         text.setPadding(dp(16), dp(12), dp(16), dp(12));
+        text.setTextIsSelectable(true);
         android.graphics.drawable.GradientDrawable dictionaryPanel = new android.graphics.drawable.GradientDrawable();
         dictionaryPanel.setColor(Color.BLACK);
         dictionaryPanel.setCornerRadius(dp(12));
@@ -3047,7 +2984,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.BLACK);
         scroll.addView(text);
-        AlertDialog dictionaryDialog = new AlertDialog.Builder(this).setTitle("TRG language guide")
+        AlertDialog dictionaryDialog = new AlertDialog.Builder(this).setTitle("TRG language dictionary")
                 .setView(scroll).setPositiveButton("Close", null).create();
         dictionaryDialog.setOnShowListener(ignored -> {
             if (dictionaryDialog.getWindow() != null)
