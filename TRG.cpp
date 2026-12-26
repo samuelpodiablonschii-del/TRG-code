@@ -12587,15 +12587,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (cmd == "read") {
                 if (!resultName(4, 5, result)) { reportError(i + 1, "use read HANDLE TYPE -> RESULT"); continue; }
-                double value = 0;
-                if (!trg::memory::read(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) { reportError(i + 1, error); continue; }
-                variables[result] = value; types[result] = "num"; continue;
+                const std::string type = lower(tokens[2]);
+                if (type == "u64" || type == "i64") {
+                    std::string exact;
+                    if (!trg::memory::read(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                    // Preserve full-width integers as decimal words; never round through double.
+                    variables[result] = std::move(exact); types[result] = "word";
+                } else {
+                    double value = 0;
+                    if (!trg::memory::read(valueFor(tokens[1], variables), type, value, error)) { reportError(i + 1, error); continue; }
+                    variables[result] = value; types[result] = "num";
+                }
+                continue;
             }
             if (cmd == "write") {
-                double value = 0;
-                if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), value) ||
-                    !trg::memory::write(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) {
-                    reportError(i + 1, error.empty() ? "use write HANDLE TYPE VALUE" : error); continue;
+                if (tokens.size() != 4) { reportError(i + 1, "use write HANDLE TYPE VALUE"); continue; }
+                const std::string type = lower(tokens[2]);
+                if (type == "u64" || type == "i64") {
+                    const std::string exact = valueFor(tokens[3], variables);
+                    if (!trg::memory::write(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                } else {
+                    double value = 0;
+                    if (!parseNumber(valueFor(tokens[3], variables), value) ||
+                        !trg::memory::write(valueFor(tokens[1], variables), type, value, error)) {
+                        reportError(i + 1, error.empty() ? "memory write requires a valid number" : error); continue;
+                    }
                 }
                 continue;
             }
