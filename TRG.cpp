@@ -4596,6 +4596,59 @@ void stripProjectDirectives(const std::vector<std::string>& program,
     }
 }
 
+// Expand the tiny game-library sentences into the existing native UI/physics
+// statements. This keeps the beginner syntax real: it is parsed before execution,
+// not treated as comments or displayed as text.
+std::vector<std::string> expandSimpleGameSyntax(const std::vector<std::string>& source) {
+    std::vector<std::string> expanded;
+    expanded.reserve(source.size() + 24);
+    for (const std::string& raw : source) {
+        std::string line = trim(raw);
+        std::string normalized = lower(line);
+        auto makeButton = [&](const std::string& name, const std::string& x,
+                              const std::string& y, const std::string& width,
+                              const std::string& height, const std::string& screen) {
+            expanded.push_back("button name " + name + " label \"" +
+                (name == "play" ? "PLAY" : "SHOP") + "\" x " + x + " y " + y +
+                " w " + width + " h " + height + " (");
+            expanded.push_back("show " + screen);
+            expanded.push_back(")");
+        };
+        const std::string playPrefix = "play button bottom middle click = show ";
+        const std::string shopPrefix = "shop button middle left click = show ";
+        if (normalized.rfind(playPrefix, 0) == 0) {
+            const std::string screen = trim(line.substr(playPrefix.size()));
+            if (!screen.empty()) makeButton("play", "35", "5", "30", "11", screen);
+            else expanded.push_back(raw);
+            continue;
+        }
+        if (normalized.rfind(shopPrefix, 0) == 0) {
+            const std::string screen = trim(line.substr(shopPrefix.size()));
+            if (!screen.empty()) makeButton("shop", "5", "45", "20", "11", screen);
+            else expanded.push_back(raw);
+            continue;
+        }
+        if (normalized == "game = show player launch were player drag" ||
+            normalized == "game = show player launch where player drag") {
+            expanded.push_back("group game visible false (");
+            expanded.push_back("block name player x 46 y 45 w 8 h 8 color #9B5CFF shape circle");
+            expanded.push_back("game player player drag");
+            expanded.push_back(")");
+            continue;
+        }
+        if (normalized == "player bounce off wall") {
+            expanded.push_back("physics bounce player 1");
+            continue;
+        }
+        if (normalized == "wall = edges") {
+            expanded.push_back("game walls");
+            continue;
+        }
+        expanded.push_back(raw);
+    }
+    return expanded;
+}
+
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
         "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
@@ -21286,6 +21339,7 @@ void executeProgram(const std::vector<std::string>& program) {
         uiProgram = mergePrograms(program, currentSourcePath, !currentSourcePath.empty(), true);
     }
 #endif
+    uiProgram = expandSimpleGameSyntax(uiProgram);
     LibraryState libraries;
     scanLibraries(uiProgram, libraries);
     filesEnabled = libraries.files;
