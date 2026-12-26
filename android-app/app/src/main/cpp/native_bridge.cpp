@@ -650,6 +650,8 @@ Java_com_trg_studio_MainActivity_nativeResetMobileControls(JNIEnv*, jclass) {
             control.first == "mobile_touch_count") control.second = "0";
     }
     androidMobileInputs["pointer_down"] = "released";
+    androidMobileInputs["pointer_pressed"] = "released";
+    androidMobileInputs["pointer_released"] = "released";
     androidMobileInputs["mobile_touch_count"] = "0";
     for (UiJoystick& joystick : uiJoysticks) {
         joystick.pointerId = -1;
@@ -679,6 +681,7 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     const double py = std::clamp(static_cast<double>(y), 0.0, 100.0);
     const bool pressed = down == JNI_TRUE;
     std::lock_guard<std::mutex> lock(androidInputMutex);
+    const bool wasDown = !androidActivePointerIds.empty();
     const double previousX = std::strtod(androidMobileInputs["pointer_x"].c_str(), nullptr);
     const double previousY = std::strtod(androidMobileInputs["pointer_y"].c_str(), nullptr);
     androidMobileInputs["pointer_x"] = std::to_string(px);
@@ -688,8 +691,11 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
     androidMobileInputs["pointer_moved"] = (px != previousX || py != previousY) ? "press" : "released";
     if (pressed) androidActivePointerIds.insert(pointerId);
     else androidActivePointerIds.erase(pointerId);
-    androidMobileInputs["pointer_down"] = androidActivePointerIds.empty() ? "released" : "press";
-    androidMobileInputs["mouse_left"] = androidActivePointerIds.empty() ? "released" : "press";
+    const bool isDown = !androidActivePointerIds.empty();
+    androidMobileInputs["pointer_down"] = isDown ? "press" : "released";
+    androidMobileInputs["pointer_pressed"] = (!wasDown && isDown) ? "press" : "released";
+    androidMobileInputs["pointer_released"] = (wasDown && !isDown) ? "press" : "released";
+    androidMobileInputs["mouse_left"] = isDown ? "press" : "released";
     androidMobileInputs["mobile_touch_count"] = std::to_string(androidActivePointerIds.size());
 
     for (UiJoystick& joystick : uiJoysticks) {
