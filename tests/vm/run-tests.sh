@@ -8,6 +8,7 @@ if [[ ! -x "$BIN" ]]; then
 fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# Run memory regressions first so memory failures are isolated from core fixtures.
 "$BIN" compile tests/vm/memory.trg -o "$TMP/memory.trgb"
 "$BIN" run "$TMP/memory.trgb" > "$TMP/memory.actual.txt"
 diff -u tests/vm/memory.expected "$TMP/memory.actual.txt"
