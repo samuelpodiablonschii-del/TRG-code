@@ -43,6 +43,12 @@ The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its
 
 Build the C runtime, frontend, VM, CLI, and smoke tests on Windows with `build-trg-c-runtime.bat`, or on Linux/SteamOS with `bash build-trg-c-runtime.sh`. The experimental runner is `trg-c run program.trg` after building. On supported GCC/Clang systems, set `TRG_SANITIZE=1` to enable AddressSanitizer and UndefinedBehaviorSanitizer. The migration document lists unsupported language features and remaining phases.
 
+## Native 3D game engine (experimental)
+
+The new C++17 engine foundation lives in [trg-game-engine](trg-game-engine/README.md). It provides C-compatible vector/quaternion/matrix math and a bounded fixed-step clock, with optional Jolt Physics 5.3 and raylib 5.5 backends. The raylib backend loads glTF/GLB models; the Jolt backend simulates 3D rigid bodies. Existing interpreter 2D physics and primitive 3D scene commands remain unchanged.
+
+Build the dependency-free math layer with `cmake -S trg-game-engine -B build/trg-game-engine`, then `cmake --build build/trg-game-engine --config Release` and `ctest --test-dir build/trg-game-engine --output-on-failure`. Enable the native backends with `-DTRG_GAME_ENGINE_WITH_JOLT=ON -DTRG_GAME_ENGINE_WITH_RAYLIB=ON`. This is an initial embeddable C ABI, not yet a set of TRG source commands: interpreter dispatch, TRGVM host integration, Studio autocomplete, Android packaging, and platform-specific validation remain follow-up work. See the engine guide for exact build options.
+
 ## Build and run
 
 For the dependency-free console VM on Linux, run `bash build-portable-vm.sh`; on Windows, run `build-portable-vm.bat`. These build the TRGVM executable and run its regression tests without SDL or Qt. For the graphical Linux runtime and Studio, run `bash build-linux.sh`; it builds/tests TRGVM first, then builds the optional SDL2 desktop apps when SDL2 and SDL2_ttf development packages are installed. Install those packages with `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The graphical build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.trg`. For Steam Deck / SteamOS, use [`STEAMOS.md`](STEAMOS.md), run `./build-steamos.sh`, then `./install-steamos.sh` from Desktop Mode. This creates a native x86-64 ELF build and adds TRG Studio to the application menu and Desktop.
