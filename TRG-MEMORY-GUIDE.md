@@ -54,3 +54,22 @@ Remember to call `free` for allocations when they are no longer needed.
 
 
 TRGVM supports this memory command set as of bytecode version 20. The interpreter and TRGVM share the same bounded memory implementation and validation rules.
+
+## Native scalar declaration types
+
+When the native AOT compiler is used, enabling the memory library also enables these fixed-width scalar declarations:
+
+```trg
+add (memory)
+
+int score = 100
+i64 population = 9000000000
+u64 identifier = 18446744073709551615
+long long distance = 5000000000
+double precision = 3.141592653589793
+float speed = 9.81
+```
+
+The AOT backend maps these to `std::int32_t`, `std::int64_t`, `std::uint64_t`, `long long`, `double`, and `float`. Integer literals assigned to `i64`, `u64`, and `long long` receive matching C++ literal suffixes so large values are not first parsed as `double`.
+
+**Backend status:** these declarations are currently implemented in the native AOT translator. They are not yet implemented in the C bytecode VM/interpreter, so programs using them must not be assumed to run on those backends. Full backend parity, exact 64-bit arithmetic/output, and explicit overflow diagnostics remain unfinished.
