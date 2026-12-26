@@ -134,7 +134,7 @@ every 16ms (
             )
             if player_y > 180 - player_size (
                 player_y = 180 - player_size
-                player_vy = absolute_number player_vy * -1 * bounce
+                player_vy = player_vy * -bounce
             )
         )
 
@@ -167,7 +167,7 @@ every 16ms (
         )
     )
 
-    pixel_buffer present frame 0 0 100 100
+    pixel_buffer present frame 0 21.875 100 56.25
 
     if pointer_down = "press" (
         pointer_was_down = 1
