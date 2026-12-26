@@ -1708,3 +1708,20 @@ printer document "report.pdf"
 ```
 
 The initial backend uses the configured default printer for text jobs; document jobs use the platform print handler or CUPS queue. Vendor-specific languages and direct USB/Bluetooth transports are not yet implemented; printers that require proprietary drivers still need their platform driver.
+
+## Native TRG engine
+
+The engine is now callable directly from TRG source with `add (engine)`. It exposes fixed-step 3D simulation, named box/sphere bodies, static bodies (mass `0`), linear velocity, stepping, and position outputs. The dependency-free backend supplies deterministic AABB contact resolution; builds with Jolt enabled can use the full rigid-body backend. The engine math API also includes vec2/vec3/vec4, quaternions, and 4x4 matrices. This is the first integrated engine milestone: rotation-aware contacts, joints, broadphase acceleration, full scene rendering, GPU resource management, and TRGVM host dispatch remain follow-up work.
+
+Example:
+
+```trg
+add (engine)
+engine create 0 -9.81 0
+engine box floor 0 -1 0 20 1 20 0
+engine sphere ball 0 5 0 0.5 1
+engine step 0.016
+engine position ball ball_x ball_y ball_z
+say ball_y
+engine destroy
+```
