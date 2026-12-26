@@ -928,7 +928,6 @@ public final class MainActivity extends Activity {
         ensureProjectFolders();
         loadEditorVocabularyFromAssets();
         nativeInitialize(this);
-        loadDictionaryCompletions();
         trgInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
         if (trgInputManager != null) {
             trgInputManager.registerInputDeviceListener(trgInputDeviceListener, new Handler(Looper.getMainLooper()));
@@ -3003,26 +3002,6 @@ public final class MainActivity extends Activity {
             android.util.Log.e("TRGEditor", "Could not read the bundled TRG dictionary", exception);
             return "TRG LANGUAGE DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
         }
-    }
-
-    private void loadDictionaryCompletions() {
-        String dictionary = loadDictionaryAsset();
-        boolean readingCompletions = false;
-        for (String rawLine : dictionary.split("\\r?\\n")) {
-            String line = rawLine.trim();
-            if (line.equals("[[AUTOCOMPLETE]]")) {
-                readingCompletions = true;
-                continue;
-            }
-            if (readingCompletions && !line.isEmpty() && !line.startsWith("#")) {
-                BASE_COMMANDS.add(line);
-            }
-        }
-        // Assignment is the canonical variable-update syntax. Do not suggest
-        // the legacy set command in new code.
-        BASE_COMMANDS.remove("set");
-        BASE_COMMANDS.addAll(Arrays.asList("easy", "where", "play", "shop", "game",
-                "show", "hide", "launch", "drag", "bounce", "wall", "edges"));
     }
 
     private void showCommandDictionary() {
