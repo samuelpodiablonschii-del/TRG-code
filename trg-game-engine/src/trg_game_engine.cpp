@@ -1,4 +1,4 @@
-#include "trg_game_engine.h"
+#include "../include/trg_game_engine.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
