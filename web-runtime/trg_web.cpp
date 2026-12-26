@@ -7,6 +7,8 @@
 #include <streambuf>
 #include <string>
 
+// The browser runtime compiles the current main-branch interpreter directly.
+// The workflow smoke-tests UI rendering, terminal input, and add (easy) syntax.
 #define TRG_TEST_CONSOLE 1
 #define main trg_console_main
 #include "../TRG.cpp"
