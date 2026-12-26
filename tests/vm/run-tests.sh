@@ -11,6 +11,11 @@ trap 'rm -rf "$TMP"' EXIT
 "$BIN" compile tests/vm/core.trg -o "$TMP/core.trgb"
 "$BIN" run "$TMP/core.trgb" > "$TMP/actual.txt"
 diff -u tests/vm/core.expected "$TMP/actual.txt"
+"$BIN" compile tests/vm/unknown-identifiers.trg -o "$TMP/unknown-identifiers.trgb" > "$TMP/unknown-identifiers.compile.out" 2> "$TMP/unknown-identifiers.compile.err"
+grep -q 'unknown identifier "wsup"' "$TMP/unknown-identifiers.compile.err"
+grep -q 'did you mean "name"' "$TMP/unknown-identifiers.compile.err"
+"$BIN" run "$TMP/unknown-identifiers.trgb" > "$TMP/unknown-identifiers.actual.txt"
+diff -u tests/vm/unknown-identifiers.expected "$TMP/unknown-identifiers.actual.txt"
 "$BIN" compile tests/vm/stack-trace.trg -o "$TMP/stack-trace.trgb"
 if "$BIN" run "$TMP/stack-trace.trgb" > "$TMP/stack-trace.out" 2> "$TMP/stack-trace.err"; then
   echo "ERROR: expected stack-trace fixture to fail" >&2
