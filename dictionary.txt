@@ -1833,3 +1833,10 @@ For native C++ code, include `TRG-Memory-Objects.h` after `TRG-Memory.h`. It add
 For native C++ code, include `TRG-Manual.h` and use `trg::manual::Machine`. It provides 16 virtual registers, flags, bounded stack, 1 MiB virtual RAM, arithmetic/bitwise instructions, compare and conditional branches, typed load/store, labels, and an instruction limit. It executes a portable virtual instruction set, not unrestricted host assembly. This header does not yet add an `asm` block to TRG source or native x86/ARM code generation. See `TRG-MANUAL-GUIDE.md`.
 
 The API smoke test is `tests/memory-manual-api.cpp`; on Linux/Termux run `bash tests/build-memory-manual-api.sh`.
+
+MEMORY VARIANTS
+  variant_write HANDLE TYPE VALUE   Store a tagged value in a memory slot
+  variant_read HANDLE -> RESULT     Read using the stored type tag
+  variant_type HANDLE -> RESULT     Return the active type name
+  Types: word, num, toggle, f32/f64, and signed/unsigned i1 through i256.
+  Wide integers are exact decimal words, not floating-point numbers.
