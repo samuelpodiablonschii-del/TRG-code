@@ -2026,7 +2026,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Desktop engine: WASD move, Q/E rise/drop, arrow keys look,\r\n"
         L"  drag empty viewport to orbit, drag assets to add scene objects,\r\n"
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
-        L"GAME (add (game)) | game walls | game player NAME drag [MAX_SPEED] | show/hide SCREEN\r\n"
+        L"GAME (add (easy)) | game walls | game player NAME drag [MAX_SPEED] | show/hide SCREEN\r\n"
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
         L"  add (controls) | add (animation)\r\n"
@@ -13364,7 +13364,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "game") {
-            if (!gameEnabled) { reportError(i + 1, "game commands need add (game)"); continue; }
+            if (!gameEnabled) { reportError(i + 1, "game commands need add (easy)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use game walls | game player NAME drag [MAX_SPEED]"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "walls") {
