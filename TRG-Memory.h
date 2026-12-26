@@ -102,12 +102,109 @@ inline bool address(const std::string& handle, std::uintptr_t& value, std::strin
     if (!locate(handle, block, position, error)) return false;
     value = reinterpret_cast<std::uintptr_t>(block->bytes.data() + position); return true;
 }
-inline std::size_t width(const std::string& type) {
-    if (type == "u8" || type == "i8") return 1;
-    if (type == "u16" || type == "i16") return 2;
-    if (type == "u32" || type == "i32" || type == "f32") return 4;
-    if (type == "u64" || type == "i64" || type == "f64") return 8;
+inline std::size_t integerBits(const std::string& type) {
+    if (type == "u1" || type == "i1") return 1;
+    if (type == "u2" || type == "i2") return 2;
+    if (type == "u4" || type == "i4") return 4;
+    if (type == "u8" || type == "i8") return 8;
+    if (type == "u16" || type == "i16") return 16;
+    if (type == "u32" || type == "i32") return 32;
+    if (type == "u64" || type == "i64") return 64;
+    if (type == "u128" || type == "i128") return 128;
+    if (type == "u256" || type == "i256") return 256;
     return 0;
+}
+inline bool isIntegerType(const std::string& type) { return integerBits(type) != 0; }
+inline bool isSignedIntegerType(const std::string& type) {
+    return !type.empty() && type.front() == 'i' && isIntegerType(type);
+}
+inline std::size_t width(const std::string& type) {
+    const auto bits = integerBits(type);
+    if (bits) return (bits + 7) / 8;
+    if (type == "f32") return 4;
+    if (type == "f64") return 8;
+    return 0;
+}
+// Convert exact decimal integers to/from the memory library's native byte order.
+// The byte-array implementation supports 256-bit values without compiler-specific
+// __int128 types and therefore works on MSVC, MinGW, Android NDK and GCC/Clang.
+inline bool decimalToBytes(const std::string& input, const std::string& type,
+                           std::vector<std::uint8_t>& output, std::string& error) {
+    const std::size_t bits = integerBits(type), count = (bits + 7) / 8;
+    if (!bits) { error = "not an integer memory type"; return false; }
+    const bool signedType = isSignedIntegerType(type);
+    const bool negative = !input.empty() && input.front() == '-';
+    const std::size_t first = negative ? 1 : 0;
+    if (first == input.size() || (negative && !signedType) ||
+        !std::all_of(input.begin() + static_cast<std::ptrdiff_t>(first), input.end(),
+            [](unsigned char c) { return c >= '0' && c <= '9'; })) {
+        error = "integer value must be a base-10 whole number"; return false;
+    }
+    output.assign(count, 0);
+    for (std::size_t pos = first; pos < input.size(); ++pos) {
+        unsigned carry = static_cast<unsigned>(input[pos] - '0');
+        for (std::size_t i = 0; i < count; ++i) {
+            const unsigned v = static_cast<unsigned>(output[i]) * 10u + carry;
+            output[i] = static_cast<std::uint8_t>(v & 0xffu);
+            carry = v >> 8u;
+        }
+        if (carry) { error = "integer is outside the selected memory type's range"; return false; }
+    }
+    const unsigned usedBits = static_cast<unsigned>(bits % 8);
+    if (usedBits && (output.back() >> usedBits) != 0) {
+        error = "integer is outside the selected memory type's range"; return false;
+    }
+    if (signedType) {
+        const bool signBit = ((output[(bits - 1) / 8] >> ((bits - 1) % 8)) & 1u) != 0;
+        if ((!negative && signBit) || (negative && !signBit && !std::all_of(output.begin(), output.end(), [](std::uint8_t b){return b==0;}))) {
+            // The negative magnitude may be at most 2^(bits-1). The positive
+            // representation must leave the sign bit clear.
+            if (!negative || !std::all_of(output.begin(), output.end(), [](std::uint8_t b){return b==0;})) {
+                if (negative) {
+                    std::vector<std::uint8_t> limit(count, 0);
+                    limit[(bits - 1) / 8] = static_cast<std::uint8_t>(1u << ((bits - 1) % 8));
+                    if (output != limit) { error = "integer is outside the selected memory type's range"; return false; }
+                } else { error = "integer is outside the selected memory type's range"; return false; }
+            }
+        }
+        if (negative) {
+            for (auto& b : output) b = static_cast<std::uint8_t>(~b);
+            unsigned carry = 1;
+            for (auto& b : output) { const unsigned v = static_cast<unsigned>(b) + carry; b = static_cast<std::uint8_t>(v); carry = v >> 8u; }
+            if (usedBits) output.back() &= static_cast<std::uint8_t>((1u << usedBits) - 1u);
+        }
+    }
+    // Existing memory scalar formats use host-native byte order.
+    const std::uint16_t endianProbe = 1;
+    if (*reinterpret_cast<const std::uint8_t*>(&endianProbe) == 0) std::reverse(output.begin(), output.end());
+    return true;
+}
+inline std::string bytesToDecimal(const std::uint8_t* data, std::size_t bits, bool signedType) {
+    const std::size_t count = (bits + 7) / 8;
+    std::vector<std::uint8_t> magnitude(data, data + count);
+    const std::uint16_t endianProbe = 1;
+    if (*reinterpret_cast<const std::uint8_t*>(&endianProbe) == 0) std::reverse(magnitude.begin(), magnitude.end());
+    if (bits % 8) magnitude.back() &= static_cast<std::uint8_t>((1u << (bits % 8)) - 1u);
+    const bool negative = signedType && ((magnitude[(bits - 1) / 8] >> ((bits - 1) % 8)) & 1u);
+    if (negative) {
+        for (auto& b : magnitude) b = static_cast<std::uint8_t>(~b);
+        unsigned carry = 1;
+        for (auto& b : magnitude) { const unsigned v = static_cast<unsigned>(b) + carry; b = static_cast<std::uint8_t>(v); carry = v >> 8u; }
+        if (bits % 8) magnitude.back() &= static_cast<std::uint8_t>((1u << (bits % 8)) - 1u);
+    }
+    std::string digits;
+    do {
+        unsigned remainder = 0;
+        for (std::size_t i = magnitude.size(); i-- > 0;) {
+            const unsigned value = (remainder << 8u) | magnitude[i];
+            magnitude[i] = static_cast<std::uint8_t>(value / 10u);
+            remainder = value % 10u;
+        }
+        digits.push_back(static_cast<char>('0' + remainder));
+    } while (std::any_of(magnitude.begin(), magnitude.end(), [](std::uint8_t b){return b != 0;}));
+    if (negative) digits.push_back('-');
+    std::reverse(digits.begin(), digits.end());
+    return digits;
 }
 inline bool read(const std::string& handle, const std::string& type, double& value, std::string& error) {
     Block* block = nullptr; std::size_t position = 0;
@@ -207,12 +304,24 @@ inline bool write(const std::string& handle, const std::string& type, Integer va
 }
 // Decimal-string bridge for language runtimes whose general numeric type is binary64.
 inline bool read(const std::string& handle, const std::string& type, std::string& value, std::string& error) {
-    if (type == "u64") { std::uint64_t v=0; if (!read(handle,type,v,error)) return false; value=std::to_string(v); return true; }
-    if (type == "i64") { std::int64_t v=0; if (!read(handle,type,v,error)) return false; value=std::to_string(v); return true; }
-    error = "exact decimal-string reads are available only for u64 and i64";
-    return false;
+    if (!isIntegerType(type)) { error = "exact decimal-string reads require an integer memory type"; return false; }
+    Block* block = nullptr; std::size_t position = 0;
+    if (!locate(handle, block, position, error)) return false;
+    const auto size = width(type);
+    if (size > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
+    value = bytesToDecimal(block->bytes.data() + position, integerBits(type), isSignedIntegerType(type));
+    return true;
 }
 inline bool write(const std::string& handle, const std::string& type, const std::string& decimal, std::string& error) {
+    if (isIntegerType(type)) {
+        std::vector<std::uint8_t> bytes;
+        if (!decimalToBytes(decimal, type, bytes, error)) return false;
+        Block* block = nullptr; std::size_t position = 0;
+        if (!locate(handle, block, position, error)) return false;
+        if (bytes.size() > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
+        std::memcpy(block->bytes.data() + position, bytes.data(), bytes.size());
+        return true;
+    }
     try {
         std::size_t used=0;
         if (type == "u64") {
