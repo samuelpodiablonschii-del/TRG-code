@@ -211,12 +211,8 @@ void trg_engine_destroy(trg_engine *e){
 #endif
   delete e;
 }
-int trg_engine_has_physics(const trg_engine *){
-#if defined(TRG_ENGINE_HAS_JOLT)
-  return 1;
-#else
-  return 0;
-#endif
+int trg_engine_has_physics(const trg_engine *engine){
+  return engine ? 1 : 0;
 }
 int trg_engine_has_renderer(const trg_engine *){
 #if defined(TRG_ENGINE_HAS_RAYLIB)
