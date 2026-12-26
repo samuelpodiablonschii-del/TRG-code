@@ -28,7 +28,7 @@ Implemented:
 - Dictionary create/set/get/remove/has/count and set create/add/has/count operations.
 - Stack push/pop/peek and queue enqueue/dequeue/peek operations.
 - String `trim`, `substring`, `contains`, `index_of`, `replace`, `split`, and `join` operations.
-- `say`, including slash-separated values and unquoted multi-word text.
+- `say` accepts quoted string literals, numeric/boolean literals, and declared variables. Unknown unquoted identifiers contribute an empty value and produce a compile-time warning with a source line and a likely variable-name suggestion.
 - `set`, `increase`, and `decrease`.
 - `set` only targets variables declared earlier in the program; undeclared targets fail compilation.
 - Arithmetic, right-associative `^`, `sqrt(...)`, comparisons, and boolean operators.
