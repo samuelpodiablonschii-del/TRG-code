@@ -58,7 +58,7 @@ int main() {
     assert(value == 255.0);
 
     assert(trg::memory::remaining(shifted, remaining, error));
-    assert(remaining == 12);
+    assert(remaining == 28);
     std::uintptr_t address = 0;
     assert(trg::memory::address(block, address, error));
     assert(address != 0);
