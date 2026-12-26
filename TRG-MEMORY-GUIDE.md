@@ -46,8 +46,11 @@ free block
 | `memory_size HANDLE -> RESULT` | Get bytes remaining from this offset. |
 | `memory_address HANDLE -> RESULT` | Return the current native address as text. |
 
-Supported types: `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`, `f32`, and `f64`. Multi-byte values use the host machine's native byte order. Integer writes require whole values within the selected type's range.
+Supported types: `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`, `f32`, and `f64`. Multi-byte values use the host machine's native byte order. Integer writes require whole values within the selected type's range. `u64` and `i64` use exact integer accessors and never pass through `double`. In TRG programs, `read` returns these two types as decimal `word` values so all digits are preserved; use the exact decimal text when writing them. The C++ API provides `std::uint64_t`/`std::int64_t` overloads and decimal-string overloads. Passing a `double` to the `u64`/`i64` API is rejected rather than silently rounding.
 
 Every read, write, offset, and copy is checked against its allocation. Invalid, freed, and out-of-bounds handles produce TRG errors rather than intentionally accessing unrelated process memory. The returned address is informational: it does not grant permission to dereference arbitrary addresses or call native functions. Full raw-pointer FFI and ownership/lifetime analysis are separate future work.
 
 Remember to call `free` for allocations when they are no longer needed.
+
+
+TRGVM supports this memory command set as of bytecode version 20. The interpreter and TRGVM share the same bounded memory implementation and validation rules.
