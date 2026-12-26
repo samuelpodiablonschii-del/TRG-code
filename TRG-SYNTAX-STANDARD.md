@@ -29,6 +29,7 @@ toggle ready = true
 ## 3. Commands
 Use the same order everywhere: command, target (when needed), then named properties or arguments.
 ```trg
+say "Hello", name
 say "Score:", score
 move player x 10 y 20
 color player #FF0000
