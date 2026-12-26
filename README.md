@@ -932,32 +932,29 @@ The name declared on a block, button, or sprite is a handle you can use on later
 
 ### Simple game library
 
-Use `add (game)` for a beginner-friendly combination of UI screens and 2D physics. Named `group` blocks are screens; buttons can switch screens with `hide menu` and `show game`. The library creates a 60 Hz physics update when a player is registered, so a separate `every` loop is not required.
+The game library accepts beginner-friendly game sentences directly. No UI groups, coordinates, physics setup, or update loop are required for this basic menu-and-launch game.
 
 ```trg
 add (game)
-game walls
 
-group game visible true (
-    block name player x 46 y 45 w 8 h 8 color #9B5CFF shape circle
-    game player player drag
-)
-hide game
+play button bottom middle click = show game
+shop button middle left click = show shop
 
-group menu visible true (
-    button name play label "PLAY" x 35 y 5 w 30 h 10 (
-        hide menu
-        show game
-    )
-)
+game = show player launch were player drag
+
+player bounce off wall
+wall = edges
 ```
 
-- `game walls` creates invisible solid colliders along all four canvas edges.
-- `game player NAME drag` makes a named UI object draggable; releasing the drag launches it. Optional `MAX_SPEED` limits the launch speed.
-- `show SCREEN` and `hide SCREEN` switch named UI groups while inside a UI/game program.
-- If an explicit `every` task already contains `physics step`, the game library does not add another physics loop.
+- The Play button is placed at the bottom-middle and opens the game screen.
+- The Shop button is placed at the middle-left and opens a shop screen.
+- The game screen gets a default player in the centre. Drag and release the player to launch it.
+- The player bounces off the invisible walls at the four screen edges.
+- The game library supplies the UI, physics, and update loop automatically.
 
-See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the complete menu/shop/game example](examples/game-menu-drag-launch.trg).
+The shorthand is expanded into the normal TRG UI and physics runtime, so the resulting buttons, screens, player, and collisions are real interactive objects.
+
+See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the exact beginner example](examples/game-menu-drag-launch.trg).
 
 ### Physics
 
