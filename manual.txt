@@ -289,9 +289,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   pixel_buffer address NAME X Y RESULT | row NAME Y RESULT (pixel offsets)
 //   pixel_buffer fill NAME X Y WIDTH HEIGHT ARGB32
 //   pixel_buffer line NAME X1 Y1 X2 Y2 ARGB32
+//   pixel_buffer circle NAME CENTER_X CENTER_Y RADIUS ARGB32
+//   pixel_buffer text NAME X Y SCALE ARGB32 TEXT   (5x7 bitmap font; A-Z and 0-9)
 //   pixel_buffer copy DEST SOURCE SRC_X SRC_Y WIDTH HEIGHT DEST_X DEST_Y
+//   pixel_buffer swap FIRST SECOND                 (equal-sized back/front buffers)
 //   pixel_buffer present NAME X Y WIDTH HEIGHT | show NAME | hide NAME | remove NAME
-// Pixel fills use AVX2, SSE2 or ARM NEON when enabled by the target compiler,
+// Circle and text drawing are clipped to the buffer. Text uses a compact 5x7 bitmap font. Swap exchanges equal-sized pixel arrays for manual double buffering. Pixel fills use AVX2, SSE2 or ARM NEON when enabled by the target compiler,
 // with a portable scalar fallback. Copy uses overlap-safe row-wise memmove.
 // Offsets are bounded pixel indices, not unrestricted process pointers.
 //   art
