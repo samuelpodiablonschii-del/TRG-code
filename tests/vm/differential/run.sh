@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
-ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
-VM_BIN="\${TRGVM_BIN:-$ROOT/trgvm}"
-INTERPRETER="\${TRG_INTERPRETER:-}"
-MANIFEST="\${TRG_VM_DIFFERENTIAL_MANIFEST:-$ROOT/tests/vm/differential/cases.txt}"
-TODO="\${TRG_VM_TODO_FILE:-$ROOT/vm-todo.txt}"
+VM_BIN="${TRGVM_BIN:-$ROOT/trgvm}"
+INTERPRETER="${TRG_INTERPRETER:-}"
+MANIFEST="${TRG_VM_DIFFERENTIAL_MANIFEST:-$ROOT/tests/vm/differential/cases.txt}"
+TODO="${TRG_VM_TODO_FILE:-$ROOT/vm-todo.txt}"
 if [[ ! -x "$VM_BIN" ]]; then echo "TRGVM binary missing: $VM_BIN (build with bash build-portable-vm.sh)" >&2; exit 2; fi
 if [[ -z "$INTERPRETER" || ! -x "$INTERPRETER" ]]; then
   echo "Set TRG_INTERPRETER to an executable main-interpreter adapter." >&2
