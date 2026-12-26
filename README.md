@@ -1792,3 +1792,7 @@ engine destroy
 ## Memory and Manual C++ APIs
 
 The Memory library now has an optional C++ convenience layer in [TRG-Memory-Objects.h](TRG-Memory-Objects.h): typed vectors, maps, objects, optional/owned/shared values, results, and RAII allocations. The Manual library has an assembly-style portable virtual CPU in [TRG-Manual.h](TRG-Manual.h), with registers, flags, stack, bounded RAM, arithmetic, branches, and load/store instructions. Guides: [Memory](TRG-MEMORY-OBJECTS-GUIDE.md) and [Manual](TRG-MANUAL-GUIDE.md). These are native C++ APIs; they do not claim new .trg syntax or native host-assembly output. Smoke test: `bash tests/build-memory-manual-api.sh`.
+
+### Memory variants
+
+`add (memory)` also supports tagged variants: `variant_write`, `variant_read`, and `variant_type`. Variant payloads retain their active type and preserve exact 128-/256-bit integer values. See [TRG-MEMORY-GUIDE.md](TRG-MEMORY-GUIDE.md).
