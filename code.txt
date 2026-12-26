@@ -22136,3 +22136,10 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+MEMORY VARIANTS
+  variant_write HANDLE TYPE VALUE   Store a tagged value in a memory slot
+  variant_read HANDLE -> RESULT     Read using the stored type tag
+  variant_type HANDLE -> RESULT     Return the active type name
+  Types: word, num, toggle, f32/f64, and signed/unsigned i1 through i256.
+  Wide integers are exact decimal words, not floating-point numbers.
