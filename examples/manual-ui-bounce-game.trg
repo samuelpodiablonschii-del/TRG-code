@@ -119,15 +119,15 @@ every 16ms (
 
             if player_x < player_size (
                 player_x = player_size
-                player_vx = absolute_number player_vx * -1 * bounce
+                player_vx = player_vx * -bounce
             )
             if player_x > 320 - player_size (
                 player_x = 320 - player_size
-                player_vx = absolute_number player_vx * bounce
+                player_vx = player_vx * -bounce
             )
             if player_y < player_size (
                 player_y = player_size
-                player_vy = absolute_number player_vy * -1 * bounce
+                player_vy = player_vy * -bounce
             )
             if player_y > 180 - player_size (
                 player_y = 180 - player_size
