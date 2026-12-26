@@ -52,7 +52,7 @@ public:
 class ObjectVsBroadPhase final:public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
   bool ShouldCollide(JPH::ObjectLayer layer,JPH::BroadPhaseLayer broad)const override{
-    return layer==Moving || broad==NonMovingBroad;
+    return layer==Moving || broad==MovingBroad;
   }
 };
 class ObjectPair final:public JPH::ObjectLayerPairFilter {
@@ -204,7 +204,7 @@ uint32_t trg_engine_add_body(trg_engine *e,trg_engine_shape shape,trg_vec3 p,trg
   const auto layer=is_static?Layers::NonMoving:Layers::Moving;
   const auto motion=is_static?JPH::EMotionType::Static:JPH::EMotionType::Dynamic;
   JPH::BodyCreationSettings settings(s,JPH::RVec3(p.x,p.y,p.z),JPH::Quat::sIdentity(),motion,layer);
-  if(!is_static)settings.mOverrideMassProperties=JPH::EOverrideMassProperties::CalculateInertia;
+  if(!is_static){\n    if(mass<=0.0f)return 0;\n    settings.mOverrideMassProperties=JPH::EOverrideMassProperties::CalculateInertia;\n    settings.mMassPropertiesOverride.mMass=mass;\n  }
   auto &bi=e->physics.GetBodyInterface();JPH::Body *body=bi.CreateBody(settings);
   if(!body)return 0;
   JPH::BodyID native=body->GetID();
