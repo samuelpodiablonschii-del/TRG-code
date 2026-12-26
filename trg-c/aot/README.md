@@ -5,12 +5,13 @@
 ## Current language subset
 
 - `num` declarations
+- With `add (memory)`: `int` (32-bit), `i64`, `u64`, `long long`, `double`, and `float` declarations
 - Numeric assignments and arithmetic expressions
 - Comparisons, parentheses, unary minus, and `and`, `or`, `not`
 - `say` with a string literal or numeric expression
 - `if`, `else if`, `else`, `while`, and `loop` blocks using TRG's parenthesized block syntax
 
-Unsupported syntax produces a source-line error. The compiler deliberately does not fall back to the VM. Word variables, function declarations/calls, imports, UI commands, and standard-library integrations remain future work.
+Unsupported syntax produces a source-line error. The compiler deliberately does not fall back to the VM. The AOT subset currently rejects `word` and `bool` declarations, function declarations/calls, imports, UI commands, and standard-library integrations. The new scalar declarations are supported by this AOT backend only; the C VM/interpreter still needs matching typed-value support before the feature is available consistently across every execution backend.
 
 ## Build and smoke test
 
