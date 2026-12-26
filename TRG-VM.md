@@ -82,3 +82,5 @@ TRG_INTERPRETER=/absolute/path/to/interpreter-adapter bash tests/vm/differential
 ~~~
 
 Add deterministic source paths to tests/vm/differential/cases.txt. Start with core-language fixtures; add standard-library fixtures only after the core suite is clean. A clean run requires zero mismatches and zero unsupported fixtures. The existing VM-only regression suite does not establish full interpreter compatibility.
+
+- Memory variants: `variant_write HANDLE TYPE VALUE`, `variant_read HANDLE -> RESULT`, and `variant_type HANDLE -> RESULT`; tagged values preserve exact integer words through 256 bits.
