@@ -23205,3 +23205,16 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
+
+// TRG NATIVE ENGINE (add (engine))
+//   add (engine)
+//   engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]  Create a fixed-60-Hz 3D simulation
+//   engine box NAME X Y Z WIDTH HEIGHT DEPTH MASS  Create a box; MASS 0 makes it static
+//   engine sphere NAME X Y Z RADIUS MASS           Create a sphere; MASS 0 makes it static
+//   engine velocity NAME VX VY VZ                  Set linear velocity
+//   engine step SECONDS [STEPS_RESULT]              Advance fixed simulation steps
+//   engine position NAME X_RESULT Y_RESULT Z_RESULT Read position into three num variables
+//   engine destroy                                  Release the simulation and its bodies
+// The built-in fallback uses bounded AABB contacts and works without dependencies.
+// Optional Jolt builds provide the high-fidelity rigid-body solver.
+// Optional raylib builds provide native 3D window/model rendering through the C API.
