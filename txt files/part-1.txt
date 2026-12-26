@@ -923,6 +923,8 @@ std::string valueFor(const std::string& word, const Vars& variables) {
     return it == variables.end() ? word : static_cast<std::string>(it->second);
 }
 
+std::string lower(std::string s);
+
 std::string suggestedVariable(const std::string& input, const Vars& variables) {
     const std::string word = lower(input);
     std::size_t bestDistance = std::numeric_limits<std::size_t>::max();
