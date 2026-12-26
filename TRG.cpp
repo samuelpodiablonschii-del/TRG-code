@@ -2409,6 +2409,14 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     appendOutput("ERROR " + msg + "\r\n");
 }
 
+void reportWarning(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
+    const std::size_t sourceLine = lineNumber +
+        (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
+    std::string msg = "WARNING line " + std::to_string(sourceLine) + ": " + reason;
+    if (!part.empty()) msg += " \"" + part + "\"";
+    appendOutput(msg + "\r\n");
+}
+
 std::vector<std::string> tokenize(const std::string& text);
 
 class ProgramBlockIndex {
@@ -2620,6 +2628,29 @@ std::string valueFor(const std::string& word, const Vars& variables) {
     const auto it = variables.find(word);
     return it == variables.end() ? interpolateTemplate(word, variables) :
         static_cast<std::string>(it->second);
+}
+
+std::string suggestedVariable(const std::string& input, const Vars& variables) {
+    const std::string word = lower(input);
+    std::size_t bestDistance = std::numeric_limits<std::size_t>::max();
+    std::string best;
+    for (const auto& entry : variables) {
+        const std::string candidate = lower(entry.first);
+        std::vector<std::size_t> row(candidate.size() + 1);
+        for (std::size_t j = 0; j <= candidate.size(); ++j) row[j] = j;
+        for (std::size_t i = 1; i <= word.size(); ++i) {
+            std::size_t diagonal = row[0];
+            row[0] = i;
+            for (std::size_t j = 1; j <= candidate.size(); ++j) {
+                const std::size_t previous = row[j];
+                row[j] = std::min({row[j] + 1, row[j - 1] + 1,
+                    diagonal + (word[i - 1] == candidate[j - 1] ? 0u : 1u)});
+                diagonal = previous;
+            }
+        }
+        if (row.back() < bestDistance) { bestDistance = row.back(); best = entry.first; }
+    }
+    return bestDistance <= 2 && !best.empty() ? best : std::string();
 }
 
 std::string runtimeTypeName(const VariableValue& value) {
@@ -9456,10 +9487,28 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             char quote = '\0';
             bool escaped = false;
 
+            bool itemQuoted = false;
             auto flushSayItem = [&]() {
-                if (!item.empty()) {
-                    message += valueFor(item, variables);
+                if (!item.empty() || itemQuoted) {
+                    if (itemQuoted) {
+                        message += item;
+                    } else {
+                        const auto found = variables.find(item);
+                        double numericLiteral = 0;
+                        if (found != variables.end()) {
+                            message += static_cast<std::string>(found->second);
+                        } else if (parseNumber(item, numericLiteral) ||
+                                   lower(item) == "true" || lower(item) == "false") {
+                            message += item;
+                        } else {
+                            const std::string suggestion = suggestedVariable(item, variables);
+                            reportWarning(i + 1, suggestion.empty()
+                                ? "unknown identifier; no value (quote literal text)"
+                                : "unknown identifier; did you mean '" + suggestion + "'? no value (quote literal text)", item);
+                        }
+                    }
                     item.clear();
+                    itemQuoted = false;
                 }
             };
 
@@ -9536,6 +9585,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
+                    itemQuoted = true;
                     quote = ch;
                 } else if (ch == '+') {
                     // Plus joins adjacent say values, including quoted text and variables.
