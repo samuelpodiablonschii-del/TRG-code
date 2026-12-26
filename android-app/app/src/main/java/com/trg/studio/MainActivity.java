@@ -5106,13 +5106,17 @@ public final class MainActivity extends Activity {
         throw new IllegalArgumentException("The package does not contain program.trg.");
     }
 
-    private String readText(InputStream input) throws Exception {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
-        StringBuilder text = new StringBuilder();
-        char[] buffer = new char[4096];
-        int count;
-        while ((count = reader.read(buffer)) != -1) text.append(buffer, 0, count);
-        return text.toString();
+    private String readText(InputStream input) {
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+            StringBuilder text = new StringBuilder();
+            char[] buffer = new char[4096];
+            int count;
+            while ((count = reader.read(buffer)) != -1) text.append(buffer, 0, count);
+            return text.toString();
+        } catch (java.io.IOException exception) {
+            throw new java.io.UncheckedIOException("Could not read UTF-8 input", exception);
+        }
     }
 
     private void saveSource(Uri uri) {
