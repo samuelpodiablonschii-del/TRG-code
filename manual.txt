@@ -1823,6 +1823,8 @@ The Android editor bundles this exact file at `android-app/app/src/main/assets/d
 
 // Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 // Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
+// Canonical interpreter source shared by desktop, Android Studio, and WebAssembly.
+// Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
