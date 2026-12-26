@@ -272,6 +272,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //   memory_size HANDLE -> RESULT  Bytes remaining from this handle's offset
 //   memory_address HANDLE -> RESULT  Informational native address, returned as text
 // Types: u8/u16/u32/u64, i8/i16/i32/i64, f32, f64. Accesses are bounds-checked.
+// u64/i64 are returned as exact decimal words and must never be routed through double.
+// Use exact decimal integer text when writing u64/i64; double-based 64-bit access is rejected.
+// The same bounded memory commands are supported by TRGVM bytecode v20.
 // A handle is not an arbitrary process pointer; free and resize require the original handle.
 // Per-block limit: 64 MiB. Total live allocation limit: 256 MiB.
 // See TRG-MEMORY-GUIDE.md for the full example and safety limits.
