@@ -164,7 +164,15 @@ class Compiler {
  void need(const std::string&s){if(!accept(s))fail("expected '"+s+"'");}
  [[noreturn]] void fail(const std::string&m)const{throw std::runtime_error("line "+std::to_string(cur().line)+": "+m);}
  void emit(Op op,const Token&at,std::string text={},double n=0){out.code.push_back({op,at.line,std::move(text),n});}
- void warnUnknownIdentifier(const Token&at){std::cerr<<(sourcePath.empty()?"program.trg":sourcePath)<<" | warning | line "<<at.line<<" | unknown identifier \""<<at.text<<"\" | no value; quote literal text\n";}
+ void warnUnknownIdentifier(const Token&at){
+  const std::string word=lower(at.text);std::size_t bestDistance=std::numeric_limits<std::size_t>::max();std::string best;
+  for(const auto&candidateName:symbols){const std::string candidate=lower(candidateName);std::vector<std::size_t> row(candidate.size()+1);for(std::size_t j=0;j<=candidate.size();++j)row[j]=j;
+   for(std::size_t i=1;i<=word.size();++i){std::size_t diagonal=row[0];row[0]=i;for(std::size_t j=1;j<=candidate.size();++j){const auto previous=row[j];row[j]=std::min({row[j]+1,row[j-1]+1,diagonal+(word[i-1]==candidate[j-1]?0u:1u)});diagonal=previous;}}
+   if(row.back()<bestDistance){bestDistance=row.back();best=candidateName;}}
+  std::cerr<<(sourcePath.empty()?"program.trg":sourcePath)<<" | warning | line "<<at.line<<" | unknown identifier \""<<at.text<<"\" | ";
+  if(bestDistance<=2&&!best.empty())std::cerr<<"did you mean \""<<best<<"\"? ";
+  std::cerr<<"no value; quote literal text\\n";
+ }
  int precedence(bool allowSlash=true)const{if(is("or")||cur().text=="||")return 1;if(is("and")||cur().text=="&&")return 2;if(cur().text=="="||cur().text=="=="||cur().text=="!="||cur().text=="<"||cur().text=="<="||cur().text==">"||cur().text==">=")return 3;if(cur().text=="+"||cur().text=="-")return 4;if(cur().text=="*"||(allowSlash&&cur().text=="/")||cur().text=="%")return 5;if(cur().text=="^")return 6;return 0;}
  void expr(int min=1,bool allowSlash=true){Token at=cur();if(accept("!")||accept("not")){expr(6,allowSlash);emit(Op::Not,at);}
   else if(accept("-")){expr(6,allowSlash);emit(Op::Neg,at);}else if(accept("(")){expr(1,allowSlash);need(")");}
