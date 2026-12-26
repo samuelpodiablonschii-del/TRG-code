@@ -27,6 +27,9 @@ int main() {
     assert(trg::memory::write(block, "u64", UINT64_MAX, error));
     assert(trg::memory::read(block, "u64", unsignedValue, error));
     assert(unsignedValue == UINT64_MAX);
+    std::string exactText;
+    assert(trg::memory::read(block, "u64", exactText, error));
+    assert(exactText == "18446744073709551615");
     std::int64_t signedValue = 0;
     assert(trg::memory::write(block, "i64", INT64_MIN, error));
     assert(trg::memory::read(block, "i64", signedValue, error));
@@ -34,9 +37,6 @@ int main() {
     assert(trg::memory::write(block, "i64", INT64_MAX, error));
     assert(trg::memory::read(block, "i64", signedValue, error));
     assert(signedValue == INT64_MAX);
-    std::string exactText;
-    assert(trg::memory::read(block, "u64", exactText, error));
-    assert(exactText == "18446744073709551615");
     assert(trg::memory::write(block, "u64", std::string("18446744073709551615"), error));
     assert(!trg::memory::write(block, "u64", std::string("18446744073709551616"), error));
     assert(!trg::memory::write(block, "i64", std::string("9223372036854775808"), error));
