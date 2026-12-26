@@ -14,7 +14,7 @@ echo       TRG - WINDOWS DESKTOP BUILD
 echo ========================================
 echo.
 
-for %%F in ("TRG.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico") do if not exist "%ROOT%%%~F" (
+for %%F in ("TRG.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico" "trg-game-engine\include\trg_game_engine.h" "trg-game-engine\src\trg_game_engine.cpp") do if not exist "%ROOT%%%~F" (
     echo ERROR: Required build file is missing: %%~F
     goto :failed
 )
