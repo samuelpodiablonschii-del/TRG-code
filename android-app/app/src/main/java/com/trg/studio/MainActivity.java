@@ -3537,10 +3537,40 @@ public final class MainActivity extends Activity {
     }
 
     private void showGitBranches() {
-        runGitTask("Branches", () -> {
-            java.util.List<String> branches = GitWorkspace.branches(projectRootDirectory());
-            return branches.isEmpty() ? "No branches found." : android.text.TextUtils.join("\n", branches);
+        executor.execute(() -> {
+            try {
+                java.util.List<String> branches = GitWorkspace.branches(projectRootDirectory());
+                runOnUiThread(() -> {
+                    String[] labels = new String[branches.size() + 1];
+                    for (int i = 0; i < branches.size(); i++) labels[i] = branches.get(i);
+                    labels[branches.size()] = "+ CREATE BRANCH";
+                    new AlertDialog.Builder(this).setTitle("GIT BRANCHES")
+                            .setItems(labels, (dialog, which) -> {
+                                if (which == branches.size()) promptCreateGitBranch();
+                                else runGitTask("Switch branch", () -> {
+                                    GitWorkspace.checkout(projectRootDirectory(), branches.get(which));
+                                    return "Switched to " + branches.get(which);
+                                });
+                            }).setNegativeButton("CLOSE", null).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> showError("Could not load Git branches", error));
+            }
         });
+    }
+
+    private void promptCreateGitBranch() {
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("feature/my-change");
+        new AlertDialog.Builder(this).setTitle("Create and switch branch").setView(name)
+                .setNegativeButton("CANCEL", null).setPositiveButton("CREATE", (d, w) -> {
+                    String branch = name.getText().toString().trim();
+                    runGitTask("Create branch", () -> {
+                        GitWorkspace.createBranch(projectRootDirectory(), branch);
+                        return "Created and switched to " + branch;
+                    });
+                }).show();
     }
 
     private void promptGitClone() {
