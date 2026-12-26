@@ -132,7 +132,6 @@ FLOW CONTROL AND FUNCTIONS
   default
   if
   while — preferred condition-controlled loop keyword
-  loop — compatibility spelling for condition-controlled loops
   every
   for
   break
@@ -763,7 +762,7 @@ else (
 
 6. LOOPS
 while CONDITION ( ... ) repeats the block while CONDITION is true.
-loop CONDITION ( ... ) is an exact alias for while; both forms behave identically.
+Use while CONDITION ( ... ) for condition-controlled repetition.
 Conditions support comparisons and logical operators, just like if conditions.
 Use parentheses around every loop body. Nested while and loop blocks are supported.
 Example using while:
@@ -772,9 +771,9 @@ while index < 3 (
     increase index
     say index
 )
-The same loop can be written with loop:
+The condition-controlled example:
 num index = 0
-loop index < 3 (
+while index < 3 (
     increase index
     say index
 )
@@ -1615,36 +1614,78 @@ values with one space, period starts a new output line, and "/" remains division
 
 ## Canonical syntax quick reference
 
-Declarations:
-- word name = "Sam" — text value.
-- num score = 10 — numeric value.
-- toggle ready = true — boolean value.
-- color accent = #8B5CF6 — colour value.
-- list names = "Sam", "Alex" — list value.
+### Source files and declarations
+TRG source files use the .trg extension. Commands are case-insensitive.
+Declare variables with an explicit type:
+- `word name = "Sam"` — text.
+- `num score = 10` — numeric value.
+- `toggle ready = true` — boolean value.
+- `color accent = #8B5CF6` — colour value.
+- `list names = "Sam", "Alex"` — ordered list.
+- `dictionary profile` — key/value dictionary.
+- `stack history` and `queue jobs` — stack and queue collections.
+Use a declaration before first use. Assignment updates an existing variable:
+`score = score + 1`. There is no separate `set x = ...` assignment form.
 
-Assignment and expressions:
-- Assignment uses =. Write score = score + 1.
-- Arithmetic: +, -, *, /, and ^ where supported.
-- Comparisons: =, !=, <, <=, >, >=.
-- Logical operators: and, or, not.
-- Parentheses delimit blocks. Curly braces are not TRG block syntax.
-- Comments begin with // outside a quoted string.
+### Expressions and operators
+- Arithmetic: `+`, `-`, `*`, `/`, `%`, and `^` where supported.
+- Comparisons: `=`, `!=`, `<`, `<=`, `>`, `>=`. Equality uses one `=`, not `==`.
+- Logic: `and`, `or`, `not`.
+- Parentheses group expressions and delimit code blocks. Curly braces are not block syntax.
+- Comments begin with `//` outside quoted text.
+- Colours accept `#RRGGBB`, `#RRGGBBAA`, or supported hexadecimal colour forms.
 
-Output:
-- say "Hello", name — comma separates output values with one space.
-- say "Score:", score — quoted text plus a value.
-- A period in say output starts a new line.
-- / is division, not text joining. Unquoted words in say must resolve to variables; unknown names should be diagnosed rather than treated as strings.
+### Output and input
+- `say "Hello", name` — comma separates output values with one space.
+- `say "First line". "Second line"` — a period starts a new output line.
+- `/` is division; it is not a text-joining operator.
+- Literal text must be quoted. An unquoted word is a variable/identifier; an unknown identifier has no value and produces a warning.
+- `ask "Your name?" name` — ask for input and store it in the named variable.
 
-Control flow:
-- if condition ( ... )
-- else ( ... )
-- while condition ( ... )
-- for each item in items ( ... )
-- every 16ms ( ... )
-- break, continue, return, try, catch, throw, wait.
+### Blocks and control flow
+```trg
+if score >= 10 (
+    say "High score"
+)
+else (
+    say "Keep playing"
+)
 
-Easy library:
+num index = 0
+while index < 3 (
+    say index
+    index = index + 1
+)
+
+for each item in names (
+    say item
+)
+```
+Other flow statements include `break`, `continue`, `return`, `try`, `catch`, `throw`, and `stop`. Use `while` for condition-controlled repetition.
+
+### Functions
+```trg
+define greet name (
+    say "Hello", name
+)
+greet "Sam"
+```
+Functions may accept parameters, return values, and be called recursively where supported. Use `-> result` to capture a returned value in supported call forms.
+
+### Collections and data
+Lists support indexing, append/push, insert, remove, pop, sorting, reversing, unique operations, length/count, and iteration. Dictionaries use `dict_set`, `dict_get`, `dict_has`, `dict_keys`, `dict_remove`, and `dict_count`. Sets, stacks, and queues have their own create/add/push/pop/enqueue/dequeue operations. See the collection command sections for exact signatures.
+
+### Libraries
+Libraries are enabled at file scope with `add (library)`; `add (all)` enables the built-in library set. The library import index below lists the available names. Important groups include:
+- `add (ui)`, `add (style)`, `add (art)`, `add (animation)`, `add (controls)` — interfaces, graphics, and input.
+- `add (physics)`, `add (collision)`, `add (engine)`, `add (3d)` — simulation and scene tools.
+- `add (files)`, `add (json)`, `add (database)`, `add (csv)` — project data and persistence.
+- `add (memory)`, `add (manual)`, `add (binary)`, `add (crypto)` — bounded low-level memory and data utilities.
+- `add (audio)`, `add (network)`, `add (web)`, `add (ai)` — media, connectivity, and learning tools.
+Only use commands that are implemented by the selected runtime and platform.
+
+### Easy library
+The easy library is a short-form UI/game setup layer. It enables the UI and physics support needed by the statements below. The drag clause must use `where`.
 ```trg
 add (easy)
 
@@ -1656,8 +1697,12 @@ game = show player launch where player drag
 player bounce off wall
 wall = edges
 ```
+`play` and `shop` create menu buttons. `show game` and `show shop` switch views. The game declaration creates a draggable player. `bounce off wall` enables wall collisions, and `wall = edges` defines the screen edges as the boundary.
 
-The easy library is a concise UI/game setup layer. It enables the UI and physics facilities used by these statements. "where" is the only supported spelling in the drag clause.
+### Memory and manual facilities
+`add (memory)` enables bounded allocation handles, typed reads/writes, checked offsets, copying, resizing, and freeing. The memory guide lists the exact type widths and limits. `add (manual)` enables the low-level register interface and pixel-buffer primitives when combined with `add (ui)`; handles are bounded and are not arbitrary process pointers.
+
+For the complete categorized command catalogue, extension-library signatures, platform notes, examples, and editor vocabulary, continue through this file and consult `manual.txt` and the focused guides. TRGVM and the experimental C frontend support documented subsets; the C++ interpreter remains the compatibility reference.
 
 ## Library import index
 
@@ -1762,950 +1807,13 @@ The easy library is a concise UI/game setup layer. It enables the UI and physics
 
 ## Current editor vocabulary
 
-These are the current interpreter completion tokens, excluding the rejected misspelling "were":
+These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, and `loop` spellings are not offered as primary completions. The easy-library grammar includes `play`, `shop`, `button`, `bottom`, `middle`, `left`, `click`, `show`, `game`, `player`, `launch`, `where`, `drag`, `bounce`, `off`, `wall`, and `edges`.
 
-add, add_numbers, ai, all, and, animate, art, ask, at, assert, audio, background, backward, binary, bit, block, bold, box, break, button, call, camera, case, catch, circle, clear, clip, color, connect, continue, convert, copy, create, curve, database, default, delete, description, dictionary, divide, drum, each, else, ellipse, enum, every, exists, export, file, fill, filter, font, for, format, from, function, game, easy, bottom, middle, left, click, launch, where, bounce, wall, edges, shop, play, get, grad, gradient, drag, group, hat, has, hide, if, image, import, in, increase, input, insert, into, json, kick, label, layer, length, line, list, load, loop, lower, map, marker, matmul, math, mean, move, multiply, name, noclip, not, note, num, open, opacity, or, particle, player, path, pattern, peek, physics, pixel, plane, polygon, polyline, pop, push, queue, query, random, radial, read_file, rectangle, relu, remove, repeat, rename, render, rest, return, rotate, rotation, save, say, scale, set, shadow, show, sigmoid, skew, snare, sort, sound, stack, stop, stroke, style, subtract, svg, symbol, table, take, text, time, to, toggle, tone, transform, translate, try, ui, unique, upper, var, vector, visible, volume, wait, wave, walls, while, word, write_file, x, y, z, video, camera, speech, midi, microphone, bluetooth, gps, sensors, maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts, clipboard, notifications, archive, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry, color, datetime, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry_distance, color_hex_valid, datetime_is_leap_year, validation_ipv4, encoding_hex_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, video_exists, video_size, camera_photo_exists, camera_photo_size, speech_word_count, speech_character_count, midi_note_number, midi_note_name, microphone_file_exists, microphone_file_size, bluetooth_address_valid, bluetooth_name_valid, gps_valid_coordinate, gps_distance, sensor_clamp, sensor_in_range, map_distance, map_url, pdf_exists, pdf_size, email_valid, email_domain, websocket_valid_url, websocket_message_size, server_safe_path, server_join_path, image_exists, image_size, spreadsheet_rows, spreadsheet_columns, markdown_heading, markdown_escape, font_exists, font_size, clipboard_copy, clipboard_paste, notification_show, notification_show_title, archive_exists, archive_size, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, datetime_is_leap_year, datetime_days_in_month, geometry_distance, color_hex_valid, color_hex_to_rgb, validation_ipv4, validation_is_ipv4, encoding_hex_encode, encoding_base64_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, matrix, signal, textsearch, datecalc, unitsx, graph, statisticsx, sortx, simulation, algebra, matrix_transpose, signal_smooth, textsearch_distance, datecalc_days_between, unitsx_convert, graph_degree, statisticsx_percentile, sortx_numeric, simulation_euler_step, algebra_quadratic_roots, semver, toml, ini, unicode, permutation, markup, jsonschema, protocol, csvtools, tree, semver_compare, toml_get, ini_get, unicode_codepoint, permutation_count, markup_strip, jsonschema_type, protocol_scheme, csvtools_column_index, tree_depth, easing, bezier, angles, pathfind, probability, timeline, colorx, noise, stateflow, vector2, easing_value, bezier_point, angle_wrap, pathfind_route, probability_binomial, timeline_sample, colorx_lerp, noise_value, stateflow_next, vector2_length
-
-The detailed command and library sections above describe the operations. A completion token may be a keyword, command, subcommand, property, UI value, object name used by a shorthand, or library name; a token by itself is not necessarily a complete statement.
+`add, add_numbers, ai, algebra, algebra_quadratic_roots, all, and, angle_wrap, angles, animate, archive, archive_exists, archive_size, art, ask, assert, at, audio, background, backward, bezier, bezier_point, binary, bit, block, bluetooth, bluetooth_address_valid, bluetooth_name_valid, bold, bottom, bounce, box, break, button, call, camera, camera_photo_exists, camera_photo_size, case, catch, circle, clear, click, clip, clipboard, clipboard_copy, clipboard_paste, collections, collections_chunk_count, color, color_hex_to_rgb, color_hex_valid, colorx, colorx_lerp, connect, continue, convert, copy, create, csvtools, csvtools_column_index, curve, database, datecalc, datecalc_days_between, datetime, datetime_days_in_month, datetime_is_leap_year, default, delete, description, dictionary, divide, drag, drum, each, easing, easing_value, easy, edges, ellipse, else, email, email_domain, email_valid, encoding, encoding_base64_encode, encoding_hex_encode, enum, every, exists, export, file, fill, filter, font, font_exists, font_size, fonts, for, format, formatting, formatting_bytes, from, function, game, geometry, geometry_distance, get, gps, gps_distance, gps_valid_coordinate, grad, gradient, graph, graph_degree, group, has, hashing, hashing_fnv1a, hat, hide, if, image, image_exists, image_size, import, in, increase, ini, ini_get, input, insert, into, json, jsonschema, jsonschema_type, kick, label, launch, layer, left, length, line, list, load, lower, map, map_distance, map_url, maps, markdown, markdown_escape, markdown_heading, marker, markup, markup_strip, math, matmul, matrix, matrix_transpose, mean, microphone, microphone_file_exists, microphone_file_size, middle, midi, midi_note_name, midi_note_number, move, multiply, name, noclip, noise, noise_value, not, note, notification_show, notification_show_title, notifications, num, off, opacity, open, or, particle, path, pathfind, pathfind_route, pattern, pdf, pdf_exists, pdf_size, peek, permutation, permutation_count, physics, pixel, plane, play, player, polygon, polyline, pop, probability, probability_binomial, protocol, protocol_scheme, push, query, queue, radial, random, randomx, randomx_int, read_file, rectangle, relu, remove, rename, render, repeat, rest, return, rotate, rotation, save, say, scale, semver, semver_compare, sensor_clamp, sensor_in_range, sensors, server, server_join_path, server_safe_path, shadow, shop, show, sigmoid, signal, signal_smooth, simulation, simulation_euler_step, skew, snare, sort, sortx, sortx_numeric, sound, speech, speech_character_count, speech_word_count, spreadsheet, spreadsheet_columns, spreadsheet_rows, stack, stateflow, stateflow_next, statisticsx, statisticsx_percentile, stop, stroke, style, subtract, svg, symbol, table, take, text, textsearch, textsearch_distance, time, timeline, timeline_sample, to, toggle, toml, toml_get, tone, transform, translate, tree, tree_depth, try, ui, unicode, unicode_codepoint, unique, unitsx, unitsx_convert, upper, validation, validation_ipv4, validation_is_ipv4, vector, vector2, vector2_length, vector3, vector3_dot, video, video_exists, video_size, visible, volume, wait, wall, walls, wave, websocket, websocket_message_size, websocket_valid_url, where, while, word, write_file, x, y, z`
 
 ## Accuracy notes
 
 - The C++ interpreter is the compatibility reference for the complete language surface.
 - TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
 - Platform-specific commands require their corresponding runtime and library.
-- The mobile editor's autocomplete and dictionary are synchronized with this vocabulary; the website command dictionary uses the same canonical easy-library spelling.
-
-
-[[AUTOCOMPLETE]]
-_
-3d
-a
-abs
-absolute
-absolute_number
-accent
-accessibility
-acos
-action
-activate
-add
-add_line_break
-add_numbers
-add_prefix
-add_suffix
-ads
-after_text
-again
-ai
-aim
-alert
-algebra
-all
-alloc
-and
-android_accessibility
-android_accessibility_status
-android_apps
-android_battery
-android_close
-android_device
-android_events
-android_foreground
-android_install
-android_installed
-android_manage
-android_monitor
-android_notification
-android_open
-android_popup
-android_settings
-android_swipe
-android_tap
-android_terminate
-android_text
-android_uninstall
-animate
-any
-append_file
-archive
-archive_exists
-archive_size
-are
-area
-art
-asin
-ask
-assert
-assert_equal
-atan
-audio
-available
-average_of
-background
-background-color
-badge
-balanced
-basic
-batch
-before_text
-beginning
-below
-beyond
-bias
-binary
-bind
-bit
-block
-bluetooth
-bluetooth_address_valid
-bluetooth_name_valid
-border-radius
-bounce
-bpm
-break
-bullet
-button
-by
-calculate_score
-calm
-camel_case
-camera
-camera_photo_exists
-camera_photo_size
-capitalize
-card
-case
-catch
-ceil
-celsius_to_fahrenheit
-center
-char_at
-checksum
-choose
-chord
-circle
-circle_area
-circle_circumference
-clamp
-clamp_number
-class
-clean_text
-clear
-clipboard
-clipboard_copy
-clipboard_paste
-code
-collections
-collections_chunk_count
-collides
-collisions
-color
-color_hex_to_rgb
-color_hex_valid
-columns
-command
-compress
-configure
-connect
-contains
-contains_text
-contains_word
-content
-continue
-controls
-convert
-copy
-copy_file
-cos
-cosh
-cosine
-count
-count_chars
-count_consonants
-count_digits
-count_letters
-count_lines
-count_punctuation
-count_sentences
-count_spaces
-count_text
-count_vowels
-count_words
-create
-create_directory
-crypto
-csv
-csv_escape
-csvtools
-cube
-cube_root
-curve
-data
-database
-datecalc
-datetime
-datetime_days_in_month
-datetime_is_leap_year
-db
-decay
-decrease
-decrypt
-default
-define
-degrees
-delete_file
-derived
-description
-deviation
-dict_count
-dict_get
-dict_has
-dict_keys
-dict_remove
-dict_set
-dictionary
-difference
-disagreement
-disconnect
-disconnected
-distance
-distance_2d
-distance_3d
-distance_between
-divide
-divide_numbers
-divider
-document
-double
-drag
-drop_left
-drop_right
-drum
-dupe
-duplicate_text
-each
-easing
-easy
-edges
-else
-email
-email_domain
-email_valid
-encoding
-encoding_hex_encode
-encrypt
-endrow
-ends_with
-engine
-enum
-error_count
-evaluate
-every
-example
-excludes
-existing
-exists
-exit
-exp2
-explaining
-exponential
-export
-expressions
-factorial
-fahrenheit_to_celsius
-file_exists
-file_size
-fill
-filter
-find
-find_position
-find_text
-first
-first_char
-first_word
-floor
-focus
-following
-font_exists
-font_size
-font-color
-font-family
-font-size
-font-weight
-fonts
-footer
-for
-format
-format_number
-formatting
-formatting_bytes
-fraction_to_percent
-free
-from
-function
-functions
-game
-generate
-generated
-geometry
-geometry_distance
-get
-gif
-git
-global
-glow
-gps
-gps_distance
-gps_valid_coordinate
-gradient
-gradient_angle
-graph
-grid
-grid_color
-group
-h
-has
-hashing
-hashing_fnv1a
-hat
-hbl
-heading
-hero
-hex_decode
-hex_encode
-hide
-host
-hours_to_minutes
-how
-html_escape
-html_unescape
-http_forget
-http_get
-http_get_async
-http_post
-http_post_async
-http_result
-hypotenuse
-identifiers
-if
-image
-image_exists
-image_size
-import
-increase
-index
-index_of
-ini
-initials
-input
-insert
-insert_text
-interfaces
-interrupting
-into
-is
-is_alpha
-is_alphanumeric
-is_between
-is_close
-is_digits
-is_directory
-is_divisible
-is_email
-is_empty
-is_even
-is_finite
-is_integer
-is_lowercase
-is_multiple
-is_negative
-is_nonnegative
-is_nonpositive
-is_not_zero
-is_number
-is_odd
-is_palindrome
-is_positive
-is_power_of_two
-is_prime
-is_uppercase
-is_url
-is_whole
-is_zero
-it
-its
-join
-joystick
-json
-json_escape
-jsonschema
-kebab_case
-keep_digits
-keep_letters
-keep_vowels
-kick
-km_to_miles
-label
-lambda
-larger_number
-last_char
-last_word
-launch
-layer
-learning
-length
-line
-line_width
-link
-linux
-list
-list_append
-list_contains
-list_contains_all
-list_count
-list_count_unique
-list_difference
-list_drop
-list_files
-list_first
-list_frequency
-list_index
-list_insert
-list_intersection
-list_item
-list_join
-list_last
-list_prepend
-list_remove
-list_remove_at
-list_reverse
-list_rotate
-list_slice
-list_sort
-list_sort_numeric
-list_split
-list_sum
-list_take
-list_unique
-llm
-load
-log10
-log2
-logarithm
-loop
-lower
-lowercase
-make_directory
-manual
-map
-map_distance
-map_url
-maps
-markdown
-markdown_escape
-markdown_heading
-markup
-mask_text
-math
-matrix
-max
-maximum
-memory
-memory_address
-memory_size
-microphone
-microphone_file_exists
-microphone_file_size
-midi
-midi_note_name
-midi_note_number
-midpoint
-miles_to_km
-min
-minimum
-minutes_to_seconds
-missing
-mkdir
-model
-move
-move_file
-move_ui
-multiply
-multiply_numbers
-must
-names
-navbar
-needed
-neuro
-new
-next_even
-next_odd
-noclip
-normalize_spaces
-not
-note
-notification_show
-notification_show_title
-notifications
-num
-num_array
-num_array_get
-num_array_length
-num_array_push
-num_array_set
-num_array_sum
-number_abs
-number_approach
-number_ceil
-number_clamp
-number_clamp01
-number_cos
-number_distance
-number_even
-number_factorial
-number_floor
-number_gcd
-number_in_range
-number_is_finite
-number_is_prime
-number_lcm
-number_lerp
-number_log
-number_log10
-number_map
-number_max
-number_min
-number_modulo
-number_odd
-number_percent
-number_power
-number_round
-number_round_to
-number_sign
-number_sin
-number_smoothstep
-number_sqrt
-number_tan
-number_wrap
-numeric
-object
-of
-offset
-one
-opaque
-open
-opens
-operations
-or
-order
-otherwise
-pad_center
-pad_left
-pad_right
-page
-paragraph
-particle
-particles
-path_depth
-path_exists
-path_extension
-path_extension_is
-path_filename_no_ext
-path_is_absolute
-path_is_directory
-path_is_file
-path_is_within_project
-path_join
-path_name
-path_normalize
-path_parent
-path_relative
-path_safe
-path_size
-path_stem
-path_with_extension
-pdf
-pdf_exists
-pdf_size
-peek
-percent_of
-percent_to_fraction
-percentage
-percentage_change
-permissions
-permutation
-physics
-pixel
-pixel_buffer
-placed
-platform
-play
-play_audio
-play_video
-player
-pointer
-polygon
-pop
-positions
-power
-powershell
-predict
-present
-preserved
-preset
-previous_even
-previous_odd
-product_to
-progress
-propagate
-protocol
-purchase
-push
-query
-queue
-queue_dequeue
-queue_enqueue
-queue_peek
-quote
-radians
-radius
-random
-random_float
-random_int
-randomx
-randomx_int
-ratio
-reaches
-read
-read_file
-reciprocal
-record
-rectangle
-rectangle_area
-rectangle_perimeter
-regex
-register
-register_add
-registry
-remainder
-remove
-remove_at
-remove_digits
-remove_duplicate_spaces
-remove_first
-remove_first_char
-remove_last
-remove_last_char
-remove_letters
-remove_newlines
-remove_punctuation
-remove_spaces
-remove_text
-remove_vowels
-remove_word
-rename_file
-render
-repeat
-repeat_text
-replace
-replace_all
-replace_first
-replace_text
-replace_word
-resize
-rest
-retained
-return
-reverse
-reverse_lines
-reverse_text
-reverse_words
-rmdir
-rotation
-round
-round_down
-round_nearest
-round_number
-round_to
-round_up
-rounded_rectangle
-row
-run
-run_wasm
-runtime
-safety
-save
-say
-screen
-scroll
-seconds_to_minutes
-section
-select
-semver
-sensor_clamp
-sensor_in_range
-sensors
-sentence_at
-server
-server_join_path
-server_safe_path
-set_add
-set_color
-set_count
-set_create
-set_has
-set_remove
-set_text
-sets
-shadow
-shadow_blur
-shadow_x
-shadow_y
-shop
-show
-show_image
-sign
-signal
-simulation
-sin
-sine
-sinh
-sleep
-slugify
-smaller
-smaller_number
-snake_case
-snare
-so
-sort
-sort_words
-sortx
-sound
-source
-spacer
-speech
-speech_character_count
-speech_word_count
-sphere_volume
-split
-spreadsheet
-spreadsheet_columns
-spreadsheet_rows
-sprite
-sql
-sqrt
-sqrt_number
-square
-square_root
-squish
-squish-bounce
-squish-speed
-squishy
-stack
-stack_peek
-stack_pop
-stack_push
-standard
-starts_with
-state
-statisticsx
-stats
-status
-std
-step
-stimulate
-stop
-strict
-string
-strip_quotes
-stroke-width
-struct
-studio
-style
-substring
-subtract
-subtract_numbers
-sum_to
-support
-supported
-swap_case
-switch
-system
-table
-take
-take_left
-take_right
-tan
-tangent
-tanh
-teach
-teaching
-temperature
-tempo
-tensor
-test
-text
-text_after
-text_before
-text_between
-text_capitalize
-text_collapse_spaces
-text_contains
-text_count
-text_empty
-text_ends_with
-text_extract_numbers
-text_first
-text_first_word
-text_get_line
-text_has_whitespace
-text_initials
-text_is_alpha
-text_is_alphanumeric
-text_is_digits
-text_is_email
-text_is_integer
-text_is_lowercase
-text_is_number
-text_is_uppercase
-text_keep_digits
-text_last
-text_last_word
-text_length
-text_line_count
-text_lower
-text_mask
-text_normalize
-text_pad_center
-text_pad_left
-text_pad_right
-text_remove
-text_remove_digits
-text_remove_prefix
-text_remove_suffix
-text_repeat
-text_replace
-text_replace_first
-text_reverse
-text_reverse_lines
-text_reverse_words
-text_slice
-text_split_count
-text_starts_with
-text_title_case
-text_trim
-text_trim_left
-text_trim_right
-text_truncate
-text_upper
-text_word_at
-text_words
-text-align
-text-bold
-text-color
-textsearch
-than
-the
-their
-theme
-threshold
-throw
-time
-title
-title_case
-to
-to_binary
-to_hex
-to_octal
-toggle
-tokenize
-toml
-tone
-top_k
-touching
-train
-transforms
-tree
-triangle_area
-trim
-trim_end
-trim_start
-trim_text
-try
-ttrim
-type_of
-ui
-ui_event_key
-ui_event_previous_value
-ui_event_sequence
-ui_event_type
-ui_event_value
-ui_event_widget
-unicode
-unique
-unique_words
-units
-unitsx
-update
-upper
-uppercase
-uri_valid
-url_decode
-url_encode
-use
-uuid
-validation
-validation_ipv4
-values
-var
-vector3
-vector3_dot
-vertical
-video
-video_exists
-video_size
-visible
-vocab
-volume
-w
-wait
-wall
-watch_collision
-wave
-web_badge
-web_button
-web_card
-web_color
-web_divider
-web_grid
-web_grid_end
-web_heading
-web_image
-web_input
-web_link
-web_page
-web_show
-web_spacer
-web_style
-web_text
-web_theme
-websocket
-websocket_message_size
-websocket_valid_url
-webview
-when
-where
-while
-windows
-with
-without
-word
-word_at
-write
-write_file
-x
-xml
-y
-yaml
-z
-z-index
+- The Android editor loads its completion vocabulary and full dictionary from the bundled copy of this file. The website dictionary is kept in sync with this canonical language reference.
