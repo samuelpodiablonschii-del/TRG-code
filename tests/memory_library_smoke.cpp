@@ -52,6 +52,27 @@ int main() {
     assert(!trg::memory::read(block, "u64", value, error));
     assert(!trg::memory::read(block, "i64", value, error));
 
+    // Exact 128-bit and 256-bit decimal access, including signed boundaries.
+    assert(trg::memory::write(block, "u128", std::string("340282366920938463463374607431768211455"), error));
+    assert(trg::memory::read(block, "u128", exactText, error));
+    assert(exactText == "340282366920938463463374607431768211455");
+    assert(trg::memory::write(block, "i128", std::string("-170141183460469231731687303715884105728"), error));
+    assert(trg::memory::read(block, "i128", exactText, error));
+    assert(exactText == "-170141183460469231731687303715884105728");
+    assert(trg::memory::write(block, "u256", std::string("115792089237316195423570985008687907853269984665640564039457584007913129639935"), error));
+    assert(trg::memory::read(block, "u256", exactText, error));
+    assert(exactText == "115792089237316195423570985008687907853269984665640564039457584007913129639935");
+    assert(!trg::memory::write(block, "u128", std::string("340282366920938463463374607431768211456"), error));
+    assert(!trg::memory::write(block, "i128", std::string("170141183460469231731687303715884105728"), error));
+    assert(!trg::memory::write(block, "u256", std::string("-1"), error));
+    assert(trg::memory::write(block, "i1", std::string("-1"), error));
+    assert(trg::memory::read(block, "i1", exactText, error));
+    assert(exactText == "-1");
+    assert(!trg::memory::write(block, "i1", std::string("1"), error));
+    assert(trg::memory::write(block, "u4", std::string("15"), error));
+    assert(trg::memory::read(block, "u4", exactText, error));
+    assert(exactText == "15");
+
     assert(trg::memory::allocate(16, duplicate, error));
     assert(trg::memory::copy(shifted, duplicate, 1, error));
     assert(trg::memory::read(duplicate, "u8", value, error));
