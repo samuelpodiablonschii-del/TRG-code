@@ -47,7 +47,7 @@ Build the C runtime, frontend, VM, CLI, and smoke tests on Windows with `build-t
 
 The new C++17 engine foundation lives in [trg-game-engine](trg-game-engine/README.md). It provides C-compatible vector/quaternion/matrix math and a bounded fixed-step clock, with optional Jolt Physics 5.3 and raylib 5.5 backends. The raylib backend loads glTF/GLB models; the Jolt backend simulates 3D rigid bodies. Existing interpreter 2D physics and primitive 3D scene commands remain unchanged.
 
-Build the dependency-free math layer with `cmake -S trg-game-engine -B build/trg-game-engine`, then `cmake --build build/trg-game-engine --config Release` and `ctest --test-dir build/trg-game-engine --output-on-failure`. Enable the native backends with `-DTRG_GAME_ENGINE_WITH_JOLT=ON -DTRG_GAME_ENGINE_WITH_RAYLIB=ON`. This is an initial embeddable C ABI, not yet a set of TRG source commands: interpreter dispatch, TRGVM host integration, Studio autocomplete, Android packaging, and platform-specific validation remain follow-up work. See the engine guide for exact build options.
+Run `build-game-engine.bat` on Windows or `bash build-game-engine.sh` on Linux/SteamOS to fetch Jolt and raylib, build the native backends, and run the math/API tests. For the dependency-free math-only build, use `cmake -S trg-game-engine -B build/trg-game-engine`, then `cmake --build build/trg-game-engine --config Release` and `ctest --test-dir build/trg-game-engine --output-on-failure`. This is an initial embeddable C ABI, not yet a set of TRG source commands: interpreter dispatch, TRGVM host integration, Studio autocomplete, Android packaging, custom lighting/instancing, and platform-specific validation remain follow-up work. See the engine guide for exact build options.
 
 ## Build and run
 
