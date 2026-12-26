@@ -171,7 +171,7 @@ class Compiler {
    if(row.back()<bestDistance){bestDistance=row.back();best=candidateName;}}
   std::cerr<<(sourcePath.empty()?"program.trg":sourcePath)<<" | warning | line "<<at.line<<" | unknown identifier \""<<at.text<<"\" | ";
   if(bestDistance<=2&&!best.empty())std::cerr<<"did you mean \""<<best<<"\"? ";
-  std::cerr<<"no value; quote literal text\n";
+  std::cerr<<"treated as literal text; quote it to silence this warning\n";
  }
  int precedence(bool allowSlash=true)const{if(is("or")||cur().text=="||")return 1;if(is("and")||cur().text=="&&")return 2;if(cur().text=="="||cur().text=="=="||cur().text=="!="||cur().text=="<"||cur().text=="<="||cur().text==">"||cur().text==">=")return 3;if(cur().text=="+"||cur().text=="-")return 4;if(cur().text=="*"||(allowSlash&&cur().text=="/")||cur().text=="%")return 5;if(cur().text=="^")return 6;return 0;}
  void expr(int min=1,bool allowSlash=true){Token at=cur();if(accept("!")||accept("not")){expr(6,allowSlash);emit(Op::Not,at);}
