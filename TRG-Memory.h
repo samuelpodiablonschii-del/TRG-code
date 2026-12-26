@@ -11,6 +11,7 @@
 #include <limits>
 #include <string>
 #include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -169,21 +170,40 @@ inline bool read(const std::string& handle, const std::string& type, std::int64_
     std::memcpy(&value, block->bytes.data() + position, sizeof(value));
     return true;
 }
-inline bool write(const std::string& handle, const std::string& type, std::uint64_t value, std::string& error) {
-    if (type != "u64") { error = "uint64_t writes require type u64"; return false; }
+inline bool writeU64Exact(const std::string& handle, std::uint64_t value, std::string& error) {
     Block* block = nullptr; std::size_t position = 0;
     if (!locate(handle, block, position, error)) return false;
     if (sizeof(value) > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
     std::memcpy(block->bytes.data() + position, &value, sizeof(value));
     return true;
 }
-inline bool write(const std::string& handle, const std::string& type, std::int64_t value, std::string& error) {
-    if (type != "i64") { error = "int64_t writes require type i64"; return false; }
+inline bool writeI64Exact(const std::string& handle, std::int64_t value, std::string& error) {
     Block* block = nullptr; std::size_t position = 0;
     if (!locate(handle, block, position, error)) return false;
     if (sizeof(value) > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
     std::memcpy(block->bytes.data() + position, &value, sizeof(value));
     return true;
+}
+// Integral overload keeps ordinary int literals unambiguous while preserving
+// exact 64-bit values. Smaller integer types remain safe through binary64.
+template <typename Integer, typename std::enable_if<
+    std::is_integral<Integer>::value && !std::is_same<typename std::remove_cv<Integer>::type,bool>::value, int>::type = 0>
+inline bool write(const std::string& handle, const std::string& type, Integer value, std::string& error) {
+    if (type == "u64") {
+        if constexpr (std::is_signed<Integer>::value) {
+            if (value < 0) { error = "negative value is outside the u64 range"; return false; }
+        }
+        return writeU64Exact(handle, static_cast<std::uint64_t>(value), error);
+    }
+    if (type == "i64") {
+        if constexpr (std::is_unsigned<Integer>::value) {
+            if (value > static_cast<typename std::make_unsigned<std::int64_t>::type>(INT64_MAX)) {
+                error = "value is outside the i64 range"; return false;
+            }
+        }
+        return writeI64Exact(handle, static_cast<std::int64_t>(value), error);
+    }
+    return write(handle, type, static_cast<double>(value), error);
 }
 // Decimal-string bridge for language runtimes whose general numeric type is binary64.
 inline bool read(const std::string& handle, const std::string& type, std::string& value, std::string& error) {
@@ -200,7 +220,7 @@ inline bool write(const std::string& handle, const std::string& type, const std:
                 throw std::invalid_argument("unsigned value must contain decimal digits only");
             const auto value=std::stoull(decimal,&used,10);
             if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
-            return write(handle,type,static_cast<std::uint64_t>(value),error);
+            return writeU64Exact(handle,static_cast<std::uint64_t>(value),error);
         }
         if (type == "i64") {
             const std::size_t first=(decimal.size()&&decimal.front()=='-')?1:0;
@@ -208,7 +228,7 @@ inline bool write(const std::string& handle, const std::string& type, const std:
                 throw std::invalid_argument("signed value must contain decimal digits only");
             const auto value=std::stoll(decimal,&used,10);
             if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
-            return write(handle,type,static_cast<std::int64_t>(value),error);
+            return writeI64Exact(handle,static_cast<std::int64_t>(value),error);
         }
     } catch (...) { error = "value is outside the exact " + type + " integer range or is not a decimal integer"; return false; }
     error = "exact decimal-string writes are available only for u64 and i64";
