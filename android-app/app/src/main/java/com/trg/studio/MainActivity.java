@@ -3454,13 +3454,17 @@ public final class MainActivity extends Activity {
 
     private void showGitWorkspace() {
         ensureProjectFolders();
-        String[] labels = {"INITIALIZE LOCAL REPOSITORY", "STATUS / CHANGES", "STAGE + COMMIT", "COMMIT HISTORY",
+        String[] labels = {"INITIALIZE LOCAL REPOSITORY", "STATUS / CHANGES", "STAGE ALL CHANGES", "COMMIT", "COMMIT HISTORY",
                 "BRANCHES", "SET GITHUB REMOTE", "PULL FROM GITHUB", "PUSH TO GITHUB", "CLONE REPOSITORY"};
-        String[] actions = {"init", "status", "commit", "history", "branches", "remote", "pull", "push", "clone"};
+        String[] actions = {"init", "status", "stage", "commit", "history", "branches", "remote", "pull", "push", "clone"};
         new AlertDialog.Builder(this).setTitle("GIT WORKSPACE")
                 .setItems(labels, (dialog, which) -> {
                     String action = actions[which];
                     if ("commit".equals(action)) promptGitCommit();
+                    else if ("stage".equals(action)) runGitTask("Stage all changes", () -> {
+                        GitWorkspace.stageAll(projectRootDirectory());
+                        return "All tracked and untracked project changes are staged.";
+                    });
                     else if ("remote".equals(action)) promptGitRemote();
                     else if ("pull".equals(action) || "push".equals(action)) promptGitToken(action);
                     else if ("clone".equals(action)) promptGitClone();
