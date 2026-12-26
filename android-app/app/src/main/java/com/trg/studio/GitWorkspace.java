@@ -119,9 +119,10 @@ public final class GitWorkspace {
 
     public static void pull(File directory, String token) throws Exception {
         try (Git git = Git.open(directory)) {
-            org.eclipse.jgit.api.PullCommand command = git.pull();
+            org.eclipse.jgit.api.PullCommand command = git.pull()
+                    .setRemote("origin").setRemoteBranchName(git.getRepository().getBranch());
             if (token != null && !token.trim().isEmpty())
-                command.setCredentialsProvider(new UsernamePasswordCredentialsProvider(token.trim(), ""));
+                command.setCredentialsProvider(new UsernamePasswordCredentialsProvider("x-access-token", token.trim()));
             org.eclipse.jgit.api.PullResult result = command.call();
             if (!result.isSuccessful()) throw new IOException("Pull did not complete cleanly. Resolve conflicts, then retry.");
         }
@@ -131,7 +132,7 @@ public final class GitWorkspace {
         try (Git git = Git.open(directory)) {
             org.eclipse.jgit.api.PushCommand command = git.push().setPushAll();
             if (token != null && !token.trim().isEmpty())
-                command.setCredentialsProvider(new UsernamePasswordCredentialsProvider(token.trim(), ""));
+                command.setCredentialsProvider(new UsernamePasswordCredentialsProvider("x-access-token", token.trim()));
             Iterable<org.eclipse.jgit.transport.PushResult> results = command.call();
             for (org.eclipse.jgit.transport.PushResult result : results) {
                 for (org.eclipse.jgit.transport.RemoteRefUpdate update : result.getRemoteUpdates()) {
@@ -145,8 +146,14 @@ public final class GitWorkspace {
 
     public static void setRemote(File directory, String name, String url) throws Exception {
         try (Git git = Git.open(directory)) {
-            git.remoteSetUrl().setRemoteName(name == null || name.trim().isEmpty() ? "origin" : name.trim())
-                    .setRemoteUri(new java.net.URIish(url.trim())).call();
+            String remoteName = name == null || name.trim().isEmpty() ? "origin" : name.trim();
+            if (url == null || url.trim().isEmpty()) throw new IOException("Remote URL cannot be empty.");
+            if (git.getRepository().getConfig().getString("remote", remoteName, "url") == null) {
+                git.remoteAdd().setName(remoteName).setUri(new java.net.URIish(url.trim())).call();
+            } else {
+                git.remoteSetUrl().setRemoteName(remoteName)
+                        .setRemoteUri(new java.net.URIish(url.trim())).call();
+            }
         }
     }
 
