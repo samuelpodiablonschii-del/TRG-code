@@ -34,7 +34,7 @@ For offline/system-package builds, set TRG_GAME_ENGINE_FETCH_DEPS=OFF and provid
 
 ## Public API
 
-The C-compatible include/trg_game_engine.h exposes vec2/vec3/vec4, quaternions, column-major matrices, vector/quaternion/matrix operations (including translation, scale, quaternion rotation, perspective and look-at matrices), a bounded fixed-step clock with interpolation alpha, opaque engine creation, Jolt box/sphere bodies, velocity and position access, and raylib window/camera/model drawing functions. raylib 5.x handles glTF/GLB model loading and GPU-instanced model batches.
+The C-compatible include/trg_game_engine.h exposes vec2/vec3/vec4, quaternions, column-major matrices, vector/quaternion/matrix operations (including translation, scale, quaternion rotation, perspective and look-at matrices), a bounded fixed-step clock with interpolation alpha, opaque engine creation, Jolt box/sphere bodies, velocity and position access, and raylib window/camera/model drawing functions. raylib 5.x handles glTF/GLB model loading.
 
 Backend-disabled builds return 0 for unavailable backend operations. They never pretend that a physics body or rendered model was created.
 
