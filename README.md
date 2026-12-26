@@ -37,6 +37,23 @@ Use \`audio play\` to play the current sequence immediately, or \`audio render b
 
 The C++ interpreter and TRGVM include `add (memory)` for explicit byte allocations and resizing, pointer-style handles, offsets, typed reads/writes, copying, allocation-size inspection, and native-address reporting. Allocations are bounded and access is checked; handles do not permit arbitrary process-memory dereferencing. 64-bit integer reads/writes preserve every bit: the interpreter exposes `u64`/`i64` values as exact decimal words, and the VM does the same. Neither runtime converts those values through `double`. See [TRG-MEMORY-GUIDE.md](TRG-MEMORY-GUIDE.md). The experimental C VM and native AOT backend do not yet implement this library.
 
+## Low-level manual pixel buffers
+
+Use both `add (manual)` and `add (ui)` for a contiguous ARGB32 pixel buffer. The manual library exposes checked pixel indices and row offsets, direct pixel reads/writes, SIMD-accelerated clear/rectangle fills, and overlap-safe rectangle copies. The UI library presents the buffer in the native window and scales it with nearest-neighbour sampling.
+
+```trg
+add (manual)
+add (ui)
+
+pixel_buffer create frame 320 180 #FF101018
+pixel_buffer fill frame 0 0 320 180 #FF101018
+pixel_buffer fill frame 20 20 80 40 #FFAA55FF
+pixel_buffer line frame 0 0 319 179 #FFFFFFFF
+pixel_buffer present frame 10 10 80 45
+```
+
+The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests.
+
 ## Experimental TRG-C migration
 
 The staged C rewrite is tracked in [TRG-C-MIGRATION.md](TRG-C-MIGRATION.md). Its C11 runtime foundation, lexer, parser, bytecode compiler/VM, and experimental command-line runner are under `trg-c/runtime`. The C VM currently supports a limited core subset (typed declarations, expressions, short-circuit logic, output/input callbacks, conditionals, and loops); it is not yet a replacement for the production C++ interpreter or the more complete C++ TRGVM.
