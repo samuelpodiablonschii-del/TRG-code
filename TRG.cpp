@@ -4624,6 +4624,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.stats = libraries.units = libraries.time = libraries.convert = true;
             libraries.data = true;
             libraries.physics = true;
+            libraries.game = true;
             libraries.style = true;
             libraries.art = true;
             libraries.threeD = true;
