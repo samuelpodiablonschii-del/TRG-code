@@ -43,6 +43,8 @@
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
 #include "TRG-Memory.h"
+#include "trg-game-engine/include/trg_game_engine.h"
+#include "trg-game-engine/src/trg_game_engine.cpp"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -1004,6 +1006,9 @@ bool controlsEnabled = false;
 bool webEnabled = false;
 bool collisionEnabled = false;
 bool physicsEnabled = false;
+bool engineEnabled = false;
+trg_engine* nativeTrgEngine = nullptr;
+std::unordered_map<std::string, uint32_t> nativeTrgBodies;
 bool aiEnabled = false;
 bool audioEnabled = false;
 trg::audio::Project trgAudioProject;
@@ -10267,6 +10272,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
                 if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
                 if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
+                if (library == "(engine)") { engineEnabled = true; appendOutput("TRG native engine enabled.\r\n"); continue; }
                 if (library == "(3d)") { threeDEnabled = true; appendOutput("TRG 3D library enabled.\r\n"); continue; }
                 if (library == "(manual)") { manualMode = true; continue; }
                 if (library == "(ui)" || library == "(animation)") { uiMode = true; continue; }
@@ -13286,6 +13292,56 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else { reportError(i + 1, "squish strength/bounce must be 0..1 and squish-speed must be greater than 0 and at most 40"); continue; }
             }
             continue;
+        }
+
+        if (cmd == "engine") {
+            if (!engineEnabled) { reportError(i + 1, "engine commands need add (engine)"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use engine create|destroy|box|sphere|velocity|position|step"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "create") {
+                trg_engine_config config = trg_engine_default_config();
+                if (tokens.size() == 5) {
+                    if (!parseNumber(valueFor(tokens[2], variables), config.gravity.x) || !parseNumber(valueFor(tokens[3], variables), config.gravity.y) || !parseNumber(valueFor(tokens[4], variables), config.gravity.z)) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                } else if (tokens.size() != 2) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
+                nativeTrgEngine = trg_engine_create(&config); nativeTrgBodies.clear();
+                if (!nativeTrgEngine) reportError(i + 1, "could not create native engine"); else appendOutput("TRG engine created (fixed 60 Hz simulation).\r\n");
+                continue;
+            }
+            if (action == "destroy") {
+                if (tokens.size() != 2) { reportError(i + 1, "use engine destroy"); continue; }
+                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine); nativeTrgEngine = nullptr; nativeTrgBodies.clear(); continue;
+            }
+            if (action == "box" || action == "sphere") {
+                const bool box = action == "box"; const std::size_t expected = box ? 10 : 8;
+                if (!nativeTrgEngine || tokens.size() != expected || !validName(tokens[2]) || nativeTrgBodies.count(tokens[2])) { reportError(i + 1, box ? "use engine box NAME X Y Z WIDTH HEIGHT DEPTH MASS" : "use engine sphere NAME X Y Z RADIUS MASS"); continue; }
+                double v[7]{}; bool valid = true; const std::size_t count = box ? 7 : 6;
+                for (std::size_t n=0; n<count; ++n) valid = valid && parseNumber(valueFor(tokens[n+3], variables), v[n]);
+                const double mass = v[count-1];
+                if (!valid || mass < 0 || (box && (v[3] <= 0 || v[4] <= 0 || v[5] <= 0)) || (!box && v[3] <= 0)) { reportError(i + 1, "engine body dimensions and mass are invalid"); continue; }
+                trg_vec3 position{static_cast<float>(v[0]),static_cast<float>(v[1]),static_cast<float>(v[2])};
+                trg_vec3 dimensions = box ? trg_vec3{static_cast<float>(v[3]),static_cast<float>(v[4]),static_cast<float>(v[5])} : trg_vec3{static_cast<float>(v[3]),0,0};
+                const uint32_t id=trg_engine_add_body(nativeTrgEngine,box?TRG_ENGINE_BOX:TRG_ENGINE_SPHERE,position,dimensions,static_cast<float>(mass),mass==0);
+                if (!id) { reportError(i + 1, "native engine rejected body; dynamic bodies need mass greater than zero"); continue; }
+                nativeTrgBodies[tokens[2]]=id; continue;
+            }
+            if (action == "velocity") {
+                if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2])) { reportError(i + 1, "use engine velocity NAME VX VY VZ"); continue; }
+                double x=0,y=0,z=0;
+                if (!parseNumber(valueFor(tokens[3],variables),x)||!parseNumber(valueFor(tokens[4],variables),y)||!parseNumber(valueFor(tokens[5],variables),z)||!trg_engine_set_velocity(nativeTrgEngine,nativeTrgBodies[tokens[2]],{static_cast<float>(x),static_cast<float>(y),static_cast<float>(z)})) reportError(i + 1, "could not set engine body velocity", tokens[2]);
+                continue;
+            }
+            if (action == "position") {
+                if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2]) || !validName(tokens[3]) || !validName(tokens[4]) || !validName(tokens[5])) { reportError(i + 1, "use engine position NAME X_RESULT Y_RESULT Z_RESULT"); continue; }
+                trg_vec3 p{}; if (!trg_engine_get_position(nativeTrgEngine,nativeTrgBodies[tokens[2]],&p)) { reportError(i + 1, "could not read engine body position",tokens[2]); continue; }
+                variables[tokens[3]]=static_cast<double>(p.x);types[tokens[3]]="num"; variables[tokens[4]]=static_cast<double>(p.y);types[tokens[4]]="num"; variables[tokens[5]]=static_cast<double>(p.z);types[tokens[5]]="num"; continue;
+            }
+            if (action == "step") {
+                if (!nativeTrgEngine || (tokens.size()!=3 && tokens.size()!=4)) { reportError(i + 1, "use engine step SECONDS [STEPS_RESULT]"); continue; }
+                double dt=0;if(!parseNumber(valueFor(tokens[2],variables),dt)||dt<0||dt>10){reportError(i+1,"engine step duration must be 0..10 seconds");continue;}
+                const uint32_t steps=trg_engine_step(nativeTrgEngine,dt); if(tokens.size()==4){variables[tokens[3]]=static_cast<double>(steps);types[tokens[3]]="num";} continue;
+            }
+            reportError(i + 1, "unknown engine command", action); continue;
         }
 
         if (cmd == "physics") {
@@ -20975,6 +21031,10 @@ void executeProgram(const std::vector<std::string>& program) {
     batchWorkingDirectory = projectRoot;
     collisionEnabled = false;
     physicsEnabled = false;
+    engineEnabled = false;
+    if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
+    nativeTrgEngine = nullptr;
+    nativeTrgBodies.clear();
     physicsBodies.clear();
     physicsConstraints.clear();
     collisionWatches.clear();
