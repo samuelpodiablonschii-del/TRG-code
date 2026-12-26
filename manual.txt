@@ -3617,7 +3617,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Desktop engine: WASD move, Q/E rise/drop, arrow keys look,\r\n"
         L"  drag empty viewport to orbit, drag assets to add scene objects,\r\n"
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
-        L"GAME (add (easy)) | game walls | game player NAME drag [MAX_SPEED] | show/hide SCREEN\r\n"
+        L"EASY (add (easy)) | play button bottom middle click = show game | shop button middle left click = show shop | game = show player launch where player drag | player bounce off wall | wall = edges\r\n"
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
         L"  add (controls) | add (animation)\r\n"
