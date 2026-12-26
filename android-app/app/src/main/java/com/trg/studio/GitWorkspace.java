@@ -5,6 +5,8 @@ import org.eclipse.jgit.api.Status;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 
@@ -87,7 +89,7 @@ public final class GitWorkspace {
     public static List<String> branches(File directory) throws Exception {
         try (Git git = Git.open(directory)) {
             List<String> result = new ArrayList<>();
-            for (Ref ref : git.branchList().call()) result.add(Ref.shorten(ref.getName()));
+            for (Ref ref : git.branchList().call()) result.add(Repository.shortenRefName(ref.getName()));
             Collections.sort(result);
             return result;
         }
@@ -149,7 +151,7 @@ public final class GitWorkspace {
             String remoteName = name == null || name.trim().isEmpty() ? "origin" : name.trim();
             if (url == null || url.trim().isEmpty()) throw new IOException("Remote URL cannot be empty.");
             if (git.getRepository().getConfig().getString("remote", remoteName, "url") == null) {
-                git.remoteAdd().setName(remoteName).setUri(new java.net.URIish(url.trim())).call();
+                git.remoteAdd().setName(remoteName).setUri(new URIish(url.trim())).call();
             } else {
                 git.remoteSetUrl().setRemoteName(remoteName)
                         .setRemoteUri(new java.net.URIish(url.trim())).call();
