@@ -2093,6 +2093,8 @@ void showDesktopDictionary(HWND owner) {
         L"  pointer HANDLE -> RESULT | offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT\r\n"
         L"  offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT | write HANDLE TYPE VALUE\r\n"
         L"  copy SOURCE DEST SIZE | memory_size HANDLE -> RESULT | memory_address HANDLE -> RESULT\r\n\r\n"
+        L"  variant_write HANDLE TYPE VALUE | variant_read HANDLE -> RESULT\r\n"
+        L"  variant_type HANDLE -> RESULT (word, num, toggle, f32/f64, i/u1..256)\r\n\r\n"
         L"TEXT PATTERNS AND COMPRESSION\r\n"
         L"  add (regex): regex match|search TEXT PATTERN RESULT\r\n"
         L"  regex replace TEXT PATTERN REPLACEMENT RESULT\r\n"
