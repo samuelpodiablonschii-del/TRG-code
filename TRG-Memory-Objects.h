@@ -74,16 +74,19 @@ template<class T> using Box = std::unique_ptr<T>;
 template<class T> using Shared = std::shared_ptr<T>;
 
 template<class T> class Result {
-    std::variant<T,std::string> data_;
-    explicit Result(T value):data_(std::move(value)){}
-    explicit Result(std::string error):data_(std::move(error)){}
+    struct Error { std::string message; };
+    std::variant<T,Error> data_;
+    explicit Result(T value):data_(std::in_place_index<0>,std::move(value)){}
+    explicit Result(Error error):data_(std::in_place_index<1>,std::move(error)){}
 public:
     static Result success(T value) { return Result(std::move(value)); }
-    static Result failure(std::string error) { return Result(std::move(error)); }
-    bool ok() const noexcept { return std::holds_alternative<T>(data_); }
-    T* value() noexcept { return std::get_if<T>(&data_); }
-    const T* value() const noexcept { return std::get_if<T>(&data_); }
-    const std::string* error() const noexcept { return std::get_if<std::string>(&data_); }
+    static Result failure(std::string error) { return Result(Error{std::move(error)}); }
+    bool ok() const noexcept { return data_.index()==0; }
+    T* value() noexcept { return std::get_if<0>(&data_); }
+    const T* value() const noexcept { return std::get_if<0>(&data_); }
+    const std::string* error() const noexcept {
+        const auto* e=std::get_if<1>(&data_); return e?&e->message:nullptr;
+    }
 };
 
 class Allocation {
@@ -109,10 +112,12 @@ public:
         handle_=std::move(next); return true;
     }
     bool read(const std::string& type,std::string& value,std::string& error) const {
-        return valid() && trg::memory::read(handle_,type,value,error);
+        if(!valid()){error="allocation is empty";return false;}
+        return trg::memory::read(handle_,type,value,error);
     }
     bool write(const std::string& type,const std::string& value,std::string& error) {
-        return valid() && trg::memory::write(handle_,type,value,error);
+        if(!valid()){error="allocation is empty";return false;}
+        return trg::memory::write(handle_,type,value,error);
     }
     bool releaseNow() noexcept {
         if(handle_.empty())return true;
