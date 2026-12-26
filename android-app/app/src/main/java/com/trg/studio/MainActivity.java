@@ -2011,7 +2011,7 @@ public final class MainActivity extends Activity {
                 "(?s)## Current editor vocabulary\\s*(.*?)\\s*## Accuracy notes")
                 .matcher(guide);
         if (vocabulary.find()) {
-            for (String token : vocabulary.group(1).replace('\\n', ' ').split("[,\\s]+")) {
+            for (String token : vocabulary.group(1).replace('\n', ' ').split("[,\\s]+")) {
                 String value = token.trim().replaceAll("^[^A-Za-z0-9_]+|[^A-Za-z0-9_]+$", "");
                 if (value.matches("[A-Za-z_][A-Za-z0-9_]*")) BASE_COMMANDS.add(value.toLowerCase(Locale.ROOT));
             }
