@@ -462,11 +462,11 @@ Compile: TRGVM compile program.trg [-o program.trgb]
 Run:     TRGVM run program.trgb
 The compiler emits architecture-neutral, versioned TRGBYTE1 bytecode (.trgb).
 This is compiled bytecode for TRGVM, not a native .exe, ELF, .so, or .dll.
-Bytecode v12 supports typed declarations, expressions, short-circuit logic, conditions,
-while/loop/repeat, break/continue, functions/recursion/return, lists, dictionaries,
-sets, stacks, queues, text operations, ask callbacks, diagnostics, and bounded execution.
+Bytecode v20 supports typed declarations, expressions, short-circuit logic, conditions,
+while/repeat, break/continue, functions/recursion/return, lists, dictionaries, sets,
+stacks, queues, text operations, ask callbacks, diagnostics, and bounded memory operations.
 Variables use fixed integer slots; control-flow targets are integer offsets.
-The loader reads bytecode versions 1 through 12. Unsupported commands fail compilation
+The loader reads bytecode versions 1 through 20. Unsupported commands fail compilation
 with a source-line diagnostic; they are not silently run by the interpreter.
 The C++ interpreter remains the compatibility runtime for the wider library/UI surface.
 The separate experimental C11 runtime/VM is a limited migration project, not a replacement.
@@ -764,7 +764,7 @@ else (
 while CONDITION ( ... ) repeats the block while CONDITION is true.
 Use while CONDITION ( ... ) for condition-controlled repetition.
 Conditions support comparisons and logical operators, just like if conditions.
-Use parentheses around every loop body. Nested while and loop blocks are supported.
+Use parentheses around every loop body. Nested while blocks are supported.
 Example using while:
 num index = 0
 while index < 3 (
