@@ -39,7 +39,7 @@ The C++ interpreter and TRGVM include `add (memory)` for explicit byte allocatio
 
 ## Low-level manual pixel buffers
 
-Use both `add (manual)` and `add (ui)` for a contiguous ARGB32 pixel buffer. The manual library exposes checked pixel indices and row offsets, direct pixel reads/writes, SIMD-accelerated clear/rectangle fills, and overlap-safe rectangle copies. The UI library presents the buffer in the native window and scales it with nearest-neighbour sampling.
+Use both `add (manual)` and `add (ui)` for a contiguous ARGB32 pixel buffer. The manual library exposes checked pixel indices and row offsets, direct pixel reads/writes, SIMD-accelerated fills, integer lines, filled circles, a compact 5x7 bitmap text rasterizer, overlap-safe rectangle copies, and equal-size buffer swapping for manual double buffering. The UI library presents the buffer in the native window and scales it with nearest-neighbour sampling. On Windows, `pointer_pressed` and `pointer_released` expose mouse-button edge events alongside the held `pointer_down` state.
 
 ```trg
 add (manual)
@@ -52,7 +52,7 @@ pixel_buffer line frame 0 0 319 179 #FFFFFFFF
 pixel_buffer present frame 10 10 80 45
 ```
 
-The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests. See [examples/manual-pixel-buffer.trg](examples/manual-pixel-buffer.trg) for a runnable UI example.
+The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Circle and text drawing clip pixels to the buffer. `swap` exchanges equal-sized pixel arrays so scripts can render into a back buffer before presenting the front buffer. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests. See [examples/manual-pixel-buffer.trg](examples/manual-pixel-buffer.trg) and [examples/manual-ui-bounce-game.trg](examples/manual-ui-bounce-game.trg) for examples.
 
 ## Experimental TRG-C migration
 
@@ -1115,7 +1115,7 @@ pixel_buffer line frame 0 0 319 179 #FFFFFFFF
 pixel_buffer present frame 0 0 100 100
 ```
 
-Available operations are `create`, `clear`, `write`, `read`, `set`, `get`, `address`, `row`, `fill`, `line`, `present`, `show`, `hide`, and `remove`. `write` and `read` use a linear pixel index just like `pixels[index]`; calculate an address with `y * width + x`, or use `address`/`row` to obtain it. `get` and `set` use x/y coordinates. Read results are numeric ARGB32 values. `#RRGGBB` is treated as opaque, `#AARRGGBB` preserves alpha, and `0xAARRGGBB` or a decimal integer is used as the raw 32-bit value.
+Available operations are `create`, `clear`, `write`, `read`, `set`, `get`, `address`, `row`, `fill`, `line`, `circle`, `text`, `copy`, `swap`, `present`, `show`, `hide`, and `remove`. `circle` fills a clipped circle. `text` rasterizes uppercase A–Z, digits, spaces, and periods with a 5x7 bitmap font at an integer scale. `swap` exchanges the pixel arrays of two same-sized buffers. `write` and `read` use a linear pixel index just like `pixels[index]`; calculate an address with `y * width + x`, or use `address`/`row` to obtain it. `get` and `set` use x/y coordinates. Read results are numeric ARGB32 values. `#RRGGBB` is treated as opaque, `#AARRGGBB` preserves alpha, and `0xAARRGGBB` or a decimal integer is used as the raw 32-bit value.
 
 A scene can allocate up to 262,144 pixels across all its buffers (1 MiB of raw pixel storage). Each dimension is limited to 2,048. Pixel buffers render in the desktop UI and Android preview. This is a safe indexed interface to contiguous `uint32_t` storage, not an unrestricted native pointer or arbitrary memory access.
 
