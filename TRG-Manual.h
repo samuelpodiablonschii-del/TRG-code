@@ -69,20 +69,20 @@ public:
     void reset(){r_.fill(0);std::fill(memory_.begin(),memory_.end(),0);stack_.clear();flags_={};pc_=0;halted_=false;}
     void mov(const std::string& dst,const std::string& src){setResult(reg(dst),operand(src));}
     void add(const std::string& dst,const std::string& src){
-        auto d=reg(dst),a=r_[d],b=operand(src),v=a+b;flags_.carry=v<a;
+        const auto d=reg(dst);const std::uint64_t a=r_[d],b=operand(src),v=a+b;flags_.carry=v<a;
         flags_.overflow=((~(a^b)&(a^v))>>63)!=0;setResult(d,v);flags_.carry=(v<a);
     }
     void sub(const std::string& dst,const std::string& src){
-        auto d=reg(dst),a=r_[d],b=operand(src),v=a-b;flags_.carry=a>=b;
+        const auto d=reg(dst);const std::uint64_t a=r_[d],b=operand(src),v=a-b;flags_.carry=a>=b;
         flags_.overflow=(((a^b)&(a^v))>>63)!=0;setResult(d,v);flags_.carry=(a>=b);
     }
-    void mul(const std::string& dst,const std::string& src){auto d=reg(dst);setResult(d,r_[d]*operand(src));}
-    void div(const std::string& dst,const std::string& src){auto d=reg(dst),v=operand(src);if(!v)throw std::runtime_error("manual division by zero");setResult(d,r_[d]/v);}
+    void mul(const std::string& dst,const std::string& src){const auto d=reg(dst);setResult(d,r_[d]*operand(src));}
+    void div(const std::string& dst,const std::string& src){const auto d=reg(dst);const auto v=operand(src);if(!v)throw std::runtime_error("manual division by zero");setResult(d,r_[d]/v);}
     void bitAnd(const std::string& dst,const std::string& src){auto d=reg(dst);setResult(d,r_[d]&operand(src));}
     void bitOr(const std::string& dst,const std::string& src){auto d=reg(dst);setResult(d,r_[d]|operand(src));}
     void bitXor(const std::string& dst,const std::string& src){auto d=reg(dst);setResult(d,r_[d]^operand(src));}
-    void shiftLeft(const std::string& dst,const std::string& src){auto d=reg(dst),n=operand(src);if(n>=64){setResult(d,0);flags_.carry=false;}else{flags_.carry=n?((r_[d]>>(64-n))&1)!=0:false;setResult(d,r_[d]<<n);}}
-    void shiftRight(const std::string& dst,const std::string& src){auto d=reg(dst),n=operand(src);if(n>=64){setResult(d,0);flags_.carry=false;}else{flags_.carry=n?((r_[d]>>(n-1))&1)!=0:false;setResult(d,r_[d]>>n);}}
+    void shiftLeft(const std::string& dst,const std::string& src){const auto d=reg(dst);const auto n=operand(src);if(n>=64){setResult(d,0);flags_.carry=false;}else{flags_.carry=n?((r_[d]>>(64-n))&1)!=0:false;setResult(d,r_[d]<<n);}}
+    void shiftRight(const std::string& dst,const std::string& src){const auto d=reg(dst);const auto n=operand(src);if(n>=64){setResult(d,0);flags_.carry=false;}else{flags_.carry=n?((r_[d]>>(n-1))&1)!=0:false;setResult(d,r_[d]>>n);}}
     void compare(const std::string& a,const std::string& b){auto x=operand(a),y=operand(b),v=x-y;flags_.zero=x==y;flags_.negative=(v>>63)!=0;flags_.carry=x>=y;flags_.overflow=(((x^y)&(x^v))>>63)!=0;}
     void push(const std::string& src){if(stack_.size()>=MaxStack)throw std::runtime_error("manual stack limit exceeded");stack_.push_back(operand(src));}
     void pop(const std::string& dst){if(stack_.empty())throw std::runtime_error("manual stack underflow");setResult(reg(dst),stack_.back());stack_.pop_back();}
