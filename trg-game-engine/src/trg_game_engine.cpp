@@ -4,6 +4,9 @@
 #include <memory>
 #include <new>
 #include <thread>
+#include <limits>
+#include <mutex>
+#include <vector>
 #include <unordered_map>
 #if defined(TRG_ENGINE_HAS_JOLT)
 #include <Jolt/Jolt.h>
@@ -114,6 +117,36 @@ trg_vec3 trg_quat_rotate_vec3(trg_quat q,trg_vec3 v){
 trg_mat4 trg_mat4_identity(void){
   trg_mat4 r{};r.m[0]=r.m[5]=r.m[10]=r.m[15]=1;return r;
 }
+trg_mat4 trg_mat4_translation(trg_vec3 v){
+  trg_mat4 r=trg_mat4_identity();r.m[12]=v.x;r.m[13]=v.y;r.m[14]=v.z;return r;
+}
+trg_mat4 trg_mat4_scale(trg_vec3 v){
+  trg_mat4 r{};r.m[0]=v.x;r.m[5]=v.y;r.m[10]=v.z;r.m[15]=1;return r;
+}
+trg_mat4 trg_mat4_from_quat(trg_quat q){
+  q=quat_normalize(q);const float xx=q.x*q.x,yy=q.y*q.y,zz=q.z*q.z;
+  const float xy=q.x*q.y,xz=q.x*q.z,yz=q.y*q.z,wx=q.w*q.x,wy=q.w*q.y,wz=q.w*q.z;
+  trg_mat4 r=trg_mat4_identity();
+  r.m[0]=1-2*(yy+zz);r.m[1]=2*(xy+wz);r.m[2]=2*(xz-wy);
+  r.m[4]=2*(xy-wz);r.m[5]=1-2*(xx+zz);r.m[6]=2*(yz+wx);
+  r.m[8]=2*(xz+wy);r.m[9]=2*(yz-wx);r.m[10]=1-2*(xx+yy);return r;
+}
+trg_mat4 trg_mat4_perspective(float fov,float aspect,float near_plane,float far_plane){
+  trg_mat4 r{};if(!std::isfinite(fov)||!std::isfinite(aspect)||!std::isfinite(near_plane)||!std::isfinite(far_plane)||fov<=0||fov>=3.14159265f||aspect<=0||near_plane<=0||far_plane<=near_plane)return r;
+  const float f=1.0f/std::tan(fov*0.5f);r.m[0]=f/aspect;r.m[5]=f;
+  r.m[10]=(far_plane+near_plane)/(near_plane-far_plane);r.m[11]=-1;
+  r.m[14]=(2*far_plane*near_plane)/(near_plane-far_plane);return r;
+}
+trg_mat4 trg_mat4_look_at(trg_vec3 eye,trg_vec3 target,trg_vec3 up){
+  const trg_vec3 forward=trg_vec3_normalize(trg_vec3_sub(target,eye));
+  const trg_vec3 side=trg_vec3_normalize(trg_vec3_cross(forward,up));
+  const trg_vec3 corrected_up=trg_vec3_cross(side,forward);
+  trg_mat4 r=trg_mat4_identity();
+  r.m[0]=side.x;r.m[4]=side.y;r.m[8]=side.z;
+  r.m[1]=corrected_up.x;r.m[5]=corrected_up.y;r.m[9]=corrected_up.z;
+  r.m[2]=-forward.x;r.m[6]=-forward.y;r.m[10]=-forward.z;
+  r.m[12]=-trg_vec3_dot(side,eye);r.m[13]=-trg_vec3_dot(corrected_up,eye);r.m[14]=trg_vec3_dot(forward,eye);return r;
+}
 trg_mat4 trg_mat4_multiply(trg_mat4 a,trg_mat4 b){
   trg_mat4 r{};
   for(int c=0;c<4;++c)for(int row=0;row<4;++row)for(int k=0;k<4;++k)
@@ -154,10 +187,10 @@ trg_engine *trg_engine_create(const trg_engine_config *input){
   if(!trg_fixed_clock_init(&e->clock,c.fixed_hz>0?c.fixed_hz:60.0,c.max_substeps?c.max_substeps:8))return nullptr;
   e->gravity=c.gravity;
 #if defined(TRG_ENGINE_HAS_JOLT)
-  static bool initialized=false;
-  if(!initialized){
-    JPH::RegisterDefaultAllocator();JPH::Factory::sInstance=new JPH::Factory();JPH::RegisterTypes();initialized=true;
-  }
+  static std::once_flag jolt_once;
+  std::call_once(jolt_once,[]{
+    JPH::RegisterDefaultAllocator();JPH::Factory::sInstance=new JPH::Factory();JPH::RegisterTypes();
+  });
   e->temp_allocator.reset(new(std::nothrow) JPH::TempAllocatorImpl(16*1024*1024));
   const unsigned hw=std::thread::hardware_concurrency();
   const int workers=static_cast<int>(c.worker_threads?c.worker_threads:(hw>1?hw-1:1));
@@ -286,6 +319,29 @@ void trg_engine_draw_model(trg_engine *e,int id,trg_vec3 p,trg_vec3 axis,float a
   DrawModelEx(i->second,{p.x,p.y,p.z},{axis.x,axis.y,axis.z},angle,{scale,scale,scale},WHITE);
 #else
   (void)e;(void)id;(void)p;(void)axis;(void)angle;(void)scale;
+#endif
+}
+int trg_engine_draw_model_instances(trg_engine *e,int id,const trg_mat4 *transforms,uint32_t count){
+#if defined(TRG_ENGINE_HAS_RAYLIB)
+  if(!e||!e->window_open||!transforms||count==0||count>static_cast<uint32_t>(std::numeric_limits<int>::max()))return 0;
+  auto found=e->models.find(id);if(found==e->models.end())return 0;
+  std::vector<Matrix> native;native.reserve(count);
+  for(uint32_t i=0;i<count;++i){
+    const float *v=transforms[i].m;Matrix m{};
+    m.m0=v[0];m.m1=v[1];m.m2=v[2];m.m3=v[3];
+    m.m4=v[4];m.m5=v[5];m.m6=v[6];m.m7=v[7];
+    m.m8=v[8];m.m9=v[9];m.m10=v[10];m.m11=v[11];
+    m.m12=v[12];m.m13=v[13];m.m14=v[14];m.m15=v[15];native.push_back(m);
+  }
+  Model &model=found->second;
+  for(int mesh=0;mesh<model.meshCount;++mesh){
+    const int material=model.meshMaterial[mesh];
+    if(material>=0&&material<model.materialCount)
+      DrawMeshInstanced(model.meshes[mesh],model.materials[material],native.data(),static_cast<int>(native.size()));
+  }
+  return 1;
+#else
+  (void)e;(void)id;(void)transforms;(void)count;return 0;
 #endif
 }
 void trg_engine_end_frame(trg_engine *e){
