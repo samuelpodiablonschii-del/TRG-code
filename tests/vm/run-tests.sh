@@ -13,6 +13,7 @@ trap 'rm -rf "$TMP"' EXIT
 diff -u tests/vm/core.expected "$TMP/actual.txt"
 "$BIN" compile tests/vm/unknown-identifiers.trg -o "$TMP/unknown-identifiers.trgb" > "$TMP/unknown-identifiers.compile.out" 2> "$TMP/unknown-identifiers.compile.err"
 grep -q 'unknown identifier "wsup"' "$TMP/unknown-identifiers.compile.err"
+grep -q 'has no value; quote literal text' "$TMP/unknown-identifiers.compile.err"
 grep -q 'did you mean "name"' "$TMP/unknown-identifiers.compile.err"
 "$BIN" run "$TMP/unknown-identifiers.trgb" > "$TMP/unknown-identifiers.actual.txt"
 diff -u tests/vm/unknown-identifiers.expected "$TMP/unknown-identifiers.actual.txt"
