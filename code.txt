@@ -1,4 +1,3 @@
-// TRG language reference sync: dictionary.txt and the Android editor vocabulary track this interpreter. The browser WebAssembly target compiles this exact C++ runtime through web-runtime/trg_web.cpp.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
