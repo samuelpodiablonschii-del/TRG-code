@@ -168,7 +168,7 @@ inline bool decimalToBytes(const std::string& input, const std::string& type,
                 error = "integer is outside the selected memory type's range"; return false;
             }
         }
-        if (negative) {
+        if (negative && !magnitudeIsZero) {
             for (auto& b : output) b = static_cast<std::uint8_t>(~b);
             unsigned carry = 1;
             for (auto& b : output) { const unsigned v = static_cast<unsigned>(b) + carry; b = static_cast<std::uint8_t>(v); carry = v >> 8u; }
