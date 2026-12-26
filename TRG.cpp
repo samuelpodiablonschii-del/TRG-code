@@ -44,7 +44,7 @@
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
-#include "TRG-Memory.h"
+#include "TRG-Memory.h"\n#include "TRG-Memory-Variant.h"
 #include "TRG-PixelBuffer.h"
 #include "trg-game-engine/include/trg_game_engine.h"
 #include "trg-game-engine/src/trg_game_engine.cpp"
@@ -12617,7 +12617,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "alloc" || cmd == "resize" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
             cmd == "read" || cmd == "write" || cmd == "copy" ||
-            cmd == "memory_size" || cmd == "memory_address") {
+            cmd == "memory_size" || cmd == "memory_address" || cmd == "variant_write" || cmd == "variant_read" || cmd == "variant_type") {
             if (!memoryEnabled) { reportError(i + 1, "memory commands need add (memory)"); continue; }
             auto resultName = [&](std::size_t plainIndex, std::size_t arrowIndex, std::string& out) {
                 if (tokens.size() == plainIndex && validName(tokens[plainIndex - 1])) { out = tokens[plainIndex - 1]; return true; }
@@ -12725,6 +12725,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!trg::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
                     variables[result] = std::to_string(static_cast<unsigned long long>(address)); types[result] = "word";
                 }
+                continue;
+            }
+            if (cmd == "variant_write") {
+                if (tokens.size() != 4) { reportError(i + 1, "use variant_write HANDLE TYPE VALUE"); continue; }
+                const std::string type = lower(tokens[2]);
+                if (!trg::memory::variantWrite(valueFor(tokens[1], variables), type, valueFor(tokens[3], variables), error)) { reportError(i + 1, error); continue; }
+                continue;
+            }
+            if (cmd == "variant_read" || cmd == "variant_type") {
+                if (!resultName(3, 4, result)) { reportError(i + 1, "use " + cmd + " HANDLE -> RESULT"); continue; }
+                trg::memory::VariantValue value;
+                if (!trg::memory::variantRead(valueFor(tokens[1], variables), value, error)) { reportError(i + 1, error); continue; }
+                if (cmd == "variant_type") { variables[result] = value.type; types[result] = "word"; }
+                else if (trg::memory::isIntegerType(value.type) || value.type == "word") { variables[result] = value.value; types[result] = "word"; }
+                else if (value.type == "toggle") { variables[result] = value.value == "true"; types[result] = "toggle"; }
+                else { double numeric = 0; if (!parseNumber(value.value, numeric)) { reportError(i + 1, "stored numeric variant is invalid"); continue; } variables[result] = numeric; types[result] = "num"; }
                 continue;
             }
         }
