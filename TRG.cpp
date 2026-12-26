@@ -2026,7 +2026,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Desktop engine: WASD move, Q/E rise/drop, arrow keys look,\r\n"
         L"  drag empty viewport to orbit, drag assets to add scene objects,\r\n"
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
-        L"GAME (add (game))\r\n"\n        L"  play button bottom middle click = show game\r\n"\n        L"  shop button middle left click = show shop\r\n"\n        L"  game = show player launch where player drag\r\n"\n        L"  player bounce off wall | wall = edges\r\n"
+        L"EASY (add (easy))\r\n"\n        L"  play button bottom middle click = show game\r\n"\n        L"  shop button middle left click = show shop\r\n"\n        L"  game = show player launch where player drag\r\n"\n        L"  player bounce off wall | wall = edges\r\n"
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
         L"  add (controls) | add (animation)\r\n"
@@ -4635,8 +4635,7 @@ std::vector<std::string> expandSimpleGameSyntax(const std::vector<std::string>& 
             else expanded.push_back(raw);
             continue;
         }
-        if (normalized == "game = show player launch were player drag" ||
-            normalized == "game = show player launch where player drag") {
+        if (normalized == "game = show player launch where player drag") {
             expanded.push_back("group game visible true (");
             expanded.push_back("block name player x 46 y 45 w 8 h 8 color #9B5CFF shape circle");
             expanded.push_back("game player player drag");
@@ -4707,7 +4706,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
-        else if (name == "game") { libraries.game = true; libraries.ui = true; libraries.physics = true; }
+        else if (name == "easy") { libraries.game = true; libraries.ui = true; libraries.physics = true; }
         else if (name == "3d") libraries.threeD = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
@@ -13425,7 +13424,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "game") {
-            if (!gameEnabled) { reportError(i + 1, "game commands need add (game)"); continue; }
+            if (!gameEnabled) { reportError(i + 1, "easy commands need add (easy)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use game walls | game player NAME drag [MAX_SPEED]"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "walls") {
