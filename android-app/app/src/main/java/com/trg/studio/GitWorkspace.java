@@ -97,6 +97,12 @@ public final class GitWorkspace {
         try (Git git = Git.open(directory)) { git.checkout().setName(branch).call(); }
     }
 
+    public static void createBranch(File directory, String branch) throws Exception {
+        if (branch == null || !branch.matches("[A-Za-z0-9._/-]+") || branch.startsWith("/") || branch.endsWith("/") || branch.contains(".."))
+            throw new IOException("Invalid branch name.");
+        try (Git git = Git.open(directory)) { git.branchCreate().setName(branch).call(); git.checkout().setName(branch).call(); }
+    }
+
     public static void cloneRepository(String url, File destination, String token) throws Exception {
         if (url == null || !(url.startsWith("https://github.com/") || url.startsWith("https://"))) {
             throw new IOException("Enter a valid HTTPS Git repository URL.");
