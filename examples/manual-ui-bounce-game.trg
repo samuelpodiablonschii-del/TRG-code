@@ -58,12 +58,12 @@ every 16ms (
         pixel_buffer text back 135 130 2 #FFFFFFFF "SHOP"
 
         if pointer_pressed = "press" (
-                if px >= 105 and px <= 215 and py >= 82 and py <= 112 (
-                    page = "game"
-                )
-                if px >= 105 and px <= 215 and py >= 122 and py <= 146 (
-                    page = "shop"
-                )
+            if px >= 105 and px <= 215 and py >= 82 and py <= 112 (
+                page = "game"
+            )
+            if px >= 105 and px <= 215 and py >= 122 and py <= 146 (
+                page = "shop"
+            )
         )
     )
 
@@ -78,11 +78,9 @@ every 16ms (
         // BACK control.
         pixel_buffer fill back 24 130 82 24 #FF246B79
         pixel_buffer text back 43 138 2 #FFFFFFFF "BACK"
-        if pointer_down = "press" (
-            if pointer_was_down = 0 (
-                if px >= 24 and px <= 106 and py >= 130 and py <= 154 (
-                    page = "menu"
-                )
+        if pointer_pressed = "press" (
+            if px >= 24 and px <= 106 and py >= 130 and py <= 154 (
+                page = "menu"
             )
         )
     )
@@ -104,7 +102,7 @@ every 16ms (
             )
         )
 
-        if pointer_down = "released" (
+        if pointer_released = "press" (
             if dragging = 1 (
                 launch_x = drag_start_x - px
                 launch_y = drag_start_y - py
@@ -156,12 +154,10 @@ every 16ms (
         // MENU hit area is drawn directly into the buffer.
         pixel_buffer fill back 12 148 62 22 #FF246B79
         pixel_buffer text back 27 155 2 #FFFFFFFF "MENU"
-        if pointer_down = "press" (
-            if pointer_was_down = 0 (
-                if px >= 12 and px <= 74 and py >= 148 and py <= 170 (
-                    page = "menu"
-                    dragging = 0
-                )
+        if pointer_pressed = "press" (
+            if px >= 12 and px <= 74 and py >= 148 and py <= 170 (
+                page = "menu"
+                dragging = 0
             )
         )
     )
@@ -169,10 +165,4 @@ every 16ms (
     pixel_buffer swap frame back
     pixel_buffer present frame 0 21.875 100 56.25
 
-    if pointer_down = "press" (
-        pointer_was_down = 1
-    )
-    if pointer_down = "released" (
-        pointer_was_down = 0
-    )
 )
