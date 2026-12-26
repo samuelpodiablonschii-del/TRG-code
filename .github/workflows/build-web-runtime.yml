@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - "TRG.cpp"
+      - "TRG-*.h"
       - "EditorSources.h"
+      - "trg-game-engine/**"
       - "web-runtime/**"
       - ".github/workflows/build-web-runtime.yml"
   workflow_dispatch:
