@@ -160,7 +160,7 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".trgvm-test"
-echo TRGVM core, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+echo TRGVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
