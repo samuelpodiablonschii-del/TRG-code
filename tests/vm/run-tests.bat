@@ -8,12 +8,6 @@ if not exist "TRGVM.exe" (
 )
 if exist ".trgvm-test" rmdir /s /q ".trgvm-test"
 mkdir ".trgvm-test"
-TRGVM.exe compile tests\vm\core.trg -o .trgvm-test\core.trgb
-if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
-if errorlevel 1 goto :failed
-fc /b tests\vm\core.expected .trgvm-test\actual.txt
-if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\memory.trg -o .trgvm-test\memory.trgb
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\memory.trgb > .trgvm-test\memory.actual.txt
@@ -23,6 +17,12 @@ if errorlevel 1 goto :failed
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_library_smoke.cpp -o .trgvm-test\memory-library-smoke.exe
 if errorlevel 1 goto :failed
 .trgvm-test\memory-library-smoke.exe
+if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\core.trg -o .trgvm-test\core.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unknown-identifiers.trg -o .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.compile.out 2> .trgvm-test\unknown-identifiers.compile.err
 if errorlevel 1 goto :failed
