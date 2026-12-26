@@ -136,6 +136,20 @@ jobs:
           }
           console.log("TRG style library smoke test passed.");
 
+          output = "";
+          await module.ccall("trg_web_run", null, ["string"], [
+            'add (easy)\\nplay button bottom middle click = show game\\nshop button middle left click = show shop\\ngame = show player launch where player drag\\nplayer bounce off wall\\nwall = edges\\nsay "TRG easy-library smoke test passed"'
+          ], { async: true });
+          const easyPointer = module.ccall("trg_web_get_ui_snapshot", "number", [], []);
+          const easyUi = JSON.parse(module.UTF8ToString(easyPointer));
+          if (!output.includes("TRG easy-library smoke test passed") ||
+              !easyUi.buttons?.some(button => button.name === "play") ||
+              !easyUi.buttons?.some(button => button.name === "shop") ||
+              !easyUi.blocks?.some(block => block.name === "player")) {
+            throw new Error("Easy-library WebAssembly smoke test failed: " + output + " " + JSON.stringify(easyUi));
+          }
+          console.log("TRG easy-library smoke test passed: play/shop buttons and draggable player are present.");
+
           EOF
           node "$RUNNER_TEMP/trg-web-runtime/smoke-test.mjs"
 
