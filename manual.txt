@@ -680,9 +680,9 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // literals. Every unquoted identifier must be a declared variable.
 // An unknown identifier contributes no output and produces a WARNING with its
 // source line; a likely variable-name correction is suggested when available.
-// Use + to concatenate values: say "Hello " + playerName
+// Use commas to separate values with one space: say "Hello", playerName
 // Commas insert spaces; each comma adds one space. Periods insert line breaks.
-// Adjacent values concatenate directly. A slash performs numeric division.
+// Adjacent values concatenate directly. A period inserts a newline. A slash performs numeric division.
 // Examples:
 // say Num1 , Num2       -> x y
 // say Num1 . Num2       -> x (newline) y
@@ -695,7 +695,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // word variable = "variable"
 // word variable1 = "variable1"
 // ask variable / variable1 test
-// say "Your answer:" , test
+// say "Your answer:", test
 // The prompt is built from variable, /, and variable1. The final token test
 // is not displayed as part of the prompt: it receives the user's response.
 // If the user types hello, test receives hello.
@@ -715,7 +715,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // num area = base * width
 // num doubled = area * 2
 // set area = area + 10
-// say "Area:" , area
+// say "Area:", area
 //
 // 5. CONDITIONS
 // if CONDITION ( ... ) runs when the condition is true.
