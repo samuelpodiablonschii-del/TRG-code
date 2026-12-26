@@ -125,7 +125,7 @@ bool verifySource(const std::filesystem::path& path,const Rules& r,std::wstring&
 }
 bool uiDirective(const std::string& raw){
     std::string s=uncomment(raw); trim(s); s=lower(s);
-    return s.rfind("add (ui)",0)==0 || s.rfind("add (animation)",0)==0 || s.rfind("add (game)",0)==0;
+    return s.rfind("add (ui)",0)==0 || s.rfind("add (animation)",0)==0 || s.rfind("add (easy)",0)==0;
 }
 bool allDirective(const std::string& raw){std::string s=lower(uncomment(raw));trim(s);return s.rfind("add (all)",0)==0;}
 bool uiCommand(const std::string& raw){
