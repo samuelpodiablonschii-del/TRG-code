@@ -35,7 +35,7 @@ Use \`audio play\` to play the current sequence immediately, or \`audio render b
 
 ## Low-level memory library
 
-The C++ interpreter includes `add (memory)` for explicit byte allocations and resizing, pointer-style handles, offsets, typed reads/writes, copying, allocation-size inspection, and native-address reporting. Allocations are bounded and access is checked; handles do not permit arbitrary process-memory dereferencing. See [TRG-MEMORY-GUIDE.md](TRG-MEMORY-GUIDE.md). The C VM and native AOT backend do not yet implement this library.
+The C++ interpreter and TRGVM include `add (memory)` for explicit byte allocations and resizing, pointer-style handles, offsets, typed reads/writes, copying, allocation-size inspection, and native-address reporting. Allocations are bounded and access is checked; handles do not permit arbitrary process-memory dereferencing. 64-bit integer reads/writes preserve every bit: the interpreter exposes `u64`/`i64` values as exact decimal words, and the VM does the same. Neither runtime converts those values through `double`. See [TRG-MEMORY-GUIDE.md](TRG-MEMORY-GUIDE.md). The experimental C VM and native AOT backend do not yet implement this library.
 
 ## Experimental TRG-C migration
 
