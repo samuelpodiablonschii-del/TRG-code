@@ -2102,7 +2102,7 @@ public final class MainActivity extends Activity {
                 }
                 return candidates;
             }
-            String[] libraries = {"(all)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
+            String[] libraries = {"(all)", "(easy)", "(ui)", "(3d)", "(files)", "(json)", "(web)", "(encrypt)",
                     "(audio)", "(animation)", "(controls)", "(style)", "(collision)",
                     "(monetization)", "(ads)", "(purchase)", "(network)", "(memory)", "(linux)", "(physics)", "(crypto)", "(datetime)", "(geometry)", "(color)", "(validation)", "(encoding)", "(hashing)", "(randomx)", "(collections)", "(vector3)", "(formatting)"};
             if (!trailingSpace && current.startsWith("(")) {
@@ -2984,6 +2984,12 @@ public final class MainActivity extends Activity {
                 + "Style properties: label, x, y, w, h, z, angle, line_width, visible, noclip, background, text, gradient, shadow, glow, grid, radius, opacity, font, size, bold, align\n"
                 + "CSS aliases: background-color, text-color, border-radius, font-family, font-size, font-weight, z-index, rotation, stroke-width\n"
                 + "error_count — current number of interpreter errors, including caught errors\n"
+                + "add (easy)  — enable short-form game setup and menu navigation\n"
+                + "play button bottom middle click = show game\n"
+                + "shop button middle left click = show shop\n"
+                + "game = show player launch where player drag\n"
+                + "player bounce off wall\nwall = edges\n"
+                + "The drag clause is spelled where. These statements create the menu, screens, draggable player and edge walls.\n"
                 + "add (all)  — enable all built-in libraries (including json and 3d)\n"
                 + "add (plugin.trg)  — load another TRG file from the project folder\n"
                 + "add global ( ... )  — variables and libraries for every .trg in the project\n"
