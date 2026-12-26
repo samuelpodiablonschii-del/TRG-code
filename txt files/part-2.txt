@@ -892,7 +892,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         
         if (cmd == "say") {
             std::string message;
-            std::size_t position = line.find_first_of(" \\t");
+            std::size_t commandStart = line.find_first_not_of(" \\t");
+            std::size_t position = commandStart == std::string::npos ? line.size() : line.find_first_of(" \\t", commandStart);
             position = position == std::string::npos ? line.size() : position + 1;
             bool hasValue = false;
             bool concatenate = false;
