@@ -1822,3 +1822,14 @@ These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, 
 
 ## Android Studio integration
 The Android editor bundles this exact file at `android-app/app/src/main/assets/dictionary.txt`. At startup, Studio reads the `## Current editor vocabulary` section for autocomplete tokens and the `- add (library)` index for library suggestions. The Dictionary command opens this same reference, so mobile help and editor completions stay aligned.
+
+
+## Memory library: native C++-style containers
+
+For native C++ code, include `TRG-Memory-Objects.h` after `TRG-Memory.h`. It adds `trg::memory::Vector<T>`, `Map<K,V>`, heterogeneous `Object`, `Optional<T>`, `Box<T>`, `Shared<T>`, `Result<T>`, and move-only RAII `Allocation`. These are native C++ APIs; they do not imply that C++ class/template declarations are accepted in .trg source. See `TRG-MEMORY-OBJECTS-GUIDE.md`.
+
+## Manual library: assembly-style virtual CPU
+
+For native C++ code, include `TRG-Manual.h` and use `trg::manual::Machine`. It provides 16 virtual registers, flags, bounded stack, 1 MiB virtual RAM, arithmetic/bitwise instructions, compare and conditional branches, typed load/store, labels, and an instruction limit. It executes a portable virtual instruction set, not unrestricted host assembly. This header does not yet add an `asm` block to TRG source or native x86/ARM code generation. See `TRG-MANUAL-GUIDE.md`.
+
+The API smoke test is `tests/memory-manual-api.cpp`; on Linux/Termux run `bash tests/build-memory-manual-api.sh`.
