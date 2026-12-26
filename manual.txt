@@ -1,3 +1,21 @@
+// CANONICAL TRG LANGUAGE SYNTAX
+// Use explicit declarations: word, num, toggle, color, list, dictionary, stack, queue.
+// Assign with NAME = EXPRESSION. Do not write set NAME = EXPRESSION.
+// Equality uses =, not ==. Logic uses and, or, not.
+// Use while for condition-controlled repetition; do not use loop as the preferred spelling.
+// In say output, comma inserts one space, period starts a new line, and / is division.
+// Literal text must be quoted. Unknown unquoted identifiers are variables, not text.
+// Easy library: add (easy); its drag clause is "where", never "were".
+// Full language reference and editor vocabulary: dictionary.txt.
+// Example:
+// add (easy)
+// play button bottom middle click = show game
+// shop button middle left click = show shop
+// game = show player launch where player drag
+// player bounce off wall
+// wall = edges
+//
+//
 # TRG LANGUAGE DICTIONARY
 Complete language and library reference
 Generated from the current TRG interpreter documentation and its editor vocabulary.
@@ -132,7 +150,6 @@ FLOW CONTROL AND FUNCTIONS
   default
   if
   while — preferred condition-controlled loop keyword
-  loop — compatibility spelling for condition-controlled loops
   every
   for
   break
@@ -763,7 +780,7 @@ else (
 
 6. LOOPS
 while CONDITION ( ... ) repeats the block while CONDITION is true.
-loop CONDITION ( ... ) is an exact alias for while; both forms behave identically.
+Use while CONDITION ( ... ) for condition-controlled repetition.
 Conditions support comparisons and logical operators, just like if conditions.
 Use parentheses around every loop body. Nested while and loop blocks are supported.
 Example using while:
@@ -772,9 +789,9 @@ while index < 3 (
     increase index
     say index
 )
-The same loop can be written with loop:
+The condition-controlled example:
 num index = 0
-loop index < 3 (
+while index < 3 (
     increase index
     say index
 )
@@ -1590,192 +1607,6 @@ Pathfinding uses a bounded 4-direction grid (up to 256x256); blocked cells are
 semicolon-separated x,y pairs. Timeline keyframes use increasing TIME:VALUE pairs.
 State transitions use comma-separated STATE:EVENT>NEW_STATE rules.
 All ten libraries are also enabled by add (all).
-#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
-#include "EditorSources.h"
-#endif
-
-EASY LIBRARY — SHORT-FORM GAME SETUP
-Enable with add (easy). The easy library activates the UI and physics support needed
-by these short statements. The canonical drag clause uses "where", never "were".
-
-add (easy)
-
-play button bottom middle click = show game
-shop button middle left click = show shop
-game = show player launch where player drag
-player bounce off wall
-wall = edges
-
-"play" and "shop" create menu buttons. "show game" and "show shop" switch views.
-The game declaration creates a draggable player. "bounce off wall" enables wall
-collisions, and "wall = edges" defines the four screen edges as the boundary.
-
-Assignment uses "=". "say" string literals must be quoted; comma separates output
-values with one space, period starts a new output line, and "/" remains division.
-
-## Canonical syntax quick reference
-
-Declarations:
-- word name = "Sam" — text value.
-- num score = 10 — numeric value.
-- toggle ready = true — boolean value.
-- color accent = #8B5CF6 — colour value.
-- list names = "Sam", "Alex" — list value.
-
-Assignment and expressions:
-- Assignment uses =. Write score = score + 1.
-- Arithmetic: +, -, *, /, and ^ where supported.
-- Comparisons: =, !=, <, <=, >, >=.
-- Logical operators: and, or, not.
-- Parentheses delimit blocks. Curly braces are not TRG block syntax.
-- Comments begin with // outside a quoted string.
-
-Output:
-- say "Hello", name — comma separates output values with one space.
-- say "Score:", score — quoted text plus a value.
-- A period in say output starts a new line.
-- / is division, not text joining. Unquoted words in say must resolve to variables; unknown names should be diagnosed rather than treated as strings.
-
-Control flow:
-- if condition ( ... )
-- else ( ... )
-- while condition ( ... )
-- for each item in items ( ... )
-- every 16ms ( ... )
-- break, continue, return, try, catch, throw, wait.
-
-Easy library:
-```trg
-add (easy)
-
-play button bottom middle click = show game
-shop button middle left click = show shop
-
-game = show player launch where player drag
-
-player bounce off wall
-wall = edges
-```
-
-The easy library is a concise UI/game setup layer. It enables the UI and physics facilities used by these statements. "where" is the only supported spelling in the drag clause.
-
-## Library import index
-
-- add (3d)
-- add (accessibility)
-- add (ads)
-- add (ai)
-- add (all)
-- add (android)
-- add (angles)
-- add (animation)
-- add (archive)
-- add (art)
-- add (audio)
-- add (bezier)
-- add (binary)
-- add (bluetooth)
-- add (camera)
-- add (checksum)
-- add (clipboard)
-- add (collections)
-- add (collision)
-- add (color)
-- add (colorx)
-- add (compression)
-- add (controls)
-- add (convert)
-- add (crypto)
-- add (csv)
-- add (csvtools)
-- add (data)
-- add (datetime)
-- add (easing)
-- add (easy)
-- add (email)
-- add (encoding)
-- add (encrypt)
-- add (engine)
-- add (files)
-- add (fonts)
-- add (formatting)
-- add (geometry)
-- add (gps)
-- add (hashing)
-- add (image)
-- add (ini)
-- add (joke)
-- add (json)
-- add (jsonschema)
-- add (library)
-- add (linux)
-- add (manual)
-- add (maps)
-- add (markdown)
-- add (markup)
-- add (math)
-- add (memory)
-- add (microphone)
-- add (midi)
-- add (monetization)
-- add (network)
-- add (noise)
-- add (notifications)
-- add (pathfind)
-- add (pdf)
-- add (permutation)
-- add (physics)
-- add (powershell)
-- add (printer)
-- add (probability)
-- add (protocol)
-- add (purchase)
-- add (randomx)
-- add (raspberry)
-- add (regex)
-- add (semver)
-- add (sensors)
-- add (server)
-- add (speech)
-- add (spreadsheet)
-- add (stateflow)
-- add (stats)
-- add (style)
-- add (system)
-- add (time)
-- add (timeline)
-- add (toml)
-- add (tree)
-- add (ui)
-- add (unicode)
-- add (units)
-- add (uuid)
-- add (validation)
-- add (vector2)
-- add (vector3)
-- add (video)
-- add (web)
-- add (websocket)
-- add (windows)
-- add (xml)
-- add (yaml)
-
-## Current editor vocabulary
-
-These are the current interpreter completion tokens, excluding the rejected misspelling "were":
-
-add, add_numbers, ai, all, and, animate, art, ask, at, assert, audio, background, backward, binary, bit, block, bold, box, break, button, call, camera, case, catch, circle, clear, clip, color, connect, continue, convert, copy, create, curve, database, default, delete, description, dictionary, divide, drum, each, else, ellipse, enum, every, exists, export, file, fill, filter, font, for, format, from, function, game, easy, bottom, middle, left, click, launch, where, bounce, wall, edges, shop, play, get, grad, gradient, drag, group, hat, has, hide, if, image, import, in, increase, input, insert, into, json, kick, label, layer, length, line, list, load, loop, lower, map, marker, matmul, math, mean, move, multiply, name, noclip, not, note, num, open, opacity, or, particle, player, path, pattern, peek, physics, pixel, plane, polygon, polyline, pop, push, queue, query, random, radial, read_file, rectangle, relu, remove, repeat, rename, render, rest, return, rotate, rotation, save, say, scale, set, shadow, show, sigmoid, skew, snare, sort, sound, stack, stop, stroke, style, subtract, svg, symbol, table, take, text, time, to, toggle, tone, transform, translate, try, ui, unique, upper, var, vector, visible, volume, wait, wave, walls, while, word, write_file, x, y, z, video, camera, speech, midi, microphone, bluetooth, gps, sensors, maps, pdf, email, websocket, server, image, spreadsheet, markdown, fonts, clipboard, notifications, archive, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry, color, datetime, validation, encoding, hashing, randomx, collections, vector3, formatting, geometry_distance, color_hex_valid, datetime_is_leap_year, validation_ipv4, encoding_hex_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, video_exists, video_size, camera_photo_exists, camera_photo_size, speech_word_count, speech_character_count, midi_note_number, midi_note_name, microphone_file_exists, microphone_file_size, bluetooth_address_valid, bluetooth_name_valid, gps_valid_coordinate, gps_distance, sensor_clamp, sensor_in_range, map_distance, map_url, pdf_exists, pdf_size, email_valid, email_domain, websocket_valid_url, websocket_message_size, server_safe_path, server_join_path, image_exists, image_size, spreadsheet_rows, spreadsheet_columns, markdown_heading, markdown_escape, font_exists, font_size, clipboard_copy, clipboard_paste, notification_show, notification_show_title, archive_exists, archive_size, datetime, geometry, color, validation, encoding, hashing, randomx, collections, vector3, formatting, datetime_is_leap_year, datetime_days_in_month, geometry_distance, color_hex_valid, color_hex_to_rgb, validation_ipv4, validation_is_ipv4, encoding_hex_encode, encoding_base64_encode, hashing_fnv1a, randomx_int, collections_chunk_count, vector3_dot, formatting_bytes, matrix, signal, textsearch, datecalc, unitsx, graph, statisticsx, sortx, simulation, algebra, matrix_transpose, signal_smooth, textsearch_distance, datecalc_days_between, unitsx_convert, graph_degree, statisticsx_percentile, sortx_numeric, simulation_euler_step, algebra_quadratic_roots, semver, toml, ini, unicode, permutation, markup, jsonschema, protocol, csvtools, tree, semver_compare, toml_get, ini_get, unicode_codepoint, permutation_count, markup_strip, jsonschema_type, protocol_scheme, csvtools_column_index, tree_depth, easing, bezier, angles, pathfind, probability, timeline, colorx, noise, stateflow, vector2, easing_value, bezier_point, angle_wrap, pathfind_route, probability_binomial, timeline_sample, colorx_lerp, noise_value, stateflow_next, vector2_length
-
-The detailed command and library sections above describe the operations. A completion token may be a keyword, command, subcommand, property, UI value, object name used by a shorthand, or library name; a token by itself is not necessarily a complete statement.
-
-## Accuracy notes
-
-- The C++ interpreter is the compatibility reference for the complete language surface.
-- TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
-- Platform-specific commands require their corresponding runtime and library.
-- The mobile editor's autocomplete and dictionary are synchronized with this vocabulary; the website command dictionary uses the same canonical easy-library spelling.
-
-// TRG language reference sync: dictionary.txt and the Android editor vocabulary track this interpreter. The browser WebAssembly target compiles this exact C++ runtime through web-runtime/trg_web.cpp.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
