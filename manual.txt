@@ -553,11 +553,12 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 // - Use say for normal TRG output; do not substitute print as the preferred
 //   teaching style.
 // - Put literal text in speech marks in say commands.
-// - In say, commas insert spaces and periods insert line breaks.
-// - Adjacent say values and values joined with + concatenate directly; / is division.
- //   Example: say "Score: " + score prints the label followed by the score.
-// - Ordinary single-token word values may be unquoted; use quotes when the
-//   text contains spaces or needs surrounding whitespace preserved.
+// - In say, commas insert one space and periods insert line breaks.
+// - Adjacent say values concatenate directly; / is division.
+// - The + operator is arithmetic, not text joining.
+// - Every literal text value in say must be quoted. Unquoted names are variable
+//   identifiers; unknown names warn and contribute no output.
+// - Example: say "Score:", score prints the label, one space, and the score.
 // - Use parentheses for code blocks and follow the syntax shown in this manual.
 // - Preserve the learner's existing naming and formatting style when editing
 //   their code unless they ask for a style change.
