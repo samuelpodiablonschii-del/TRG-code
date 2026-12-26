@@ -155,16 +155,17 @@ inline bool decimalToBytes(const std::string& input, const std::string& type,
         error = "integer is outside the selected memory type's range"; return false;
     }
     if (signedType) {
-        const bool signBit = ((output[(bits - 1) / 8] >> ((bits - 1) % 8)) & 1u) != 0;
-        if ((!negative && signBit) || (negative && !signBit && !std::all_of(output.begin(), output.end(), [](std::uint8_t b){return b==0;}))) {
-            // The negative magnitude may be at most 2^(bits-1). The positive
-            // representation must leave the sign bit clear.
-            if (!negative || !std::all_of(output.begin(), output.end(), [](std::uint8_t b){return b==0;})) {
-                if (negative) {
-                    std::vector<std::uint8_t> limit(count, 0);
-                    limit[(bits - 1) / 8] = static_cast<std::uint8_t>(1u << ((bits - 1) % 8));
-                    if (output != limit) { error = "integer is outside the selected memory type's range"; return false; }
-                } else { error = "integer is outside the selected memory type's range"; return false; }
+        const std::vector<std::uint8_t> zero(count, 0);
+        const std::uint8_t signMask = static_cast<std::uint8_t>(1u << ((bits - 1) % 8));
+        const bool magnitudeIsZero = output == zero;
+        if (!negative && (output[(bits - 1) / 8] & signMask)) {
+            error = "integer is outside the selected memory type's range"; return false;
+        }
+        if (negative && !magnitudeIsZero) {
+            std::vector<std::uint8_t> limit(count, 0);
+            limit[(bits - 1) / 8] = signMask;
+            if (std::lexicographical_compare(limit.rbegin(), limit.rend(), output.rbegin(), output.rend())) {
+                error = "integer is outside the selected memory type's range"; return false;
             }
         }
         if (negative) {
@@ -213,7 +214,11 @@ inline bool read(const std::string& handle, const std::string& type, double& val
     if (!size) { error = "memory type must be u8/u16/u32/u64, i8/i16/i32/i64, f32 or f64"; return false; }
     if (size > block->bytes.size() - position) { error = "memory read exceeds allocation bounds"; return false; }
     const auto* p = block->bytes.data() + position;
-    if (type == "u64" || type == "i64") { error = "64-bit integer reads require the exact integer overload; do not convert through double"; return false; }
+    if (isIntegerType(type)) {
+        if (integerBits(type) > 32) { error = "wide integer reads require the exact decimal-string overload; do not convert through double"; return false; }
+        value = std::stod(bytesToDecimal(p, integerBits(type), isSignedIntegerType(type)));
+        return true;
+    }
     if (type == "u8") { std::uint8_t v; std::memcpy(&v,p,1); value=v; }
     else if (type == "i8") { std::int8_t v; std::memcpy(&v,p,1); value=v; }
     else if (type == "u16") { std::uint16_t v; std::memcpy(&v,p,2); value=v; }
@@ -233,7 +238,15 @@ inline bool write(const std::string& handle, const std::string& type, double val
     if (size > block->bytes.size() - position) { error = "memory write exceeds allocation bounds"; return false; }
     if (!std::isfinite(value)) { error = "memory write requires a finite number"; return false; }
     auto* p = block->bytes.data() + position;
-    if (type == "u64" || type == "i64") { error = "64-bit integer writes require the exact integer overload; do not convert through double"; return false; }
+    if (isIntegerType(type)) {
+        if (integerBits(type) > 32) { error = "wide integer writes require the exact decimal-string overload; do not convert through double"; return false; }
+        if (std::floor(value) != value || value < static_cast<double>(INT32_MIN) ||
+            value > static_cast<double>(UINT32_MAX)) { error = "integer memory types require a whole value within range"; return false; }
+        std::vector<std::uint8_t> bytes;
+        if (!decimalToBytes(std::to_string(static_cast<std::int64_t>(value)), type, bytes, error)) return false;
+        std::memcpy(p, bytes.data(), bytes.size());
+        return true;
+    }
     if (type == "u8" || type == "u16" || type == "u32" ||
         type == "i8" || type == "i16" || type == "i32") {
         if (std::floor(value) != value) { error = "integer memory types require whole numbers"; return false; }
