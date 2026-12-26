@@ -1,21 +1,3 @@
-// CANONICAL TRG LANGUAGE SYNTAX
-// Use explicit declarations: word, num, toggle, color, list, dictionary, stack, queue.
-// Assign with NAME = EXPRESSION. Do not write set NAME = EXPRESSION.
-// Equality uses =, not ==. Logic uses and, or, not.
-// Use while for condition-controlled repetition; do not use loop as the preferred spelling.
-// In say output, comma inserts one space, period starts a new line, and / is division.
-// Literal text must be quoted. Unknown unquoted identifiers are variables, not text.
-// Easy library: add (easy); its drag clause is "where", never "were".
-// Full language reference and editor vocabulary: dictionary.txt.
-// Example:
-// add (easy)
-// play button bottom middle click = show game
-// shop button middle left click = show shop
-// game = show player launch where player drag
-// player bounce off wall
-// wall = edges
-//
-//
 # TRG LANGUAGE DICTIONARY
 Complete language and library reference
 Generated from the current TRG interpreter documentation and its editor vocabulary.
@@ -1610,6 +1592,233 @@ All ten libraries are also enabled by add (all).
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
+
+EASY LIBRARY — SHORT-FORM GAME SETUP
+Enable with add (easy). The easy library activates the UI and physics support needed
+by these short statements. The canonical drag clause uses "where", never "were".
+
+add (easy)
+
+play button bottom middle click = show game
+shop button middle left click = show shop
+game = show player launch where player drag
+player bounce off wall
+wall = edges
+
+"play" and "shop" create menu buttons. "show game" and "show shop" switch views.
+The game declaration creates a draggable player. "bounce off wall" enables wall
+collisions, and "wall = edges" defines the four screen edges as the boundary.
+
+Assignment uses "=". "say" string literals must be quoted; comma separates output
+values with one space, period starts a new output line, and "/" remains division.
+
+## Canonical syntax quick reference
+
+### Source files and declarations
+TRG source files use the .trg extension. Commands are case-insensitive.
+Declare variables with an explicit type:
+- `word name = "Sam"` — text.
+- `num score = 10` — numeric value.
+- `toggle ready = true` — boolean value.
+- `color accent = #8B5CF6` — colour value.
+- `list names = "Sam", "Alex"` — ordered list.
+- `dictionary profile` — key/value dictionary.
+- `stack history` and `queue jobs` — stack and queue collections.
+Use a declaration before first use. Assignment updates an existing variable:
+`score = score + 1`. There is no separate `set x = ...` assignment form.
+
+### Expressions and operators
+- Arithmetic: `+`, `-`, `*`, `/`, `%`, and `^` where supported.
+- Comparisons: `=`, `!=`, `<`, `<=`, `>`, `>=`. Equality uses one `=`, not `==`.
+- Logic: `and`, `or`, `not`.
+- Parentheses group expressions and delimit code blocks. Curly braces are not block syntax.
+- Comments begin with `//` outside quoted text.
+- Colours accept `#RRGGBB`, `#RRGGBBAA`, or supported hexadecimal colour forms.
+
+### Output and input
+- `say "Hello", name` — comma separates output values with one space.
+- `say "First line". "Second line"` — a period starts a new output line.
+- `/` is division; it is not a text-joining operator.
+- Literal text must be quoted. An unquoted word is a variable/identifier; an unknown identifier has no value and produces a warning.
+- `ask "Your name?" name` — ask for input and store it in the named variable.
+
+### Blocks and control flow
+```trg
+if score >= 10 (
+    say "High score"
+)
+else (
+    say "Keep playing"
+)
+
+num index = 0
+while index < 3 (
+    say index
+    index = index + 1
+)
+
+for each item in names (
+    say item
+)
+```
+Other flow statements include `break`, `continue`, `return`, `try`, `catch`, `throw`, and `stop`. Use `while` for condition-controlled repetition.
+
+### Functions
+```trg
+define greet name (
+    say "Hello", name
+)
+greet "Sam"
+```
+Functions may accept parameters, return values, and be called recursively where supported. Use `-> result` to capture a returned value in supported call forms.
+
+### Collections and data
+Lists support indexing, append/push, insert, remove, pop, sorting, reversing, unique operations, length/count, and iteration. Dictionaries use `dict_set`, `dict_get`, `dict_has`, `dict_keys`, `dict_remove`, and `dict_count`. Sets, stacks, and queues have their own create/add/push/pop/enqueue/dequeue operations. See the collection command sections for exact signatures.
+
+### Libraries
+Libraries are enabled at file scope with `add (library)`; `add (all)` enables the built-in library set. The library import index below lists the available names. Important groups include:
+- `add (ui)`, `add (style)`, `add (art)`, `add (animation)`, `add (controls)` — interfaces, graphics, and input.
+- `add (physics)`, `add (collision)`, `add (engine)`, `add (3d)` — simulation and scene tools.
+- `add (files)`, `add (json)`, `add (database)`, `add (csv)` — project data and persistence.
+- `add (memory)`, `add (manual)`, `add (binary)`, `add (crypto)` — bounded low-level memory and data utilities.
+- `add (audio)`, `add (network)`, `add (web)`, `add (ai)` — media, connectivity, and learning tools.
+Only use commands that are implemented by the selected runtime and platform.
+
+### Easy library
+The easy library is a short-form UI/game setup layer. It enables the UI and physics support needed by the statements below. The drag clause must use `where`.
+```trg
+add (easy)
+
+play button bottom middle click = show game
+shop button middle left click = show shop
+
+game = show player launch where player drag
+
+player bounce off wall
+wall = edges
+```
+`play` and `shop` create menu buttons. `show game` and `show shop` switch views. The game declaration creates a draggable player. `bounce off wall` enables wall collisions, and `wall = edges` defines the screen edges as the boundary.
+
+### Memory and manual facilities
+`add (memory)` enables bounded allocation handles, typed reads/writes, checked offsets, copying, resizing, and freeing. The memory guide lists the exact type widths and limits. `add (manual)` enables the low-level register interface and pixel-buffer primitives when combined with `add (ui)`; handles are bounded and are not arbitrary process pointers.
+
+For the complete categorized command catalogue, extension-library signatures, platform notes, examples, and editor vocabulary, continue through this file and consult `manual.txt` and the focused guides. TRGVM and the experimental C frontend support documented subsets; the C++ interpreter remains the compatibility reference.
+
+## Library import index
+
+- add (3d)
+- add (accessibility)
+- add (ads)
+- add (ai)
+- add (all)
+- add (android)
+- add (angles)
+- add (animation)
+- add (archive)
+- add (art)
+- add (audio)
+- add (bezier)
+- add (binary)
+- add (bluetooth)
+- add (camera)
+- add (checksum)
+- add (clipboard)
+- add (collections)
+- add (collision)
+- add (color)
+- add (colorx)
+- add (compression)
+- add (controls)
+- add (convert)
+- add (crypto)
+- add (csv)
+- add (csvtools)
+- add (data)
+- add (datetime)
+- add (easing)
+- add (easy)
+- add (email)
+- add (encoding)
+- add (encrypt)
+- add (engine)
+- add (files)
+- add (fonts)
+- add (formatting)
+- add (geometry)
+- add (gps)
+- add (hashing)
+- add (image)
+- add (ini)
+- add (joke)
+- add (json)
+- add (jsonschema)
+- add (library)
+- add (linux)
+- add (manual)
+- add (maps)
+- add (markdown)
+- add (markup)
+- add (math)
+- add (memory)
+- add (microphone)
+- add (midi)
+- add (monetization)
+- add (network)
+- add (noise)
+- add (notifications)
+- add (pathfind)
+- add (pdf)
+- add (permutation)
+- add (physics)
+- add (powershell)
+- add (printer)
+- add (probability)
+- add (protocol)
+- add (purchase)
+- add (randomx)
+- add (raspberry)
+- add (regex)
+- add (semver)
+- add (sensors)
+- add (server)
+- add (speech)
+- add (spreadsheet)
+- add (stateflow)
+- add (stats)
+- add (style)
+- add (system)
+- add (time)
+- add (timeline)
+- add (toml)
+- add (tree)
+- add (ui)
+- add (unicode)
+- add (units)
+- add (uuid)
+- add (validation)
+- add (vector2)
+- add (vector3)
+- add (video)
+- add (web)
+- add (websocket)
+- add (windows)
+- add (xml)
+- add (yaml)
+
+## Current editor vocabulary
+
+These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, and `loop` spellings are not offered as primary completions. The easy-library grammar includes `play`, `shop`, `button`, `bottom`, `middle`, `left`, `click`, `show`, `game`, `player`, `launch`, `where`, `drag`, `bounce`, `off`, `wall`, and `edges`.
+
+`add, add_numbers, ai, algebra, algebra_quadratic_roots, all, and, angle_wrap, angles, animate, archive, archive_exists, archive_size, art, ask, assert, at, audio, background, backward, bezier, bezier_point, binary, bit, block, bluetooth, bluetooth_address_valid, bluetooth_name_valid, bold, bottom, bounce, box, break, button, call, camera, camera_photo_exists, camera_photo_size, case, catch, circle, clear, click, clip, clipboard, clipboard_copy, clipboard_paste, collections, collections_chunk_count, color, color_hex_to_rgb, color_hex_valid, colorx, colorx_lerp, connect, continue, convert, copy, create, csvtools, csvtools_column_index, curve, database, datecalc, datecalc_days_between, datetime, datetime_days_in_month, datetime_is_leap_year, default, delete, description, dictionary, divide, drag, drum, each, easing, easing_value, easy, edges, ellipse, else, email, email_domain, email_valid, encoding, encoding_base64_encode, encoding_hex_encode, enum, every, exists, export, file, fill, filter, font, font_exists, font_size, fonts, for, format, formatting, formatting_bytes, from, function, game, geometry, geometry_distance, get, gps, gps_distance, gps_valid_coordinate, grad, gradient, graph, graph_degree, group, has, hashing, hashing_fnv1a, hat, hide, if, image, image_exists, image_size, import, in, increase, ini, ini_get, input, insert, into, json, jsonschema, jsonschema_type, kick, label, launch, layer, left, length, line, list, load, lower, map, map_distance, map_url, maps, markdown, markdown_escape, markdown_heading, marker, markup, markup_strip, math, matmul, matrix, matrix_transpose, mean, microphone, microphone_file_exists, microphone_file_size, middle, midi, midi_note_name, midi_note_number, move, multiply, name, noclip, noise, noise_value, not, note, notification_show, notification_show_title, notifications, num, off, opacity, open, or, particle, path, pathfind, pathfind_route, pattern, pdf, pdf_exists, pdf_size, peek, permutation, permutation_count, physics, pixel, plane, play, player, polygon, polyline, pop, probability, probability_binomial, protocol, protocol_scheme, push, query, queue, radial, random, randomx, randomx_int, read_file, rectangle, relu, remove, rename, render, repeat, rest, return, rotate, rotation, save, say, scale, semver, semver_compare, sensor_clamp, sensor_in_range, sensors, server, server_join_path, server_safe_path, shadow, shop, show, sigmoid, signal, signal_smooth, simulation, simulation_euler_step, skew, snare, sort, sortx, sortx_numeric, sound, speech, speech_character_count, speech_word_count, spreadsheet, spreadsheet_columns, spreadsheet_rows, stack, stateflow, stateflow_next, statisticsx, statisticsx_percentile, stop, stroke, style, subtract, svg, symbol, table, take, text, textsearch, textsearch_distance, time, timeline, timeline_sample, to, toggle, toml, toml_get, tone, transform, translate, tree, tree_depth, try, ui, unicode, unicode_codepoint, unique, unitsx, unitsx_convert, upper, validation, validation_ipv4, validation_is_ipv4, vector, vector2, vector2_length, vector3, vector3_dot, video, video_exists, video_size, visible, volume, wait, wall, walls, wave, websocket, websocket_message_size, websocket_valid_url, where, while, word, write_file, x, y, z`
+
+## Accuracy notes
+
+- The C++ interpreter is the compatibility reference for the complete language surface.
+- TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
+- Platform-specific commands require their corresponding runtime and library.
+- The Android editor loads its completion vocabulary and full dictionary from the bundled copy of this file. The website dictionary is kept in sync with this canonical language reference.
+
+// Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
