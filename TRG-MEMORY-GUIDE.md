@@ -97,7 +97,7 @@ trg::memory::variantRead(slot, value, error);
 trg::memory::release(slot, error);
 ```
 
-The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The current variant API is exposed through the C++ memory library; TRG-language commands and VM bytecode integration are not yet implemented.
+The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The C++ variant API and TRG-language `variant_write`, `variant_read`, and `variant_type` commands are implemented. The commands are covered by the VM memory-variant regression fixture and use the same tagged-value validation rules. The separate native AOT backend does not yet lower these commands to native instructions.
 
 ## TRG variant commands
 
