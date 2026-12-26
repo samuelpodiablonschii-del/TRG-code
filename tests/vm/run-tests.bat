@@ -14,7 +14,17 @@ TRGVM.exe run .trgvm-test\memory.trgb > .trgvm-test\memory.actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\memory.expected .trgvm-test\memory.actual.txt
 if errorlevel 1 goto :failed
+TRGVM.exe compile tests\vm\memory-variants.trg -o .trgvm-test\memory-variants.trgb
+if errorlevel 1 goto :failed
+TRGVM.exe run .trgvm-test\memory-variants.trgb > .trgvm-test\memory-variants.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\memory-variants.expected .trgvm-test\memory-variants.actual.txt
+if errorlevel 1 goto :failed
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_library_smoke.cpp -o .trgvm-test\memory-library-smoke.exe
+if errorlevel 1 goto :failed
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_variant_smoke.cpp -o .trgvm-test\memory-variant-smoke.exe
+if errorlevel 1 goto :failed
+.trgvm-test\memory-variant-smoke.exe
 if errorlevel 1 goto :failed
 .trgvm-test\memory-library-smoke.exe
 if errorlevel 1 goto :failed
