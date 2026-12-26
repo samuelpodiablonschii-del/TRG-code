@@ -67,3 +67,17 @@ Version 7 stores function entry points, parameter slots, and local-frame slots. 
 - The suite covers C11 header compatibility, typed declarations, direct assignment, core expressions, control flow, recursive function frames, list and string operations, dictionary/set/stack/queue operations, input/output callbacks, non-finite numeric rejection, and unsupported/undeclared-command diagnostics.
 
 Bytecode v12 is still a deliberately bounded executable language subset, not a claim that every existing TRG command or library has been migrated. The next migration stages are closure capture and function aliases, map/filter operations, runtime host interfaces for existing libraries, and then the UI/platform backends. The public `TRG-VM.h` embedding header is valid C11 and C++ and exposes C-linkage functions for compilation, execution, input callbacks, and output callbacks. Host applications can include it from C or C++ and link against the VM implementation. Input callbacks receive an explicit writable-buffer capacity; the VM reserves and enforces a final NUL terminator. Output callbacks receive a UTF-8 byte pointer and explicit length, so GUI hosts do not need to redirect global standard output. Numeric conversions reject NaN and infinity, and diagnostics for multiline strings retain the opening source line. Do not remove the legacy interpreter until the full regression suite passes against the VM.
+
+## Differential compatibility suite
+
+The differential harness runs the same deterministic .trg fixture through the main interpreter and TRGVM, compares stdout byte-for-byte, and checks exit status. VM compile-time unsupported-feature diagnostics are tracked separately from runtime/output mismatches. Each run regenerates the repository-root vm-todo.txt report.
+
+Configure TRG_INTERPRETER as an executable adapter. The adapter receives the source path as its only argument, reads program input from stdin, writes program output to stdout, diagnostics to stderr, and returns the program exit code. This adapter boundary avoids assuming that the main interpreter's desktop/mobile launcher is a headless command-line runner.
+
+Run after building TRGVM:
+
+~~~sh
+TRG_INTERPRETER=/absolute/path/to/interpreter-adapter bash tests/vm/differential/run.sh
+~~~
+
+Add deterministic source paths to tests/vm/differential/cases.txt. Start with core-language fixtures; add standard-library fixtures only after the core suite is clean. A clean run requires zero mismatches and zero unsupported fixtures. The existing VM-only regression suite does not establish full interpreter compatibility.
