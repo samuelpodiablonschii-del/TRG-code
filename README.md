@@ -13,7 +13,8 @@ The script builds the TRG Studio debug APK with the Android Gradle wrapper and c
 
 - `Info/manual.txt` — the complete TRG manual and interpreter reference.
 - `Info/code.txt` — the synchronized C++ interpreter source copy.
-- `Info/dictionary.txt` — the language dictionary, library index, and editor vocabulary.
+- `dictionary.txt` — the canonical full language reference, library index, and editor vocabulary.
+- `android-app/app/src/main/assets/dictionary.txt` — the identical copy bundled into TRG Studio for the mobile dictionary and autocomplete.
 - `Info/README.txt` — a plain-text copy of this README.
 
 The original documentation files remain in the repository root; the script copies them, rather than moving or deleting them. A successful build verifies that the APK and all four Info files exist and are non-empty. The first Gradle build may need internet access to download Gradle and Android dependencies. Use JDK 17 or newer and configure the Android SDK/NDK for your device.
@@ -1589,7 +1590,7 @@ Text, number, path, list, and encoding commands return their result in the final
 
 ### Deep extension-library utilities — 10 additional commands per library
 
-All 20 extension libraries now expose the following ten additional commands. Prefix each command with the library name (for example, `video_text_title_case`, `gps_number_approach`, or `archive_list_frequency`). The commands are registered in the C++ interpreter and desktop autocomplete; Android's command dictionary reads the same manual entries.
+All 20 extension libraries now expose the following ten additional commands. Prefix each command with the library name (for example, `video_text_title_case`, `gps_number_approach`, or `archive_list_frequency`). The commands are registered in the C++ interpreter and desktop autocomplete; Android's command dictionary loads the bundled `dictionary.txt`; autocomplete extracts its dedicated vocabulary list and library import index.
 
 | Command suffix | Syntax after the library prefix | Result |
 |---|---|---|
