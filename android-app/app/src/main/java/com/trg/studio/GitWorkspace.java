@@ -154,7 +154,7 @@ public final class GitWorkspace {
                 git.remoteAdd().setName(remoteName).setUri(new URIish(url.trim())).call();
             } else {
                 git.remoteSetUrl().setRemoteName(remoteName)
-                        .setRemoteUri(new java.net.URIish(url.trim())).call();
+                        .setRemoteUri(new URIish(url.trim())).call();
             }
         }
     }
