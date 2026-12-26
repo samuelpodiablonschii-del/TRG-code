@@ -13,6 +13,12 @@ int main(){
   trg_quat q=trg_quat_from_axis_angle({0,1,0},1.57079632679f);
   trg_vec3 rotated=trg_quat_rotate_vec3(q,{0,0,1});
   assert(near(rotated.x,1)&&near(rotated.z,0));
+  trg_mat4 rotation_matrix=trg_mat4_from_quat(q);
+  trg_vec3 matrix_rotated=trg_mat4_transform_point(rotation_matrix,{0,0,1});
+  assert(near(matrix_rotated.x,1)&&near(matrix_rotated.z,0));
+  trg_mat4 view=trg_mat4_look_at({0,0,5},{0,0,0},{0,1,0});
+  trg_vec3 camera_origin=trg_mat4_transform_point(view,{0,0,5});
+  assert(near(camera_origin.x,0)&&near(camera_origin.y,0)&&near(camera_origin.z,0));
   trg_mat4 identity=trg_mat4_identity();
   trg_vec3 p=trg_mat4_transform_point(identity,{2,3,4});
   assert(near(p.x,2)&&near(p.y,3)&&near(p.z,4));
