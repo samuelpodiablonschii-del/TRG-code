@@ -892,11 +892,54 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         
         if (cmd == "say") {
             std::string message;
-            for (std::size_t a = 1; a < tokens.size(); ++a) {
-                if (a > 1) message += ' ';
-                message += valueFor(tokens[a], variables);
+            std::size_t position = line.find_first_of(" \\t");
+            position = position == std::string::npos ? line.size() : position + 1;
+            bool hasValue = false;
+            bool concatenate = false;
+            while (position < line.size()) {
+                while (position < line.size() && (std::isspace(static_cast<unsigned char>(line[position])) || line[position] == ',')) ++position;
+                if (position >= line.size()) break;
+                if (line[position] == '+') { concatenate = true; ++position; continue; }
+                std::string value;
+                bool quoted = false;
+                if (line[position] == '"' || line[position] == '\\'') {
+                    quoted = true;
+                    const char quote = line[position++];
+                    while (position < line.size() && line[position] != quote) {
+                        if (line[position] == '\\\\' && position + 1 < line.size()) ++position;
+                        value += line[position++];
+                    }
+                    if (position < line.size()) ++position;
+                } else {
+                    const std::size_t begin = position;
+                    while (position < line.size() && !std::isspace(static_cast<unsigned char>(line[position])) &&
+                           line[position] != ',' && line[position] != '+') ++position;
+                    value = line.substr(begin, position - begin);
+                }
+                if (value.empty() && !quoted) continue;
+                if (hasValue && !concatenate) message += ' ';
+                concatenate = false;
+                if (quoted) {
+                    message += value;
+                } else {
+                    double numericLiteral = 0;
+                    if (parseNumber(value, numericLiteral) || lower(value) == "true" || lower(value) == "false") {
+                        message += value;
+                    } else {
+                        const auto found = variables.find(value);
+                        if (found != variables.end()) {
+                            message += static_cast<std::string>(found->second);
+                        } else {
+                            const std::string suggestion = suggestedVariable(value, variables);
+                            reportWarning(i + 1, suggestion.empty()
+                                ? "unknown identifier; no value (quote literal text)"
+                                : "unknown identifier; did you mean '" + suggestion + "'? no value (quote literal text)", value);
+                        }
+                    }
+                }
+                hasValue = true;
             }
-            appendOutput(message + "\r\n");
+            appendOutput(message + "\\r\\n");
             continue;
         }
         if (cmd == "wait") {
