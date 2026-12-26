@@ -98,3 +98,36 @@ trg::memory::release(slot, error);
 ```
 
 The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The current variant API is exposed through the C++ memory library; TRG-language commands and VM bytecode integration are not yet implemented.
+
+## TRG variant commands
+
+Variants are tagged values stored directly in a bounded memory allocation. The tag is stored with the payload, so the active type travels with the value.
+
+```trg
+add (memory)
+alloc 128 -> slot
+
+variant_write slot word "Hello"
+variant_type slot -> kind
+variant_read slot -> result
+say kind
+say result
+
+variant_write slot u256 115792089237316195423570985008687907853269984665640564039457584007913129639935
+variant_type slot -> kind
+variant_read slot -> result
+say kind
+say result
+
+variant_write slot toggle true
+variant_read slot -> enabled
+say enabled
+free slot
+```
+
+Commands:
+- `variant_write HANDLE TYPE VALUE` stores a value and its explicit type tag.
+- `variant_read HANDLE -> RESULT` reads the value using its stored tag. `word` and integer values are returned as exact words; `num`/float values as numbers; `toggle` as a boolean.
+- `variant_type HANDLE -> RESULT` returns the active type name as a word.
+
+Supported types: `word`, `num`, `toggle`, `f32`, `f64`, and all `i1/i2/i4/i8/i16/i32/i64/i128/i256` and `u1/u2/u4/u8/u16/u32/u64/u128/u256` integer types. Wide integers remain exact decimal text and never pass through binary64. Each operation checks the allocation bounds and rejects unknown tags, malformed values, and out-of-range integers. Allocate at least 9 bytes plus the payload size; reserve enough space for the largest value you intend to store.
