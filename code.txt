@@ -3790,6 +3790,8 @@ void initializeControls(Vars& variables, Types& types) {
     variables["pointer_x"] = 0.0;
     variables["pointer_y"] = 0.0;
     variables["pointer_down"] = "released";
+    variables["pointer_pressed"] = "released";
+    variables["pointer_released"] = "released";
     variables["mouse_left"] = "released";
     variables["mouse_right"] = "released";
     variables["mouse_middle"] = "released";
@@ -3799,6 +3801,8 @@ void initializeControls(Vars& variables, Types& types) {
     types["pointer_x"] = "num";
     types["pointer_y"] = "num";
     types["pointer_down"] = "word";
+    types["pointer_pressed"] = "word";
+    types["pointer_released"] = "word";
     types["mouse_left"] = "word";
     types["mouse_right"] = "word";
     types["mouse_middle"] = "word";
@@ -20130,6 +20134,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         uiVariables["mouse_middle"] = (GetKeyState(VK_MBUTTON) & 0x8000) ? "press" : "released";
         uiVariables["pointer_down"] = (message == WM_LBUTTONDOWN ||
             (message == WM_MOUSEMOVE && (GetKeyState(VK_LBUTTON) & 0x8000))) ? "press" : "released";
+        uiVariables["pointer_pressed"] = message == WM_LBUTTONDOWN ? "press" : "released";
+        uiVariables["pointer_released"] = message == WM_LBUTTONUP ? "press" : "released";
         uiTypes["pointer_x"] = "num";
         uiTypes["pointer_y"] = "num";
         uiTypes["pointer_down"] = "word";
