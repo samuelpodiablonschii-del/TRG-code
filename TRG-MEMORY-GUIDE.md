@@ -73,3 +73,28 @@ float speed = 9.81
 The AOT backend maps these to `std::int32_t`, `std::int64_t`, `std::uint64_t`, `long long`, `double`, and `float`. Integer literals assigned to `i64`, `u64`, and `long long` receive matching C++ literal suffixes so large values are not first parsed as `double`.
 
 **Backend status:** these declarations are currently implemented in the native AOT translator. They are not yet implemented in the C bytecode VM/interpreter. The bounded memory library's exact integer read/write support is separate from native scalar variable declarations.
+
+
+## Tagged variant values (C++ memory API)
+
+Include `TRG-Memory-Variant.h` after the core memory header to use tagged values in bounded allocations. A variant stores its active type tag and payload together, so reading it returns both the type and the exact value. Supported tags are `word`, `num`, `toggle`, `f32`, `f64`, and every fixed-width signed/unsigned integer type through 256 bits.
+
+```cpp
+#include "TRG-Memory-Variant.h"
+
+std::string error, slot;
+trg::memory::allocate(128, slot, error);
+trg::memory::variantWrite(slot, "word", "hello", error);
+
+trg::memory::VariantValue value;
+trg::memory::variantRead(slot, value, error);
+// value.type == "word"; value.value == "hello"
+
+trg::memory::variantWrite(slot, "u256",
+    "115792089237316195423570985008687907853269984665640564039457584007913129639935", error);
+trg::memory::variantRead(slot, value, error);
+// value.type == "u256"; value.value retains the exact decimal integer.
+trg::memory::release(slot, error);
+```
+
+The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The current variant API is exposed through the C++ memory library; TRG-language commands and VM bytecode integration are not yet implemented.
