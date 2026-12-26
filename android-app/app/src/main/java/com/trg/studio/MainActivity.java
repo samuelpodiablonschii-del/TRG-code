@@ -2653,6 +2653,9 @@ public final class MainActivity extends Activity {
             case "settings":
                 showEditorSettings();
                 break;
+            case "workspace_settings":
+                showEditorSettings();
+                break;
             case "debug":
                 showErrorExplanation();
                 break;
@@ -2895,12 +2898,14 @@ public final class MainActivity extends Activity {
         final String[] labels = {
                 "RUN PROGRAM", "BACK TO CODE", "LOAD EXAMPLE", "IMPORT FILE",
                 "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
-                "COMMAND DICTIONARY", "EDITOR SETTINGS", "GIT WORKSPACE", "DEBUG CODE",
+                "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
+                "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
                 "COMPILE BYTECODE", "RUN BYTECODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
-                "preview", "dictionary", "settings", "git", "debug", "vm_compile", "vm_run"
+                "preview", "dictionary", "settings", "workspace_settings",
+                "project", "git", "debug", "vm_compile", "vm_run"
         };
         Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
@@ -3132,6 +3137,7 @@ public final class MainActivity extends Activity {
 
         if (page.equals("EDITOR SETTINGS")) {
             settingsSection(content, "WORKSPACE MODE");
+            content.addView(settingsText("Turn Studio into a project workspace. The editor stays the main code editor; project files and Git controls appear in the toolbar."));
             Switch workspaceMode = new Switch(this);
             workspaceMode.setText("Enable Workspace Mode (projects + Git tools)");
             workspaceMode.setTextColor(Color.rgb(240, 234, 251));
@@ -3144,6 +3150,9 @@ public final class MainActivity extends Activity {
                 loadStudioChrome();
             });
             content.addView(workspaceMode);
+            TextView projectOpen = settingsButton("OPEN PROJECT MANAGER  →", true);
+            projectOpen.setOnClickListener(v -> showProjectFolders());
+            content.addView(projectOpen, new LinearLayout.LayoutParams(-1, dp(50)));
             TextView gitOpen = settingsButton("OPEN GIT WORKSPACE  →", true);
             gitOpen.setOnClickListener(v -> showGitWorkspace());
             content.addView(gitOpen, new LinearLayout.LayoutParams(-1, dp(50)));
