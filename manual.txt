@@ -281,7 +281,7 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // UI, GRAPHICS, ANIMATION AND PHYSICS
 //   ui
-//   add (manual) + add (ui) enables the native ARGB32 pixel buffer. The UI backend also exposes pointer_pressed and pointer_released edge states on Windows.
+//   add (manual) + add (ui) enables the native ARGB32 pixel buffer. The UI backend exposes pointer_pressed and pointer_released edge states on Windows and Android.
 //   pixel_buffer create NAME WIDTH HEIGHT [ARGB32]
 //   pixel_buffer clear NAME ARGB32
 //   pixel_buffer write NAME INDEX ARGB32 | read NAME INDEX RESULT
@@ -1589,6 +1589,9 @@ Current limitations: this is not full PyTorch parity. Convolution/recurrent laye
 // semicolon-separated x,y pairs. Timeline keyframes use increasing TIME:VALUE pairs.
 // State transitions use comma-separated STATE:EVENT>NEW_STATE rules.
 // All ten libraries are also enabled by add (all).
+#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
+#include "EditorSources.h"
+#endif
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
@@ -5436,6 +5439,8 @@ void initializeControls(Vars& variables, Types& types) {
         androidMobileInputs["mobile_touch_count"]="0";
         androidMobileInputs["pointer_x"]="0"; androidMobileInputs["pointer_y"]="0";
         androidMobileInputs["pointer_down"]="released";
+        androidMobileInputs["pointer_pressed"]="released";
+        androidMobileInputs["pointer_released"]="released";
         androidMobileInputs["mouse_left"]="released";
         androidMobileInputs["mouse_right"]="released";
         androidMobileInputs["mouse_middle"]="released";
@@ -19925,7 +19930,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         std::lock_guard<std::mutex> lock(androidInputMutex);
         // Physics drag-launch must work even when the optional controls library
         // is not enabled. Keep the primary pointer state available to physics.
-        for (const char* name : {"pointer_x", "pointer_y", "pointer_down"}) {
+        for (const char* name : {"pointer_x", "pointer_y", "pointer_down",
+                                 "pointer_pressed", "pointer_released"}) {
             auto input = androidMobileInputs.find(name);
             if (input != androidMobileInputs.end()) variables[name] = input->second;
         }
