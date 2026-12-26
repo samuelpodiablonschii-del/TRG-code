@@ -72,7 +72,6 @@ TRG_GAME_API void trg_engine_set_camera(trg_engine *engine,const trg_camera3d *c
 TRG_GAME_API int trg_engine_load_model(trg_engine *engine,const char *path);
 TRG_GAME_API void trg_engine_begin_frame(trg_engine *engine);
 TRG_GAME_API void trg_engine_draw_model(trg_engine *engine,int model_id,trg_vec3 position,trg_vec3 axis,float angle_degrees,float scale);
-TRG_GAME_API int trg_engine_draw_model_instances(trg_engine *engine,int model_id,const trg_mat4 *transforms,uint32_t instance_count);
 TRG_GAME_API void trg_engine_end_frame(trg_engine *engine);
 TRG_GAME_API void trg_engine_close_window(trg_engine *engine);
 #ifdef __cplusplus
