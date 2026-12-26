@@ -130,7 +130,7 @@ http_get_async "https://example.com" request
 word response = ""
 word status = pending
 
-loop status = pending (
+while status = pending (
     http_result request response status
     if status = pending (
         wait 5ms
@@ -148,7 +148,7 @@ The status returned by `http_result` is `pending`, `complete`, `error`, or `unkn
 
 ## TRGVM portable bytecode runtime
 
-TRG includes a separate C++17 bytecode compiler and virtual machine. Build on Windows with `build-portable-vm.bat` or on Linux/SteamOS with `bash build-portable-vm.sh`; each script builds the console runtime and runs the regression suite. Both the VM implementation and its public C11/C++ embedding header are independent of SDL, Win32, and Qt. Compile source with `TRGVM compile program.trg -o program.trgb`, then run the architecture-neutral `.trgb` file with `TRGVM run program.trgb`. The VM executes compiled instructions rather than tokenizing source lines during execution. Bytecode v5 supports declarations, expressions (including exponentiation and square root), output, assignment, conditionals, while/loop and repeat loops, break/continue, and input. The public `TRG-VM.h` API provides C-linkage compile/run functions plus input and output callbacks for embedding from C or C++. User-defined functions, return values, and platform libraries remain to be migrated. Android Studio exposes Compile Bytecode and Run Bytecode actions, with `ask` routed through the same inline terminal input row as interpreted programs. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, embedding API, and build/test instructions.
+TRG includes a separate C++17 bytecode compiler and virtual machine. Build on Windows with `build-portable-vm.bat` or on Linux/SteamOS with `bash build-portable-vm.sh`; each script builds the console runtime and runs the regression suite. Both the VM implementation and its public C11/C++ embedding header are independent of SDL, Win32, and Qt. Compile source with `TRGVM compile program.trg -o program.trgb`, then run the architecture-neutral `.trgb` file with `TRGVM run program.trgb`. The VM executes compiled instructions rather than tokenizing source lines during execution. Bytecode v5 supports declarations, expressions (including exponentiation and square root), output, assignment, conditionals, while and repeat loops, break/continue, and input. The public `TRG-VM.h` API provides C-linkage compile/run functions plus input and output callbacks for embedding from C or C++. User-defined functions, return values, and platform libraries remain to be migrated. Android Studio exposes Compile Bytecode and Run Bytecode actions, with `ask` routed through the same inline terminal input row as interpreted programs. Unsupported commands are rejected at compile time; the existing interpreter remains available for full-language programs while the VM migration continues. See [TRG-VM.md](TRG-VM.md) for the bytecode format, exact coverage, embedding API, and build/test instructions.
 
 ## Android app
 
@@ -227,8 +227,8 @@ Your first program:
 word name = "Sam"
 num score = 10
 
-say "Hello" name
-say "Your score is" score
+say "Hello", name
+say "Your score is", score
 
 score = score + 5
 say "New score:" score
@@ -239,7 +239,7 @@ That's the basics:
 - `say` writes text and values to the output panel.
 - `ask` asks the user a question and stores their answer.
 - `if` checks something; `else` runs when it is not true.
-- `loop` and `while` both repeat code while a condition is true.
+- `while` repeats code while a condition is true.
 - Use `(` and `)` around blocks.
 
 A small interactive program:
@@ -286,7 +286,7 @@ else (
     say "The score is zero"
 )
 
-loop score > 0 (
+while score > 0 (
     score = score - 1
 )
 
@@ -304,7 +304,7 @@ Prefer these separate command families in new programs:
 - `global ( ... )` declares project-wide setup; `connect FILE.trg` joins a project file.
 - `register_add NAME VALUE` performs manual register arithmetic.
 - `row add|get|update|delete ...` works with database rows. `struct NAME ( ... )` declares a typed field container.
-- `set NAME = EXPRESSION` assigns to the named variable. The shorthand `NAME = EXPRESSION` has the same left-to-right direction. TRG does not infer a target from the right side of an assignment.
+- Assign directly with `NAME = EXPRESSION`. There is no separate `set NAME = EXPRESSION` assignment form.
 
 Legacy spellings (`add (library)`, `add global`, `add connect`, `add REGISTER VALUE`, `record NAME ( ... )`, and database `record` CRUD actions) remain accepted for older projects.
 ### TRG-native database
@@ -399,7 +399,7 @@ group round (
 
 ### Conditions and expressions
 
-Commands and function names are case-insensitive, while variable names are case-sensitive. Numeric expressions support parentheses, right-associative exponentiation with `^` (so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`), unary signs, and square roots with `sqrt(VALUE)`. Conditions support `=`, `==`, `!=`, `<`, `<=`, `>`, and `>=`, plus logical `and`, `or`, and `not` (or `&&`, `||`, and `!`). Parentheses group conditions, `and` binds more tightly than `or`, and quoted text is compared literally:
+Commands and function names are case-insensitive, while variable names are case-sensitive. Numeric expressions support parentheses, right-associative exponentiation with `^` (so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`), unary signs, and square roots with `sqrt(VALUE)`. Conditions use `=`, `!=`, `<`, `<=`, `>`, and `>=`; equality uses one `=`. Logical operators are `and`, `or`, and `not`. Parentheses group conditions, `and` binds more tightly than `or`, and quoted text is compared literally:
 
 ```text
 num area = 3 * 3 ^ 2
@@ -417,7 +417,7 @@ define add_bonus amount (
 )
 
 add_bonus 10 -> total
-say "Total:" total
+say "Total:", total
 ```
 
 A function can also be called without capturing its result. Functions see program-level variables and their explicit parameters, not private locals belonging to the caller. A local declaration shadows a same-named global inside that function; a globally defined function called from inside it can still access the original global. Assignments to visible globals remain visible after the call. Runtime errors include the function call chain and call-site line numbers. Function calls are limited to 128 nested calls so runaway recursion cannot exhaust the native stack.
@@ -430,7 +430,7 @@ Lists can contain numbers, text, toggles, other lists, and dictionaries. Values 
 list inventory = "key", 3, true
 push inventory 12
 get inventory 1 count
-say "Count:" count
+say "Count:", count
 
 for each item in inventory (
     say item
@@ -1229,7 +1229,7 @@ if controller_left_stick_magnitude > 0.2 (
 add (controls)
 
 toggle was_pressed = false
-loop true (
+while true (
     if key_x = press (
         if was_pressed = false (
             say "X was pressed"
@@ -1336,7 +1336,7 @@ The `add (data)` library also supports `data group DATASET COLUMN RESULT` for ca
 
 ### Input prompts
 
-`ask PROMPT_WORDS... DESTINATION_VARIABLE` treats every word after `ask` except the final word as the prompt. The final word receives the user's response. Example: `ask variable / variable1 test`.
+`ask "Prompt text" DESTINATION_VARIABLE` displays the quoted prompt and stores the answer in the destination variable. Example: `ask "Your name?" name`.
 
 
 ## Git and GitHub automation
