@@ -2,6 +2,8 @@
 #include <cstring>
 #include "TRG-VM.h"
 #include "TRG-Memory.h"
+// Memory instructions share the interpreter's bounds-checked allocator;
+// 64-bit integer payloads travel through exact decimal words, never double.
 // TRG Virtual Machine - portable bytecode compiler and runtime.
 // C++17, standard-library only. Bytecode is architecture-neutral and little-endian.
 #include <algorithm>
