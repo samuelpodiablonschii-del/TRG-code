@@ -34,5 +34,19 @@ int main(){
   assert(trg_fixed_clock_advance(&clock,1.0)==4);
   assert(trg_fixed_clock_alpha(&clock)>=0&&trg_fixed_clock_alpha(&clock)<=1);
   assert(!trg_fixed_clock_init(&clock,0,4));
+
+  // The dependency-free backend must simulate bodies even when Jolt is absent.
+  trg_engine_config config=trg_engine_default_config();
+  config.gravity={0,-9.81f,0};config.fixed_hz=60;config.max_substeps=8;
+  trg_engine *engine=trg_engine_create(&config);assert(engine);
+  const uint32_t floor=trg_engine_add_body(engine,TRG_ENGINE_BOX,{0,-1,0},{20,1,20},0,true);
+  const uint32_t ball=trg_engine_add_body(engine,TRG_ENGINE_SPHERE,{0,4,0},{0.5f,0,0},1,false);
+  assert(floor!=0&&ball!=0);
+  assert(trg_engine_set_velocity(engine,ball,{0,0,0}));
+  for(int i=0;i<180;++i)trg_engine_step(engine,1.0/60.0);
+  trg_vec3 settled{};assert(trg_engine_get_position(engine,ball,&settled));
+  assert(settled.y>0.0f&&settled.y<1.5f);
+  assert(!trg_engine_set_velocity(engine,floor,{0,1,0}));
+  trg_engine_destroy(engine);
   return 0;
 }
