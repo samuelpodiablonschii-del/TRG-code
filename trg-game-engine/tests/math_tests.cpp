@@ -16,6 +16,14 @@ int main(){
   trg_mat4 identity=trg_mat4_identity();
   trg_vec3 p=trg_mat4_transform_point(identity,{2,3,4});
   assert(near(p.x,2)&&near(p.y,3)&&near(p.z,4));
+  trg_mat4 translation=trg_mat4_translation({5,6,7});
+  trg_vec3 moved=trg_mat4_transform_point(translation,{1,2,3});
+  assert(near(moved.x,6)&&near(moved.y,8)&&near(moved.z,10));
+  trg_mat4 scaled=trg_mat4_scale({2,3,4});
+  trg_vec3 stretched=trg_mat4_transform_point(scaled,{1,1,1});
+  assert(near(stretched.x,2)&&near(stretched.y,3)&&near(stretched.z,4));
+  trg_mat4 projection=trg_mat4_perspective(1.0f,16.0f/9.0f,0.1f,100.0f);
+  assert(projection.m[0]>0&&projection.m[5]>0&&near(projection.m[11],-1));
   trg_mat4 product=trg_mat4_multiply(identity,identity);
   assert(near(product.m[0],1)&&near(product.m[5],1)&&near(product.m[10],1));
   trg_fixed_clock clock{};
