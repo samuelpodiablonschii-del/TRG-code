@@ -199,12 +199,16 @@ inline bool write(const std::string& handle, const std::string& type, const std:
     try {
         std::size_t used=0;
         if (type == "u64") {
-            if (decimal.empty() || decimal.front()=='-') throw std::invalid_argument("negative unsigned integer");
+            if (decimal.empty() || !std::all_of(decimal.begin(),decimal.end(),[](unsigned char c){return c>='0'&&c<='9';}))
+                throw std::invalid_argument("unsigned value must contain decimal digits only");
             const auto value=std::stoull(decimal,&used,10);
             if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
             return write(handle,type,static_cast<std::uint64_t>(value),error);
         }
         if (type == "i64") {
+            const std::size_t first=(decimal.size()&&decimal.front()=='-')?1:0;
+            if (first==decimal.size() || !std::all_of(decimal.begin()+static_cast<std::ptrdiff_t>(first),decimal.end(),[](unsigned char c){return c>='0'&&c<='9';}))
+                throw std::invalid_argument("signed value must contain decimal digits only");
             const auto value=std::stoll(decimal,&used,10);
             if (used!=decimal.size()) throw std::invalid_argument("trailing characters");
             return write(handle,type,static_cast<std::int64_t>(value),error);
