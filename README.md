@@ -39,7 +39,7 @@ The C++ interpreter and TRGVM include `add (memory)` for explicit byte allocatio
 
 ## Low-level manual pixel buffers
 
-Use both `add (manual)` and `add (ui)` for a contiguous ARGB32 pixel buffer. The manual library exposes checked pixel indices and row offsets, direct pixel reads/writes, SIMD-accelerated fills, integer lines, filled circles, a compact 5x7 bitmap text rasterizer, overlap-safe rectangle copies, and equal-size buffer swapping for manual double buffering. The UI library presents the buffer in the native window and scales it with nearest-neighbour sampling. On Windows, `pointer_pressed` and `pointer_released` expose mouse-button edge events alongside the held `pointer_down` state.
+Use both `add (manual)` and `add (ui)` for a contiguous ARGB32 pixel buffer. The manual library exposes checked pixel indices and row offsets, direct pixel reads/writes, SIMD-accelerated fills, integer lines, filled circles, a compact 5x7 bitmap text rasterizer, overlap-safe rectangle copies, and equal-size buffer swapping for manual double buffering. The UI library presents the buffer in the native window and scales it with nearest-neighbour sampling. On Windows and Android, `pointer_pressed` and `pointer_released` expose pointer edge events alongside the held `pointer_down` state.
 
 ```trg
 add (manual)
