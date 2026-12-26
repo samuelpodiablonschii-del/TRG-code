@@ -52,7 +52,7 @@ pixel_buffer line frame 0 0 319 179 #FFFFFFFF
 pixel_buffer present frame 10 10 80 45
 ```
 
-The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests.
+The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests. See [examples/manual-pixel-buffer.trg](examples/manual-pixel-buffer.trg) for a runnable UI example.
 
 ## Experimental TRG-C migration
 
