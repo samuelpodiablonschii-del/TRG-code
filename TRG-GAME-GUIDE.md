@@ -1,61 +1,29 @@
 # TRG Game Library
 
-The game library combines the existing TRG UI and 2D physics systems into a small beginner-friendly API. It uses the normal TRG interpreter and native UI renderers.
-
-## Enable
-
-```trg
-add (game)
-```
-
-This enables UI creation, physics, screen groups, and a 60 Hz physics update when a dynamic game player is registered. If the program already defines an `every` task containing `physics step`, the library does not add a second physics loop.
-
-## Screens and buttons
-
-Use named `group` blocks as screens. Screens start visible unless you specify `visible false`. Inside a button callback, `hide SCREEN` and `show SCREEN` switch screens.
+The beginner game library is designed around short, plain TRG statements. This complete program creates a Play button, a Shop button, a draggable player, and invisible walls around the screen.
 
 ```trg
 add (game)
 
-group menu visible true (
-    button name play label "PLAY" x 35 y 5 w 30 h 10 (
-        hide menu
-        show game
-    )
-)
+play button bottom middle click = show game
+shop button middle left click = show shop
 
-group game visible false (
-    button name back label "BACK" x 5 y 5 w 20 h 10 (
-        hide game
-        show menu
-    )
-)
+game = show player launch were player drag
+
+player bounce off wall
+wall = edges
 ```
 
-UI positions use the existing 0–100 canvas coordinates, with (0,0) at the bottom-left.
+## What each line does
 
-## Player and walls
+- `play button bottom middle click = show game` creates a Play button at the bottom-middle. Clicking it hides the menu and opens the game screen.
+- `shop button middle left click = show shop` creates a Shop button at the middle-left. Clicking it hides the menu and opens the shop screen.
+- `game = show player launch were player drag` creates a game screen with a default player. The player can be dragged and released to launch it. Both `were` and `where` are accepted.
+- `player bounce off wall` gives the player a full bounce when it hits a wall.
+- `wall = edges` creates invisible solid walls at all four screen edges.
 
-```trg
-add (game)
+## Automatic setup
 
-game walls
+`add (game)` enables the UI and 2D physics libraries together. The game library creates the required screens, buttons, player object, edge colliders, and 60 Hz physics update. You do not need to write `group`, `button`, `block`, `physics`, or `every` statements for this basic game.
 
-group game visible true (
-    block name player x 46 y 45 w 8 h 8 color #9B5CFF shape circle
-    game player player drag
-)
-hide game
-```
-
-- `game walls` creates four invisible solid colliders at the canvas edges.
-- `game player NAME drag` makes an existing named UI object a physics player. Drag from inside it and release to launch it.
-- `game player NAME drag MAX_SPEED` sets the launch speed limit. The default is 70 canvas units per second.
-- The player bounces from the edge walls. The default restitution is 1.
-- The game library schedules physics at approximately 60 updates per second. Add your own `every` block with `physics step` only if you want to control the update loop yourself.
-
-The player must be created while its screen group is visible, then that screen can be hidden until the player presses Play. This ensures the physics body is registered before the screen is hidden.
-
-## Full example
-
-See [examples/game-menu-drag-launch.trg](examples/game-menu-drag-launch.trg).
+The shorthand is expanded into the normal TRG UI and physics runtime before execution. It is not a visual mock-up or a text-only command.
