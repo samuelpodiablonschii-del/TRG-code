@@ -122,8 +122,6 @@ inline bool read(const std::string& handle, const std::string& type, double& val
     else if (type == "i16") { std::int16_t v; std::memcpy(&v,p,2); value=v; }
     else if (type == "u32") { std::uint32_t v; std::memcpy(&v,p,4); value=v; }
     else if (type == "i32") { std::int32_t v; std::memcpy(&v,p,4); value=v; }
-    else if (type == "u64") { std::uint64_t v; std::memcpy(&v,p,8); value=static_cast<double>(v); }
-    else if (type == "i64") { std::int64_t v; std::memcpy(&v,p,8); value=static_cast<double>(v); }
     else if (type == "f32") { float v; std::memcpy(&v,p,4); value=v; }
     else { double v; std::memcpy(&v,p,8); value=v; }
     if (!std::isfinite(value)) { error = "memory value is not a finite number"; return false; }
@@ -144,11 +142,10 @@ inline bool write(const std::string& handle, const std::string& type, double val
         if (type == "u8") { if(value<0||value>UINT8_MAX) goto range; std::uint8_t v=static_cast<std::uint8_t>(value); std::memcpy(p,&v,1); }
         else if (type == "u16") { if(value<0||value>UINT16_MAX) goto range; std::uint16_t v=static_cast<std::uint16_t>(value); std::memcpy(p,&v,2); }
         else if (type == "u32") { if(value<0||value>UINT32_MAX) goto range; std::uint32_t v=static_cast<std::uint32_t>(value); std::memcpy(p,&v,4); }
-        else if (type == "u64") { if(value<0||static_cast<long double>(value)>static_cast<long double>(UINT64_MAX)) goto range; std::uint64_t v=static_cast<std::uint64_t>(value); std::memcpy(p,&v,8); }
         else if (type == "i8") { if(value<INT8_MIN||value>INT8_MAX) goto range; std::int8_t v=static_cast<std::int8_t>(value); std::memcpy(p,&v,1); }
         else if (type == "i16") { if(value<INT16_MIN||value>INT16_MAX) goto range; std::int16_t v=static_cast<std::int16_t>(value); std::memcpy(p,&v,2); }
         else if (type == "i32") { if(value<INT32_MIN||value>INT32_MAX) goto range; std::int32_t v=static_cast<std::int32_t>(value); std::memcpy(p,&v,4); }
-        else { if(static_cast<long double>(value)<static_cast<long double>(INT64_MIN)||static_cast<long double>(value)>static_cast<long double>(INT64_MAX)) goto range; std::int64_t v=static_cast<std::int64_t>(value); std::memcpy(p,&v,8); }
+        else { error = "unsupported integer memory type"; return false; }
     } else if (type == "f32") { if(std::abs(value)>std::numeric_limits<float>::max()) goto range; float v=static_cast<float>(value); std::memcpy(p,&v,4); }
     else { double v=value; std::memcpy(p,&v,8); }
     return true;
