@@ -9486,6 +9486,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool quoted = false;
             char quote = '\0';
             bool escaped = false;
+            bool invalidTextJoin = false;
 
             bool itemQuoted = false;
             auto flushSayItem = [&]() {
@@ -9589,7 +9590,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     quote = ch;
                 } else if (ch == '+') {
                     reportError(i + 1, "use comma for a space or period for a new line; + is arithmetic", "+");
-                    continue;
+                    invalidTextJoin = true;
                 } else if (ch == ',') {
                     flushSayItem();
                     message += ' ';
@@ -9604,6 +9605,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (escaped) item += '\\';
             flushSayItem();
+            if (invalidTextJoin) continue;
             appendOutput(message + "\r\n");
             continue;
         }
