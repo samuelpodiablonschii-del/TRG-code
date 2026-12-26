@@ -20142,6 +20142,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         uiTypes["pointer_x"] = "num";
         uiTypes["pointer_y"] = "num";
         uiTypes["pointer_down"] = "word";
+        uiTypes["pointer_pressed"] = "word";
+        uiTypes["pointer_released"] = "word";
         if (message == WM_LBUTTONDOWN) SetCapture(window);
         if (message == WM_LBUTTONUP && GetCapture() == window) ReleaseCapture();
     }
