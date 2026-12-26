@@ -1,0 +1,30 @@
+#include "trg_game_engine.h"
+#include <cassert>
+#include <cmath>
+static bool near(float a,float b,float e=1.0e-4f){return std::fabs(a-b)<=e;}
+int main(){
+  trg_vec3 a{1,2,3},b{4,5,6},s=trg_vec3_add(a,b);
+  assert(near(s.x,5)&&near(s.y,7)&&near(s.z,9));
+  trg_vec3 c=trg_vec3_cross(a,b);
+  assert(near(c.x,-3)&&near(c.y,6)&&near(c.z,-3));
+  assert(near(trg_vec3_dot(a,b),32));
+  trg_vec3 n=trg_vec3_normalize({0,3,4});
+  assert(near(n.y,.6f)&&near(n.z,.8f));
+  trg_quat q=trg_quat_from_axis_angle({0,1,0},1.57079632679f);
+  trg_vec3 rotated=trg_quat_rotate_vec3(q,{0,0,1});
+  assert(near(rotated.x,1)&&near(rotated.z,0));
+  trg_mat4 identity=trg_mat4_identity();
+  trg_vec3 p=trg_mat4_transform_point(identity,{2,3,4});
+  assert(near(p.x,2)&&near(p.y,3)&&near(p.z,4));
+  trg_mat4 product=trg_mat4_multiply(identity,identity);
+  assert(near(product.m[0],1)&&near(product.m[5],1)&&near(product.m[10],1));
+  trg_fixed_clock clock{};
+  assert(trg_fixed_clock_init(&clock,60,4));
+  assert(trg_fixed_clock_advance(&clock,1.0/120.0)==0);
+  assert(trg_fixed_clock_advance(&clock,1.0/120.0)==1);
+  assert(trg_fixed_clock_advance(&clock,1.0/30.0)==2);
+  assert(trg_fixed_clock_advance(&clock,1.0)==4);
+  assert(trg_fixed_clock_alpha(&clock)>=0&&trg_fixed_clock_alpha(&clock)<=1);
+  assert(!trg_fixed_clock_init(&clock,0,4));
+  return 0;
+}
