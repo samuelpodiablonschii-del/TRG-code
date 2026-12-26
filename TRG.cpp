@@ -3845,6 +3845,8 @@ void initializeControls(Vars& variables, Types& types) {
         androidMobileInputs["mobile_touch_count"]="0";
         androidMobileInputs["pointer_x"]="0"; androidMobileInputs["pointer_y"]="0";
         androidMobileInputs["pointer_down"]="released";
+        androidMobileInputs["pointer_pressed"]="released";
+        androidMobileInputs["pointer_released"]="released";
         androidMobileInputs["mouse_left"]="released";
         androidMobileInputs["mouse_right"]="released";
         androidMobileInputs["mouse_middle"]="released";
@@ -18334,7 +18336,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         std::lock_guard<std::mutex> lock(androidInputMutex);
         // Physics drag-launch must work even when the optional controls library
         // is not enabled. Keep the primary pointer state available to physics.
-        for (const char* name : {"pointer_x", "pointer_y", "pointer_down"}) {
+        for (const char* name : {"pointer_x", "pointer_y", "pointer_down",
+                                 "pointer_pressed", "pointer_released"}) {
             auto input = androidMobileInputs.find(name);
             if (input != androidMobileInputs.end()) variables[name] = input->second;
         }
