@@ -281,6 +281,19 @@ Queue storage uses a contiguous backing vector with a head offset. `queue_dequeu
 //
 // UI, GRAPHICS, ANIMATION AND PHYSICS
 //   ui
+//   add (manual) + add (ui) enables the native ARGB32 pixel buffer.
+//   pixel_buffer create NAME WIDTH HEIGHT [ARGB32]
+//   pixel_buffer clear NAME ARGB32
+//   pixel_buffer write NAME INDEX ARGB32 | read NAME INDEX RESULT
+//   pixel_buffer set NAME X Y ARGB32 | get NAME X Y RESULT
+//   pixel_buffer address NAME X Y RESULT | row NAME Y RESULT (pixel offsets)
+//   pixel_buffer fill NAME X Y WIDTH HEIGHT ARGB32
+//   pixel_buffer line NAME X1 Y1 X2 Y2 ARGB32
+//   pixel_buffer copy DEST SOURCE SRC_X SRC_Y WIDTH HEIGHT DEST_X DEST_Y
+//   pixel_buffer present NAME X Y WIDTH HEIGHT | show NAME | hide NAME | remove NAME
+// Pixel fills use AVX2, SSE2 or ARM NEON when enabled by the target compiler,
+// with a portable scalar fallback. Copy uses overlap-safe row-wise memmove.
+// Offsets are bounded pixel indices, not unrestricted process pointers.
 //   art
 //   text
 //   button
@@ -1618,6 +1631,9 @@ Current limitations: this is not full PyTorch parity. Convolution/recurrent laye
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
 #include "TRG-Memory.h"
+#include "TRG-PixelBuffer.h"
+#include "trg-game-engine/include/trg_game_engine.h"
+#include "trg-game-engine/src/trg_game_engine.cpp"
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -2579,6 +2595,10 @@ bool controlsEnabled = false;
 bool webEnabled = false;
 bool collisionEnabled = false;
 bool physicsEnabled = false;
+bool gameEnabled = false;
+bool engineEnabled = false;
+trg_engine* nativeTrgEngine = nullptr;
+std::unordered_map<std::string, uint32_t> nativeTrgBodies;
 bool aiEnabled = false;
 bool audioEnabled = false;
 trg::audio::Project trgAudioProject;
@@ -3067,7 +3087,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"get",L"grad",L"gradient",L"group",L"hat",L"has",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry",L"color",L"datetime",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry_distance",L"color_hex_valid",L"datetime_is_leap_year",L"validation_ipv4",L"encoding_hex_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"datetime_is_leap_year",L"datetime_days_in_month",L"geometry_distance",L"color_hex_valid",L"color_hex_to_rgb",L"validation_ipv4",L"validation_is_ipv4",L"encoding_hex_encode",L"encoding_base64_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"matrix_transpose",L"signal_smooth",L"textsearch_distance",L"datecalc_days_between",L"unitsx_convert",L"graph_degree",L"statisticsx_percentile",L"sortx_numeric",L"simulation_euler_step",L"algebra_quadratic_roots",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"semver_compare",L"toml_get",L"ini_get",L"unicode_codepoint",L"permutation_count",L"markup_strip",L"jsonschema_type",L"protocol_scheme",L"csvtools_column_index",L"tree_depth",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2",L"easing_value",L"bezier_point",L"angle_wrap",L"pathfind_route",L"probability_binomial",L"timeline_sample",L"colorx_lerp",L"noise_value",L"stateflow_next",L"vector2_length"};
+ static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"game",L"get",L"grad",L"gradient",L"drag",L"group",L"hat",L"has",L"hide",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"player",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"show",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"walls",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry",L"color",L"datetime",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry_distance",L"color_hex_valid",L"datetime_is_leap_year",L"validation_ipv4",L"encoding_hex_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"datetime_is_leap_year",L"datetime_days_in_month",L"geometry_distance",L"color_hex_valid",L"color_hex_to_rgb",L"validation_ipv4",L"validation_is_ipv4",L"encoding_hex_encode",L"encoding_base64_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"matrix_transpose",L"signal_smooth",L"textsearch_distance",L"datecalc_days_between",L"unitsx_convert",L"graph_degree",L"statisticsx_percentile",L"sortx_numeric",L"simulation_euler_step",L"algebra_quadratic_roots",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"semver_compare",L"toml_get",L"ini_get",L"unicode_codepoint",L"permutation_count",L"markup_strip",L"jsonschema_type",L"protocol_scheme",L"csvtools_column_index",L"tree_depth",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2",L"easing_value",L"bezier_point",L"angle_wrap",L"pathfind_route",L"probability_binomial",L"timeline_sample",L"colorx_lerp",L"noise_value",L"stateflow_next",L"vector2_length"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);auto addCompletion=[&](const std::wstring& w){if(w.size()<pre.size())return;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i])return;SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());};for(auto&w:words)addCompletion(w);static const std::vector<std::wstring> expandedLibraryWords=[](){std::vector<std::wstring> result;const wchar_t* libraries[]={L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"uuid",L"xml",L"yaml",L"checksum",L"csv",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2"};const wchar_t* operations[]={L"text_empty",L"text_is_number",L"text_is_integer",L"text_is_alpha",L"text_is_alphanumeric",L"text_is_digits",L"text_is_lowercase",L"text_is_uppercase",L"text_has_whitespace",L"text_first",L"text_last",L"text_before",L"text_after",L"text_slice",L"text_pad_left",L"text_pad_right",L"text_repeat",L"text_count",L"text_remove",L"text_replace_first",L"text_trim_left",L"text_trim_right",L"text_collapse_spaces",L"text_line_count",L"text_get_line",L"text_split_count",L"text_first_word",L"text_last_word",L"text_remove_prefix",L"text_remove_suffix",L"number_abs",L"number_round",L"number_floor",L"number_ceil",L"number_sqrt",L"number_log",L"number_log10",L"number_sin",L"number_cos",L"number_tan",L"number_min",L"number_max",L"number_clamp",L"number_lerp",L"number_map",L"number_percent",L"number_sign",L"number_even",L"number_odd",L"number_is_finite",L"path_normalize",L"path_stem",L"path_parent",L"path_is_absolute",L"path_is_file",L"path_is_directory",L"path_exists",L"path_size",L"path_depth",L"path_with_extension",L"path_join",L"path_relative",L"path_extension_is",L"path_filename_no_ext",L"path_is_within_project",L"list_count",L"list_first",L"list_last",L"list_contains",L"list_index",L"list_item",L"list_reverse",L"list_sort",L"list_unique",L"list_join",L"list_split",L"list_append",L"list_prepend",L"list_remove",L"list_sum",L"hex_encode",L"hex_decode",L"url_encode",L"url_decode",L"html_escape",L"html_unescape",L"json_escape",L"csv_escape",L"slugify",L"uri_valid",L"list_take",L"list_drop",L"list_slice",L"list_insert",L"list_remove_at",L"list_count_unique",L"list_contains_all",L"list_intersection",L"list_difference",L"list_sort_numeric",L"text_capitalize",L"text_title_case",L"text_reverse_words",L"text_keep_digits",L"text_remove_digits",L"number_clamp01",L"number_approach",L"number_distance",L"number_in_range",L"list_frequency",L"text_normalize",L"text_initials",L"text_truncate",L"text_is_email",L"text_extract_numbers",L"number_smoothstep",L"number_wrap",L"number_gcd",L"number_factorial",L"list_rotate",L"text_length",L"text_words",L"text_upper",L"text_lower",L"text_trim",L"text_reverse",L"text_contains",L"text_starts_with",L"text_ends_with",L"text_replace",L"path_safe",L"path_name",L"path_extension",L"text_between",L"text_mask",L"text_word_at",L"text_reverse_lines",L"text_pad_center",L"number_lcm",L"number_round_to",L"number_is_prime",L"number_modulo",L"number_power"};for(const wchar_t* library:libraries)for(const wchar_t* operation:operations)result.push_back(std::wstring(library)+L"_"+operation);return result;}();for(const auto& w:expandedLibraryWords)addCompletion(w);
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -3471,7 +3491,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Blocks use parentheses: if score > 0 ( ... )\r\n"
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
         L"OUTPUT AND INPUT\r\n"
-        L"  say VALUE...              , = space; . = newline; / = division; adjacent values join\r\n"
+        L"  say VALUE...              quoted text, declared variables and numbers; unknown names warn\r\n"
         L"  ask PROMPT... VARIABLE    Use every word after ask except the last as the prompt; store input in the last variable\r\n\r\n"
         L"VARIABLES AND TYPES\r\n"
         L"  num NAME = EXPRESSION     Number\r\n"
@@ -3522,10 +3542,10 @@ void showDesktopDictionary(HWND owner) {
         L"  add LIST VALUE           Append an item to a list\r\n"
         L"  say LIST INDEX           Print one item (zero-based index)\r\n"
         L"  insert LIST INDEX VALUE  Insert an item (zero-based index)\r\n"
+        L"  get LIST INDEX RESULT    Read an item into a variable\r\n"
         L"  set LIST INDEX VALUE     Replace an item\r\n"
         L"  remove LIST INDEX        Remove an item\r\n"
         L"  pop LIST RESULT          Remove the final item\r\n"
-        L"  Example: list names = \\\"sam\\\" , \\\"alex\\\" , \\\"bob\\\"; say names 1; add names \\\"joe\\\"\r\n"
         L"  join LIST SEPARATOR RESULT\r\n"
         L"  split TEXT SEPARATOR RESULT\r\n"
         L"  record TYPE ( ... )      Declare a record type\r\n"
@@ -3540,7 +3560,7 @@ void showDesktopDictionary(HWND owner) {
         L"  substring TEXT START COUNT RESULT\r\n"
         L"  starts_with TEXT PREFIX RESULT | ends_with TEXT SUFFIX RESULT\r\n\r\n"
         L"FILES AND PROJECTS  (add (files))\r\n"
-        L\"  rename all EXTENSION to EXPRESSION  file_name is the current filename\\r\\n\"\n        L"  read_file PATH VARIABLE\r\n"
+        L"  read_file PATH VARIABLE\r\n"
         L"  write_file PATH TEXT... | append_file PATH TEXT...\r\n"
         L"  file_exists PATH VARIABLE | delete_file PATH\r\n"
         L"  add (plugin.trg) | run (file.trg)\r\n"
@@ -3594,6 +3614,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Desktop engine: WASD move, Q/E rise/drop, arrow keys look,\r\n"
         L"  drag empty viewport to orbit, drag assets to add scene objects,\r\n"
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
+        L"GAME (add (game)) | game walls | game player NAME drag [MAX_SPEED] | show/hide SCREEN\r\n"
         L"COLLISION AND CONTROLS\r\n"
         L"  add (collision) | collides A B RESULT | watch_collision A B RESULT\r\n"
         L"  add (controls) | add (animation)\r\n"
@@ -3984,6 +4005,14 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     appendOutput("ERROR " + msg + "\r\n");
 }
 
+void reportWarning(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
+    const std::size_t sourceLine = lineNumber +
+        (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
+    std::string msg = "WARNING line " + std::to_string(sourceLine) + ": " + reason;
+    if (!part.empty()) msg += " \"" + part + "\"";
+    appendOutput(msg + "\r\n");
+}
+
 std::vector<std::string> tokenize(const std::string& text);
 
 class ProgramBlockIndex {
@@ -4195,6 +4224,29 @@ std::string valueFor(const std::string& word, const Vars& variables) {
     const auto it = variables.find(word);
     return it == variables.end() ? interpolateTemplate(word, variables) :
         static_cast<std::string>(it->second);
+}
+
+std::string suggestedVariable(const std::string& input, const Vars& variables) {
+    const std::string word = lower(input);
+    std::size_t bestDistance = std::numeric_limits<std::size_t>::max();
+    std::string best;
+    for (const auto& entry : variables) {
+        const std::string candidate = lower(entry.first);
+        std::vector<std::size_t> row(candidate.size() + 1);
+        for (std::size_t j = 0; j <= candidate.size(); ++j) row[j] = j;
+        for (std::size_t i = 1; i <= word.size(); ++i) {
+            std::size_t diagonal = row[0];
+            row[0] = i;
+            for (std::size_t j = 1; j <= candidate.size(); ++j) {
+                const std::size_t previous = row[j];
+                row[j] = std::min({row[j] + 1, row[j - 1] + 1,
+                    diagonal + (word[i - 1] == candidate[j - 1] ? 0u : 1u)});
+                diagonal = previous;
+            }
+        }
+        if (row.back() < bestDistance) { bestDistance = row.back(); best = entry.first; }
+    }
+    return bestDistance <= 2 && !best.empty() ? best : std::string();
 }
 
 std::string runtimeTypeName(const VariableValue& value) {
@@ -6044,6 +6096,7 @@ struct LibraryState {
     bool style = false;
     bool art = false;
     bool physics = false;
+    bool game = false;
     bool threeD = false;
     bool android = false;
     bool audio = false;
@@ -6160,6 +6213,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
             libraries.stats = libraries.units = libraries.time = libraries.convert = true;
             libraries.data = true;
             libraries.physics = true;
+            libraries.game = true;
             libraries.style = true;
             libraries.art = true;
             libraries.threeD = true;
@@ -6174,6 +6228,7 @@ void scanLibraries(const std::vector<std::string>& program, LibraryState& librar
         else if (name == "web") libraries.web = true;
         else if (name == "collision") libraries.collision = true;
         else if (name == "physics") libraries.physics = true;
+        else if (name == "game") { libraries.game = true; libraries.ui = true; libraries.physics = true; }
         else if (name == "3d") libraries.threeD = true;
         else if (name == "manual") libraries.manual = true;
         else if (name == "ui" || name == "animation") {
@@ -6858,6 +6913,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             reportError(i + 1, "TRG blocks close with ) on its own line; end commands are not used");
             continue;
         }
+        if (cmd == "show" && uiMode && activeTokenSource->size() == 2) {
+            const std::string groupName = valueFor((*activeTokenSource)[1], variables);
+            auto group = std::find_if(uiGroups.begin(), uiGroups.end(), [&](const UiGroup& item) { return item.name == groupName; });
+            if (group != uiGroups.end()) { group->visible = true; continue; }
+        }
         if (cmd == "show" && webEnabled && !webPageHtml.empty()) cmd = "web_show";
         else if (cmd == "print" || cmd == "show") cmd = "say";
         if (cmd == "ttrim") cmd = "trim";
@@ -6881,7 +6941,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         // Plain-English collection forms normalize to the established runtime
         // operations. This keeps one implementation for lists, stacks, queues,
         // and dictionaries while allowing readable source syntax.
-        if (activeTokenSource->size() == 4 && cmd == "add" &&
+        if (activeTokenSource->size() == 3 && cmd == "add" &&
+            types.count((*activeTokenSource)[1]) && types[(*activeTokenSource)[1]] == "list") {
+            // Canonical list append form: add LIST VALUE.
+            rewrittenTokens = {"push", (*activeTokenSource)[1], (*activeTokenSource)[2]};
+            activeTokenSource = &rewrittenTokens;
+            cmd = "push";
+        } else if (activeTokenSource->size() == 4 && cmd == "add" &&
             lower((*activeTokenSource)[2]) == "to") {
             const std::string collection = (*activeTokenSource)[3];
             const auto type = types.find(collection);
@@ -11024,11 +11090,30 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool quoted = false;
             char quote = '\0';
             bool escaped = false;
+            bool invalidTextJoin = false;
 
+            bool itemQuoted = false;
             auto flushSayItem = [&]() {
-                if (!item.empty()) {
-                    message += valueFor(item, variables);
+                if (!item.empty() || itemQuoted) {
+                    if (itemQuoted) {
+                        message += item;
+                    } else {
+                        const auto found = variables.find(item);
+                        double numericLiteral = 0;
+                        if (found != variables.end()) {
+                            message += static_cast<std::string>(found->second);
+                        } else if (parseNumber(item, numericLiteral) ||
+                                   lower(item) == "true" || lower(item) == "false") {
+                            message += item;
+                        } else {
+                            const std::string suggestion = suggestedVariable(item, variables);
+                            reportWarning(i + 1, suggestion.empty()
+                                ? "unknown identifier; no value (quote literal text)"
+                                : "unknown identifier; did you mean '" + suggestion + "'? no value (quote literal text)", item);
+                        }
+                    }
                     item.clear();
+                    itemQuoted = false;
                 }
             };
 
@@ -11040,6 +11125,40 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             while (argumentStart < line.size() &&
                    std::isspace(static_cast<unsigned char>(line[argumentStart]))) ++argumentStart;
             const std::string sayArguments = trim(line.substr(argumentStart));
+
+            // List count shorthand: say count names prints the number of items.
+            if (tokens.size() == 3 && lower(tokens[1]) == "count" &&
+                variables.count(tokens[2]) && types.count(tokens[2]) &&
+                types[tokens[2]] == "list") {
+                const auto* listItems = std::get_if<VariableList>(&variables[tokens[2]].value);
+                if (!listItems) {
+                    reportError(i + 1, "count needs a valid list", tokens[2]);
+                    continue;
+                }
+                appendOutput(std::to_string(listItems->size()) + "\r\n");
+                continue;
+            }
+
+            // List indexing shorthand: say names 1 prints the zero-based item.
+            if (tokens.size() == 3 && variables.count(tokens[1]) &&
+                types.count(tokens[1]) && types[tokens[1]] == "list") {
+                double indexValue = 0;
+                auto* listItems = std::get_if<VariableList>(&variables[tokens[1]].value);
+                if (!listItems || !evaluateExpression(tokens[2], variables, indexValue) ||
+                    !std::isfinite(indexValue) || std::floor(indexValue) != indexValue ||
+                    indexValue < 0 || indexValue >= static_cast<double>(listItems->size())) {
+                    reportError(i + 1, "list index must be a whole number within the list", tokens[2]);
+                    continue;
+                }
+                const auto& selected = (*listItems)[static_cast<std::size_t>(indexValue)];
+                if (!selected) {
+                    reportError(i + 1, "list item is invalid", tokens[2]);
+                    continue;
+                }
+                appendOutput(static_cast<std::string>(*selected) + "\r\n");
+                continue;
+            }
+
             if (sayArguments.find(',') == std::string::npos &&
                 sayArguments.find('"') == std::string::npos &&
                 sayArguments.find('\'') == std::string::npos) {
@@ -11071,7 +11190,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
                 if (ch == '"' || ch == '\'') {
                     quoted = true;
+                    itemQuoted = true;
                     quote = ch;
+                } else if (ch == '+') {
+                    reportError(i + 1, "use comma for a space or period for a new line; + is arithmetic", "+");
+                    invalidTextJoin = true;
                 } else if (ch == ',') {
                     flushSayItem();
                     message += ' ';
@@ -11086,6 +11209,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (escaped) item += '\\';
             flushSayItem();
+            if (invalidTextJoin) continue;
             appendOutput(message + "\r\n");
             continue;
         }
@@ -11747,6 +11871,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
                 if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
                 if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
+                if (library == "(engine)") { engineEnabled = true; appendOutput("TRG native engine enabled.\r\n"); continue; }
                 if (library == "(3d)") { threeDEnabled = true; appendOutput("TRG 3D library enabled.\r\n"); continue; }
                 if (library == "(manual)") { manualMode = true; continue; }
                 if (library == "(ui)" || library == "(animation)") { uiMode = true; continue; }
@@ -14067,15 +14192,31 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (cmd == "read") {
                 if (!resultName(4, 5, result)) { reportError(i + 1, "use read HANDLE TYPE -> RESULT"); continue; }
-                double value = 0;
-                if (!trg::memory::read(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) { reportError(i + 1, error); continue; }
-                variables[result] = value; types[result] = "num"; continue;
+                const std::string type = lower(tokens[2]);
+                if (trg::memory::isIntegerType(type)) {
+                    std::string exact;
+                    if (!trg::memory::read(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                    // Preserve full-width integers as decimal words; never round through double.
+                    variables[result] = std::move(exact); types[result] = "word";
+                } else {
+                    double value = 0;
+                    if (!trg::memory::read(valueFor(tokens[1], variables), type, value, error)) { reportError(i + 1, error); continue; }
+                    variables[result] = value; types[result] = "num";
+                }
+                continue;
             }
             if (cmd == "write") {
-                double value = 0;
-                if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), value) ||
-                    !trg::memory::write(valueFor(tokens[1], variables), lower(tokens[2]), value, error)) {
-                    reportError(i + 1, error.empty() ? "use write HANDLE TYPE VALUE" : error); continue;
+                if (tokens.size() != 4) { reportError(i + 1, "use write HANDLE TYPE VALUE"); continue; }
+                const std::string type = lower(tokens[2]);
+                if (trg::memory::isIntegerType(type)) {
+                    const std::string exact = valueFor(tokens[3], variables);
+                    if (!trg::memory::write(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                } else {
+                    double value = 0;
+                    if (!parseNumber(valueFor(tokens[3], variables), value) ||
+                        !trg::memory::write(valueFor(tokens[1], variables), type, value, error)) {
+                        reportError(i + 1, error.empty() ? "memory write requires a valid number" : error); continue;
+                    }
                 }
                 continue;
             }
@@ -14752,6 +14893,128 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        if (cmd == "engine") {
+            if (!engineEnabled) { reportError(i + 1, "engine commands need add (engine)"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use engine create|destroy|box|sphere|velocity|position|step"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "create") {
+                trg_engine_config config = trg_engine_default_config();
+                if (tokens.size() == 5) {
+                    double gx=0,gy=0,gz=0;
+                    if (!parseNumber(valueFor(tokens[2], variables), gx) || !parseNumber(valueFor(tokens[3], variables), gy) || !parseNumber(valueFor(tokens[4], variables), gz)) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                    config.gravity={static_cast<float>(gx),static_cast<float>(gy),static_cast<float>(gz)};
+                } else if (tokens.size() != 2) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
+                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
+                nativeTrgEngine = trg_engine_create(&config); nativeTrgBodies.clear();
+                if (!nativeTrgEngine) reportError(i + 1, "could not create native engine"); else appendOutput("TRG engine created (fixed 60 Hz simulation).\r\n");
+                continue;
+            }
+            if (action == "destroy") {
+                if (tokens.size() != 2) { reportError(i + 1, "use engine destroy"); continue; }
+                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine); nativeTrgEngine = nullptr; nativeTrgBodies.clear(); continue;
+            }
+            if (action == "box" || action == "sphere") {
+                const bool box = action == "box"; const std::size_t expected = box ? 10 : 8;
+                if (!nativeTrgEngine || tokens.size() != expected || !validName(tokens[2]) || nativeTrgBodies.count(tokens[2])) { reportError(i + 1, box ? "use engine box NAME X Y Z WIDTH HEIGHT DEPTH MASS" : "use engine sphere NAME X Y Z RADIUS MASS"); continue; }
+                double v[7]{}; bool valid = true; const std::size_t count = box ? 7 : 5;
+                for (std::size_t n=0; n<count; ++n) valid = valid && parseNumber(valueFor(tokens[n+3], variables), v[n]);
+                const double mass = v[count-1];
+                if (!valid || mass < 0 || (box && (v[3] <= 0 || v[4] <= 0 || v[5] <= 0)) || (!box && v[3] <= 0)) { reportError(i + 1, "engine body dimensions and mass are invalid"); continue; }
+                trg_vec3 position{static_cast<float>(v[0]),static_cast<float>(v[1]),static_cast<float>(v[2])};
+                trg_vec3 dimensions = box ? trg_vec3{static_cast<float>(v[3]),static_cast<float>(v[4]),static_cast<float>(v[5])} : trg_vec3{static_cast<float>(v[3]),0,0};
+                const uint32_t id=trg_engine_add_body(nativeTrgEngine,box?TRG_ENGINE_BOX:TRG_ENGINE_SPHERE,position,dimensions,static_cast<float>(mass),mass==0);
+                if (!id) { reportError(i + 1, "native engine rejected body; dynamic bodies need mass greater than zero"); continue; }
+                nativeTrgBodies[tokens[2]]=id; continue;
+            }
+            if (action == "velocity") {
+                if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2])) { reportError(i + 1, "use engine velocity NAME VX VY VZ"); continue; }
+                double x=0,y=0,z=0;
+                if (!parseNumber(valueFor(tokens[3],variables),x)||!parseNumber(valueFor(tokens[4],variables),y)||!parseNumber(valueFor(tokens[5],variables),z)||!trg_engine_set_velocity(nativeTrgEngine,nativeTrgBodies[tokens[2]],{static_cast<float>(x),static_cast<float>(y),static_cast<float>(z)})) reportError(i + 1, "could not set engine body velocity", tokens[2]);
+                continue;
+            }
+            if (action == "position") {
+                if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2]) || !validName(tokens[3]) || !validName(tokens[4]) || !validName(tokens[5])) { reportError(i + 1, "use engine position NAME X_RESULT Y_RESULT Z_RESULT"); continue; }
+                trg_vec3 p{}; if (!trg_engine_get_position(nativeTrgEngine,nativeTrgBodies[tokens[2]],&p)) { reportError(i + 1, "could not read engine body position",tokens[2]); continue; }
+                variables[tokens[3]]=static_cast<double>(p.x);types[tokens[3]]="num"; variables[tokens[4]]=static_cast<double>(p.y);types[tokens[4]]="num"; variables[tokens[5]]=static_cast<double>(p.z);types[tokens[5]]="num"; continue;
+            }
+            if (action == "step") {
+                if (!nativeTrgEngine || (tokens.size()!=3 && tokens.size()!=4)) { reportError(i + 1, "use engine step SECONDS [STEPS_RESULT]"); continue; }
+                double dt=0;if(!parseNumber(valueFor(tokens[2],variables),dt)||dt<0||dt>10){reportError(i+1,"engine step duration must be 0..10 seconds");continue;}
+                const uint32_t steps=trg_engine_step(nativeTrgEngine,dt); if(tokens.size()==4){variables[tokens[3]]=static_cast<double>(steps);types[tokens[3]]="num";} continue;
+            }
+            reportError(i + 1, "unknown engine command", action); continue;
+        }
+
+        if (cmd == "game") {
+            if (!gameEnabled) { reportError(i + 1, "game commands need add (game)"); continue; }
+            if (tokens.size() < 2) { reportError(i + 1, "use game walls | game player NAME drag [MAX_SPEED]"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "walls") {
+                if (tokens.size() != 2) { reportError(i + 1, "use game walls"); continue; }
+                struct Edge { const char* name; double x,y,w,h; };
+                static const Edge edges[] = {
+                    {"trg_game_wall_left",0,0,1,100},
+                    {"trg_game_wall_right",99,0,1,100},
+                    {"trg_game_wall_bottom",0,0,100,1},
+                    {"trg_game_wall_top",0,99,100,1}
+                };
+                bool valid = true;
+                for (const Edge& edge : edges) {
+                    auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == edge.name; });
+                    if (existing == uiBlocks.end()) {
+                        const bool otherTypeExists =
+                            std::any_of(uiSprites.begin(), uiSprites.end(), [&](const UiSprite& item) { return item.name == edge.name; }) ||
+                            std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == edge.name; }) ||
+                            std::any_of(uiTexts.begin(), uiTexts.end(), [&](const UiText& item) { return item.name == edge.name; });
+                        if (otherTypeExists) { valid = false; break; }
+                    } else {
+                        auto body = physicsBodies.find(edge.name);
+                        if (body == physicsBodies.end() || body->second.dynamic || !body->second.solid) { valid = false; break; }
+                    }
+                }
+                if (!valid) { reportError(i + 1, "game wall names are already used by other UI objects"); continue; }
+                for (const Edge& edge : edges) {
+                    auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == edge.name; });
+                    if (existing != uiBlocks.end()) continue;
+                    UiBlock wall;
+                    wall.name = edge.name;
+                    wall.group = "default";
+                    wall.x = edge.x; wall.y = edge.y; wall.width = edge.w; wall.height = edge.h;
+                    wall.color = "#00000000"; wall.opacity = 0.0; wall.visible = true; wall.z = -1000;
+                    uiBlocks.push_back(wall);
+                    PhysicsBody body;
+                    body.name = edge.name; body.dynamic = false; body.solid = true; body.trigger = false;
+                    physicsBodies[body.name] = body;
+                }
+                continue;
+            }
+            if (action == "player") {
+                if ((tokens.size() != 4 && tokens.size() != 5) || !validName(tokens[2]) || lower(tokens[3]) != "drag") {
+                    reportError(i + 1, "use game player NAME drag [MAX_SPEED]");
+                    continue;
+                }
+                double x=0,y=0,w=0,h=0;
+                if (!uiEntityBounds(tokens[2],x,y,w,h)) {
+                    reportError(i + 1, "game player needs an existing visible named UI object", tokens[2]);
+                    continue;
+                }
+                double speed=70.0;
+                if (tokens.size()==5 && (!evaluateExpression(tokens[4],variables,speed) || !std::isfinite(speed) || speed<=0)) {
+                    reportError(i + 1, "player drag speed must be greater than zero");
+                    continue;
+                }
+                PhysicsBody body;
+                body.name=tokens[2]; body.dynamic=true; body.solid=true; body.dragLaunch=true;
+                body.launchSpeedLimit=speed; body.launched=false; body.dragLaunching=false;
+                for (const UiBlock& item : uiBlocks)
+                    if (item.name == body.name) body.isCircle = lower(item.shape) == "circle";
+                physicsBodies[body.name]=body;
+                continue;
+            }
+            reportError(i + 1, "unknown game operation", action);
+            continue;
+        }
+
         if (cmd == "physics") {
             if (!physicsEnabled) { reportError(i + 1, "physics commands need add (physics)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
@@ -15327,7 +15590,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "push" || cmd == "get" || cmd == "remove") {
             if (tokens.size() != (cmd == "get" ? 4u : 3u) || !variables.count(tokens[1]) || types[tokens[1]] != "list") {
-                reportError(i + 1, cmd == "push" ? "use push LIST VALUE" : (cmd == "get" ? "use get LIST INDEX VARIABLE" : "use remove LIST INDEX"));
+                reportError(i + 1, cmd == "push" ? "use add LIST VALUE" : (cmd == "get" ? "use get LIST INDEX VARIABLE" : "use remove LIST INDEX"));
                 continue;
             }
             auto* items = std::get_if<VariableList>(&variables[tokens[1]].value);
@@ -15531,6 +15794,57 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!output) reportError(i + 1, "failed while writing file", tokens[1]);
                 }
             } catch (const std::filesystem::filesystem_error& error) { reportError(i + 1, error.what(), tokens[1]); }
+            continue;
+        }
+
+        if (cmd == "rename" && tokens.size() >= 6 && lower(tokens[1]) == "all" && lower(tokens[3]) == "to") {
+            if (!filesEnabled) { reportError(i + 1, "enable file commands with add (files)"); continue; }
+            const std::string extension = valueFor(tokens[2], variables);
+            if (extension.empty() || extension.find('/') != std::string::npos || extension.find('\\') != std::string::npos) {
+                reportError(i + 1, "rename all needs a file extension such as .txt", tokens[2]); continue;
+            }
+            const auto root = std::filesystem::absolute(projectRoot).lexically_normal();
+            std::vector<std::filesystem::path> renameTargets;
+            try {
+                for (const auto& entry : std::filesystem::directory_iterator(root)) {
+                    if (entry.is_regular_file() && entry.path().extension().u8string() == extension)
+                        renameTargets.push_back(entry.path());
+                }
+                std::sort(renameTargets.begin(), renameTargets.end());
+                auto previousFileName = variables.find("file_name");
+                const bool hadFileName = previousFileName != variables.end();
+                VariableValue savedFileName;
+                if (hadFileName) savedFileName = previousFileName->second;
+                auto previousFileType = types.find("file_name");
+                const bool hadFileType = previousFileType != types.end();
+                const std::string savedFileType = hadFileType ? previousFileType->second : "";
+                for (const auto& sourcePath : renameTargets) {
+                    const std::string currentName = sourcePath.filename().u8string();
+                    variables["file_name"] = currentName;
+                    types["file_name"] = "word";
+                    std::string newName;
+                    for (std::size_t part = 4; part < tokens.size(); ++part) {
+                        if (tokens[part] == "+") continue;
+                        newName += valueFor(tokens[part], variables);
+                    }
+                    if (newName.empty() || newName == "." || newName == ".." ||
+                        newName.find('/') != std::string::npos || newName.find('\\') != std::string::npos) {
+                        reportError(i + 1, "rename expression must produce a simple file name", newName);
+                        continue;
+                    }
+                    const auto destination = sourcePath.parent_path() / std::filesystem::u8path(newName);
+                    if (destination == sourcePath) continue;
+                    if (std::filesystem::exists(destination)) {
+                        reportError(i + 1, "rename destination already exists", newName);
+                        continue;
+                    }
+                    std::filesystem::rename(sourcePath, destination);
+                }
+                if (hadFileName) variables["file_name"] = savedFileName; else variables.erase("file_name");
+                if (hadFileType) types["file_name"] = savedFileType; else types.erase("file_name");
+            } catch (const std::exception& error) {
+                reportError(i + 1, error.what(), "rename all");
+            }
             continue;
         }
 
@@ -18029,7 +18343,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (tokens.size() < 3) {
-                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|address|row|present|show|hide|remove");
+                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|copy|address|row|present|show|hide|remove");
                 continue;
             }
             const std::string action = lower(tokens[1]);
@@ -18077,7 +18391,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     item.group = currentUiGroup;
                     item.width = width;
                     item.height = height;
-                    item.pixels.assign(count, initial);
+                    item.pixels.resize(count);
+                    trg::pixel_buffer::fill(item.pixels.data(), item.pixels.size(), initial);
                     item.dirty = true;
                     uiPixelBuffers.push_back(std::move(item));
                 } catch (const std::exception&) {
@@ -18086,6 +18401,38 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
 
+            if (action == "copy") {
+                if (tokens.size() != 10) {
+                    reportError(i + 1, "use pixel_buffer copy DEST SOURCE SRC_X SRC_Y WIDTH HEIGHT DEST_X DEST_Y");
+                    continue;
+                }
+                auto destination = findPixelBuffer(tokens[2]);
+                auto source = findPixelBuffer(tokens[3]);
+                if (destination == uiPixelBuffers.end() || source == uiPixelBuffers.end()) {
+                    reportError(i + 1, "pixel_buffer copy needs existing destination and source buffers");
+                    continue;
+                }
+                int sourceX = 0, sourceY = 0, copyWidth = 0, copyHeight = 0;
+                int destinationX = 0, destinationY = 0;
+                if (!readInteger(4, 0, source->width - 1, sourceX) ||
+                    !readInteger(5, 0, source->height - 1, sourceY) ||
+                    !readInteger(6, 1, MaximumPixelBufferDimension, copyWidth) ||
+                    !readInteger(7, 1, MaximumPixelBufferDimension, copyHeight) ||
+                    !readInteger(8, 0, destination->width - 1, destinationX) ||
+                    !readInteger(9, 0, destination->height - 1, destinationY)) {
+                    reportError(i + 1, "pixel_buffer copy coordinates and dimensions must be valid integers");
+                    continue;
+                }
+                if (!trg::pixel_buffer::copy_rect(
+                        destination->pixels.data(), destination->width, destination->height,
+                        source->pixels.data(), source->width, source->height,
+                        sourceX, sourceY, copyWidth, copyHeight, destinationX, destinationY)) {
+                    reportError(i + 1, "pixel_buffer copy rectangle exceeds a source or destination buffer");
+                    continue;
+                }
+                destination->dirty = true;
+                continue;
+            }
             auto buffer = findPixelBuffer(tokens[2]);
             if (action == "remove") {
                 if (tokens.size() != 3 || buffer == uiPixelBuffers.end()) {
@@ -18106,7 +18453,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i + 1, "use pixel_buffer clear NAME ARGB32");
                     continue;
                 }
-                std::fill(buffer->pixels.begin(), buffer->pixels.end(), color);
+                trg::pixel_buffer::fill(buffer->pixels.data(), buffer->pixels.size(), color);
                 buffer->dirty = true;
                 continue;
             }
@@ -18224,11 +18571,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
                 const int right = std::min(buffer->width, x + fillWidth);
                 const int bottom = std::min(buffer->height, y + fillHeight);
-                for (int row = y; row < bottom; ++row) {
-                    std::uint32_t* pixels = buffer->pixels.data() +
-                        static_cast<std::size_t>(row) * static_cast<std::size_t>(buffer->width);
-                    std::fill(pixels + x, pixels + right, color);
-                }
+                trg::pixel_buffer::fill_rect(buffer->pixels.data(), buffer->width, buffer->height,
+                    x, y, right - x, bottom - y, color);
                 buffer->dirty = true;
                 continue;
             }
@@ -18322,8 +18666,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const std::size_t buttonHeaderEnd =
                 !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
                     ? tokens.size() - 1 : tokens.size();
+            // Short form: button "Visible label" ( ... ). A single header
+            // argument is the label; named properties keep their key/value form.
+            std::size_t propertyStart = 1;
+            if (buttonHeaderEnd == 2) {
+                button.label = valueFor(tokens[1], variables);
+                propertyStart = 2;
+            }
             std::string referencedStyle;
-            for (std::size_t a = 1; a + 1 < buttonHeaderEnd; ++a)
+            for (std::size_t a = propertyStart; a + 1 < buttonHeaderEnd; ++a)
                 if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
@@ -18353,7 +18704,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (style.hasBold) button.textBold = style.bold;
                 }
             }
-            for (std::size_t a = 1; validButton && a < buttonHeaderEnd;) {
+            for (std::size_t a = propertyStart; validButton && a < buttonHeaderEnd;) {
                 const std::string key = lower(tokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
@@ -22381,6 +22732,11 @@ void executeProgram(const std::vector<std::string>& program) {
     batchWorkingDirectory = projectRoot;
     collisionEnabled = false;
     physicsEnabled = false;
+    gameEnabled = false;
+    engineEnabled = false;
+    if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
+    nativeTrgEngine = nullptr;
+    nativeTrgBodies.clear();
     physicsBodies.clear();
     physicsConstraints.clear();
     collisionWatches.clear();
@@ -22452,6 +22808,7 @@ void executeProgram(const std::vector<std::string>& program) {
     webEnabled = libraries.web;
     collisionEnabled = libraries.collision;
     physicsEnabled = libraries.physics;
+    gameEnabled = libraries.game;
     networkEnabled = libraries.network;
     aiEnabled = libraries.ai;
     audioEnabled = libraries.audio;
@@ -22486,6 +22843,27 @@ void executeProgram(const std::vector<std::string>& program) {
     } catch (const std::exception& error) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
+    }
+    if (libraries.game && !flow.stopped) {
+        const bool hasDynamicBody = std::any_of(physicsBodies.begin(), physicsBodies.end(),
+            [](const auto& entry) { return entry.second.dynamic; });
+        const bool hasExplicitPhysicsTask = std::any_of(everyTasks.begin(), everyTasks.end(),
+            [](const EveryTask& task) {
+                for (const std::string& line : task.body) {
+                    const std::string command = lower(trim(line));
+                    if (command.rfind("physics step ", 0) == 0 || command.rfind("physics update ", 0) == 0) return true;
+                }
+                return false;
+            });
+        if (hasDynamicBody && !hasExplicitPhysicsTask) {
+            EveryTask task;
+            task.body = {"physics step 0.016"};
+            task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+            task.interval = std::chrono::milliseconds(16);
+            task.nextRun = std::chrono::steady_clock::now() + task.interval;
+            task.uiMode = true;
+            everyTasks.push_back(std::move(task));
+        }
     }
     if (!trgSoundModeUsed && !trgAudioExplicitPlayback && trgAudioProject.hasAudio()) {
         std::string audioError;
@@ -22562,7 +22940,7 @@ void applyEditorSyntaxHighlighting() {
         L"find_position",L"replace_text",L"count_text",L"starts_with",L"ends_with",
         L"dictionary",L"dict_set",L"dict_get",L"dict_has",L"dict_remove",L"dict_keys",L"dict_count",
         L"binary",L"bit",L"checksum",L"regex",L"compress",L"http_get",L"http_post",L"run_wasm",
-        L"math",L"stats",L"units",L"convert",L"time",L"physics",L"collides",L"watch_collision",
+        L"math",L"stats",L"units",L"convert",L"time",L"physics",L"collides",L"watch_collision",L"walls",L"player",L"drag",
         L"particle",L"scroll",L"set_text",L"set_color",L"ai",L"text",L"button",L"block",
         L"rectangle",L"circle",L"image",L"sprite",L"animate",L"ui",L"3d",L"box",L"sphere",
         L"camera",L"spawn",L"plane",L"texture",L"save",L"load",L"move",L"rotate",L"scale",L"linux",
