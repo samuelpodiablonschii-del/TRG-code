@@ -934,31 +934,27 @@ animate style x +10 y +10 fps 60 time 2s
 
 The name declared on a block, button, or sprite is a handle you can use on later lines. For example, `style y +10` moves the named UI item down by 10 percentage points; `style x 25` sets its x position. Use `edges round` or `edges square` on blocks and buttons. A sprite file must be in the project folder; Android users can import the image into TRG Studio first.
 
-### Simple game library
+### Easy library
 
-The game library accepts beginner-friendly game sentences directly. No UI groups, coordinates, physics setup, or update loop are required for this basic menu-and-launch game.
+Enable the beginner-friendly game syntax with `add (easy)`. The library creates the menu, screens, draggable player, physics, and edge walls automatically.
 
 ```trg
-add (game)
+add (easy)
 
 play button bottom middle click = show game
 shop button middle left click = show shop
 
-game = show player launch were player drag
+game = show player launch where player drag
 
 player bounce off wall
 wall = edges
 ```
 
-- The Play button is placed at the bottom-middle and opens the game screen.
-- The Shop button is placed at the middle-left and opens a shop screen.
-- The game screen gets a default player in the centre. Drag and release the player to launch it.
-- The player bounces off the invisible walls at the four screen edges.
-- The game library supplies the UI, physics, and update loop automatically.
+- Play opens the game screen; Shop opens the shop screen.
+- Drag and release the player to launch it.
+- The player bounces off the screen-edge walls.
 
-The shorthand is expanded into the normal TRG UI and physics runtime, so the resulting buttons, screens, player, and collisions are real interactive objects.
-
-See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the exact beginner example](examples/game-menu-drag-launch.trg).
+See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.trg).
 
 ### Physics
 
