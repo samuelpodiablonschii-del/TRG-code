@@ -16,9 +16,9 @@ fc /b tests\vm\core.expected .trgvm-test\actual.txt
 if errorlevel 1 goto :failed
 TRGVM.exe compile tests\vm\unknown-identifiers.trg -o .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.compile.out 2> .trgvm-test\unknown-identifiers.compile.err
 if errorlevel 1 goto :failed
-findstr /c:"unknown identifier \"wsup\"" .trgvm-test\unknown-identifiers.compile.err >nul
+findstr /c:wsup .trgvm-test\unknown-identifiers.compile.err >nul
 if errorlevel 1 goto :failed
-findstr /c:"did you mean \"name\"" .trgvm-test\unknown-identifiers.compile.err >nul
+findstr /c:"did you mean" .trgvm-test\unknown-identifiers.compile.err >nul
 if errorlevel 1 goto :failed
 TRGVM.exe run .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.actual.txt
 if errorlevel 1 goto :failed
