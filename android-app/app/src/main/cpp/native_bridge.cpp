@@ -562,6 +562,8 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
                                      "pointer_pressed", "pointer_released"}) {
                 const auto input = androidMobileInputs.find(name);
                 if (input != androidMobileInputs.end()) uiVariables[name] = input->second;
+                uiTypes[name] = (std::string(name) == "pointer_x" ||
+                                 std::string(name) == "pointer_y") ? "num" : "word";
             }
         }
         refreshCollisionWatches(uiVariables, uiTypes);
