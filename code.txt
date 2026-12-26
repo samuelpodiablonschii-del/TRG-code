@@ -16755,7 +16755,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (tokens.size() < 3) {
-                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|copy|address|row|present|show|hide|remove");
+                reportError(i + 1, "use pixel_buffer create|clear|write|read|set|get|fill|line|circle|text|copy|swap|address|row|present|show|hide|remove");
                 continue;
             }
             const std::string action = lower(tokens[1]);
@@ -17015,6 +17015,69 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     const int twiceError = 2 * error;
                     if (twiceError >= dy) { error += dy; x1 += sx; }
                     if (twiceError <= dx) { error += dx; y1 += sy; }
+                }
+                buffer->dirty = true;
+                continue;
+            }
+
+            if (action == "swap") {
+                if (tokens.size() != 4) {
+                    reportError(i + 1, "use pixel_buffer swap FIRST SECOND");
+                    continue;
+                }
+                auto other = findPixelBuffer(tokens[3]);
+                if (other == uiPixelBuffers.end() || other == buffer) {
+                    reportError(i + 1, "pixel_buffer swap needs two different existing buffers");
+                    continue;
+                }
+                if (other->width != buffer->width || other->height != buffer->height) {
+                    reportError(i + 1, "pixel_buffer swap requires buffers with identical dimensions");
+                    continue;
+                }
+                buffer->pixels.swap(other->pixels);
+                buffer->dirty = true;
+                other->dirty = true;
+                continue;
+            }
+
+            if (action == "circle") {
+                if (tokens.size() != 7) {
+                    reportError(i + 1, "use pixel_buffer circle NAME CENTER_X CENTER_Y RADIUS ARGB32");
+                    continue;
+                }
+                int centerX = 0, centerY = 0, radius = 0;
+                std::uint32_t color = 0;
+                if (!readInteger(3, 0, buffer->width - 1, centerX) ||
+                    !readInteger(4, 0, buffer->height - 1, centerY) ||
+                    !readInteger(5, 0, MaximumPixelBufferDimension, radius) ||
+                    !readColor(6, color) ||
+                    !trg::pixel_buffer::fill_circle(buffer->pixels.data(), buffer->width,
+                        buffer->height, centerX, centerY, radius, color)) {
+                    reportError(i + 1, "pixel_buffer circle needs an in-range centre, valid radius and ARGB32 colour");
+                    continue;
+                }
+                buffer->dirty = true;
+                continue;
+            }
+
+            if (action == "text") {
+                if (tokens.size() != 8) {
+                    reportError(i + 1, "use pixel_buffer text NAME X Y SCALE ARGB32 TEXT");
+                    continue;
+                }
+                int x = 0, y = 0, scale = 0;
+                std::uint32_t color = 0;
+                if (!readInteger(3, 0, buffer->width - 1, x) ||
+                    !readInteger(4, 0, buffer->height - 1, y) ||
+                    !readInteger(5, 1, 32, scale) || !readColor(6, color)) {
+                    reportError(i + 1, "pixel_buffer text needs valid coordinates, scale 1..32 and ARGB32 colour");
+                    continue;
+                }
+                const std::string label = valueFor(tokens[7], variables);
+                if (!trg::pixel_buffer::draw_text(buffer->pixels.data(), buffer->width,
+                    buffer->height, x, y, scale, color, label.c_str())) {
+                    reportError(i + 1, "pixel_buffer text could not render the supplied text");
+                    continue;
                 }
                 buffer->dirty = true;
                 continue;
