@@ -11,7 +11,6 @@ read block i64 -> signed_max
 say signed_max
 memory_size block -> remaining
 say remaining
-free block
 write block u128 340282366920938463463374607431768211455
 read block u128 -> unsigned_128
 say unsigned_128
@@ -24,3 +23,4 @@ say unsigned_256
 write block i1 -1
 read block i1 -> signed_1
 say signed_1
+free block
