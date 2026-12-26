@@ -1,7 +1,8 @@
 #include <cctype>
 #include <cstring>
 #include "TRG-VM.h"
-#include "TRG-Memory.h"\n#include "TRG-Memory-Variant.h"
+#include "TRG-Memory.h"
+#include "TRG-Memory-Variant.h"
 // Memory instructions share the interpreter's bounds-checked allocator;
 // 64-bit integer payloads travel through exact decimal words, never double.
 // TRG Virtual Machine - portable bytecode compiler and runtime.
